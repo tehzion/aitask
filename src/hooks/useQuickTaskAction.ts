@@ -1,3 +1,4 @@
+import { isTaskAssignee } from '../lib/taskAssignees';
 import React from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { isPendingMutationResolution, useStore } from '../store';
@@ -34,7 +35,7 @@ export const resolveQuickTaskAction = (task: Task, state: QuickActionState, opti
   if (guided.kind !== 'advance' || !target || guided.disabled) return null;
   // Same relevance rule as the row's "Next" line: decisions, or your own work.
   const isDecision = target === 'Approved' || (target === 'Completed' && task.status !== 'In Progress');
-  if (!isDecision && task.assignedTo !== currentUser.id) return null;
+  if (!isDecision && !isTaskAssignee(task, currentUser.id)) return null;
   if (!getTaskAccess(currentUser, task, rolePermissions, scope).canEdit) return null;
   const visibleTasks = getVisibleTasks(currentUser, tasks, rolePermissions, scope);
   // Earlier steps still open, or hidden and not confirmed done: start from the task, where the warning shows.

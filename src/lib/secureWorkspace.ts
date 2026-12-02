@@ -715,6 +715,7 @@ const stripRuntimeFields = <T extends Record<string, unknown>>(value: T) => {
   delete copy.visibleToCurrentUser;
   delete copy.unreadByUserIds;
   delete copy.discovered;
+  delete copy.localDateActivity;
   return copy;
 };
 

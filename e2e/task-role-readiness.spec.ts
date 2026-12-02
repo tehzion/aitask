@@ -273,6 +273,58 @@ test('PM can assign outside their own department and signed output fields explai
   await expect(page.getByText('Ask the HOD or project manager to return approved work for revision.', { exact: true })).toBeVisible();
 });
 
+test('PM adds a second assignee who can start work while the primary accepts and hands it off', async ({ page }) => {
+  await seed(page);
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const { enablePasswordResetBypass } = await import('/src/lib/auth.ts');
+    const state = useStore.getState();
+    const staff = state.users.find(user => user.id === 'stage-staff')!;
+    const second = { ...staff, id: 'stage-second', name: 'Second Designer' };
+    enablePasswordResetBypass(second.id);
+    localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${second.id}`, 'acknowledged');
+    localStorage.setItem('aitask:onboarding:v1', JSON.stringify({ [second.id]: { status: 'skipped', updatedAt: new Date().toISOString() } }));
+    useStore.setState({ users: [...state.users, second] });
+  });
+  await openAs(page, 'stage-pm');
+  await page.getByRole('button', { name: 'Edit task', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Assignee', exact: true }).selectOption('stage-staff');
+  const secondAssignee = page.getByRole('combobox', { name: 'Second assignee (Optional)', exact: true });
+  await expect(secondAssignee).toHaveValue('');
+  await expect(secondAssignee.locator('option[value="stage-staff"]')).toHaveCount(0);
+  await secondAssignee.selectOption('stage-second');
+  await page.getByRole('button', { name: 'Save Changes', exact: true }).click();
+  await expect.poll(() => page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const state = useStore.getState();
+    const task = state.tasks.find(item => item.id === 'stage-task');
+    return [task?.assignedTo, task?.secondaryAssigneeId, state.notifications.some(notice =>
+      notice.targetUserId === 'stage-second' && notice.title === 'Task Assigned To You')];
+  })).toEqual(['stage-staff', 'stage-second', true]);
+
+  await openAs(page, 'stage-second');
+  await expect(page.getByRole('button', { name: 'Accept assignment', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Start work', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Send for review', exact: true })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(async () =>
+    (await import('/src/store/index.ts')).useStore.getState().tasks.find(item => item.id === 'stage-task')?.status
+  )).toBe('In Progress');
+
+  await openAs(page, 'stage-staff');
+  await expect(page.getByRole('button', { name: 'Accept assignment', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send for review', exact: true })).toBeVisible();
+
+  await openAs(page, 'stage-pm');
+  await page.getByRole('button', { name: 'Edit task', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Second assignee (Optional)', exact: true }).selectOption('');
+  await page.getByRole('button', { name: 'Save Changes', exact: true }).click();
+  await expect.poll(() => page.evaluate(async () =>
+    (await import('/src/store/index.ts')).useStore.getState().tasks.find(item => item.id === 'stage-task')?.secondaryAssigneeId
+  )).toBeNull();
+});
+
 test('an internal reviewer can open the earlier output without its private brief', async ({ page }) => {
   await seed(page);
   await openAs(page, 'stage-hod');

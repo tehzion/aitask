@@ -1,4 +1,5 @@
 import '../lib/pageCopy';
+import { isTaskAssignee } from '../lib/taskAssignees';
 import { isAwaitingHodAssignment } from '../lib/taskWorkflowAccess';
 import { getLocalizedTaskStatus } from '../lib/localeLabels';
 import '../lib/staffWorkflowCopy';
@@ -81,7 +82,7 @@ const StaffMyWork: React.FC = () => {
     [allTasks, clients, currentUser, projects, rolePermissions],
   );
   const visibleTasks = React.useMemo(
-    () => accessibleTasks.filter(task => isDepartmentLead || task.assignedTo === currentUser?.id),
+    () => accessibleTasks.filter(task => isDepartmentLead || isTaskAssignee(task, currentUser?.id)),
     [accessibleTasks, currentUser?.id, isDepartmentLead],
   );
   const tasks = React.useMemo(() => isHod ? getHodScopeTasks(visibleTasks, currentUser?.id, scope) : visibleTasks, [currentUser?.id, isHod, scope, visibleTasks]);

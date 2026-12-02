@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(6);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -49,6 +49,12 @@ update public.aitask_members set permissions=permissions||'{"manageAssignedClien
 where workspace_id='pgtap-company-delete' and id='pgtap-hod-delete';
 insert into public.aitask_entities(workspace_id,entity_type,entity_id,data) values
 ('pgtap-company-delete','task','delete-assigned-task','{"id":"delete-assigned-task","title":"Assigned company work","clientId":"pgtap-delete-client","clientName":"Delete Co","department":"Designer","assignedTo":"pgtap-hod-delete","createdBy":"pgtap-hod-delete"}');
+insert into public.aitask_entities(workspace_id, entity_type, entity_id, data)
+values
+  ('pgtap-company-delete', 'service_pricing_snapshot', 'delete-published-price',
+    '{"id":"delete-published-price","clientId":"pgtap-delete-client","parentType":"service_cycle","parentId":"delete-published-cycle","totalMinor":1000}'),
+  ('pgtap-company-delete', 'service_cycle', 'delete-published-cycle',
+    '{"id":"delete-published-cycle","clientId":"pgtap-delete-client","status":"Published","publishedAt":"2026-11-01T00:00:00Z","pricingSnapshotId":"delete-published-price"}');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000915',true);
 set local role authenticated;
 
@@ -72,6 +78,13 @@ select is(
      and entity_id = 'pgtap-delete-client'),
   0,
   'the deleted company was removed'
+);
+select is(
+  (select count(*)::integer from public.aitask_entities
+   where workspace_id = 'pgtap-company-delete'
+     and entity_id in ('delete-assigned-task', 'delete-published-cycle', 'delete-published-price')),
+  0,
+  'the cascade removes the published month, its frozen pricing snapshot, and the company task'
 );
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000916', true);

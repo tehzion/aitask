@@ -1,4 +1,5 @@
 import '../lib/pageCopy';
+import { isTaskAssignee } from '../lib/taskAssignees';
 import { getLocalizedDepartment, getLocalizedTaskStatus } from '../lib/localeLabels';
 import UnavailableWork from './UnavailableWork';
 import '../lib/staffWorkflowCopy';
@@ -117,7 +118,7 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
   const tasks = React.useMemo(() => {
     if (isHod) return getHodScopeTasks(visibleTasks, currentUser?.id, scopeView);
     if (currentUser?.role === 'Staff' && !isDepartmentLead) {
-      return visibleTasks.filter(task => task.assignedTo === currentUser.id || task.createdBy === currentUser.id);
+      return visibleTasks.filter(task => isTaskAssignee(task, currentUser.id) || task.createdBy === currentUser.id);
     }
     return visibleTasks;
   }, [currentUser, isDepartmentLead, isHod, scopeView, visibleTasks]);
@@ -137,7 +138,7 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
   const clients = React.useMemo(() => Array.from(new Set(tasks.map(task => task.clientName).filter(Boolean))).sort(), [tasks]);
   const projectsForFilter = React.useMemo(() => Array.from(new Set(tasks.map(task => task.projectName).filter(Boolean))).sort(), [tasks]);
   const departments = React.useMemo(() => Array.from(new Set(tasks.map(task => normalizeDepartment(task.department) || task.department).filter(Boolean))).sort(), [tasks]);
-  const assignees = React.useMemo(() => users.filter(user => tasks.some(task => task.assignedTo === user.id)), [tasks, users]);
+  const assignees = React.useMemo(() => users.filter(user => tasks.some(task => isTaskAssignee(task, user.id))), [tasks, users]);
   const creators = React.useMemo(() => users.filter(user => tasks.some(task => task.createdBy === user.id)), [tasks, users]);
   const deferredSearch = React.useDeferredValue(searchInput.value);
   const normalizedSearch = deferredSearch.trim().toLowerCase();
@@ -148,7 +149,7 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
       && (!unacceptedOnly || isTaskAwaitingAcceptance(task))
       && (client === 'All' || task.clientName === client)
       && (project === 'All' || task.projectName === project)
-      && (assignee === 'All' || task.assignedTo === assignee)
+      && (assignee === 'All' || isTaskAssignee(task, assignee))
       && (department === 'All' || (normalizeDepartment(task.department) || task.department) === department)
       && (creator === 'All' || task.createdBy === creator)
       && (status === 'All' || task.status === status)
