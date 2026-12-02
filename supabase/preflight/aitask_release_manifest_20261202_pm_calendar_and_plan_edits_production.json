@@ -5,7 +5,7 @@
   "immutable": false,
   "capturedAt": "2026-12-02T06:35:29Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "Production application is pending for the company deletion, second task assignee and plan date activity migrations.",
+  "status": "APPLIED 2026-12-02: production records 20261202055006, 20261202060131, and 20261202062101. Repository and production migration versions match (179/179).",
   "validatedMigrationTail": [
     "20261023063344_task_workflow_action_guards",
     "20261023154255_bind_service_command_entity_types",
@@ -65,18 +65,14 @@
     "20261202060131_task_second_assignee",
     "20261202062101_plan_date_activity"
   ],
-  "pendingProductionMigrations": [
-    "20261202055006_allow_published_pricing_in_company_cascade",
-    "20261202060131_task_second_assignee",
-    "20261202062101_plan_date_activity"
-  ],
+  "pendingProductionMigrations": [],
   "productionVerification": {
-    "historyAligned": false,
-    "historyThrough": "20261126090000_pm_handover_moves_project_seat",
-    "latestAppliedMigration": "20261126090000_pm_handover_moves_project_seat",
-    "historyCount": 176,
-    "beforeHistoryCount": 175,
+    "historyAligned": true,
+    "historyThrough": "20261202062101_plan_date_activity",
+    "latestAppliedMigration": "20261202062101_plan_date_activity",
+    "historyCount": 179,
+    "beforeHistoryCount": 176,
     "productionOnlyMigrations": [],
-    "checks": "Production history is carried forward from the preceding manifest. The three candidate migrations have not been applied to production."
+    "checks": "Applied through Supabase CLI with the repository versions. Read-only checks confirmed the company cascade pricing guard, the second-assignee edit guard, both new triggers, and authenticated-only execution of the plan date activity RPC. The database job passed on a disposable stack in GitHub Actions run 46825951410."
   }
 }
