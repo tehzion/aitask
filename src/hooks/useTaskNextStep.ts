@@ -1,3 +1,4 @@
+import { isTaskAssignee } from '../lib/taskAssignees';
 import React from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
@@ -25,6 +26,6 @@ export const useTaskNextStep = (task: Task) => {
     // own decisions (review, completion) or for work assigned to them.
     const action = getStaffGuidedAction(task, state.taskStatuses, state.currentUser, state.rolePermissions, scope);
     const isDecision = action.targetStatus === 'Approved' || (action.targetStatus === 'Completed' && task.status !== 'In Progress');
-    return isDecision || task.assignedTo === state.currentUser?.id ? action.label : null;
+    return isDecision || isTaskAssignee(task, state.currentUser?.id) ? action.label : null;
   }, [state, task]);
 };

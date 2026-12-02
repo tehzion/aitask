@@ -1,5 +1,73 @@
 import { expect, test } from '@playwright/test';
 
+test('PM corrects a historical plan and sees the date changes in Activity', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-10-15T04:00:00Z') });
+  await page.goto('/login');
+  const seeded = await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const { enablePasswordResetBypass } = await import('/src/lib/auth.ts');
+    const state = useStore.getState();
+    const pm = state.users.find(user => user.role === 'Project Manager' && !user.isSuperAdmin)!;
+    enablePasswordResetBypass(pm.id);
+    localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${pm.id}`, 'acknowledged');
+    useStore.setState({
+      currentUser: { ...pm, mustResetPassword: false },
+      clients: [], clientPlans: [], tasks: [], projects: [], serviceCycles: [],
+      servicePricingSnapshots: [], deliverables: [], cycleComments: [],
+      backend: { ...state.backend, mode: 'local', status: 'local', hasLocalChanges: false, pendingMutations: 0 },
+    });
+    const created = useStore.getState().createClientWithPlan({
+      clientName: 'Plan dates company', planName: 'Old plan', origin: 'custom',
+      serviceItems: [{ id: 'service', name: 'Design', platforms: [], unit: 'post', quantity: 1, unitPriceMinor: 10000 }],
+      startDate: '2026-08-01', contractEndDate: '2026-09-01',
+      billingDay: 1, discountType: 'none', discountValue: 0, taxRateBps: 0,
+    });
+    if (!created.ok) throw new Error(created.error);
+    const activation = useStore.getState().activateClientPlan(created.planId!);
+    if (!activation.ok) throw new Error(activation.error);
+    const published = useStore.getState().setServiceCycleStatus(activation.cycleId!, 'Published');
+    if (!published.ok) throw new Error(published.error);
+    const saved = useStore.getState();
+    const plan = saved.clientPlans[0];
+    useStore.setState({ clientPlans: [
+      { ...plan, status: 'Ended', nextCycleStart: undefined },
+      { ...plan, id: 'current-plan', name: 'Current plan', revision: 2, startDate: '2026-10-01', contractEndDate: '2027-10-01', nextCycleStart: '2026-11-01' },
+    ] });
+    return { clientId: created.clientId!, planId: plan.id, cycleId: activation.cycleId!, actor: pm.name };
+  });
+
+  await page.goto(`/clients/${seeded.clientId}?cycleId=${seeded.cycleId}`);
+  await page.getByRole('button', { name: 'Edit plan dates', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit plan dates', exact: true });
+  await expect(dialog.getByText('Old plan', { exact: true })).toBeVisible();
+  await dialog.getByLabel('Start date', { exact: true }).fill('2026-08-03');
+  await dialog.getByLabel('Monthly billing day').fill('3');
+  await dialog.getByLabel('Contract end date (reminder only)').fill('2026-09-03');
+  await dialog.getByRole('button', { name: 'Save dates', exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  const saved = await page.evaluate(async ({ planId, cycleId }) => {
+    const { useStore } = await import('/src/store/index.ts');
+    const state = useStore.getState();
+    return {
+      historical: state.clientPlans.find(plan => plan.id === planId),
+      current: state.clientPlans.find(plan => plan.id === 'current-plan'),
+      cycle: state.serviceCycles.find(cycle => cycle.id === cycleId),
+    };
+  }, seeded);
+  expect(saved.historical).toMatchObject({ status: 'Ended', startDate: '2026-08-03', billingDay: 3, contractEndDate: '2026-09-03' });
+  expect(saved.current).toMatchObject({ startDate: '2026-10-01', billingDay: 1, contractEndDate: '2027-10-01' });
+  expect(saved.cycle).toMatchObject({ periodStart: '2026-08-01', periodEnd: '2026-08-31', status: 'Published' });
+
+  await page.getByRole('tab', { name: 'Activity / Files', exact: true }).click();
+  await page.reload();
+  const log = page.getByRole('region', { name: 'Plan date changes', exact: true });
+  await expect(log.getByText(seeded.actor, { exact: true })).toBeVisible();
+  await expect(log).toContainText('1 Aug 2026 → 3 Aug 2026');
+  await expect(log).toContainText('1 → 3');
+  await expect(log).toContainText('1 Sep 2026 → 3 Sep 2026');
+});
+
 for (const locale of ['en', 'zh'] as const) test(`plan details adds a service through one revision editor (${locale})`, async ({ page }) => {
   const zh = locale === 'zh';
   await page.addInitScript(value => localStorage.setItem('aitask:locale', value), locale);

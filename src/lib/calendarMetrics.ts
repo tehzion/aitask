@@ -1,11 +1,41 @@
 import { isBefore } from 'date-fns/isBefore';
 import { isSameDay } from 'date-fns/isSameDay';
 import { startOfDay } from 'date-fns/startOfDay';
-import type { Task } from '../types';
+import type { ClientProfile, Task } from '../types';
+import { getClientKey } from './access';
 import { isTaskCompleted } from './taskCompletion';
 import { parseDateOnlyLocal } from './utils';
 
 export type CalendarFilter = 'all' | 'open' | 'due-today' | 'overdue' | 'completed' | 'no-due-date';
+
+export const getCalendarCompanies = (tasks: Task[], clients: ClientProfile[]) => {
+  const clientsById = new Map(clients.map(client => [client.id, client]));
+  const idsByName = new Map<string, Set<string>>();
+  const recordCompany = (id: string, name: string) => {
+    const nameKey = getClientKey(name);
+    if (!nameKey) return;
+    const ids = idsByName.get(nameKey) ?? new Set<string>();
+    ids.add(id);
+    idsByName.set(nameKey, ids);
+  };
+  clients.forEach(client => recordCompany(client.id, client.clientName));
+  tasks.forEach(task => {
+    if (task.clientId) recordCompany(task.clientId, task.clientName);
+  });
+
+  const names = new Map<string, string>();
+  const keyByTaskId = new Map<string, string>();
+  for (const task of tasks) {
+    const nameKey = getClientKey(task.clientName);
+    const ids = idsByName.get(nameKey);
+    const id = task.clientId || (ids?.size === 1 ? ids.values().next().value : undefined);
+    if (!id && !nameKey) continue;
+    const key = id ? `id:${id}` : `name:${nameKey}`;
+    names.set(key, (id && clientsById.get(id)?.clientName) || names.get(key) || task.clientName);
+    keyByTaskId.set(task.id, key);
+  }
+  return { names, keyByTaskId };
+};
 
 export interface CalendarOverview {
   total: number;

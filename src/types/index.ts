@@ -294,12 +294,25 @@ export interface ClientServicePlan {
   billingDay: number;
   nextCycleStart?: string;
   contractEndDate?: string;
+  localDateActivity?: PlanDateActivity[];
   supersedesPlanId?: string;
   effectiveFromCycleStart?: string;
   revisionScheduleStatus?: 'draft' | 'scheduled';
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PlanDateActivity {
+  id: string;
+  planName: string;
+  actorName: string | null;
+  occurredAt: string;
+  changes: {
+    field: 'startDate' | 'billingDay' | 'contractEndDate';
+    before: string | null;
+    after: string | null;
+  }[];
 }
 
 export interface AttachmentRef {
@@ -562,6 +575,7 @@ export interface Task {
   description: string;
   department: Department;
   assignedTo: string; // User ID
+  secondaryAssigneeId?: string | null;
   /** The HOD responsible for the department handoff, retained after Staff assignment. */
   responsibleHodId?: string;
   /** Assignment routing state; omitted on legacy records until they are touched. */

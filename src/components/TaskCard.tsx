@@ -1,4 +1,5 @@
 import '../lib/taskStageCopy';
+import { getTaskAssigneeIds } from '../lib/taskAssignees';
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useStore } from '../store';
@@ -67,7 +68,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, allTasks, users = [], 
   const awaitingMyAssignment = Boolean(currentUserId) && task.assignedTo === currentUserId && isAwaitingHodAssignment(task);
   const overdue = isTaskOverdue(task, today);
   const reviewWaitDays = getReviewWaitDays(task, today);
-  const assignee = users.find(user => user.id === task.assignedTo)?.name;
+  const assignee = getTaskAssigneeIds(task).map(id => users.find(user => user.id === id)?.name).filter(Boolean).join(', ');
   const blockerTasks = getTaskBlockers(task, allTasks);
   const blockers = blockerTasks.length;
   const unavailableDependencies = getUnavailableTaskDependencyCount(task, allTasks);

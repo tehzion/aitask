@@ -412,6 +412,7 @@ export const parseTask = (value: unknown): Task | null => {
   const title = cleanText(value.title, 500);
   const department = normalizeDepartment(cleanText(value.department, 80));
   const assignedTo = cleanText(value.assignedTo, 160);
+  const secondaryAssigneeId = value.secondaryAssigneeId === null ? null : optionalText(value.secondaryAssigneeId, 160);
   const createdBy = cleanText(value.createdBy, 160);
   const priority = cleanText(value.priority, 20) as Priority;
   const status = cleanText(value.status, 80);
@@ -468,6 +469,7 @@ export const parseTask = (value: unknown): Task | null => {
     description: cleanText(value.description, 20_000),
     department,
     assignedTo,
+    secondaryAssigneeId: secondaryAssigneeId !== assignedTo ? secondaryAssigneeId : undefined,
     createdBy,
     responsibleHodId: optionalText(value.responsibleHodId, 160),
     assignmentState: ['needs_hod', 'pending_hod', 'assigned_staff'].includes(cleanText(value.assignmentState, 30))

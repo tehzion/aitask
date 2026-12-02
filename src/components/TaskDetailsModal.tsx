@@ -181,6 +181,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
     serviceType: '',
     department: 'Designer' as Department,
     assignedTo: '',
+    secondaryAssigneeId: '',
     priority: 'Medium' as Priority,
     startDate: '',
     dueDate: '',
@@ -255,6 +256,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
         serviceType: draftTask.serviceType,
         department: draftTask.department === 'Client' ? 'Designer' : draftTask.department,
         assignedTo: draftTask.assignedTo,
+        secondaryAssigneeId: draftTask.secondaryAssigneeId || '',
         priority: draftTask.priority,
         startDate: draftTask.startDate || getTodayInputDate(),
         dueDate: draftTask.dueDate,
@@ -271,6 +273,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
 
   const outputLocked = task.status === 'Approved' || task.status === 'Completed';
   const assignee = users.find(u => u.id === task.assignedTo);
+  const secondaryAssignee = users.find(user => user.id === task.secondaryAssigneeId);
   const creator = users.find(u => u.id === task.createdBy);
   const assignedByMember = users.find(u => u.id === task.assignedBy);
   const taskAccess = getTaskAccess(currentUser, task, rolePermissions, { users, clients, projects });
@@ -301,6 +304,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
   const isHodTaskEditor = isHodUser(currentUser, rolePermissions);
   const canEditAdministrativeScope = canEditScope && !isHodTaskEditor;
   const canAssignOthers = canEditScope && !reassignmentLocked;
+  const canChooseSecondAssignee = currentUser?.role === 'Project Manager' && canAssignOthers;
   const canDelegateAssignedTask = Boolean(
     canAssignOthers
     && isDepartmentScopedUser(currentUser, rolePermissions)
@@ -562,7 +566,13 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
     if (pendingDetails.current) { await resolvePendingMutation('retry'); return; }
     setEditError('');
     const submitted = { ...editForm };
-    const result = updateTask(task.id, { ...submitted, dateChangeReason: dateReason });
+    const result = updateTask(task.id, {
+      ...submitted,
+      dateChangeReason: dateReason,
+      secondaryAssigneeId: canChooseSecondAssignee && submitted.secondaryAssigneeId !== editBaseline.current.secondaryAssigneeId
+        ? submitted.secondaryAssigneeId
+        : undefined,
+    });
     if (!result.ok) { setEditError(result.error || 'Unable to update this task.'); return; }
     const persisted = useStore.getState().tasks.find(item => item.id === task.id);
     if (!persisted) return;
@@ -620,12 +630,17 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
         {recovery.available && !formDirty && <DraftRecoveryNotice onDiscard={recovery.clear} onRestore={() => {
           const recovered = recovery.draft;
           if (!recovered) return;
-          const latest = { title: task.title, description: task.description || '', clientName: task.clientName, serviceType: task.serviceType, department: task.department, assignedTo: task.assignedTo, priority: task.priority, startDate: task.startDate, dueDate: task.dueDate, postingDate: task.postingDate || '', notes: task.notes || '' };
+          const latest = { title: task.title, description: task.description || '', clientName: task.clientName, serviceType: task.serviceType, department: task.department, assignedTo: task.assignedTo, secondaryAssigneeId: task.secondaryAssigneeId || '', priority: task.priority, startDate: task.startDate, dueDate: task.dueDate, postingDate: task.postingDate || '', notes: task.notes || '' };
           let restoredDetails: typeof editForm | undefined;
           let restoredAttachment: { link: string; name: string } | undefined;
           let hasConflicts = false;
-          if (recovered.details && recovered.baseline && Object.keys(latest).every(key => typeof recovered.details?.[key as keyof typeof latest] === 'string' && typeof recovered.baseline[key as keyof typeof latest] === 'string')) {
-            const merged = mergeDraft(recovered.baseline, recovered.details, latest);
+          if (recovered.details && recovered.baseline && Object.keys(latest).every(key => key === 'secondaryAssigneeId'
+            || (typeof recovered.details?.[key as keyof typeof latest] === 'string' && typeof recovered.baseline[key as keyof typeof latest] === 'string'))) {
+            const merged = mergeDraft(
+              { ...recovered.baseline, secondaryAssigneeId: recovered.baseline.secondaryAssigneeId ?? latest.secondaryAssigneeId },
+              { ...recovered.details, secondaryAssigneeId: recovered.details.secondaryAssigneeId ?? latest.secondaryAssigneeId },
+              latest,
+            );
             restoredDetails = merged.value; hasConflicts ||= merged.conflicts.length > 0;
           }
           if (recovered.attachmentBaseline && typeof recovered.attachmentLink === 'string' && typeof recovered.attachmentName === 'string') {
@@ -849,10 +864,12 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                             // on a staff member the dropdown/HOD-first rule forbids.
                             const eligible = assignableTaskAssignees(currentUser, nextDepartment, users, rolePermissions);
                             const keep = eligible.find(user => user.id === editForm.assignedTo);
+                            const primary = keep?.id || eligible[0]?.id || '';
                             setEditForm({
                               ...editForm,
                               department: nextDepartment,
-                              assignedTo: keep?.id || eligible[0]?.id || '',
+                              assignedTo: primary,
+                              secondaryAssigneeId: primary && primary !== editForm.secondaryAssigneeId ? editForm.secondaryAssigneeId : '',
                             });
                           }}
                           className={cn(inputBase, 'appearance-none px-2.5 py-2.5 pr-10')}
@@ -868,7 +885,14 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                         <select
                           value={editForm.assignedTo}
                           disabled={!canAssignOthers}
-                          onChange={(e) => setEditForm({ ...editForm, assignedTo: e.target.value })}
+                          onChange={event => {
+                            const primary = event.target.value;
+                            setEditForm({
+                              ...editForm,
+                              assignedTo: primary,
+                              secondaryAssigneeId: primary && primary !== editForm.secondaryAssigneeId ? editForm.secondaryAssigneeId : '',
+                            });
+                          }}
                           className={cn(inputBase, 'appearance-none px-2.5 py-2.5 pr-10')}
                         >
                           {canAssignOthers && <option value="">{t('Unassigned')}</option>}
@@ -877,6 +901,22 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                         <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-60 text-muted" />
                       </span>
                     </label>
+                    {canChooseSecondAssignee && (
+                      <label className="block">
+                        <span className={fieldLabel}>{t('Second assignee')} <span className="font-normal text-muted">{t('(Optional)')}</span></span>
+                        <select
+                          className={cn(inputBase, 'px-2.5 py-2.5')}
+                          value={editForm.secondaryAssigneeId}
+                          disabled={!editForm.assignedTo}
+                          onChange={event => setEditForm({ ...editForm, secondaryAssigneeId: event.target.value })}
+                        >
+                          <option value="">{t('No second assignee')}</option>
+                          {eligibleHodDelegationStaff(users, rolePermissions).filter(user => user.id !== editForm.assignedTo).map(user => (
+                            <option key={user.id} value={user.id} data-i18n-skip>{formatTaskAssigneeName(user, rolePermissions)}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     <label className="block">
                       <span className={fieldLabel}>{t('Priority')}</span>
                       <span className="relative block">
@@ -1041,7 +1081,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-500 mb-1">{t(isClientTaskViewer ? 'Assigned Contact' : 'Assignee')}</label>
+                  <label className="block text-xs font-medium text-slate-500 mb-1">{t(isClientTaskViewer ? 'Assigned Contact' : task.secondaryAssigneeId ? 'Primary assignee' : 'Assignee')}</label>
                   <div className="flex items-center gap-2">
                     {assignee?.avatar ? (
                       <UserAvatar src={assignee.avatar} name={assignee.name} className="h-6 w-6 rounded-full" />
@@ -1053,6 +1093,10 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     <span data-i18n-skip className="text-sm font-medium text-slate-800">{assignee?.name || 'Agency team'}</span>
                   </div>
                 </div>
+                {!isClientTaskViewer && task.secondaryAssigneeId && <div>
+                  <p className="mb-1 text-xs font-medium text-slate-500">{t('Second assignee')}</p>
+                  <span data-i18n-skip className="text-sm font-medium text-slate-800">{secondaryAssignee?.name || t('Unavailable member')}</span>
+                </div>}
                 {!isClientTaskViewer && task.responsibleHodId && <div>
                   <label className="block text-xs font-medium text-slate-500 mb-1">{t('Responsible HOD')}</label>
                   <span data-i18n-skip className="text-sm font-medium text-slate-800">{users.find(user => user.id === task.responsibleHodId)?.name || t('Unavailable member')}</span>
