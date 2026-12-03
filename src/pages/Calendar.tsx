@@ -248,12 +248,15 @@ const Calendar: React.FC = () => {
   const teamCalendarLive = teamCalendarViewer && showTeamTasks;
   const teamRange = getPmTeamCalendarRange(currentDate);
   const secureTeamCalendar = shouldUseSecureSupabase();
+  const teamCalendarVersion = Math.max(backend.remoteVersion || 0, backend.workspaceVersion || 0);
   useEffect(() => {
     if (!teamCalendarLive || !secureTeamCalendar) { setServerTeamRows([]); return; }
     let cancelled = false;
     void loadPmTeamCalendar(teamRange.from, teamRange.to).then(rows => { if (!cancelled) setServerTeamRows(rows); });
     return () => { cancelled = true; };
-  }, [teamCalendarLive, secureTeamCalendar, teamRange.from, teamRange.to, currentUser?.id, backend.lastPulledAt]);
+  // Refetch only when the workspace changed (any PM's save bumps its version),
+  // not on every 15-second check that found nothing new.
+  }, [teamCalendarLive, secureTeamCalendar, teamRange.from, teamRange.to, currentUser?.id, teamCalendarVersion]);
   const teamRows = useMemo(
     () => {
       if (!teamCalendarLive) return [];

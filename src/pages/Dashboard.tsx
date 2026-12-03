@@ -34,6 +34,7 @@ import ManagementOverview from '../components/ManagementOverview';
 const DeliveryReviewPanel = React.lazy(() => import('../components/DeliveryReviewPanel'));
 import NeedsMyAttention from '../components/NeedsMyAttention';
 import ProjectsWithoutPmPanel from '../components/ProjectsWithoutPmPanel';
+import NextMonthPlansPanel from '../components/NextMonthPlansPanel';
 import RenewalSignals from '../components/RenewalSignals';
 import { useI18n } from '../components/I18nProvider';
 import { isLocalServiceDemoEnabled, LOCAL_SERVICE_DEMO_URBAN_CLIENT_ID } from '../mock/localServiceDemo';
@@ -613,6 +614,7 @@ const Dashboard: React.FC = () => {
                 )}
 
                 <NeedsMyAttention />
+                <NextMonthPlansPanel />
                 <ProjectsWithoutPmPanel />
                 <ManagementOverview part="summary" />
                 <AgencyDeliveryHealth />

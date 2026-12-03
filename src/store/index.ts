@@ -842,7 +842,7 @@ type NotificationDraft = Omit<AppNotification, 'id' | 'isRead' | 'createdAt'>;
 
 // Capabilities authorize an operation; PM ownership authorizes its target.
 // Recheck current scope at the mutation boundary, including after an owner transfer.
-const isServiceClientInScope = (state: StoreState, clientId: string) => {
+export const isServiceClientInScope = (state: Pick<StoreState, 'currentUser' | 'clients' | 'tasks' | 'projects' | 'rolePermissions'>, clientId: string) => {
   const actor = state.currentUser;
   if (!actor) return false;
   if (isBossKoo(actor) || actor.role !== 'Project Manager') return true;

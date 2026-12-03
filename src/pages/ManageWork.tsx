@@ -11,6 +11,7 @@ import { buildManageWork, defaultManageTab, filterManageTasks, MANAGE_TAB_ORDER,
 import { isTaskAtRisk } from '../lib/taskRisk';
 import { isTaskOverdue } from '../lib/taskReporting';
 import { buildAttentionDigest } from '../lib/attentionDigest';
+import NextMonthPlansPanel from '../components/NextMonthPlansPanel';
 import { Button, PageHeader, SegmentedTabs, Surface } from '../components/ui';
 import { pageShell, inputBase } from '../components/uiTokens';
 import { useI18n } from '../components/I18nProvider';
@@ -125,6 +126,7 @@ const ManageWork: React.FC = () => {
         <section aria-labelledby="manage-work-list" className="min-w-0 space-y-4">
           <h2 id="manage-work-list" className="sr-only">{t('Work list')}</h2>
           <AttentionDigest digest={digest} userId={currentUser.id} now={now} onOpen={id => setParam('taskId', id)} />
+          <NextMonthPlansPanel />
           <SegmentedTabs<ManageTabId>
             items={MANAGE_TAB_ORDER.map(id => ({ id, label: t(TAB_LABEL[id]), count: work.counts[id] }))}
             value={tab}
