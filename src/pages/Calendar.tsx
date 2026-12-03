@@ -295,10 +295,17 @@ const Calendar: React.FC = () => {
       && (!activeAssignee || isTaskAssignee(task, activeAssignee))) : visibleTasks,
     [hasScopeFilter, activeCompany, activeAssignee, companyKeyByTaskId, visibleTasks],
   );
-  const overview = getCalendarOverview(scopedTasks, today);
+  // The counters and their filters cover the viewer's own work. Other PMs'
+  // tasks are loaded only for the weeks on screen, so counting them would make
+  // the numbers change from month to month; they show in the "Overall" view.
+  const ownScopedTasks = useMemo(
+    () => teamOwnerByTaskId.size ? scopedTasks.filter(task => !teamOwnerByTaskId.has(task.id)) : scopedTasks,
+    [scopedTasks, teamOwnerByTaskId],
+  );
+  const overview = getCalendarOverview(ownScopedTasks, today);
   const tasks = useMemo(
-    () => filterCalendarTasks(scopedTasks, calendarFilter, today),
-    [calendarFilter, scopedTasks, today],
+    () => filterCalendarTasks(calendarFilter === 'all' ? scopedTasks : ownScopedTasks, calendarFilter, today),
+    [calendarFilter, ownScopedTasks, scopedTasks, today],
   );
   const taskById = useMemo(() => new Map(tasks.map(task => [task.id, task])), [tasks]);
   const rangeByTaskId = useMemo(

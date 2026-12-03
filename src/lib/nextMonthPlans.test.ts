@@ -26,10 +26,13 @@ describe('next month plans needed', () => {
       plan('far', { nextCycleStart: '2027-01-20' }),
       plan('paused', { status: 'Paused' }),
       plan('no-date', { nextCycleStart: undefined }),
+      plan('ending', { contractEndDate: '2026-12-09' }),
+      plan('renewing', { nextCycleStart: '2026-12-12', contractEndDate: '2026-12-12' }),
     ], '2026-12-04');
     expect(rows.map(row => [row.plan.id, row.daysLeft, row.draft?.id])).toEqual([
       ['missed', -3, undefined],
       ['drafted', 6, 'drafted-next'],
+      ['renewing', 8, undefined],
       ['later', 11, undefined],
     ]);
   });

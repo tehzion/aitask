@@ -40,6 +40,8 @@ export const getNextMonthPlansNeeded = (
     .flatMap(plan => {
       const dueDate = plan.nextCycleStart || '';
       if (plan.status !== 'Active' || !DATE.test(dueDate) || scheduled.has(plan.id)) return [];
+      // The contract ends before next month would start: nothing to write.
+      if (plan.contractEndDate && DATE.test(plan.contractEndDate) && plan.contractEndDate < dueDate) return [];
       const daysLeft = differenceInCalendarDays(parseISO(dueDate), todayDate);
       if (daysLeft > horizonDays) return [];
       return [{ plan, dueDate, daysLeft, draft: drafts.get(plan.id) }];
