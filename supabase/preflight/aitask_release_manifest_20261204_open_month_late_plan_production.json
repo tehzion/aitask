@@ -5,7 +5,7 @@
   "immutable": false,
   "capturedAt": "2026-12-04T16:40:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: 20261204120000_open_month_when_late_plan_scheduled is validated locally and not yet applied to production.",
+  "status": "APPLIED 2026-12-04: production records 20261204120000. Repository and production migration versions match (182/182).",
   "validatedMigrationTail": [
     "20261023154255_bind_service_command_entity_types",
     "20261028120000_pm_no_hod_assignment_fallback",
@@ -67,15 +67,14 @@
     "20261203130000_pm_team_calendar",
     "20261204120000_open_month_when_late_plan_scheduled"
   ],
-  "pendingProductionMigrations": [
-    "20261204120000_open_month_when_late_plan_scheduled"
-  ],
+  "pendingProductionMigrations": [],
   "productionVerification": {
-    "historyAligned": false,
-    "historyThrough": "20261203130000_pm_team_calendar",
-    "latestAppliedMigration": "20261203130000_pm_team_calendar",
-    "historyCount": 181,
+    "historyAligned": true,
+    "historyThrough": "20261204120000_open_month_when_late_plan_scheduled",
+    "latestAppliedMigration": "20261204120000_open_month_when_late_plan_scheduled",
+    "historyCount": 182,
+    "beforeHistoryCount": 181,
     "productionOnlyMigrations": [],
-    "checks": "Pending rollout."
+    "checks": "Applied with the repository version in one transaction. The live function body matches the repository file (md5 of prosrc 000d18a7b81673c3f0c44544d4f3bedb). aitask_open_month_for_scheduled_plan is security definer with an empty search_path and is not executable by authenticated; its trigger is deferrable, initially deferred. A rolled-back check in a throwaway workspace scheduled a plan due today: one month and its deliverable opened, the new plan became Active and the old one Ended, and nothing remained after rollback. Passed pgTAP (1583 tests) on a local stack before rollout."
   }
 }
