@@ -59,6 +59,12 @@ try {
     useStore.setState(state => ({ backend: { ...state.backend, hasLocalChanges: true, pendingMutations: 1, pendingCommandType: type } }));
     const saved = await useStore.getState().commitPendingMutation(type);
     assert.equal(saved.ok, true, `${label}: save failed: ${saved.error}`);
+    // A save dropped once under CI load is resent automatically and reported
+    // as queued; the next action is refused until that resend lands, so wait.
+    for (let waited = 0; secure.getRetainedSecureCommand() || useStore.getState().backend.isSaving || useStore.getState().backend.hasLocalChanges; waited += 100) {
+      assert.ok(waited < 30_000, `${label}: save was still being resent after 30 s`);
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
   };
   // Staff move work forward through task actions: start it before submitting.
   const start = async (label, id) => {
