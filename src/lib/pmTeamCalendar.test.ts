@@ -41,6 +41,7 @@ describe('PM team calendar', () => {
       task('jy-cancelled', { createdBy: 'jy', status: 'Cancelled' }),
       task('jy-january', { createdBy: 'jy', startDate: '2027-01-20', dueDate: '2027-01-21' }),
       task('jy-spans', { createdBy: 'jy', startDate: '2026-11-01', dueDate: '2026-12-02' }),
+      task('jy-second', { createdBy: 'staff', secondaryAssigneeId: 'jy' }),
       task('boss-own', { createdBy: 'boss' }),
       task('tt-own', { createdBy: 'tt' }),
     ], '2026-11-24', '2027-01-07');
@@ -48,6 +49,7 @@ describe('PM team calendar', () => {
       ['jy-created', 'jy'],
       ['jy-assigned', 'jy'],
       ['jy-spans', 'jy'],
+      ['jy-second', 'jy'],
     ]);
     expect(Object.keys(rows[0])).not.toContain('description');
     expect(Object.keys(rows[0])).not.toContain('projectId');

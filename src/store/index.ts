@@ -7,7 +7,7 @@ import { cyclePaymentSummary } from '../lib/cyclePayments';
 import { acknowledgeActionFeedback, clearActionFeedback, queueActionFeedback, taskStatusMessage } from '../lib/actionFeedback';
 import { recordDiagnostic } from '../lib/diagnostics';
 import { getTaskProgress } from '../lib/taskProgress';
-import { canRequestTaskRevision, eligibleHodDelegationStaff, eligibleTaskHods, eligibleTaskStaff, getDepartmentReviewers, resolveTaskAssignmentState, TASK_HOD_REQUIRED, taskAssignmentStageError, taskTransitionError } from '../lib/taskWorkflowAccess';
+import { canRequestTaskRevision, eligibleHodDelegationStaff, eligibleTaskHods, eligibleTaskStaff, getDepartmentReviewers, isTaskAssignmentLocked, resolveTaskAssignmentState, TASK_HOD_REQUIRED, taskAssignmentStageError, taskTransitionError } from '../lib/taskWorkflowAccess';
 import { clearRecoveredDrafts } from '../lib/draftRecovery';
 import { captureWorkspaceSession, invalidateWorkspaceSession, isWorkspaceSessionCurrent, onWorkspaceSessionInvalidated } from '../lib/workspaceSession';
 import { create } from 'zustand';
@@ -15,6 +15,7 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import { useToastStore } from './useToastStore';
 import { deliverableLinkError, hasInvalidDeliveryLink } from '../lib/deliveryLinks';
 import { applyTaskWorkIntent, recordTaskWorkTransition, taskWorkContactId, type TaskWorkIntent } from '../lib/staffWorkflow';
+import { getTaskAssigneeIds } from '../lib/taskAssignees';
 import {
   User,
   ClientProfile,
@@ -223,6 +224,7 @@ type TaskUpdateInput = { dateChangeReason?: string } & Partial<Pick<
   | 'description'
   | 'department'
   | 'assignedTo'
+  | 'secondaryAssigneeId'
   | 'startDate'
   | 'dueDate'
   | 'postingDate'
@@ -439,7 +441,7 @@ export interface StoreState {
   scheduleClientPlanRevision: (planId: string, effectiveDate: string, expectedVersion?: number) => { ok: boolean; error?: string };
   returnClientPlanRevisionToDraft: (planId: string, expectedVersion?: number) => { ok: boolean; error?: string };
   updateDraftClientPlan: (planId: string, data: Partial<Pick<ClientServicePlan, 'name' | 'serviceItems' | 'discountType' | 'discountValue' | 'taxRateBps' | 'startDate' | 'billingDay' | 'contractEndDate'>>) => { ok: boolean; error?: string };
-  updateActivePlanDates: (planId: string, data: Partial<Pick<ClientServicePlan, 'billingDay' | 'contractEndDate'>>) => { ok: boolean; error?: string };
+  updateActivePlanDates: (planId: string, data: Partial<Pick<ClientServicePlan, 'startDate' | 'billingDay' | 'contractEndDate'>>) => { ok: boolean; error?: string };
   activateClientPlan: (planId: string) => { ok: boolean; cycleId?: string; error?: string };
   generateDueLocalServiceCycles: () => void;
   setClientPlanStatus: (planId: string, status: ClientServicePlan['status']) => { ok: boolean; error?: string };
@@ -745,6 +747,27 @@ const isValidIsoDate = (value: string) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
+
+const recordLocalPlanDateActivity = (state: StoreState, before: ClientServicePlan, next: ClientServicePlan) => {
+  if (state.backend.mode !== 'local' || !state.currentUser) return next;
+  const changes = (['startDate', 'billingDay', 'contractEndDate'] as const).flatMap(field => {
+    const previous = before[field];
+    const updated = next[field];
+    return (previous ?? '') === (updated ?? '') ? [] : [{
+      field,
+      before: previous == null || previous === '' ? null : String(previous),
+      after: updated == null || updated === '' ? null : String(updated),
+    }];
+  });
+  if (!changes.length) return next;
+  return { ...next, localDateActivity: [{
+    id: nowId('PLAN-DATE'),
+    planName: next.name,
+    actorName: state.currentUser.name,
+    occurredAt: next.updatedAt,
+    changes,
+  }, ...(before.localDateActivity || [])] };
 };
 
 const normalizeOptionalIsoDate = (value?: string) => value?.trim() || '';
@@ -3110,6 +3133,10 @@ export const useStore = create<StoreState>()(
           result = { ok: true };
           return state;
         }
+        if (task.secondaryAssigneeId && (!assignedTo || assignedTo === task.secondaryAssigneeId)) {
+          result = { ok: false, error: 'Choose a primary assignee different from the second assignee.' };
+          return state;
+        }
         if (!canAssignTasksToOthers(currentUser, state.rolePermissions, task, { users: state.users, clients: state.clients, projects: state.projects })) {
           result = { ok: false, error: 'You do not have permission to reassign this task.' };
           return state;
@@ -3233,6 +3260,10 @@ export const useStore = create<StoreState>()(
             return state;
           }
           const target = state.users.find(user => user.id === assignedTo && user.role === 'Staff' && !isHodUser(user, state.rolePermissions));
+          if (target?.id === task.secondaryAssigneeId && task.secondaryAssigneeId) {
+            result = { ok: false, error: 'Choose a primary assignee different from the second assignee.' };
+            return state;
+          }
           const project = task.projectId ? state.projects.find(item => item.id === task.projectId) : undefined;
           if (!target || !eligibleTaskStaff(task.department, project, state.users, state.rolePermissions).some(user => user.id === target.id)) {
             result = { ok: false, error: 'Choose active Staff in this department.' };
@@ -3403,6 +3434,21 @@ export const useStore = create<StoreState>()(
           }
         }
         const nextAssigneeId = data.assignedTo ?? task.assignedTo;
+        const nextSecondaryAssigneeId = data.secondaryAssigneeId === undefined
+          ? task.secondaryAssigneeId
+          : data.secondaryAssigneeId?.trim() || null;
+        const secondaryChanged = (nextSecondaryAssigneeId || null) !== (task.secondaryAssigneeId || null);
+        if (secondaryChanged && (currentUser.role !== 'Project Manager' || !canAssignOthers || isTaskAssignmentLocked(task))) {
+          return { ok: false, error: 'Only the responsible project manager can change the second assignee before review.' };
+        }
+        if (nextSecondaryAssigneeId && (nextAssigneeId !== task.assignedTo || secondaryChanged)
+          && (!nextAssigneeId || nextAssigneeId === nextSecondaryAssigneeId)) {
+          return { ok: false, error: 'Choose a primary assignee different from the second assignee.' };
+        }
+        if (secondaryChanged && nextSecondaryAssigneeId
+          && !eligibleHodDelegationStaff(state.users, state.rolePermissions).some(user => user.id === nextSecondaryAssigneeId)) {
+          return { ok: false, error: 'Choose active internal Staff with a login.' };
+        }
         if (!canAssignOthers && nextAssigneeId !== task.assignedTo) {
           return { ok: false, error: 'You do not have permission to reassign this task.' };
         }
@@ -3587,6 +3633,7 @@ export const useStore = create<StoreState>()(
           facebookPage: safeFacebookPage || undefined,
           website: safeWebsite || undefined,
           assignedTo: nextAssigneeId,
+          secondaryAssigneeId: secondaryChanged ? nextSecondaryAssigneeId : task.secondaryAssigneeId,
           responsibleHodId: nextResponsibleHodId,
           assignmentState: currentUser.role === 'Project Manager' && assignmentChanged ? undefined : shouldPersistAssignmentRouting
             ? resolveTaskAssignmentState(nextAssigneeId, nextResponsibleHodId, assignee)
@@ -3656,7 +3703,7 @@ export const useStore = create<StoreState>()(
         if (datesChanged || instructionsChanged) {
           const accountableRecipients = [...new Set([
             ...resolveTaskUpdateRecipientIds(state.users, updatedTask, state.clients, state.projects, state.rolePermissions),
-            updatedTask.assignedTo,
+            ...getTaskAssigneeIds(updatedTask),
           ].filter((id): id is string => Boolean(id)))];
           if (datesChanged) notifications.push(...taskUpdateNotifications(accountableRecipients, {
             title: 'Task Dates Updated',
@@ -3681,9 +3728,10 @@ export const useStore = create<StoreState>()(
             route: { page: 'tasks', entityId: taskId }, iconType: 'status',
           }, currentUser.id,
         ));
-        if (updatedTask.assignedTo && updatedTask.assignedTo !== task.assignedTo) {
+        const previousAssignees = getTaskAssigneeIds(task);
+        for (const assigneeId of getTaskAssigneeIds(updatedTask).filter(id => !previousAssignees.includes(id))) {
           appendNotification(notifications, {
-            targetUserId: updatedTask.assignedTo,
+            targetUserId: assigneeId,
             title: 'Task Assigned To You',
             message: `"${updatedTask.title}" has been assigned to you by ${currentUser.name}.`,
             route: { page: 'tasks', entityId: taskId },
@@ -3978,6 +4026,10 @@ export const useStore = create<StoreState>()(
           : undefined;
         if (taskData.projectId && !project) return '';
         const resolvedAssigneeId = taskData.assignedTo;
+        const secondaryAssigneeId = taskData.secondaryAssigneeId?.trim() || undefined;
+        if (secondaryAssigneeId && (currentUser.role !== 'Project Manager' || !resolvedAssigneeId
+          || secondaryAssigneeId === resolvedAssigneeId || isTaskAssignmentLocked({ status: taskData.status, isCompleted: false })
+          || !eligibleHodDelegationStaff(state.users, state.rolePermissions).some(user => user.id === secondaryAssigneeId))) return '';
         const resolvedResponsibleHodId = currentUser.role === 'Project Manager' ? undefined : taskData.responsibleHodId;
         const resolvedAssignmentState = currentUser.role === 'Project Manager' ? undefined : taskData.assignmentState;
         const assignee = resolvedAssigneeId ? state.users.find(user => user.id === resolvedAssigneeId && user.role !== 'Client') : undefined;
@@ -4042,6 +4094,7 @@ export const useStore = create<StoreState>()(
             id: taskId,
             createdBy: currentUser.id,
             assignedTo: resolvedAssigneeId || '',
+            secondaryAssigneeId,
             responsibleHodId: resolvedResponsibleHodId,
             // Route state belongs to the PM -> HOD -> Staff flow. Work a member
             // creates for themselves or their team carries no HOD route.
@@ -4095,18 +4148,16 @@ export const useStore = create<StoreState>()(
                     currentUser.id,
                   )
                 : []),
-              ...(resolvedAssigneeId
-                ? (() => {
-                    const assignmentNotification = makeNotification({
-                      targetUserId: resolvedAssigneeId,
-                      title: 'New Task Assigned',
-                      message: `You have been assigned a new task: "${title}".`,
-                      route: { page: 'tasks', entityId: taskId },
-                      iconType: 'task'
-                    });
-                    return assignmentNotification ? [assignmentNotification] : [];
-                  })()
-                : []),
+              ...getTaskAssigneeIds(newTask).flatMap(assigneeId => {
+                const notification = makeNotification({
+                  targetUserId: assigneeId,
+                  title: 'New Task Assigned',
+                  message: `You have been assigned a new task: "${title}".`,
+                  route: { page: 'tasks', entityId: taskId },
+                  iconType: 'task'
+                });
+                return notification ? [notification] : [];
+              }),
               ...(state.notifications || [])
             ]
           };
@@ -5021,6 +5072,7 @@ export const useStore = create<StoreState>()(
           revisionScheduleStatus: 'draft',
           startDate: effectiveFromCycleStart,
           nextCycleStart: undefined,
+          localDateActivity: undefined,
           serviceItems: source.serviceItems.map(item => ({
             ...item,
             platforms: [...item.platforms],
@@ -5139,7 +5191,7 @@ export const useStore = create<StoreState>()(
           discountType: next.discountType, discountValue: next.discountValue, taxRateBps: next.taxRateBps, now,
         });
         set(current => ({
-          clientPlans: current.clientPlans.map(item => item.id === plan.id ? next : item),
+          clientPlans: current.clientPlans.map(item => item.id === plan.id ? recordLocalPlanDateActivity(state, plan, next) : item),
           servicePricingSnapshots: !canViewServicePrices(state.currentUser, state.rolePermissions) ? current.servicePricingSnapshots : current.servicePricingSnapshots.some(item => item.parentId === plan.id)
             ? current.servicePricingSnapshots.map(item => item.parentId === plan.id ? { ...pricing, createdAt: item.createdAt } : item)
             : [...current.servicePricingSnapshots, pricing],
@@ -5154,16 +5206,23 @@ export const useStore = create<StoreState>()(
         const plan = state.clientPlans.find(item => item.id === planId);
         if (!plan) return { ok: false, error: 'Plan not found.' };
         if (!isServiceClientInScope(state, plan.clientId)) return { ok: false, error: serviceClientScopeError };
-        if (plan.status !== 'Active' && plan.status !== 'Paused') return { ok: false, error: 'Only running or paused plans can be edited here.' };
-        const nextBillingDay = data.billingDay !== undefined ? Math.min(31, Math.max(1, Math.trunc(data.billingDay))) : plan.billingDay;
-        const nextContractEnd = data.contractEndDate !== undefined
-          ? (data.contractEndDate && isValidIsoDate(data.contractEndDate) ? data.contractEndDate : undefined)
-          : plan.contractEndDate;
-        if (nextContractEnd && nextContractEnd < getPlanContractStartDate(plan, state.clientPlans)) return { ok: false, error: 'Contract end date cannot be before the start date.' };
-        const now = new Date().toISOString();
+        if (plan.status === 'Draft') return { ok: false, error: 'Edit the dates on the draft plan.' };
+        if (data.startDate !== undefined && !isValidIsoDate(data.startDate)) return { ok: false, error: 'Choose a valid service start date.' };
+        if (data.billingDay !== undefined && (!Number.isInteger(data.billingDay) || data.billingDay < 1 || data.billingDay > 31)) {
+          return { ok: false, error: 'Billing day must be a whole number from 1 to 31.' };
+        }
+        if (data.contractEndDate && !isValidIsoDate(data.contractEndDate)) return { ok: false, error: 'Choose a valid contract end date.' };
+        const startDate = data.startDate ?? plan.startDate;
+        const billingDay = data.billingDay ?? plan.billingDay;
+        const contractEndDate = data.contractEndDate === undefined ? plan.contractEndDate : data.contractEndDate || undefined;
+        const next = { ...plan, startDate, billingDay, contractEndDate, updatedAt: new Date().toISOString() };
+        if (contractEndDate && contractEndDate < getPlanContractStartDate(next, state.clientPlans)) {
+          return { ok: false, error: 'Contract end date cannot be before the start date.' };
+        }
+        if (startDate === plan.startDate && billingDay === plan.billingDay && contractEndDate === plan.contractEndDate) return { ok: true };
         set(current => ({
           clientPlans: current.clientPlans.map(item => item.id === planId
-            ? { ...item, billingDay: nextBillingDay, contractEndDate: nextContractEnd, updatedAt: now }
+            ? recordLocalPlanDateActivity(state, plan, next)
             : item),
         }));
         return { ok: true };
@@ -5508,6 +5567,10 @@ export const useStore = create<StoreState>()(
           startDate: targetCycle.periodStart,
           dueDate: targetCycle.periodEnd,
           assignedTo: assignee?.id || '',
+          secondaryAssigneeId: actor.role === 'Project Manager' && assignee
+            && eligibleHodDelegationStaff(state.users, state.rolePermissions).some(user => user.id === source.secondaryAssigneeId)
+            ? source.secondaryAssigneeId
+            : undefined,
           createdBy: actor.id,
           assignedBy: assignee ? actor.id : undefined,
           assignedAt: assignee ? now : undefined,
@@ -6703,8 +6766,13 @@ export const useStore = create<StoreState>()(
           return {
           users: current.users.filter(user => user.id !== userId),
           deletedUserIds: Array.from(new Set([...(current.deletedUserIds || []), userId])),
-          tasks: current.tasks.map(task => task.assignedTo === userId
-            ? { ...task, assignedTo: '', updatedAt: new Date().toISOString() }
+          tasks: current.tasks.map(task => getTaskAssigneeIds(task).includes(userId)
+            ? {
+                ...task,
+                assignedTo: task.assignedTo === userId ? '' : task.assignedTo,
+                secondaryAssigneeId: task.secondaryAssigneeId === userId ? undefined : task.secondaryAssigneeId,
+                updatedAt: new Date().toISOString(),
+              }
             : task
           ),
           notifications: [

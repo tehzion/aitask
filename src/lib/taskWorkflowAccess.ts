@@ -2,6 +2,7 @@ import type { CustomRole, Department, Project, Task, User } from '../types';
 import { canAssignTasksToOthers, canEditTask, isBossKoo, isHodUser, isTaskInOwnedPortfolio, type VisibilityScope } from './access';
 import { isEligibleTaskAssignee, isMemberInDepartment } from './departments';
 import { getEffectiveTaskApprovalMode } from './projectManagement';
+import { isSecondaryTaskAssignee, isTaskAssignee } from './taskAssignees';
 
 export const TASK_ASSIGNMENT_LOCKED_STATUSES = ['Waiting Approval', 'Approved', 'Completed', 'Cancelled'] as const;
 export type TaskAssignmentLockedStatus = typeof TASK_ASSIGNMENT_LOCKED_STATUSES[number];
@@ -9,7 +10,7 @@ export type TaskAssignmentLockedStatus = typeof TASK_ASSIGNMENT_LOCKED_STATUSES[
 export const isTaskAssignmentLocked = (task: Pick<Task, 'status' | 'isCompleted'>) => task.isCompleted
   || TASK_ASSIGNMENT_LOCKED_STATUSES.includes(task.status as TaskAssignmentLockedStatus);
 
-export const isIndependentTaskReviewer = (user: User, task: Partial<Task>) => user.id !== task.assignedTo && user.id !== task.workState?.reviewRequestedBy;
+export const isIndependentTaskReviewer = (user: User, task: Partial<Task>) => !isTaskAssignee(task, user.id) && user.id !== task.workState?.reviewRequestedBy;
 export const canBeTaskReviewLead = (user: User, task: Task, roles: CustomRole[] = [], scope: VisibilityScope = {}) => user.hasLogin !== false
   && ((isHodUser(user, roles) && isMemberInDepartment(user, task.department) && canEditTask(user, task, roles, scope)) || user.role === 'Project Manager' && canEditTask(user, task, roles, scope));
 const isResponsibleProjectManager = (user: User | null | undefined, task: Task, scope: VisibilityScope) => Boolean(user && (isBossKoo(user) || user.role === 'Project Manager'
@@ -18,7 +19,7 @@ const isResponsibleProjectManager = (user: User | null | undefined, task: Task, 
     : task.createdBy === user.id || task.assignedTo === user.id || !task.assignedTo && task.assignedBy === user.id || isTaskInOwnedPortfolio(user, task, scope))));
 export const canManageTaskReview = (user: User | null | undefined, task: Task, roles: CustomRole[] = [], scope: VisibilityScope = {}) => Boolean(user && isResponsibleProjectManager(user, task, scope) && canEditTask(user, task, roles, scope));
 export const canReviewTaskInternally = (user: User | null | undefined, task: Task, roles: CustomRole[] = [], scope: VisibilityScope = {}) => {
-  if (!user || user.hasLogin === false) return false;
+  if (!user || user.hasLogin === false || isSecondaryTaskAssignee(task, user.id)) return false;
   const approvalMode = getEffectiveTaskApprovalMode(task, scope.projects || []);
   if (approvalMode === 'none') return false;
   // Boss Koo must stay independent or provide an explicit self-approval reason.
@@ -74,8 +75,12 @@ export const taskTransitionError = (user: User | null | undefined, before: Task 
     && ['assignedTo', 'department'].some(field => Object.prototype.hasOwnProperty.call(after, field) && before[field as 'assignedTo' | 'department'] !== after[field as 'assignedTo' | 'department'])) return 'Reassign work before submitting it for review.';
   if (before?.status === after.status && before.isCompleted === after.isCompleted) return undefined;
   const ordinaryStaff = user?.role === 'Staff' && !isHodUser(user, roles);
+  if (before && ordinaryStaff && isSecondaryTaskAssignee(before, user?.id)
+    && !(after.status === 'In Progress' && ['Pending', 'Revision'].includes(before.status))) {
+    return 'The primary assignee handles review and completion.';
+  }
   if (before && before.status !== after.status && after.status === 'In Progress'
-    && ['Pending', 'Revision'].includes(before.status) && ordinaryStaff && before.assignedTo !== user?.id) {
+    && ['Pending', 'Revision'].includes(before.status) && ordinaryStaff && !isTaskAssignee(before, user?.id)) {
     return 'Only the assigned staff member can start this task.';
   }
   // Matches the database stage guard: Staff send work for review from In Progress.
@@ -251,6 +256,7 @@ export const getDepartmentReviewers = (users: readonly User[], task: Pick<Task, 
     ? (pms.length ? pms : users.filter(user => user.hasLogin !== false && isBossKoo(user)))
     : cover ? [cover] : hods.length ? hods : pms.length ? pms : users.filter(user => user.hasLogin !== false && isBossKoo(user));
   const responsiblePms = users.filter(user => user.hasLogin !== false && user.role === 'Project Manager'
+    && !isSecondaryTaskAssignee(task, user.id)
     && canManageTaskReview(user, task as Task, roles, scope));
   return [...new Map([...fallback, ...responsiblePms].map(user => [user.id, user])).values()];
 };

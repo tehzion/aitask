@@ -34,6 +34,7 @@ registerUiTranslations({
   "Deadline changed": "截止日期已更改",
   "Start date changed": "开始日期已更改",
   "Assignee changed": "负责人已更改",
+  "Second assignee changed": "第二位负责人已更改",
   "Department changed": "部门已更改",
   "Status changed": "状态已更改",
   "Priority changed": "优先级已更改",

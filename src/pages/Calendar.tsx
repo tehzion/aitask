@@ -1,4 +1,5 @@
 import '../lib/pageCopy';
+import { getTaskAssigneeIds, isTaskAssignee } from '../lib/taskAssignees';
 import { acknowledgeActionFeedback, queueActionFeedback } from '../lib/actionFeedback';
 import { msg, type MessageDescriptor } from '../lib/messages';
 import SystemMessage from '../components/SystemMessage';
@@ -54,13 +55,11 @@ import { getWorkWeekRange } from '../lib/workWeek';
 import { formatLocalizedDate, formatLocalizedMonth, formatLocalizedWeekdayDate } from '../lib/i18n';
 import {
   filterCalendarTasks,
-  filterCalendarTasksByScope,
+  getCalendarCompanies,
   getCalendarOverview,
-  getCalendarScopeOptions,
   getCalendarTaskSummary,
   getCalendarTasks,
   type CalendarFilter,
-  type CalendarScope,
 } from '../lib/calendarMetrics';
 import { isPendingMutationResolution, useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
@@ -203,7 +202,8 @@ const Calendar: React.FC = () => {
   const [viewMode, setViewMode] = useState<'month' | 'week'>('month');
   const [showHolidays, setShowHolidays] = useState(true);
   const [calendarFilter, setCalendarFilter] = useState<CalendarFilter>('all');
-  const [calendarScope, setCalendarScope] = useState<CalendarScope>({ company: '', staff: '' });
+  const [companyFilter, setCompanyFilter] = useState('');
+  const [assigneeFilter, setAssigneeFilter] = useState('');
   const [showTeamTasks, setShowTeamTasks] = useState(true);
   const [serverTeamRows, setServerTeamRows] = useState<PmTeamCalendarRow[]>([]);
   const [dragState, setDragState] = useState<TaskDragState | null>(null);
@@ -230,6 +230,7 @@ const Calendar: React.FC = () => {
       savingTaskIdRef.current = null;
       setSavingTaskId(null); setEditingTaskId(null); setDateDraft(null);
       setPendingDateAttempt(null); setDateDraftError(''); setSyncError(''); setDropSuccess(null);
+      setCompanyFilter(''); setAssigneeFilter(''); setCalendarFilter('all');
       dateBaseline.current = null;
       markDatesPristine();
     };
@@ -270,24 +271,31 @@ const Calendar: React.FC = () => {
     [allTasks, clientProfiles, currentUser, projects, rolePermissions, teamRows],
   );
   const isTeamTask = useCallback((task: Task) => teamOwnerByTaskId.has(task.id), [teamOwnerByTaskId]);
-  const scopeOptions = useMemo(
-    () => getCalendarScopeOptions(permittedTasks, id => users.find(user => user.id === id)?.name),
-    [permittedTasks, users],
+  const visibleTasks = permittedTasks;
+  // Everyone on the team (PMs, HODs, staff) can narrow the calendar; clients only see their own work.
+  const canUseAssignmentFilters = Boolean(currentUser) && currentUser?.role !== 'Client';
+  const { names: companyNames, keyByTaskId: companyKeyByTaskId } = useMemo(
+    () => canUseAssignmentFilters ? getCalendarCompanies(visibleTasks, clientProfiles) : { names: new Map<string, string>(), keyByTaskId: new Map<string, string>() },
+    [canUseAssignmentFilters, visibleTasks, clientProfiles],
   );
-  // A saved choice that no longer matches any visible task falls back to everyone.
-  const activeScope: CalendarScope = {
-    company: scopeOptions.companies.some(option => option.value === calendarScope.company) ? calendarScope.company : '',
-    staff: scopeOptions.staff.some(option => option.value === calendarScope.staff) ? calendarScope.staff : '',
-  };
-  const visibleTasks = useMemo(
-    () => filterCalendarTasksByScope(permittedTasks, activeScope),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [permittedTasks, activeScope.company, activeScope.staff],
+  const assignees = useMemo(() => {
+    if (!canUseAssignmentFilters) return [];
+    const assignedIds = new Set(visibleTasks.flatMap(getTaskAssigneeIds));
+    return users.filter(user => assignedIds.has(user.id));
+  }, [canUseAssignmentFilters, visibleTasks, users]);
+  const activeCompany = companyNames.has(companyFilter) ? companyFilter : '';
+  const activeAssignee = assignees.some(user => user.id === assigneeFilter) ? assigneeFilter : '';
+  const hasScopeFilter = Boolean(activeCompany || activeAssignee);
+  const scopedTasks = useMemo(
+    () => hasScopeFilter ? visibleTasks.filter(task =>
+      (!activeCompany || companyKeyByTaskId.get(task.id) === activeCompany)
+      && (!activeAssignee || isTaskAssignee(task, activeAssignee))) : visibleTasks,
+    [hasScopeFilter, activeCompany, activeAssignee, companyKeyByTaskId, visibleTasks],
   );
-  const overview = getCalendarOverview(visibleTasks, today);
+  const overview = getCalendarOverview(scopedTasks, today);
   const tasks = useMemo(
-    () => filterCalendarTasks(visibleTasks, calendarFilter, today),
-    [calendarFilter, visibleTasks, today],
+    () => filterCalendarTasks(scopedTasks, calendarFilter, today),
+    [calendarFilter, scopedTasks, today],
   );
   const taskById = useMemo(() => new Map(tasks.map(task => [task.id, task])), [tasks]);
   const rangeByTaskId = useMemo(
@@ -746,6 +754,9 @@ const Calendar: React.FC = () => {
   const selectedDateStr = format(selectedDate, 'yyyy-MM-dd');
   const selectedDaySummary = getCalendarTaskSummary(selectedDayTasks, today);
   const isClientUser = currentUser?.role === 'Client';
+  const canAssignTask = canCreateTasksFromAnywhere(currentUser, rolePermissions);
+  const hasTaskFilter = hasScopeFilter || calendarFilter !== 'all';
+  const hasNoVisibleTasks = !visibleTasks.length && (backend.status === 'live' || backend.status === 'local');
   const localizedTaskDateLabel = (task: Task) => taskDateLabel(
     task,
     value => formatLocalizedDate(value, locale),
@@ -833,37 +844,6 @@ const Calendar: React.FC = () => {
             </button>
           </div>
 
-          {!isClientUser && scopeOptions.companies.length > 1 && (
-            <label className="flex items-center gap-2 text-sm font-semibold text-muted">
-              <span className="sr-only shrink-0 whitespace-nowrap sm:not-sr-only">{t('Company')}</span>
-              <select
-                aria-label={t('Company')}
-                data-calendar-scope="company"
-                value={activeScope.company}
-                onChange={event => setCalendarScope(scope => ({ ...scope, company: event.target.value }))}
-                className={clsx(inputBase, 'min-h-11 max-w-[14rem] px-3 py-2 font-medium text-ink')}
-              >
-                <option value="">{t('All companies')}</option>
-                {scopeOptions.companies.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
-            </label>
-          )}
-          {!isClientUser && scopeOptions.staff.length > 1 && (
-            <label className="flex items-center gap-2 text-sm font-semibold text-muted">
-              <span className="sr-only shrink-0 whitespace-nowrap sm:not-sr-only">{t('Staff member')}</span>
-              <select
-                aria-label={t('Staff member')}
-                data-calendar-scope="staff"
-                value={activeScope.staff}
-                onChange={event => setCalendarScope(scope => ({ ...scope, staff: event.target.value }))}
-                className={clsx(inputBase, 'min-h-11 max-w-[12rem] px-3 py-2 font-medium text-ink')}
-              >
-                <option value="">{t('All staff')}</option>
-                {scopeOptions.staff.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
-            </label>
-          )}
-
           <button
             type="button"
             onClick={() => setShowHolidays(value => !value)}
@@ -896,13 +876,53 @@ const Calendar: React.FC = () => {
             </button>
           )}
 
-          {canCreateTasksFromAnywhere(currentUser, rolePermissions) && (
+          {canAssignTask && (
             <Button onClick={() => handleAddTaskForDate(selectedDate)} className="shrink-0">
               <Plus className="h-4 w-4" aria-hidden="true" /> {t('Assign Task')}
             </Button>
           )}
         </div>
       </div>
+
+      {canUseAssignmentFilters && (companyNames.size > 0 || assignees.length > 0) && (
+        <div role="group" aria-label={t('Task filters')} className="flex flex-wrap items-end gap-3">
+          <label className="w-full min-w-0 sm:w-60">
+            <span className={fieldLabel}>{t('Company')}</span>
+            <select
+              className={clsx(inputBase, 'h-11 w-full px-3')}
+              value={activeCompany}
+              onChange={event => setCompanyFilter(event.target.value)}
+            >
+              <option value="">{t('All companies')}</option>
+              {Array.from(companyNames).sort(([, a], [, b]) => a.localeCompare(b, locale)).map(([key, name]) => (
+                <option key={key} value={key} data-i18n-skip>{name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="w-full min-w-0 sm:w-60">
+            <span className={fieldLabel}>{t('Assignee')}</span>
+            <select
+              className={clsx(inputBase, 'h-11 w-full px-3')}
+              value={activeAssignee}
+              onChange={event => setAssigneeFilter(event.target.value)}
+            >
+              <option value="">{t('All assignees')}</option>
+              {[...assignees].sort((a, b) => a.name.localeCompare(b.name, locale)).map(user => (
+                <option key={user.id} value={user.id} data-i18n-skip>{user.name}</option>
+              ))}
+            </select>
+          </label>
+          {hasTaskFilter && (
+            <Button variant="secondary" onClick={() => {
+              setCompanyFilter('');
+              setAssigneeFilter('');
+              setCalendarFilter('all');
+            }}>
+              {t('Clear filters')}
+            </Button>
+          )}
+        </div>
+      )}
 
       <section aria-labelledby="calendar-overview-title" className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -1305,12 +1325,14 @@ const Calendar: React.FC = () => {
               {selectedDayTasks.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-1 py-8 text-center">
                   <p className="text-sm text-muted">
-                    {calendarFilter === 'all' ? t('No tasks scheduled for this day.') : t('No tasks match this filter.')}
+                    {hasNoVisibleTasks ? t('No tasks are available to your account.') : hasTaskFilter ? t('No tasks match the filters on this day.') : t('No tasks scheduled for this day.')}
                   </p>
-                  <p className="mb-1 text-xs text-muted">
-                    {calendarFilter === 'all' ? t('Choose another day or assign a task') : t('Try Overall to see every visible task.')}
-                  </p>
-                  {canCreateTasksFromAnywhere(currentUser, rolePermissions) && (
+                  {!hasNoVisibleTasks && (
+                    <p className="mb-1 text-xs text-muted">
+                      {hasTaskFilter ? t('Clear filters or choose another day.') : t(canAssignTask ? 'Choose another day or assign a task' : 'Choose another day.')}
+                    </p>
+                  )}
+                  {canAssignTask && (
                     <Button
                       onClick={() => handleAddTaskForDate(selectedDate)}
                       variant="secondary"
@@ -1390,7 +1412,7 @@ const Calendar: React.FC = () => {
                         )}
                         {!isClientUser && (
                           <span className="flex items-center gap-1 text-[11px] text-muted">
-                            <User className="h-2.5 w-2.5" aria-hidden="true" /> {getUserName(task.assignedTo)}
+                            <User className="h-2.5 w-2.5" aria-hidden="true" /> {getTaskAssigneeIds(task).map(id => getUserName(id)).join(', ') || t('Unassigned')}
                         </span>
                         )}
                         {teamOwnerId && (

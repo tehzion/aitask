@@ -6,8 +6,8 @@
 -- about projects or service plans. Row-level security on aitask_entities is
 -- unchanged, so every other page keeps its current portfolio scope.
 --
--- "Another PM's task" = a task created by, assigned by, or assigned to a
--- Project Manager other than the caller. Super-admin accounts are left out,
+-- "Another PM's task" = a task created by, assigned by, or assigned to
+-- (including as second assignee) a Project Manager other than the caller. Super-admin accounts are left out,
 -- so the owner's own tasks are not shared. Cancelled tasks are left out.
 create or replace function public.aitask_read_pm_team_calendar(
   p_workspace_id text,
@@ -44,6 +44,7 @@ begin
           'status', coalesce(task.data ->> 'status', 'Pending'),
           'isCompleted', coalesce((task.data ->> 'isCompleted')::boolean, false),
           'assignedTo', coalesce(task.data ->> 'assignedTo', ''),
+          'secondaryAssigneeId', task.data ->> 'secondaryAssigneeId',
           'department', coalesce(task.data ->> 'department', ''),
           'clientId', task.data ->> 'clientId',
           'clientName', coalesce(task.data ->> 'clientName', ''),
@@ -57,7 +58,7 @@ begin
           and member.role = 'Project Manager'
           and not coalesce(member.is_super_admin, false)
           and member.id <> v_member_id
-          and member.id in (task.created_by, task.data ->> 'assignedBy', task.data ->> 'assignedTo')
+          and member.id in (task.created_by, task.data ->> 'assignedBy', task.data ->> 'assignedTo', task.data ->> 'secondaryAssigneeId')
         order by member.id
         limit 1
       ) owner on true

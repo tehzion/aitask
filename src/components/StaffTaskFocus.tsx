@@ -181,6 +181,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
   const canComment = taskAccess.canComment;
   const contact = users.find(member => member.id === taskWorkContactId(liveTask));
   const assignee = users.find(member => member.id === liveTask.assignedTo);
+  const secondaryAssignee = users.find(member => member.id === liveTask.secondaryAssigneeId);
   const responsibleHod = liveTask.responsibleHodId && liveTask.responsibleHodId !== liveTask.assignedTo
     ? users.find(member => member.id === liveTask.responsibleHodId)
     : undefined;
@@ -481,7 +482,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           <h3 id="staff-work-ownership" className="sr-only">{t('People')}</h3>
           <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
             <dt className="text-muted">{t('Assigned')}</dt>
-            <dd className="min-w-0 break-words font-medium text-ink"><span data-i18n-skip>{assignee?.name || t('Unassigned')}</span></dd>
+            <dd className="min-w-0 break-words font-medium text-ink"><span data-i18n-skip>{assignee?.name || t('Unassigned')}{secondaryAssignee ? `, ${secondaryAssignee.name}` : ''}</span></dd>
             {responsibleHod && <><dt className="text-muted">{t('Responsible HOD')}</dt><dd className="min-w-0 break-words text-ink"><span data-i18n-skip>{responsibleHod.name}</span></dd></>}
             {!responsibleHod && contact && !(liveTask.status === 'Waiting Approval' && reviewerNames === contact.name) && <><dt className="text-muted">{t('Task contact')}</dt><dd className="min-w-0 break-words text-ink"><span data-i18n-skip>{contact.name}</span></dd></>}
             {liveTask.status === 'Waiting Approval' && <><dt className="text-muted">{t('Reviewer')}</dt><dd className="min-w-0 break-words text-ink">{reviewerNames ? <span data-i18n-skip>{reviewerNames}</span> : t('Not assigned')}{liveTask.workState?.reviewRequestedAt && <span className="text-muted"> · {t('Sent for review')} {formatLocalizedDistanceToNow(new Date(liveTask.workState.reviewRequestedAt), locale)}</span>}</dd></>}
@@ -587,7 +588,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
   );
 };
 
-const workFieldLabels: Record<string, string> = { title: 'Title changed', description: 'Brief changed', notes: 'Notes changed', dueDate: 'Deadline changed', startDate: 'Start date changed', assignedTo: 'Assignee changed', department: 'Department changed', status: 'Status changed', priority: 'Priority changed', attachmentLink: 'Output link changed', requiresInternalApproval: 'Approval requirement changed', acceptedBy: 'Assignment acceptance changed', blocker: 'Help request changed' };
+const workFieldLabels: Record<string, string> = { title: 'Title changed', description: 'Brief changed', notes: 'Notes changed', dueDate: 'Deadline changed', startDate: 'Start date changed', assignedTo: 'Assignee changed', secondaryAssigneeId: 'Second assignee changed', department: 'Department changed', status: 'Status changed', priority: 'Priority changed', attachmentLink: 'Output link changed', requiresInternalApproval: 'Approval requirement changed', acceptedBy: 'Assignment acceptance changed', blocker: 'Help request changed' };
 const workIntentApplied = (task: Task | undefined, intent: TaskWorkIntent, actorId?: string) => Boolean(task && (intent.kind === 'accept' ? task.workState?.acceptedBy === actorId : intent.kind === 'block' ? task.workState?.blocker?.reason === intent.reason?.trim() : !task.workState?.blocker));
 const StaffTaskFocus: React.FC<StaffTaskFocusProps> = props => {
   const account = useStore(state => state.currentUser?.id);

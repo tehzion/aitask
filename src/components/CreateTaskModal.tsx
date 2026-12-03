@@ -18,11 +18,11 @@ import { safeHttpsUrl } from '../lib/security';
 import { getTodayInputDate } from '../lib/utils';
 import { getCurrentPublishedCycle, getLinkableDeliverables, suggestDeliverableForTask } from '../lib/deliveryLinks';
 import { assignableDepartments, getMemberDepartments } from '../lib/departments';
-import { formatTaskAssigneeName, assignableTaskAssignees } from '../lib/taskWorkflowAccess';
+import { formatTaskAssigneeName, assignableTaskAssignees, eligibleHodDelegationStaff } from '../lib/taskWorkflowAccess';
 import BriefTemplateButton from './BriefTemplateButton';
 import ModalShell from './ModalShell';
 import BackendFreshness from './BackendFreshness';
-import { modalFooter } from './uiTokens';
+import { fieldLabel, inputBase, modalFooter } from './uiTokens';
 import { useI18n } from './I18nProvider';
 import ContextualTutorialLink from './ContextualTutorialLink';
 import '../lib/uxEnhancementCopy';
@@ -96,6 +96,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
   const [website, setWebsite] = useState('');
   const [department, setDepartment] = useState<Department | ''>('');
   const [assignedTo, setAssignedTo] = useState('');
+  const [secondaryAssigneeId, setSecondaryAssigneeId] = useState('');
   /** What this opening pre-filled from the person's last task, shown so they can see and clear it. */
   const [rememberedFill, setRememberedFill] = useState<{ department: string; assignedTo: string } | null>(null);
   const [serviceType, setServiceType] = useState<ServiceType>('Design');
@@ -126,6 +127,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
   const canCreateProjects = canManageProjects(currentUser, rolePermissions);
   const isStaffTaskCreator = currentUser?.role === 'Staff' || currentUser?.role === 'HOD';
   const canAssignOthers = canAssignTasksToOthers(currentUser, rolePermissions);
+  const showSecondaryAssignee = currentUser?.role === 'Project Manager';
   const departmentChoices = React.useMemo(
     () => assignableDepartments(currentUser),
     [currentUser],
@@ -198,6 +200,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
     setWebsite('');
     setDepartment('');
     setAssignedTo('');
+    setSecondaryAssigneeId('');
     setServiceType('Design');
     setIsAddingCustomService(false);
     setCustomServiceInput('');
@@ -217,11 +220,11 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
   React.useEffect(() => { resetForm(); }, [currentUser?.id, resetForm]);
 
-  const recovery = useRecoverableForm('create-task', { projectId, milestoneId, approvalMode, title, description, clientName, customerDetails, facebookPage, website, department, assignedTo, serviceType, priority, visibility, startDate, dueDate, attachmentLink, attachmentName, notes, customServiceInput }, formEdited, isOpen && !pendingTaskId);
+  const recovery = useRecoverableForm('create-task', { projectId, milestoneId, approvalMode, title, description, clientName, customerDetails, facebookPage, website, department, assignedTo, secondaryAssigneeId, serviceType, priority, visibility, startDate, dueDate, attachmentLink, attachmentName, notes, customServiceInput }, formEdited, isOpen && !pendingTaskId);
   const restoreDraft = () => {
     const value = recovery.restore(); if (!value || typeof value.title !== 'string') return;
     if (additionalDetailsRef.current) additionalDetailsRef.current.open = true;
-    setProjectId(value.projectId); setMilestoneId(typeof value.milestoneId === 'string' ? value.milestoneId : ''); setApprovalMode(['inherit', 'none', 'hod', 'pm'].includes(value.approvalMode) ? value.approvalMode : 'inherit'); setTitle(value.title); setDescription(value.description); setClientName(value.clientName); setCustomerDetails(value.customerDetails); setFacebookPage(value.facebookPage); setWebsite(value.website); setDepartment(value.department); setAssignedTo(value.assignedTo); setServiceType(value.serviceType); setPriority(value.priority); setVisibility(value.visibility); setStartDate(value.startDate); setDueDate(value.dueDate); setAttachmentLink(value.attachmentLink); setAttachmentName(value.attachmentName); setNotes(value.notes); setCustomServiceInput(value.customServiceInput); setFormEdited(true);
+    setProjectId(value.projectId); setMilestoneId(typeof value.milestoneId === 'string' ? value.milestoneId : ''); setApprovalMode(['inherit', 'none', 'hod', 'pm'].includes(value.approvalMode) ? value.approvalMode : 'inherit'); setTitle(value.title); setDescription(value.description); setClientName(value.clientName); setCustomerDetails(value.customerDetails); setFacebookPage(value.facebookPage); setWebsite(value.website); setDepartment(value.department); setAssignedTo(value.assignedTo); setSecondaryAssigneeId(typeof value.secondaryAssigneeId === 'string' ? value.secondaryAssigneeId : ''); setServiceType(value.serviceType); setPriority(value.priority); setVisibility(value.visibility); setStartDate(value.startDate); setDueDate(value.dueDate); setAttachmentLink(value.attachmentLink); setAttachmentName(value.attachmentName); setNotes(value.notes); setCustomServiceInput(value.customServiceInput); setFormEdited(true);
   };
   const closeAndReset = () => {
     recovery.clear(); markPristine(); setFormEdited(false); resetForm();
@@ -264,6 +267,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
         && assignableTaskAssignees(currentUser, rememberedDepartment, users, rolePermissions).some(user => user.id === remembered.assignedTo && (canAssignOthers || user.id === currentUser?.id))
         ? remembered.assignedTo : '';
       setAssignedTo(initialMember?.id || rememberedAssignee);
+      setSecondaryAssigneeId('');
       setRememberedFill(!initialDepartment && rememberedDepartment ? { department: rememberedDepartment, assignedTo: rememberedAssignee } : null);
       setDepartment(current => (
         initialDepartment
@@ -299,6 +303,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
     setRememberedFill(null);
     setDepartment(departmentChoices.length === 1 ? departmentChoices[0] : '');
     setAssignedTo('');
+    setSecondaryAssigneeId('');
     setAssignmentError('');
   };
 
@@ -395,7 +400,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
     }
     const submitted = pendingTaskRecord.current;
     const latest = useStore.getState().tasks.find(task => task.id === taskId);
-    if (!submitted || !latest || ['title', 'description', 'assignedTo', 'department', 'clientName', 'projectId', 'startDate', 'dueDate', 'serviceType', 'priority', 'visibility'].some(key => JSON.stringify(latest[key as keyof typeof latest]) !== JSON.stringify(submitted[key as keyof typeof submitted]))) {
+    if (!submitted || !latest || ['title', 'description', 'assignedTo', 'secondaryAssigneeId', 'department', 'clientName', 'projectId', 'startDate', 'dueDate', 'serviceType', 'priority', 'visibility'].some(key => JSON.stringify(latest[key as keyof typeof latest]) !== JSON.stringify(submitted[key as keyof typeof submitted]))) {
       pendingTaskRecord.current = null;
       setPendingTaskId('');
       setFormError(t('The pending task creation is no longer available. Review your draft before saving again.'));
@@ -499,6 +504,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
       visibility,
       department,
       assignedTo: resolvedAssignedTo,
+      secondaryAssigneeId: showSecondaryAssignee && resolvedAssignedTo ? secondaryAssigneeId || undefined : undefined,
       serviceType: trimmedServiceType,
       priority,
       startDate: finalStartDate,
@@ -704,6 +710,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                             .filter(user => user.id !== currentUser.id && isHodUser(user, rolePermissions))
                           : [];
                         setAssignedTo(onlyHod.length === 1 ? onlyHod[0].id : ''); // Reset assignee when department changes
+                        setSecondaryAssigneeId('');
                         setAssignmentError('');
                       }}
                       className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 pr-10 outline-none shadow-sm cursor-pointer appearance-none"
@@ -720,7 +727,10 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     <select
                       id={assigneeId}
                       value={assignedTo}
-                      onChange={e => setAssignedTo(e.target.value)}
+                      onChange={e => {
+                        setAssignedTo(e.target.value);
+                        if (!e.target.value || e.target.value === secondaryAssigneeId) setSecondaryAssigneeId('');
+                      }}
                       className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 pr-10 outline-none shadow-sm cursor-pointer appearance-none"
                     >
                       <option value="">{t('Unassigned')}</option>
@@ -734,6 +744,22 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     <p className="text-xs text-red-500 mt-1"><SystemMessage message={assignmentError} /></p>
                   )}
                 </div>
+                {showSecondaryAssignee && (
+                  <label className="block">
+                    <span className={fieldLabel}>{t('Second assignee')} <span className="font-normal text-muted">{t('(Optional)')}</span></span>
+                    <select
+                      value={secondaryAssigneeId}
+                      disabled={!assignedTo}
+                      onChange={event => setSecondaryAssigneeId(event.target.value)}
+                      className={`${inputBase} px-2.5`}
+                    >
+                      <option value="">{t('No second assignee')}</option>
+                      {eligibleHodDelegationStaff(users, rolePermissions).filter(user => user.id !== assignedTo).map(user => (
+                        <option key={user.id} data-i18n-skip value={user.id}>{formatTaskAssigneeName(user, rolePermissions)}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
               {rememberedNote && <p className="-mt-2 flex flex-wrap items-center gap-x-2 text-xs text-slate-500" data-remembered-defaults>
                 <span>{t('ui.lastUsed', { choice: rememberedNote })}</span>

@@ -62,13 +62,55 @@ test.describe('Calendar overview and navigation', () => {
     await expect(page.locator('[data-calendar-date="2026-11-08"]')).toBeVisible();
     await expect(page.getByRole('group', { name: /Sunday calendar task/ })).toBeVisible();
   });
+
+  test('PM combines company and assignee filters across desktop and mobile', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-04T12:00:00'));
+    await signInAs(page, 'Project Manager Demo');
+    await page.goto('/calendar');
+    await page.evaluate(async () => {
+      const { useStore } = await import('/src/store/index.ts');
+      const { tasks, users, currentUser } = useStore.getState();
+      const staff = users.find(user => user.name === 'Staff Demo')!;
+      const boss = users.find(user => user.name === 'Boss Koo')!;
+      const base = { ...tasks[0], projectId: undefined, createdBy: currentUser!.id, startDate: '2026-11-04', dueDate: '2026-11-04' };
+      useStore.setState({ tasks: [
+        { ...base, id: 'alpha-staff', title: 'Alpha staff work', clientId: 'alpha', clientName: 'Alpha Co', assignedTo: staff.id },
+        { ...base, id: 'alpha-pm', title: 'Alpha PM work', clientId: undefined, clientName: 'ALPHA CO', assignedTo: currentUser!.id },
+        { ...base, id: 'beta-staff', title: 'Beta staff work', clientId: 'beta', clientName: 'Beta Co', assignedTo: staff.id },
+        { ...base, id: 'foreign-staff', title: 'Another portfolio task', clientId: 'foreign', clientName: 'Another Company', assignedTo: staff.id, createdBy: boss.id },
+      ] });
+    });
+
+    const company = page.getByRole('combobox', { name: 'Company' });
+    const assignee = page.getByRole('combobox', { name: 'Assignee' });
+    const overall = page.locator('[data-calendar-filter="all"]');
+    await expect(overall).toHaveAttribute('aria-label', 'Overall: 3');
+    await expect(company.getByRole('option', { name: 'Another Company' })).toHaveCount(0);
+    await company.selectOption({ label: 'Alpha Co' });
+    await expect(overall).toHaveAttribute('aria-label', 'Overall: 2');
+    await expect(page.getByRole('group', { name: /Beta staff work/ })).toHaveCount(0);
+    await assignee.selectOption({ label: 'Staff Demo' });
+    await expect(overall).toHaveAttribute('aria-label', 'Overall: 1');
+    await expect(page.getByRole('group', { name: /Alpha PM work/ })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Alpha staff work', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Week', exact: true }).click();
+    await expect(page.getByRole('group', { name: /Alpha staff work/ })).toBeVisible();
+    await expect(page.getByRole('group', { name: /Alpha PM work/ })).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoHorizontalOverflow(page, 'PM Calendar filters');
+    await expect(assignee).toBeVisible();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(overall).toHaveAttribute('aria-label', 'Overall: 3');
+  });
+
   test('keeps role-scoped calendar scanning usable across desktop and mobile', async ({ page }) => {
     test.setTimeout(180_000);
 
     for (const role of [
       { username: 'Boss Koo', heading: 'Team Calendar' },
       { username: 'Staff Demo', heading: 'Team Calendar' },
-      { username: 'UrbanEats Client Demo', heading: 'Delivery Schedule' },
+      { username: 'Account Demo', heading: 'Team Calendar', teamCalendar: true },
+      { username: 'UrbanEats Client Demo', heading: 'Delivery Schedule', client: true },
     ]) {
       await signInAs(page, role.username);
 
@@ -81,6 +123,44 @@ test.describe('Calendar overview and navigation', () => {
         await page.setViewportSize(viewport);
         await page.goto('/calendar');
         await expect(page.getByRole('heading', { name: role.heading, level: 1 })).toBeVisible();
+        if (viewport.width === 1280) {
+          await page.evaluate(async teamCalendar => {
+            const { useStore } = await import('/src/store/index.ts');
+            const { currentUser, users } = useStore.getState();
+            const actor = teamCalendar
+              ? { ...currentUser!, permissions: { ...currentUser?.permissions, viewAllTasks: true } }
+              : currentUser!;
+            const assignee = teamCalendar ? users.find(user => user.name === 'Staff Demo')! : actor;
+            useStore.setState({
+              currentUser: actor,
+              users: users.map(user => user.id === actor.id ? actor : user),
+              tasks: [{
+                id: 'role-calendar-task',
+                title: 'Visible calendar work',
+                clientName: actor.companyName || 'Role Test Company',
+                createdBy: assignee.id,
+                assignedTo: assignee.id,
+                department: 'Designer',
+                serviceType: 'Design',
+                description: '',
+                startDate: '2026-11-04',
+                dueDate: '2026-11-04',
+                status: 'Pending',
+                visibility: 'client-visible',
+                priority: 'Medium',
+                completionPercentage: 0,
+                isCompleted: false,
+                clientApprovalStatus: 'Pending',
+                revisionCount: 0,
+                isRecurring: false,
+              }],
+            });
+          }, Boolean(role.teamCalendar));
+          await expect(page.locator('[data-calendar-filter="all"]')).toHaveAttribute('aria-label', 'Overall: 1');
+          // Team members (PMs, HODs, staff) can narrow the calendar to a company or assignee.
+          if (!role.client) await expect(page.getByRole('group', { name: 'Task filters', exact: true })).toHaveCount(1);
+        }
+        if (role.client) await expect(page.getByRole('group', { name: 'Task filters', exact: true })).toHaveCount(0);
         await expect(page.locator('[data-calendar-filter]')).toHaveCount(6);
         await expect(page.locator('[data-calendar-filter="all"]')).toHaveAttribute('aria-pressed', 'true');
         await expect(page.locator('main span[role="button"]')).toHaveCount(0);

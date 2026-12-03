@@ -21,6 +21,7 @@ export interface PmTeamCalendarRow {
   status: string;
   isCompleted: boolean;
   assignedTo: string;
+  secondaryAssigneeId?: string;
   department: string;
   clientId?: string;
   clientName: string;
@@ -44,9 +45,9 @@ const isTeamPm = (user: User, viewerId: string) => (
   user.role === 'Project Manager' && !user.isSuperAdmin && user.id !== viewerId
 );
 
-/** The PM a task belongs to: its creator, the one who assigned it, or its assignee. */
-export const getPmTeamOwnerId = (task: Pick<Task, 'createdBy' | 'assignedBy' | 'assignedTo'>, pmIds: ReadonlySet<string>) => (
-  [task.createdBy, task.assignedBy, task.assignedTo]
+/** The PM a task belongs to: its creator, the one who assigned it, or an assignee. */
+export const getPmTeamOwnerId = (task: Pick<Task, 'createdBy' | 'assignedBy' | 'assignedTo' | 'secondaryAssigneeId'>, pmIds: ReadonlySet<string>) => (
+  [task.createdBy, task.assignedBy, task.assignedTo, task.secondaryAssigneeId]
     .filter((id): id is string => Boolean(id) && pmIds.has(id as string))
     .sort()[0]
 );
@@ -81,6 +82,7 @@ export const selectPmTeamCalendarRows = (
       status: task.status,
       isCompleted: Boolean(task.isCompleted),
       assignedTo: task.assignedTo || '',
+      secondaryAssigneeId: task.secondaryAssigneeId || undefined,
       department: task.department || '',
       clientId: task.clientId,
       clientName: task.clientName || '',
@@ -108,6 +110,7 @@ export const parsePmTeamCalendarRows = (data: unknown): PmTeamCalendarRow[] => {
       status: text(row.status) || 'Pending',
       isCompleted: row.isCompleted === true,
       assignedTo: text(row.assignedTo),
+      secondaryAssigneeId: text(row.secondaryAssigneeId) || undefined,
       department: text(row.department),
       clientId: text(row.clientId) || undefined,
       clientName: text(row.clientName),
@@ -125,6 +128,7 @@ export const toPmTeamCalendarTask = (row: PmTeamCalendarRow): Task => ({
   status: row.status,
   isCompleted: row.isCompleted,
   assignedTo: row.assignedTo,
+  secondaryAssigneeId: row.secondaryAssigneeId,
   department: row.department as Department,
   clientId: row.clientId,
   clientName: row.clientName,

@@ -8,13 +8,14 @@ import { getWorkflowStepKind } from '../lib/workflowReview';
 import { isWorkspaceMutationLocked } from './index';
 import { SECURE_WORKSPACE_ID } from '../lib/secureWorkspace';
 import { getEffectiveTaskApprovalMode } from '../lib/projectManagement';
+import { isTaskAssignee } from '../lib/taskAssignees';
 
 export const attachTaskOutput = (state: StoreState, set: (patch: Partial<StoreState>) => void, pendingMessage: string, taskId: string, attachment: AttachmentRef): MutationActionResult => {
   const task = state.tasks.find(item => item.id === taskId); const actor = state.currentUser;
   if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMessage };
   const scope = { users: state.users, clients: state.clients, projects: state.projects };
   if (!task || !actor || actor.role === 'Client' || !canEditTask(actor, task, state.rolePermissions, scope)
-    || (task.assignedTo !== actor.id && !canManageTaskReview(actor, task, state.rolePermissions, scope))) return { ok: false, error: 'Only the assigned worker or responsible project manager can upload output.' };
+    || (!isTaskAssignee(task, actor.id) && !canManageTaskReview(actor, task, state.rolePermissions, scope))) return { ok: false, error: 'Only the assigned worker or responsible project manager can upload output.' };
   if (['Waiting Approval', 'Approved', 'Completed', 'Cancelled'].includes(task.status)) return { ok: false, error: 'Return this task for revision before changing its output files.' };
   const parts = attachment.path.split('/');
   if (!task.clientId || !task.serviceCycleId || !state.deliverables.some(item => (item.id === task.deliverableId || item.taskIds.includes(task.id)) && item.clientId === task.clientId && item.cycleId === task.serviceCycleId)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../types';
-import { filterCalendarTasks, filterCalendarTasksByScope, getCalendarOverview, getCalendarScopeOptions, getCalendarTaskSummary, getCalendarTasks } from './calendarMetrics';
+import { filterCalendarTasks, getCalendarOverview, getCalendarTaskSummary, getCalendarTasks } from './calendarMetrics';
 import { normalizeCalendarTaskRange } from './calendarRanges';
 import { isTaskOverdue } from './taskReporting';
 
@@ -69,34 +69,12 @@ describe('calendar overview metrics and filters', () => {
   });
 });
 
-describe('calendar company and staff scope', () => {
-  const tasks = [
-    makeTask({ id: 'a', clientId: 'C1', clientName: 'Acme', assignedTo: 'u1' }),
-    makeTask({ id: 'b', clientId: 'C2', clientName: 'Beta', assignedTo: 'u2' }),
-    makeTask({ id: 'c', clientName: 'Gamma ', assignedTo: 'u1' }),
-    makeTask({ id: 'd', clientId: 'C1', clientName: 'Acme', assignedTo: 'u2', status: 'Cancelled' }),
-  ];
-
+describe('calendar task list', () => {
   it('leaves cancelled work off the calendar', () => {
-    expect(getCalendarTasks(tasks).map(task => task.id)).toEqual(['a', 'b', 'c']);
-  });
-
-  it('narrows to one company, one staff member, or both', () => {
-    const live = getCalendarTasks(tasks);
-    expect(filterCalendarTasksByScope(live, { company: 'id:C1', staff: '' }).map(task => task.id)).toEqual(['a']);
-    expect(filterCalendarTasksByScope(live, { company: '', staff: 'u1' }).map(task => task.id)).toEqual(['a', 'c']);
-    expect(filterCalendarTasksByScope(live, { company: 'name:gamma', staff: 'u1' }).map(task => task.id)).toEqual(['c']);
-    expect(filterCalendarTasksByScope(live, { company: '', staff: '' })).toHaveLength(3);
-  });
-
-  it('lists each company and assignee once, sorted by name', () => {
-    const names: Record<string, string> = { u1: 'Winnie', u2: 'Mabel' };
-    const options = getCalendarScopeOptions(getCalendarTasks(tasks), id => names[id]);
-    expect(options.companies).toEqual([
-      { value: 'id:C1', label: 'Acme' },
-      { value: 'id:C2', label: 'Beta' },
-      { value: 'name:gamma', label: 'Gamma' },
-    ]);
-    expect(options.staff).toEqual([{ value: 'u2', label: 'Mabel' }, { value: 'u1', label: 'Winnie' }]);
+    const tasks = [
+      makeTask({ id: 'a' }),
+      makeTask({ id: 'b', status: 'Cancelled' }),
+    ];
+    expect(getCalendarTasks(tasks).map(task => task.id)).toEqual(['a']);
   });
 });

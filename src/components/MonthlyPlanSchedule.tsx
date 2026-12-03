@@ -72,7 +72,7 @@ const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManage
         <p className="mt-1 text-sm font-medium text-ink" data-i18n-skip>{plan.name}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {canManagePlans && plan.status !== 'Ended' && <Button variant="secondary" onClick={onEditDetails}>{t('Edit details')}</Button>}
+        {canManagePlans && onEditDetails && <Button variant="secondary" onClick={onEditDetails}>{t(plan.status === 'Ended' ? 'Edit plan dates' : 'Edit details')}</Button>}
         {upcomingPlan ? <Button variant="secondary" onClick={onViewNextPlan}><Eye aria-hidden="true" className="h-4 w-4" />{t('View Next Month’s Plan')}</Button>
           : canManagePlans && (plan.status === 'Active' || plan.status === 'Ended') && <Button onClick={onCreateNextPlan}><Plus aria-hidden="true" className="h-4 w-4" />{t("Create Next Month's Plan")}</Button>}
         {history.length > 0 && <Button variant="secondary" onClick={onViewHistory}><History aria-hidden="true" className="h-4 w-4" />{t('View Plan History')}</Button>}

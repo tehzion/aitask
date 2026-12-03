@@ -2,6 +2,7 @@ import { AppNotification, ClientProfile, CustomRole, CycleComment, Project, Role
 import { isAwaitingClientReview } from './clientPortal';
 import { getMemberDepartments, isMemberInDepartment, normalizeDepartment } from './departments';
 import { isClosedProject } from './projectManagement';
+import { isSecondaryTaskAssignee, isTaskAssignee } from './taskAssignees';
 
 export type DashboardPersona = 'boss' | 'projectManager' | 'operation' | 'account' | 'production' | 'client';
 
@@ -518,7 +519,7 @@ export const canOpenServiceClient = (
   }
   if (hasPermission(user, 'viewAllServiceClients', customRoles)) return true;
   if (!['Staff', 'HOD'].includes(user.role) || !hasPermission(user, 'viewAssignedServiceClients', customRoles)) return false;
-  return Boolean(clientKey || exactClientId) && tasks.some(task => task.assignedTo === user.id && matchesClient(task));
+  return Boolean(clientKey || exactClientId) && tasks.some(task => isTaskAssignee(task, user.id) && matchesClient(task));
 };
 export const canManageClientProfiles = (
   user: User | null | undefined,
@@ -665,6 +666,7 @@ export const canAssignTasksToOthers = (
   task?: Task,
   scope: VisibilityScope = {},
 ) => {
+  if (task && isSecondaryTaskAssignee(task, user?.id) && user?.role === 'Staff') return false;
   if (user?.role === 'Project Manager' && task?.projectId
     && !ownedProjectIds(user, scope, customRoles).has(task.projectId)) return false;
   if (user && task && isHodUser(user, customRoles) && !isBossKoo(user)) {
@@ -703,6 +705,7 @@ export const canViewTask = (
     return getClientKey(task.clientName) === getClientKey(user.companyName) && task.visibility !== 'internal';
   }
   if (isBossKoo(user)) return true;
+  if (user.role === 'Staff' && isSecondaryTaskAssignee(task, user.id) && !isHodUser(user, customRoles)) return true;
   if (task.assignedTo === user.id || (isHodUser(user, customRoles) && task.responsibleHodId === user.id)) return true;
   if (user.role === 'Project Manager') {
     if (task.projectId) return ownedProjectIds(user, scope, customRoles).has(task.projectId);
@@ -742,6 +745,7 @@ export const canEditTask = (
 ) => {
   if (!user) return false;
   if (task.projectId && isClosedProject(scope.projects?.find(project => project.id === task.projectId))) return false;
+  if (user.role === 'Staff' && isSecondaryTaskAssignee(task, user.id) && !isHodUser(user, customRoles)) return true;
   if ((task.assignedTo === user.id && user.role !== 'Client') || (isHodUser(user, customRoles) && task.responsibleHodId === user.id)) return true;
   if (user.role === 'Project Manager' && task.projectId
     && !ownedProjectIds(user, scope, customRoles).has(task.projectId)) return false;
@@ -762,6 +766,7 @@ export const canDeleteTask = (
   customRoles: CustomRole[] = [],
   scope: VisibilityScope = {},
 ) => canEditTask(user, task, customRoles, scope)
+  && !(user?.role === 'Staff' && isSecondaryTaskAssignee(task, user.id))
   && !(task.generatedFromDeliverable || task.workflowStepId)
   // A Project Manager needs an ownership or portfolio relationship to destroy
   // work. A transient delegation assignment only grants routine editing.

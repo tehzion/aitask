@@ -1,4 +1,5 @@
 import '../lib/pageCopy';
+import { getTaskAssigneeIds, isTaskAssignee } from '../lib/taskAssignees';
 import '../lib/actionFeedbackCopy';
 import '../lib/taskStageCopy';
 import SystemMessage from '../components/SystemMessage';
@@ -266,7 +267,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
   ), [tasks]);
 
   const assigneeOptions = useMemo(() => {
-    const assignedUserIds = new Set(tasks.map(task => task.assignedTo));
+    const assignedUserIds = new Set(tasks.flatMap(getTaskAssigneeIds));
     return users
       .filter(user => user.role !== 'Client' && assignedUserIds.has(user.id))
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -296,14 +297,14 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
         task.projectName,
         task.serviceType,
         task.department,
-        users.find(u => u.id === task.assignedTo)?.name,
+        ...getTaskAssigneeIds(task).map(id => users.find(user => user.id === id)?.name),
       ].filter(Boolean).join(' ').toLowerCase();
 
       const matchesSearch = !normalizedSearch || searchable.includes(normalizedSearch);
       const matchesDept = filterDepartment === 'All' || task.department === filterDepartment;
       const matchesAssignee = assigneeRouteFilter
-        ? task.assignedTo === assigneeRouteFilter
-        : filterAssignee === 'All' || task.assignedTo === filterAssignee;
+        ? isTaskAssignee(task, assigneeRouteFilter)
+        : filterAssignee === 'All' || isTaskAssignee(task, filterAssignee);
       const matchesClient = clientRouteFilter
         ? normalizeClientName(task.clientName) === normalizeClientName(clientRouteFilter)
         : filterClient === 'All' || normalizeClientName(task.clientName) === normalizeClientName(filterClient);
@@ -770,7 +771,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
                             {!isClientUser && <NextStepText task={task} />}
                           </td>
                           {!isClientUser && <td className="whitespace-nowrap px-3 py-3">
-                            <span data-i18n-skip className="text-sm">{task.assignedTo ? getUserName(task.assignedTo) : t('Unassigned')}</span>
+                            <span data-i18n-skip className="text-sm">{getTaskAssigneeIds(task).map(getUserName).join(', ') || t('Unassigned')}</span>
                           </td>}
                           <td className="whitespace-nowrap px-3 py-3">
                             <span
@@ -928,7 +929,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
                                   <div className="w-4 h-4 rounded-full bg-accent-soft text-accent flex items-center justify-center text-[11px] font-bold">
                                     {getUserName(task.assignedTo).charAt(0)}
                                   </div>
-                                  <span className="text-slate-600 font-semibold text-[11px] max-w-[50px] truncate">{getUserName(task.assignedTo)}</span>
+                                  <span className="text-slate-600 font-semibold text-[11px] max-w-[50px] truncate">{getTaskAssigneeIds(task).map(getUserName).join(', ')}</span>
                                 </div>
                               </div>
 

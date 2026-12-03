@@ -69,7 +69,7 @@ const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose }) => {
     }
     const result = isDraft
       ? updateDraftClientPlan(plan.id, { startDate, billingDay: day, contractEndDate })
-      : updateActivePlanDates(plan.id, { billingDay: day, contractEndDate });
+      : updateActivePlanDates(plan.id, { startDate, billingDay: day, contractEndDate });
     if (!result.ok) {
       setError(t(result.error || 'Unable to update the plan dates.'));
       return;
@@ -80,7 +80,7 @@ const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose }) => {
     const isCurrent = () => mounted.current && currentPlanId.current === plan.id
       && isWorkspaceSessionCurrent(session) && useStore.getState().currentUser?.id === actorId;
     try {
-      const committed = await retryPendingSave();
+      const committed = await retryPendingSave('client_plan.manage');
       if (!isCurrent()) return;
       if (!committed.ok) {
         setError(t(committed.error || 'The plan date change is waiting to be saved.'));
@@ -109,13 +109,14 @@ const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose }) => {
         <label className="block text-sm font-medium text-ink">{t('Start date')}
           <input
             type="date"
-            disabled={!isDraft || saving}
+            required
+            disabled={saving}
             className={`${inputBase} mt-1.5 px-3 py-2.5 disabled:cursor-not-allowed disabled:bg-inset disabled:text-muted`}
             value={startDate}
             onChange={event => setStartDate(event.target.value)}
           />
         </label>
-        {!isDraft && <p className="-mt-2 text-xs leading-5 text-muted">{t('A running plan’s start date is fixed. Use Revision to change the schedule from a future month.')}</p>}
+        {!isDraft && <p className="-mt-2 text-xs leading-5 text-muted">{t('Existing month dates stay the same.')}</p>}
         <label className="block text-sm font-medium text-ink">{t('Monthly billing day')}
           <input
             type="number"
@@ -127,13 +128,12 @@ const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose }) => {
             onChange={event => setBillingDay(event.target.value)}
           />
         </label>
-        <p className="-mt-2 text-xs leading-5 text-muted">{t('Each billing day starts a new month with new deliverables. Shorter months use their last day.')}</p>
+        {plan.status !== 'Ended' && <p className="-mt-2 text-xs leading-5 text-muted">{t('Each billing day starts a new month with new deliverables. Shorter months use their last day.')}</p>}
         {isDraft && startDate && Number.isInteger(Number(billingDay)) && Number(billingDay) >= 1 && Number(billingDay) <= 31 && <div className="rounded-control border border-line bg-inset p-3 text-sm text-muted" role="status">
           <p>{t('First month')}: <span data-i18n-skip>{startDate} – {cyclePeriodEnd(startDate, Number(billingDay))}</span></p>
           <p>{t('Next monthly update')}: <span data-i18n-skip>{nextBillingDate(startDate, Number(billingDay))}</span></p>
         </div>}
-        {!isDraft && Number(billingDay) !== plan.billingDay && transitionEnd && <div className="rounded-control border border-line bg-inset p-3 text-sm text-muted" role="status">
-          <p>{t('Existing month dates stay the same.')}</p>
+        {plan.status === 'Active' && Number(billingDay) !== plan.billingDay && transitionEnd && <div className="rounded-control border border-line bg-inset p-3 text-sm text-muted" role="status">
           <p>{t('Transition month')}: <span data-i18n-skip>{transitionStart} – {transitionEnd}</span></p>
           <p>{t('Following billing date')}: <span data-i18n-skip>{followingStart}</span></p>
         </div>}
@@ -147,7 +147,7 @@ const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose }) => {
             onChange={event => setContractEndDate(event.target.value)}
           />
         </label>
-        {plan.supersedesPlanId && <p className="-mt-2 text-xs leading-5 text-muted">{t('Original contract start')}: <span data-i18n-skip>{contractStartDate}</span>. {t('This reminder does not change the revision start date.')}</p>}
+        {plan.supersedesPlanId && <p className="-mt-2 text-xs leading-5 text-muted">{t('Original contract start')} <span data-i18n-skip>{contractStartDate}</span></p>}
         {(error || pendingResolution) && (
           <div className="rounded-control border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-medium text-amber-900" role="alert" aria-live="assertive">
             <p><SystemMessage message={error || t('Your change is waiting to be saved. Use Retry my changes in the workspace banner.')} /></p>

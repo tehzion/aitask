@@ -1,11 +1,41 @@
 import { isBefore } from 'date-fns/isBefore';
 import { isSameDay } from 'date-fns/isSameDay';
 import { startOfDay } from 'date-fns/startOfDay';
-import type { Task } from '../types';
+import type { ClientProfile, Task } from '../types';
+import { getClientKey } from './access';
 import { isTaskCompleted } from './taskCompletion';
 import { parseDateOnlyLocal } from './utils';
 
 export type CalendarFilter = 'all' | 'open' | 'due-today' | 'overdue' | 'completed' | 'no-due-date';
+
+export const getCalendarCompanies = (tasks: Task[], clients: ClientProfile[]) => {
+  const clientsById = new Map(clients.map(client => [client.id, client]));
+  const idsByName = new Map<string, Set<string>>();
+  const recordCompany = (id: string, name: string) => {
+    const nameKey = getClientKey(name);
+    if (!nameKey) return;
+    const ids = idsByName.get(nameKey) ?? new Set<string>();
+    ids.add(id);
+    idsByName.set(nameKey, ids);
+  };
+  clients.forEach(client => recordCompany(client.id, client.clientName));
+  tasks.forEach(task => {
+    if (task.clientId) recordCompany(task.clientId, task.clientName);
+  });
+
+  const names = new Map<string, string>();
+  const keyByTaskId = new Map<string, string>();
+  for (const task of tasks) {
+    const nameKey = getClientKey(task.clientName);
+    const ids = idsByName.get(nameKey);
+    const id = task.clientId || (ids?.size === 1 ? ids.values().next().value : undefined);
+    if (!id && !nameKey) continue;
+    const key = id ? `id:${id}` : `name:${nameKey}`;
+    names.set(key, (id && clientsById.get(id)?.clientName) || names.get(key) || task.clientName);
+    keyByTaskId.set(task.id, key);
+  }
+  return { names, keyByTaskId };
+};
 
 export interface CalendarOverview {
   total: number;
@@ -72,52 +102,5 @@ export const filterCalendarTasks = (
   });
 };
 
-/** Who and which company the calendar is narrowed to. Empty means everyone. */
-export interface CalendarScope {
-  company: string;
-  staff: string;
-}
-
-export interface CalendarScopeOption {
-  value: string;
-  label: string;
-}
-
-/** Tasks of one company share a key: its id when known, otherwise its name. */
-export const getCalendarCompanyKey = (task: Pick<Task, 'clientId' | 'clientName'>) => (
-  task.clientId ? `id:${task.clientId}` : `name:${(task.clientName || '').trim().toLowerCase()}`
-);
-
 /** Cancelled work is left off the calendar so it does not crowd live work. */
 export const getCalendarTasks = (tasks: Task[]) => tasks.filter(task => task.status !== 'Cancelled');
-
-export const filterCalendarTasksByScope = (tasks: Task[], scope: CalendarScope): Task[] => tasks.filter(task => (
-  (!scope.company || getCalendarCompanyKey(task) === scope.company)
-  && (!scope.staff || task.assignedTo === scope.staff)
-));
-
-const byLabel = (left: CalendarScopeOption, right: CalendarScopeOption) => left.label.localeCompare(right.label);
-
-/** Companies and assignees that appear in the tasks this person can see. */
-export const getCalendarScopeOptions = (
-  tasks: Task[],
-  userName: (id: string) => string | undefined,
-): { companies: CalendarScopeOption[]; staff: CalendarScopeOption[] } => {
-  const companies = new Map<string, string>();
-  const staff = new Map<string, string>();
-  for (const task of tasks) {
-    const name = (task.clientName || '').trim();
-    if (name) {
-      const key = getCalendarCompanyKey(task);
-      if (!companies.has(key)) companies.set(key, name);
-    }
-    if (task.assignedTo && !staff.has(task.assignedTo)) {
-      const label = userName(task.assignedTo);
-      if (label) staff.set(task.assignedTo, label);
-    }
-  }
-  return {
-    companies: [...companies].map(([value, label]) => ({ value, label })).sort(byLabel),
-    staff: [...staff].map(([value, label]) => ({ value, label })).sort(byLabel),
-  };
-};
