@@ -7,8 +7,9 @@
 -- unchanged, so every other page keeps its current portfolio scope.
 --
 -- "Another PM's task" = a task created by, assigned by, or assigned to
--- (including as second assignee) a Project Manager other than the caller. Super-admin accounts are left out,
--- so the owner's own tasks are not shared. Cancelled tasks are left out.
+-- (including as second assignee) a Project Manager other than the caller.
+-- Super-admin accounts are left out, so the owner's own tasks are not shared.
+-- Cancelled tasks are left out.
 create or replace function public.aitask_read_pm_team_calendar(
   p_workspace_id text,
   p_from date,
