@@ -58,4 +58,17 @@ describe('a workflow step save', () => {
     await vi.waitFor(() => expect(mocks.load).toHaveBeenCalledOnce());
     releaseLoad();
   });
+
+  it('waits for the server decision before reporting a review approval as saved', async () => {
+    mocks.findUnsaved.mockReturnValue([]);
+    mocks.getUser.mockResolvedValue({ data: { user: { id: pm.authUserId } }, error: null });
+    mocks.load.mockImplementation(async () => ({ state: useStore.getState(), currentUser: pm, revision: { version: 2 } }));
+    const review = { id: 'T-review', clientName: 'Intent Co', serviceType: 'Design', title: 'Review', description: '', department: 'Operation', assignedTo: pm.id, createdBy: pm.id, startDate: '2026-12-01', dueDate: '', priority: 'Medium', status: 'Approved', completionPercentage: 80, isCompleted: false, revisionCount: 0, clientApprovalStatus: 'Pending', isRecurring: false, workflowStepId: 'WS-2', internalReview: { reviewedBy: pm.id, reviewedAt: '2026-12-03T00:00:00.000Z', inputVersions: [] }, updatedAt: '2026-12-01T00:00:00.000Z' } as unknown as Task;
+    useStore.setState(state => ({ tasks: [review], backend: { ...state.backend, hasLocalChanges: true, pendingMutations: 1 } }));
+
+    const result = await useStore.getState().commitPendingMutation('task.update');
+
+    expect(result.ok).toBe(true);
+    expect(mocks.load).toHaveBeenCalledOnce();
+  });
 });

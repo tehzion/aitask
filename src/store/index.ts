@@ -1631,14 +1631,23 @@ export const useStore = create<StoreState>()(
 
               if (hadRemoteUpdate || (savedWorkspace.tasks.some(isWorkflowTask)
                 && ['task.update', 'approval.review', 'approval.revision', 'deliverable.workflow.generate'].includes(pendingCommandType || ''))) {
-                // The save is already confirmed. Fetch other people's changes
-                // and the server's follow-on workflow changes (next steps,
-                // gates) after the caller has reported "Saved", so a button
-                // does not wait for a full workspace reload. A local edit made
-                // meanwhile is never overwritten by this pull (localMutationEpoch).
-                setTimeout(() => {
-                  if (isWorkspaceSessionCurrent(sessionToken)) void get().pullBackendNow({ force: true, silent: true });
-                }, 0);
+                // A review approval is only final once the server's decision
+                // record (decisionId, input versions) replaces the optimistic
+                // copy, so those saves wait for the refresh. Ordinary step
+                // changes (Start work, In review…) report "Saved" at once and
+                // fetch the server's follow-on changes in the background, so a
+                // button does not wait for a full workspace reload. A local
+                // edit made meanwhile is never overwritten by that pull
+                // (localMutationEpoch).
+                const awaitsServerDecision = ['approval.review', 'approval.revision', 'deliverable.workflow.generate'].includes(pendingCommandType || '')
+                  || savedWorkspace.tasks.some(task => Boolean(task.internalReview && !task.internalReview.decisionId));
+                if (awaitsServerDecision) {
+                  await get().pullBackendNow({ force: true, silent: true });
+                } else {
+                  setTimeout(() => {
+                    if (isWorkspaceSessionCurrent(sessionToken)) void get().pullBackendNow({ force: true, silent: true });
+                  }, 0);
+                }
               }
             }
             return;
