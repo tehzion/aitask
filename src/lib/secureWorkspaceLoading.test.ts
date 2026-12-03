@@ -2,7 +2,7 @@ import { BACKEND_UPGRADE_REQUIRED_MESSAGE } from './secureWorkspace';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn() }));
 vi.mock('./supabaseClient', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc, auth: { refreshSession: vi.fn() } }, shouldUseSecureSupabase: () => true }));
-import { buildOperations, loadSecureWorkspace, WORKSPACE_ENTITY_TYPES } from './secureWorkspace';
+import { buildOperations, discardSecureWorkspaceCommand, getRetainedSecureCommand, loadSecureWorkspace, saveSecureWorkspace, WORKSPACE_ENTITY_TYPES } from './secureWorkspace';
 import { invalidateWorkspaceSession } from './workspaceSession';
 const authId = '00000000-0000-4000-8000-000000000001';
 const member = { id: 'loading-admin', workspace_id: 'aitask-main', auth_user_id: authId, name: 'Loading Admin', email: 'admin@example.com', role: 'Project Manager', departments: ['Management'], department: 'Management', is_super_admin: true, version: 1, updated_at: '2026-09-30T00:00:00Z' };
@@ -11,10 +11,11 @@ let revisions: number[];
 let reads: number;
 let memberReads: number;
 let stalled: boolean;
+let heldPage: Promise<void> | undefined;
 const signals: AbortSignal[] = [];
 const entityFilters: string[] = [];
 beforeEach(() => {
-  invalidateWorkspaceSession(); vi.useRealTimers(); revisions = [1, 1, 1]; reads = 0; memberReads = 0; stalled = false; signals.length = 0; entityFilters.length = 0;
+  invalidateWorkspaceSession(); vi.useRealTimers(); revisions = [1, 1, 1]; reads = 0; memberReads = 0; stalled = false; heldPage = undefined; signals.length = 0; entityFilters.length = 0;
   mocks.rpc.mockReset(); mocks.from.mockReset();
   mocks.rpc.mockResolvedValue({ data: { ok: true, memberId: member.id, tasks: [], items: [], unreadCount: 0 }, error: null });
   mocks.from.mockImplementation((table: string) => {
@@ -31,6 +32,8 @@ beforeEach(() => {
       if (table === 'aitask_members') { memberReads += 1; return Promise.resolve({ data: [member], error: null }); }
       reads += 1;
       if (stalled) return new Promise(() => undefined);
+      const rows = entities.filter(row => row.entity_type === entityType).slice(from, to + 1);
+      if (heldPage) return heldPage.then(() => ({ data: rows, error: null }));
       return Promise.resolve({ data: entities.filter(row => row.entity_type === entityType).slice(from, to + 1), error: null });
     };
     return query;
@@ -81,6 +84,22 @@ describe('consistent cancellable workspace paging', () => {
       expect(operations).toHaveLength(1);
       expect(operations[0]).toMatchObject({ action: 'update', entityId: row.entity_id, expectedVersion: 1, data: { title: 'Local draft' } });
     } finally { row.version = 1; row.data.title = originalTitle; }
+  });
+  it('does not bring back a save that finished while a refresh was loading', async () => {
+    const loaded = await loadSecureWorkspace({ id: authId } as never);
+    mocks.rpc.mockResolvedValueOnce({ data: { ok: false, code: 'RETRY_REQUIRED', error: 'Try again.' }, error: null });
+    const edited = { ...loaded.state, tasks: loaded.state.tasks.map((task, index) => index ? task : { ...task, title: 'Held edit' }) };
+    expect((await saveSecureWorkspace(edited, 'task.update')).ok).toBe(false);
+    expect(getRetainedSecureCommand()).not.toBeNull();
+    let release!: () => void;
+    heldPage = new Promise(resolve => { release = resolve; });
+    const refresh = loadSecureWorkspace({ id: authId } as never, { preserveRetainedCommand: true });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    // The held save lands (or is discarded) while the refresh is still reading.
+    discardSecureWorkspaceCommand({ preserveSession: true });
+    release();
+    await refresh;
+    expect(getRetainedSecureCommand()).toBeNull();
   });
   it('rejects missing canonical context rather than trusting old review metadata', async () => {
     const data = entities[0].data as Record<string, unknown>;
