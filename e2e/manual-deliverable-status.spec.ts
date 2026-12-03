@@ -51,6 +51,8 @@ for (const locale of ['en', 'zh']) test(`a task-free management fee can be put i
 });
 
 test('a frozen workflow exposes only statuses allowed by its required task progress', async ({ page }) => {
+  // Months no longer open by themselves, so keep today inside the first month.
+  await page.clock.install({ time: new Date('2026-10-15T04:00:00Z') });
   await page.goto('/login');
   // Let the app finish its startup load so seeded state is not overwritten.
   await page.waitForFunction(() => Boolean(document.querySelector('form input, main')));

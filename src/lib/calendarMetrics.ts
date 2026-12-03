@@ -101,3 +101,6 @@ export const filterCalendarTasks = (
     return !dueDate;
   });
 };
+
+/** Cancelled work is left off the calendar so it does not crowd live work. */
+export const getCalendarTasks = (tasks: Task[]) => tasks.filter(task => task.status !== 'Cancelled');

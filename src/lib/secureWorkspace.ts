@@ -33,6 +33,7 @@ import {
 } from './departments';
 import { parseWorkspaceSnapshot } from './security';
 import { supabase } from './supabaseClient';
+import { parsePmTeamCalendarRows, type PmTeamCalendarRow } from './pmTeamCalendar';
 import { stripServiceItemPrices } from './serviceManagement';
 import { enMessages, msg } from './messages';
 import { userFacingText } from './userFacingMessage';
@@ -1251,8 +1252,21 @@ export const partitionOperationsWithExplicitType = (
     // tasks with their service command and route the remaining rows separately.
     const serviceOperations = operations.filter(operation => serviceEntityTypes.has(operation.entityType) || operation.entityType === 'client' || operation.entityType === 'task');
     const genericOperations = operations.filter(operation => !serviceOperations.includes(operation));
+    // The server binds each service command to the entity types it owns. An
+    // unrelated pending update (a plan's price record saved while a month
+    // change is the named command) goes under its own owner instead of
+    // failing the whole save as VALIDATION. Inserts stay together.
+    const strayUpdates = serviceOperations.filter(operation => operation.action === 'update'
+      && !serviceCommandOwnsEntity(type, operation.entityType) && serviceEntityOwner[operation.entityType]);
+    const ownedOperations = serviceOperations.filter(operation => !strayUpdates.includes(operation));
+    const strayGroups = new Map<SecureCommandType, WorkspaceOperation[]>();
+    strayUpdates.forEach(operation => {
+      const owner = serviceEntityOwner[operation.entityType];
+      strayGroups.set(owner, [...(strayGroups.get(owner) || []), operation]);
+    });
     return [
-      ...(serviceOperations.length ? [{ type, operations: serviceOperations }] : []),
+      ...(ownedOperations.length ? [{ type, operations: ownedOperations }] : []),
+      ...[...strayGroups].map(([owner, grouped]) => ({ type: owner, operations: grouped })),
       ...(genericOperations.length ? [{ type: inferSecureCommandType(genericOperations, { selfMemberId }), operations: genericOperations }] : []),
     ];
   }
@@ -1635,6 +1649,25 @@ export const loadSecureBackendCapabilities = async (): Promise<SecureBackendComp
   } catch {
     // A thrown transport error is not a schema mismatch; let the caller retry.
     return { compatible: false, error: BACKEND_RETRY_REQUIRED_MESSAGE, code: 'RETRY_REQUIRED', retryable: true };
+  }
+};
+
+/**
+ * Other Project Managers' tasks for the calendar, read-only and slim (see
+ * src/lib/pmTeamCalendar.ts). Any failure, including a server that does not
+ * have the feed yet, shows the calendar without them.
+ */
+export const loadPmTeamCalendar = async (from: string, to: string): Promise<PmTeamCalendarRow[]> => {
+  try {
+    const { data, error } = await withSyncTimeout(supabase.rpc('aitask_read_pm_team_calendar', {
+      p_workspace_id: SECURE_WORKSPACE_ID,
+      p_from: from,
+      p_to: to,
+    }));
+    if (error) return [];
+    return parsePmTeamCalendarRows(data);
+  } catch {
+    return [];
   }
 };
 

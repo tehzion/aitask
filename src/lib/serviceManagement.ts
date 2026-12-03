@@ -37,13 +37,14 @@ export const nextBillingDate = (afterDate: string, billingDay: number) => {
 
 /**
  * The billing boundary a draft revision of an active plan can be scheduled
- * for: the source plan's next cycle start while it is still in the future,
- * otherwise the next billing day after today. A draft keeps the boundary it
- * was created with, which goes stale once that cycle has been generated, so
- * the review screen and the scheduler must both read the date from here.
+ * for: the source plan's next cycle start. Months are no longer created
+ * automatically, so that date stays open until someone schedules next
+ * month's plan, even when it has already passed: a plan written late still
+ * starts the day after the previous month ended, with no gap. Without a
+ * recorded start, the next billing day after today is used.
  */
 export const nextRevisionBoundary = (source: Pick<ClientServicePlan, 'nextCycleStart' | 'billingDay'>, today: string) => (
-  source.nextCycleStart && source.nextCycleStart > today ? source.nextCycleStart : nextBillingDate(today, source.billingDay)
+  source.nextCycleStart || nextBillingDate(today, source.billingDay)
 );
 
 /** How far ahead a draft revision may be scheduled, in billing cycles. */

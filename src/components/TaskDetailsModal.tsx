@@ -191,7 +191,8 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
 
   const assigneeWorkload = useAssigneeWorkload(Boolean(requestedTask) && isOpen);
   const [dateReason, setDateReason] = useState('');
-  useEffect(() => { setDateReason(''); }, [requestedTask?.id]);
+  const [editDueSameAsStart, setEditDueSameAsStart] = useState(false);
+  useEffect(() => { setDateReason(''); setEditDueSameAsStart(false); }, [requestedTask?.id]);
   const editBaseline = React.useRef(editForm);
   const attachmentBaseline = React.useRef({ link: '', name: '' });
   const editFormRef = React.useRef(editForm);
@@ -936,19 +937,35 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                         type="date"
                         required
                         value={editForm.startDate}
-                        onChange={(e) => setEditForm({ ...editForm, startDate: e.target.value })}
+                        onChange={(e) => setEditForm({ ...editForm, startDate: e.target.value, ...(editDueSameAsStart ? { dueDate: e.target.value } : {}) })}
                         className={cn(inputBase, 'px-2.5 py-2.5')}
                       />
                     </label>
-                    <label className="block">
-                      <span className={fieldLabel}>{t('Due Date')}</span>
+                    <div className="block">
+                      <div className="mb-1.5 flex items-center justify-between gap-3">
+                        <label htmlFor={`${task.id}-edit-due-date`} className={cn(fieldLabel, 'mb-0')}>{t('Due Date')}</label>
+                        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-muted">
+                          <input
+                            type="checkbox"
+                            checked={editDueSameAsStart}
+                            onChange={(e) => {
+                              setEditDueSameAsStart(e.target.checked);
+                              if (e.target.checked) setEditForm({ ...editForm, dueDate: editForm.startDate });
+                            }}
+                            className="h-4 w-4 rounded border-line"
+                          />
+                          {t('Same date')}
+                        </label>
+                      </div>
                       <input
+                        id={`${task.id}-edit-due-date`}
                         type="date"
                         value={editForm.dueDate}
+                        disabled={editDueSameAsStart}
                         onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })}
-                        className={cn(inputBase, 'px-2.5 py-2.5')}
+                        className={cn(inputBase, 'px-2.5 py-2.5 disabled:cursor-not-allowed disabled:opacity-70')}
                       />
-                    </label>
+                    </div>
                     {Boolean(task.dueDate && editForm.dueDate && editForm.dueDate !== task.dueDate) && (
                       <label className="block sm:col-span-2">
                         <span className={fieldLabel}>{t('Reason for the new date (the client will see it)')}</span>

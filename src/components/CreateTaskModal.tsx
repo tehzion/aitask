@@ -112,6 +112,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
   const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
   const dueDateDefaulted = React.useRef(false);
+  const [dueSameAsStart, setDueSameAsStart] = useState(false);
   const [attachmentLink, setAttachmentLink] = useState('');
   const [attachmentName, setAttachmentName] = useState('');
   const [notes, setNotes] = useState('');
@@ -242,6 +243,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
       setStartDate(createTaskInitialDate || getTodayInputDate());
       setDueDate(createTaskInitialDate || '');
       dueDateDefaulted.current = Boolean(createTaskInitialDate);
+      setDueSameAsStart(false);
       setFormError('');
       setAssignmentError('');
       const lockedProject = createTaskInitialProjectId ? assignableProjects.find(project => project.id === createTaskInitialProjectId) : undefined;
@@ -837,18 +839,34 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   <input 
                     id={startDateInputId}
                     type="date" required
-                    value={startDate} onChange={e => setStartDate(e.target.value)}
+                    value={startDate} onChange={e => { setStartDate(e.target.value); if (dueSameAsStart) setDueDate(e.target.value); }}
                     className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 outline-none shadow-sm"
                   />
                 </div>
                 <div>
-                  <label htmlFor={dueDateInputId} className="block text-sm font-medium text-slate-700 mb-1">{t('Due Date')}</label>
+                  <div className="mb-1 flex items-center justify-between gap-3">
+                    <label htmlFor={dueDateInputId} className="block text-sm font-medium text-slate-700">{t('Due Date')}</label>
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                      <input
+                        type="checkbox"
+                        data-testid="due-same-as-start"
+                        checked={dueSameAsStart}
+                        onChange={e => {
+                          setDueSameAsStart(e.target.checked);
+                          if (e.target.checked) setDueDate(startDate);
+                        }}
+                        className="h-4 w-4 rounded border-slate-300 accent-current"
+                      />
+                      {t('Same date')}
+                    </label>
+                  </div>
                   <input 
                     id={dueDateInputId}
                     type="date"
                     value={dueDate} onChange={e => setDueDate(e.target.value)}
+                    disabled={dueSameAsStart}
                     aria-describedby={dueDate ? undefined : `${dueDateInputId}-hint`}
-                    className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 outline-none shadow-sm"
+                    className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 outline-none shadow-sm disabled:cursor-not-allowed disabled:opacity-70"
                   />
                   {!dueDate && <p id={`${dueDateInputId}-hint`} className="mt-1 text-xs text-slate-500">{t('Without a due date this task is never reported as overdue.')}</p>}
                 </div>

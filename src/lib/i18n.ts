@@ -529,6 +529,7 @@ const zhCopyExtras: Record<string, string> = {
   'Client Access': '客户访问权限',
   'Assigned contact': '负责联系人',
   'Clear filter': '清除筛选',
+  'Same date': '同一天',
   'Showing': '显示',
   'Public Holiday': '公共假日',
   'Select date': '选择日期',

@@ -110,7 +110,7 @@ test.describe('Calendar overview and navigation', () => {
       { username: 'Boss Koo', heading: 'Team Calendar' },
       { username: 'Staff Demo', heading: 'Team Calendar' },
       { username: 'Account Demo', heading: 'Team Calendar', teamCalendar: true },
-      { username: 'UrbanEats Client Demo', heading: 'Delivery Schedule' },
+      { username: 'UrbanEats Client Demo', heading: 'Delivery Schedule', client: true },
     ]) {
       await signInAs(page, role.username);
 
@@ -157,8 +157,10 @@ test.describe('Calendar overview and navigation', () => {
             });
           }, Boolean(role.teamCalendar));
           await expect(page.locator('[data-calendar-filter="all"]')).toHaveAttribute('aria-label', 'Overall: 1');
+          // Team members (PMs, HODs, staff) can narrow the calendar to a company or assignee.
+          if (!role.client) await expect(page.getByRole('group', { name: 'Task filters', exact: true })).toHaveCount(1);
         }
-        await expect(page.getByRole('group', { name: 'Task filters', exact: true })).toHaveCount(0);
+        if (role.client) await expect(page.getByRole('group', { name: 'Task filters', exact: true })).toHaveCount(0);
         await expect(page.locator('[data-calendar-filter]')).toHaveCount(6);
         await expect(page.locator('[data-calendar-filter="all"]')).toHaveAttribute('aria-pressed', 'true');
         await expect(page.locator('main span[role="button"]')).toHaveCount(0);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../types';
-import { filterCalendarTasks, getCalendarOverview, getCalendarTaskSummary } from './calendarMetrics';
+import { filterCalendarTasks, getCalendarOverview, getCalendarTaskSummary, getCalendarTasks } from './calendarMetrics';
 import { normalizeCalendarTaskRange } from './calendarRanges';
 import { isTaskOverdue } from './taskReporting';
 
@@ -66,5 +66,15 @@ describe('calendar overview metrics and filters', () => {
     expect(isTaskOverdue(invalid, now)).toBe(false);
     expect(normalizeCalendarTaskRange(invalid)).toMatchObject({ endDate: '2026-02-01', hasDueDate: false });
     expect(normalizeCalendarTaskRange({ ...invalid, startDate: '2026-02-31' })).toBeNull();
+  });
+});
+
+describe('calendar task list', () => {
+  it('leaves cancelled work off the calendar', () => {
+    const tasks = [
+      makeTask({ id: 'a' }),
+      makeTask({ id: 'b', status: 'Cancelled' }),
+    ];
+    expect(getCalendarTasks(tasks).map(task => task.id)).toEqual(['a']);
   });
 });

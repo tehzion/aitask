@@ -8,6 +8,8 @@ const expectNoAxeViolations = async (page: import('@playwright/test').Page, cont
 
 test('service plans, frozen workflow tasks and role workbenches remain isolated', async ({ page }) => {
   test.setTimeout(120_000);
+  // Months no longer open by themselves, so keep today inside the first month.
+  await page.clock.install({ time: new Date('2026-08-20T04:00:00Z') });
   await page.goto('/login');
 
   // Let the app finish its startup load so seeded state is not overwritten.

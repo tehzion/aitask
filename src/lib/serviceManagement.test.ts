@@ -110,10 +110,10 @@ describe('billing-day transition boundaries', () => {
 });
 
 describe('nextRevisionBoundary', () => {
-  it('uses the upcoming cycle start, or the next billing day once that start has passed', () => {
+  it('uses the next cycle start even after it has passed, so a late plan leaves no gap', () => {
     expect(nextRevisionBoundary({ nextCycleStart: '2026-11-16', billingDay: 16 }, '2026-11-04')).toBe('2026-11-16');
-    expect(nextRevisionBoundary({ nextCycleStart: '2026-10-16', billingDay: 16 }, '2026-11-04')).toBe('2026-11-16');
-    expect(nextRevisionBoundary({ nextCycleStart: '2026-11-04', billingDay: 4 }, '2026-11-04')).toBe('2026-12-04');
+    expect(nextRevisionBoundary({ nextCycleStart: '2026-10-16', billingDay: 16 }, '2026-11-04')).toBe('2026-10-16');
+    expect(nextRevisionBoundary({ nextCycleStart: '2026-11-04', billingDay: 4 }, '2026-11-04')).toBe('2026-11-04');
     expect(nextRevisionBoundary({ billingDay: 31 }, '2026-11-04')).toBe('2026-11-30');
   });
 });

@@ -50,6 +50,11 @@ try {
     useStore.setState({ ...initial, ...loaded.state, currentUser: loaded.currentUser, backend: { ...initial.backend, mode: 'supabase', status: 'live', isConfigured: true, isLoading: false, isSaving: false, isPulling: false, hasLocalChanges: false, pendingMutations: 0, workspaceVersion: loaded.revision.version } }, true);
   };
   const save = async (label, result, type = 'task.update') => {
+    if (!result.ok) {
+      // Say why the store refused, so a timing failure in CI can be traced.
+      const b = useStore.getState().backend;
+      console.error('[review-gate] refused while', JSON.stringify({ status: b.status, isSaving: b.isSaving, isPulling: b.isPulling, isRestoring: b.isRestoring, upgradeRequired: b.upgradeRequired, hasLocalChanges: b.hasLocalChanges, pendingMutations: b.pendingMutations, errorCode: b.errorCode, retainedCommand: Boolean(secure.getRetainedSecureCommand()), retainedMember: Boolean(secure.getRetainedSecureMemberMutation()) }));
+    }
     assert.equal(result.ok, true, `${label}: action rejected: ${result.error}`);
     useStore.setState(state => ({ backend: { ...state.backend, hasLocalChanges: true, pendingMutations: 1, pendingCommandType: type } }));
     const saved = await useStore.getState().commitPendingMutation(type);

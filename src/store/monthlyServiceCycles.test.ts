@@ -17,6 +17,16 @@ const createPlan = (startDate = '2026-09-09', billingDay = 9) => {
   return created.planId!;
 };
 
+/** Write next month's plan as-is and schedule it for the plan's next start date. */
+const scheduleNext = (id: string, patch: Parameters<ReturnType<typeof useStore.getState>['updateDraftClientPlan']>[1] = {}) => {
+  const revision = useStore.getState().createClientPlanRevision(id);
+  expect(revision.ok).toBe(true);
+  if (Object.keys(patch).length) expect(useStore.getState().updateDraftClientPlan(revision.planId!, patch).ok).toBe(true);
+  const draft = useStore.getState().clientPlans.find(item => item.id === revision.planId)!;
+  expect(useStore.getState().scheduleClientPlanRevision(revision.planId!, draft.startDate).ok).toBe(true);
+  return revision.planId!;
+};
+
 beforeEach(() => {
   vi.useFakeTimers(); setDay(2026, 10, 8);
   useStore.setState({ ...initial, currentUser: pm, users: [pm], clients: [], projects: [], tasks: [], clientPlans: [], serviceCycles: [], deliverables: [], servicePricingSnapshots: [], rolePermissions: [],
@@ -25,12 +35,26 @@ beforeEach(() => {
 afterEach(() => { useStore.setState(initial, true); vi.useRealTimers(); });
 
 describe('monthly service cycle rollover', () => {
-  it('waits for the billing day, then creates fresh slots once while preserving progress, files and prices', () => {
+  it('does not open a new month on the billing day unless next month’s plan was written and scheduled', () => {
+    const id = createPlan();
+    useStore.getState().activateClientPlan(id);
+    setDay(2026, 10, 9);
+    const before = useStore.getState();
+    useStore.getState().generateDueLocalServiceCycles();
+    expect(useStore.getState().serviceCycles).toBe(before.serviceCycles);
+    expect(useStore.getState().clientPlans.find(item => item.id === id)).toMatchObject({ status: 'Active', nextCycleStart: '2026-10-09' });
+    setDay(2026, 12, 20);
+    useStore.getState().generateDueLocalServiceCycles();
+    expect(useStore.getState().serviceCycles).toHaveLength(1);
+  });
+
+  it('opens the month from the scheduled plan once, keeping the previous month’s progress, files and prices', () => {
     const id = createPlan();
     useStore.getState().activateClientPlan(id);
     useStore.setState(state => ({ deliverables: state.deliverables.map(item => ({ ...item, status: 'Delivered', attachments: [{ id: 'prior-file' } as never] })) }));
     const previous = structuredClone(useStore.getState().serviceCycles[0]);
     const previousSlots = structuredClone(useStore.getState().deliverables);
+    const next = scheduleNext(id);
     useStore.getState().generateDueLocalServiceCycles();
     expect(useStore.getState().serviceCycles).toHaveLength(1);
 
@@ -40,56 +64,61 @@ describe('monthly service cycle rollover', () => {
     expect(state.serviceCycles).toHaveLength(2);
     expect(state.serviceCycles[0]).toEqual(previous);
     expect(state.deliverables.slice(0, 2)).toEqual(previousSlots);
-    expect(state.serviceCycles[1]).toMatchObject({ periodStart: '2026-10-09', periodEnd: '2026-11-08', status: 'Draft' });
-    expect(state.deliverables.slice(2)).toHaveLength(2);
+    expect(state.serviceCycles[1]).toMatchObject({ planId: next, periodStart: '2026-10-09', periodEnd: '2026-11-08', status: 'Draft' });
     state.deliverables.slice(2).forEach(item => expect(item).toMatchObject({ status: 'Planned', attachments: [], taskIds: [] }));
     expect(state.servicePricingSnapshots.find(item => item.id === state.serviceCycles[1].pricingSnapshotId)).toMatchObject({ totalMinor: 437400 });
-    expect(state.clientPlans[0].nextCycleStart).toBe('2026-11-09');
+    expect(state.clientPlans.find(item => item.id === next)).toMatchObject({ status: 'Active', nextCycleStart: '2026-11-09' });
+    setDay(2026, 11, 9);
     useStore.getState().generateDueLocalServiceCycles();
-    expect(useStore.getState().serviceCycles).toBe(state.serviceCycles);
+    expect(useStore.getState().serviceCycles).toHaveLength(2);
   });
 
-  it('catches up missed months and uses the last day of short months without drifting', () => {
+
+  it('starts a plan written late the day after the previous month ended, without catching up further', () => {
     const id = createPlan('2027-01-31', 31);
     useStore.getState().activateClientPlan(id);
     setDay(2027, 3, 31);
     useStore.getState().generateDueLocalServiceCycles();
+    expect(useStore.getState().serviceCycles).toHaveLength(1);
+    const next = scheduleNext(id);
+    expect(useStore.getState().clientPlans.find(item => item.id === next)?.effectiveFromCycleStart).toBe('2027-02-28');
+    useStore.getState().generateDueLocalServiceCycles();
     expect(useStore.getState().serviceCycles.map(item => [item.periodStart, item.periodEnd])).toEqual([
-      ['2027-01-31', '2027-02-27'], ['2027-02-28', '2027-03-30'], ['2027-03-31', '2027-04-29'],
+      ['2027-01-31', '2027-02-27'], ['2027-02-28', '2027-03-30'],
     ]);
-    expect(useStore.getState().clientPlans[0].nextCycleStart).toBe('2027-04-30');
+    expect(useStore.getState().clientPlans.find(item => item.id === next)?.nextCycleStart).toBe('2027-03-31');
   });
+
 
   it('switches to a scheduled revision and keeps old monthly snapshots intact', () => {
     const id = createPlan();
     useStore.getState().activateClientPlan(id);
     const oldCycle = structuredClone(useStore.getState().serviceCycles[0]);
-    const revision = useStore.getState().createClientPlanRevision(id);
-    useStore.getState().updateDraftClientPlan(revision.planId!, { name: 'New scope', serviceItems: [{ id: 'next-service', name: 'Video', quantity: 3, unit: 'video', platforms: [], unitPriceMinor: 100 }] });
-    expect(useStore.getState().scheduleClientPlanRevision(revision.planId!, '2026-10-09').ok).toBe(true);
+    const next = scheduleNext(id, { name: 'New scope', serviceItems: [{ id: 'next-service', name: 'Video', quantity: 3, unit: 'video', platforms: [], unitPriceMinor: 100 }] });
     setDay(2026, 11, 9);
     useStore.getState().generateDueLocalServiceCycles();
     expect(useStore.getState().clientPlans.find(item => item.id === id)?.status).toBe('Ended');
-    expect(useStore.getState().clientPlans.find(item => item.id === revision.planId)).toMatchObject({ status: 'Active', nextCycleStart: '2026-12-09' });
+    expect(useStore.getState().clientPlans.find(item => item.id === next)).toMatchObject({ status: 'Active', nextCycleStart: '2026-11-09' });
     expect(useStore.getState().serviceCycles[0]).toEqual(oldCycle);
-    expect(useStore.getState().serviceCycles.slice(1).map(item => item.planId)).toEqual([revision.planId, revision.planId]);
-    expect(useStore.getState().deliverables).toHaveLength(8);
+    expect(useStore.getState().serviceCycles.slice(1).map(item => item.planId)).toEqual([next]);
+    expect(useStore.getState().deliverables).toHaveLength(5);
   });
 
-  it('schedules a draft created before a cycle rolled over for the next upcoming boundary', () => {
+
+  it('keeps the open start date for a draft written after that date has passed', () => {
     const id = createPlan();
     useStore.getState().activateClientPlan(id);
     const revision = useStore.getState().createClientPlanRevision(id);
-    expect(useStore.getState().clientPlans.find(item => item.id === revision.planId)?.effectiveFromCycleStart).toBe('2026-10-09');
     setDay(2026, 11, 4);
     useStore.getState().generateDueLocalServiceCycles();
     const source = useStore.getState().clientPlans.find(item => item.id === id)!;
-    expect(source.nextCycleStart).toBe('2026-11-09');
-    expect(nextRevisionBoundary(source, '2026-11-04')).toBe('2026-11-09');
-    expect(useStore.getState().scheduleClientPlanRevision(revision.planId!, '2026-10-09').ok).toBe(false);
-    expect(useStore.getState().scheduleClientPlanRevision(revision.planId!, '2026-11-09').ok).toBe(true);
-    expect(useStore.getState().clientPlans.find(item => item.id === revision.planId)).toMatchObject({ revisionScheduleStatus: 'scheduled', effectiveFromCycleStart: '2026-11-09' });
+    expect(source.nextCycleStart).toBe('2026-10-09');
+    expect(nextRevisionBoundary(source, '2026-11-04')).toBe('2026-10-09');
+    expect(useStore.getState().scheduleClientPlanRevision(revision.planId!, '2026-11-09').ok).toBe(false);
+    expect(useStore.getState().scheduleClientPlanRevision(revision.planId!, '2026-10-09').ok).toBe(true);
+    expect(useStore.getState().clientPlans.find(item => item.id === revision.planId)).toMatchObject({ revisionScheduleStatus: 'scheduled', effectiveFromCycleStart: '2026-10-09' });
   });
+
 
   it('starts a revision on a later billing date the person chose, and not before it', () => {
     const id = createPlan();
@@ -113,6 +142,8 @@ describe('monthly service cycle rollover', () => {
     setDay(2026, 12, 9); useStore.getState().generateDueLocalServiceCycles();
     expect(useStore.getState().clientPlans.find(item => item.id === id)?.status).toBe('Ended');
     expect(draft().status).toBe('Active');
+    // The months before the chosen start were skipped on purpose.
+    expect(useStore.getState().serviceCycles.map(item => item.periodStart)).toEqual(['2026-09-09', '2026-12-09']);
   });
 
   it.each(['Draft', 'Paused', 'Ended'] as const)('does not renew a %s plan', status => {
@@ -128,15 +159,18 @@ describe('monthly service cycle rollover', () => {
     expect(useStore.getState().clientPlans).toBe(previous.clientPlans);
   });
 
-  it('retains the next boundary when changing billing day and uses the new day for following cycles', () => {
+  it('retains the next boundary when changing billing day and uses the new day for following months', () => {
     const id = createPlan(); useStore.getState().activateClientPlan(id);
     useStore.getState().updateActivePlanDates(id, { billingDay: 20, contractEndDate: '2026-09-30' });
-    setDay(2026, 11, 20);
+    const next = scheduleNext(id);
+    setDay(2026, 10, 9);
     useStore.getState().generateDueLocalServiceCycles();
     expect(useStore.getState().serviceCycles.map(item => [item.periodStart, item.periodEnd])).toEqual([
-      ['2026-09-09', '2026-10-08'], ['2026-10-09', '2026-10-19'], ['2026-10-20', '2026-11-19'], ['2026-11-20', '2026-12-19'],
+      ['2026-09-09', '2026-10-08'], ['2026-10-09', '2026-10-19'],
     ]);
+    expect(useStore.getState().clientPlans.find(item => item.id === next)?.nextCycleStart).toBe('2026-10-20');
   });
+
 
   it('never runs the browser generator against a shared workspace', () => {
     const id = createPlan(); useStore.getState().activateClientPlan(id);
@@ -150,18 +184,21 @@ describe('monthly service cycle rollover', () => {
 
   it('only renews clients in the current project manager’s portfolio', () => {
     const ownId = createPlan(); useStore.getState().activateClientPlan(ownId);
+    const ownNext = scheduleNext(ownId);
     const otherPm = { ...pm, id: 'other-monthly-pm', name: 'Other PM' };
     useStore.setState({ currentUser: otherPm, users: [pm, otherPm] });
     const otherId = createPlan(); useStore.getState().activateClientPlan(otherId);
+    scheduleNext(otherId);
     useStore.setState({ currentUser: pm });
     setDay(2026, 10, 9); useStore.getState().generateDueLocalServiceCycles();
-    expect(useStore.getState().serviceCycles.filter(item => item.planId === ownId)).toHaveLength(2);
-    expect(useStore.getState().serviceCycles.filter(item => item.planId === otherId)).toHaveLength(1);
-    expect(useStore.getState().clientPlans.find(item => item.id === otherId)?.nextCycleStart).toBe('2026-10-09');
+    expect(useStore.getState().serviceCycles.filter(item => item.planId === ownNext)).toHaveLength(1);
+    expect(useStore.getState().serviceCycles.filter(item => item.clientId === useStore.getState().clientPlans.find(plan => plan.id === otherId)!.clientId)).toHaveLength(1);
+    expect(useStore.getState().clientPlans.find(item => item.id === otherId)?.status).toBe('Active');
   });
 
   it('does not allow staff to generate commercial records', () => {
     const id = createPlan(); useStore.getState().activateClientPlan(id);
+    scheduleNext(id);
     useStore.setState({ currentUser: { ...pm, role: 'Staff' } });
     setDay(2026, 10, 9); useStore.getState().generateDueLocalServiceCycles();
     expect(useStore.getState().serviceCycles).toHaveLength(1);
@@ -170,6 +207,7 @@ describe('monthly service cycle rollover', () => {
   it('carries unresolved work into the next cycle without changing the source task', () => {
     const id = createPlan();
     const activated = useStore.getState().activateClientPlan(id);
+    scheduleNext(id);
     setDay(2026, 10, 9);
     useStore.getState().generateDueLocalServiceCycles();
     const state = useStore.getState();
@@ -215,6 +253,7 @@ describe('monthly service cycle rollover', () => {
   it('keeps carry-forward restricted to authorised cycle managers', () => {
     const id = createPlan();
     const activated = useStore.getState().activateClientPlan(id);
+    scheduleNext(id);
     setDay(2026, 10, 9);
     useStore.getState().generateDueLocalServiceCycles();
     const state = useStore.getState();
