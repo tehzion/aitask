@@ -489,6 +489,21 @@ describe('secure command retry identity', () => {
     expect(groups.find(group => group.type !== 'service_cycle.manage')?.operations.map(item => item.entityType)).toEqual(['notification']);
   });
 
+  it('sends a pending plan price update under the plan command when a month change is the named save', () => {
+    const groups = partitionOperationsWithExplicitType([
+      operation('service_cycle'), operation('service_pricing_snapshot'),
+    ], 'service_cycle.manage');
+    expect(groups.map(group => [group.type, group.operations.map(item => item.entityType)])).toEqual([
+      ['service_cycle.manage', ['service_cycle']],
+      ['client_plan.manage', ['service_pricing_snapshot']],
+    ]);
+  });
+
+  it('keeps a price-only plan save under the plan command', () => {
+    const operations = [operation('service_pricing_snapshot')];
+    expect(partitionOperationsWithExplicitType(operations, 'client_plan.manage')).toEqual([{ type: 'client_plan.manage', operations }]);
+  });
+
   it('keeps a service-typed command whole', () => {
     const operations = [operation('deliverable'), operation('service_cycle')];
     const groups = partitionOperationsWithExplicitType(operations, 'deliverable.manage');

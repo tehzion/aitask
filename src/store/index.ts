@@ -1608,7 +1608,14 @@ export const useStore = create<StoreState>()(
 
               if (hadRemoteUpdate || (savedWorkspace.tasks.some(isWorkflowTask)
                 && ['task.update', 'approval.review', 'approval.revision', 'deliverable.workflow.generate'].includes(pendingCommandType || ''))) {
-                await get().pullBackendNow({ force: true, silent: true });
+                // The save is already confirmed. Fetch other people's changes
+                // and the server's follow-on workflow changes (next steps,
+                // gates) after the caller has reported "Saved", so a button
+                // does not wait for a full workspace reload. A local edit made
+                // meanwhile is never overwritten by this pull (localMutationEpoch).
+                setTimeout(() => {
+                  if (isWorkspaceSessionCurrent(sessionToken)) void get().pullBackendNow({ force: true, silent: true });
+                }, 0);
               }
             }
             return;
@@ -5219,13 +5226,16 @@ export const useStore = create<StoreState>()(
           let start = plan.nextCycleStart || plan.startDate;
           if (!isValidIsoDate(start)) continue;
           while (start <= today) {
+            // A new month starts only from a next-month plan someone wrote and
+            // scheduled; prices and scope may change, and some clients stop.
+            // A plan scheduled for a later date skips the months before it.
             const revision = plans.filter(item => item.status === 'Draft' && item.revisionScheduleStatus === 'scheduled' && item.supersedesPlanId === plan.id
-              && item.effectiveFromCycleStart && item.effectiveFromCycleStart <= start)
+              && item.effectiveFromCycleStart && item.effectiveFromCycleStart <= today)
               .sort((a, b) => b.revision - a.revision)[0];
-            if (revision) {
-              plans[plans.findIndex(item => item.id === plan.id)] = { ...plan, status: 'Ended', updatedAt: now };
-              plan = { ...revision, status: 'Active', updatedAt: now };
-            }
+            if (!revision) break;
+            if (revision.effectiveFromCycleStart! > start) start = revision.effectiveFromCycleStart!;
+            plans[plans.findIndex(item => item.id === plan.id)] = { ...plan, status: 'Ended', updatedAt: now };
+            plan = { ...revision, status: 'Active', updatedAt: now };
             if (!Number.isInteger(plan.billingDay) || plan.billingDay < 1 || plan.billingDay > 31) break;
             // Match the database uniqueness rule: one cycle per client and start date.
             if (![...state.serviceCycles, ...cycles].some(cycle => cycle.clientId === plan.clientId && cycle.periodStart === start)) {

@@ -54,9 +54,13 @@ import { getWorkWeekRange } from '../lib/workWeek';
 import { formatLocalizedDate, formatLocalizedMonth, formatLocalizedWeekdayDate } from '../lib/i18n';
 import {
   filterCalendarTasks,
+  filterCalendarTasksByScope,
   getCalendarOverview,
+  getCalendarScopeOptions,
   getCalendarTaskSummary,
+  getCalendarTasks,
   type CalendarFilter,
+  type CalendarScope,
 } from '../lib/calendarMetrics';
 import { isPendingMutationResolution, useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
@@ -65,6 +69,15 @@ import { useI18n } from '../components/I18nProvider';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { captureWorkspaceSession, isWorkspaceSessionCurrent, onWorkspaceSessionInvalidated } from '../lib/workspaceSession';
+import {
+  canSeePmTeamCalendar,
+  getPmTeamCalendarRange,
+  mergePmTeamCalendarTasks,
+  selectPmTeamCalendarRows,
+  type PmTeamCalendarRow,
+} from '../lib/pmTeamCalendar';
+import { loadPmTeamCalendar } from '../lib/secureWorkspace';
+import { shouldUseSecureSupabase } from '../lib/supabaseClient';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -190,6 +203,9 @@ const Calendar: React.FC = () => {
   const [viewMode, setViewMode] = useState<'month' | 'week'>('month');
   const [showHolidays, setShowHolidays] = useState(true);
   const [calendarFilter, setCalendarFilter] = useState<CalendarFilter>('all');
+  const [calendarScope, setCalendarScope] = useState<CalendarScope>({ company: '', staff: '' });
+  const [showTeamTasks, setShowTeamTasks] = useState(true);
+  const [serverTeamRows, setServerTeamRows] = useState<PmTeamCalendarRow[]>([]);
   const [dragState, setDragState] = useState<TaskDragState | null>(null);
   const [dropTargetDate, setDropTargetDate] = useState<string | null>(null);
   const [dropSuccess, setDropSuccess] = useState<MessageDescriptor | null>(null);
@@ -226,9 +242,47 @@ const Calendar: React.FC = () => {
     if (successTimer.current) window.clearTimeout(successTimer.current);
   }, []);
 
+  // Project Managers also see the other PMs' tasks, read-only (no projects).
+  const teamCalendarViewer = canSeePmTeamCalendar(currentUser);
+  const teamCalendarLive = teamCalendarViewer && showTeamTasks;
+  const teamRange = getPmTeamCalendarRange(currentDate);
+  const secureTeamCalendar = shouldUseSecureSupabase();
+  useEffect(() => {
+    if (!teamCalendarLive || !secureTeamCalendar) { setServerTeamRows([]); return; }
+    let cancelled = false;
+    void loadPmTeamCalendar(teamRange.from, teamRange.to).then(rows => { if (!cancelled) setServerTeamRows(rows); });
+    return () => { cancelled = true; };
+  }, [teamCalendarLive, secureTeamCalendar, teamRange.from, teamRange.to, currentUser?.id, backend.lastPulledAt]);
+  const teamRows = useMemo(
+    () => {
+      if (!teamCalendarLive) return [];
+      if (secureTeamCalendar) return serverTeamRows;
+      return selectPmTeamCalendarRows(currentUser, users, allTasks, teamRange.from, teamRange.to);
+    },
+    [allTasks, currentUser, secureTeamCalendar, serverTeamRows, teamCalendarLive, teamRange.from, teamRange.to, users],
+  );
+  const { tasks: permittedTasks, teamOwnerByTaskId } = useMemo(
+    () => {
+      const own = getVisibleTasks(currentUser, allTasks, rolePermissions, { clients: clientProfiles, projects });
+      const merged = mergePmTeamCalendarTasks(own, teamRows);
+      return { tasks: getCalendarTasks(merged.tasks), teamOwnerByTaskId: merged.teamOwnerByTaskId };
+    },
+    [allTasks, clientProfiles, currentUser, projects, rolePermissions, teamRows],
+  );
+  const isTeamTask = useCallback((task: Task) => teamOwnerByTaskId.has(task.id), [teamOwnerByTaskId]);
+  const scopeOptions = useMemo(
+    () => getCalendarScopeOptions(permittedTasks, id => users.find(user => user.id === id)?.name),
+    [permittedTasks, users],
+  );
+  // A saved choice that no longer matches any visible task falls back to everyone.
+  const activeScope: CalendarScope = {
+    company: scopeOptions.companies.some(option => option.value === calendarScope.company) ? calendarScope.company : '',
+    staff: scopeOptions.staff.some(option => option.value === calendarScope.staff) ? calendarScope.staff : '',
+  };
   const visibleTasks = useMemo(
-    () => getVisibleTasks(currentUser, allTasks, rolePermissions, { clients: clientProfiles, projects }),
-    [allTasks, clientProfiles, currentUser, projects, rolePermissions],
+    () => filterCalendarTasksByScope(permittedTasks, activeScope),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [permittedTasks, activeScope.company, activeScope.staff],
   );
   const overview = getCalendarOverview(visibleTasks, today);
   const tasks = useMemo(
@@ -324,12 +378,13 @@ const Calendar: React.FC = () => {
   );
   const canEditTaskDates = useCallback(
     (task: Task) => (
-      canEditTaskByRole(currentUser, task, rolePermissions, { clients: clientProfiles, projects })
+      !isTeamTask(task)
+      && canEditTaskByRole(currentUser, task, rolePermissions, { clients: clientProfiles, projects })
       && !savingTaskIdRef.current
       && !backend.isSaving
       && !hasBlockedMutation
     ),
-    [backend.isSaving, clientProfiles, currentUser, hasBlockedMutation, projects, rolePermissions],
+    [backend.isSaving, clientProfiles, currentUser, hasBlockedMutation, isTeamTask, projects, rolePermissions],
   );
 
   const showSavedMessage = (title: string) => {
@@ -403,6 +458,12 @@ const Calendar: React.FC = () => {
 
   const openDateEditor = (task: Task) => {
     if (savingTaskIdRef.current) return;
+    if (isTeamTask(task)) {
+      // Another PM's task: show its day, nothing to open or edit.
+      const start = normalizeCalendarTaskRange(task)?.start;
+      if (start) setSelectedDate(start);
+      return;
+    }
     if (dateDirty && !window.confirm(t('Discard unsaved changes?'))) return;
     if (!canEditTaskByRole(currentUser, task, rolePermissions, { clients: clientProfiles, projects })) {
       navigate(`/tasks?taskId=${encodeURIComponent(task.id)}`);
@@ -772,6 +833,37 @@ const Calendar: React.FC = () => {
             </button>
           </div>
 
+          {!isClientUser && scopeOptions.companies.length > 1 && (
+            <label className="flex items-center gap-2 text-sm font-semibold text-muted">
+              <span className="sr-only shrink-0 whitespace-nowrap sm:not-sr-only">{t('Company')}</span>
+              <select
+                aria-label={t('Company')}
+                data-calendar-scope="company"
+                value={activeScope.company}
+                onChange={event => setCalendarScope(scope => ({ ...scope, company: event.target.value }))}
+                className={clsx(inputBase, 'min-h-11 max-w-[14rem] px-3 py-2 font-medium text-ink')}
+              >
+                <option value="">{t('All companies')}</option>
+                {scopeOptions.companies.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+          )}
+          {!isClientUser && scopeOptions.staff.length > 1 && (
+            <label className="flex items-center gap-2 text-sm font-semibold text-muted">
+              <span className="sr-only shrink-0 whitespace-nowrap sm:not-sr-only">{t('Staff member')}</span>
+              <select
+                aria-label={t('Staff member')}
+                data-calendar-scope="staff"
+                value={activeScope.staff}
+                onChange={event => setCalendarScope(scope => ({ ...scope, staff: event.target.value }))}
+                className={clsx(inputBase, 'min-h-11 max-w-[12rem] px-3 py-2 font-medium text-ink')}
+              >
+                <option value="">{t('All staff')}</option>
+                {scopeOptions.staff.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+          )}
+
           <button
             type="button"
             onClick={() => setShowHolidays(value => !value)}
@@ -785,6 +877,24 @@ const Calendar: React.FC = () => {
           >
             <Flag className="h-4 w-4" aria-hidden="true" /> {t('MY Holidays')}
           </button>
+
+          {teamCalendarViewer && (
+            <button
+              type="button"
+              data-calendar-team-toggle
+              onClick={() => setShowTeamTasks(value => !value)}
+              aria-pressed={showTeamTasks}
+              title={t('Show the other project managers’ tasks. View only.')}
+              className={clsx(
+                'inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-control border px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                showTeamTasks
+                  ? 'border-accent/30 bg-accent-soft text-ink hover:border-accent/50'
+                  : 'border-line bg-surface text-muted hover:bg-inset hover:text-ink',
+              )}
+            >
+              <User className="h-4 w-4" aria-hidden="true" /> {t('Other PMs’ tasks')}
+            </button>
+          )}
 
           {canCreateTasksFromAnywhere(currentUser, rolePermissions) && (
             <Button onClick={() => handleAddTaskForDate(selectedDate)} className="shrink-0">
@@ -1077,7 +1187,8 @@ const Calendar: React.FC = () => {
                             'flex h-full min-h-6 min-w-0 flex-1 items-center gap-1 px-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
                             editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
                           )}
-                          aria-label={`${t(editable ? 'Edit dates for' : 'Open')} ${task.title}. ${t(title)}`} data-i18n-skip
+                          aria-label={`${t(editable ? 'Edit dates for' : isTeamTask(task) ? 'Show day of' : 'Open')} ${task.title}. ${t(title)}`} data-i18n-skip
+                          data-team-task={isTeamTask(task) ? '' : undefined}
                         >
                           {savingTaskId === task.id ? (
                             <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
@@ -1211,7 +1322,8 @@ const Calendar: React.FC = () => {
                 </div>
               ) : (
                 selectedDayTasks.map(task => {
-                  const canEdit = canEditTaskByRole(currentUser, task, rolePermissions, { clients: clientProfiles, projects });
+                  const teamOwnerId = teamOwnerByTaskId.get(task.id);
+                  const canEdit = !teamOwnerId && canEditTaskByRole(currentUser, task, rolePermissions, { clients: clientProfiles, projects });
                   const dueDate = parseOptionalDate(task.dueDate);
                   const isOverdue = Boolean(
                     dueDate
@@ -1232,6 +1344,19 @@ const Calendar: React.FC = () => {
                       <div className="flex items-start gap-2">
                         <span className={clsx('mt-1.5 h-2 w-2 shrink-0 rounded-full', isClientUser ? 'bg-accent' : getDeptDot(task.department))} />
                         <div className="min-w-0 flex-1">
+                          {teamOwnerId ? (
+                            <p
+                              data-i18n-skip
+                              data-team-task
+                              className={clsx(
+                                'text-sm font-semibold leading-snug text-ink',
+                                task.isCompleted && 'text-muted line-through',
+                                isOverdue && 'text-red-900',
+                              )}
+                            >
+                              {task.title}
+                            </p>
+                          ) : (
                           <Link
                             data-i18n-skip
                             to={`/tasks?taskId=${encodeURIComponent(task.id)}`}
@@ -1243,13 +1368,14 @@ const Calendar: React.FC = () => {
                           >
                             {task.title}
                           </Link>
+                          )}
                           <p data-i18n-skip className="mt-0.5 truncate text-[11px] text-slate-400">
                             {isClientUser
                               ? task.serviceType
                               : [task.clientName, task.projectName].filter(Boolean).join(' · ')}
                           </p>
                         </div>
-                        {!isClientUser && (
+                        {!isClientUser && !teamOwnerId && (
                         <Badge tone={task.isCompleted ? 'emerald' : task.priority === 'Urgent' ? 'red' : task.priority === 'High' ? 'amber' : 'slate'}>
                           {task.priority}
                         </Badge>
@@ -1267,7 +1393,12 @@ const Calendar: React.FC = () => {
                             <User className="h-2.5 w-2.5" aria-hidden="true" /> {getUserName(task.assignedTo)}
                         </span>
                         )}
-                        {!isClientUser && task.createdBy && task.createdBy !== task.assignedTo && (
+                        {teamOwnerId && (
+                          <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+                            {t('Owner PM')}: <span data-i18n-skip>{getUserName(teamOwnerId, 'Unknown')}</span> · {t('View only')}
+                          </span>
+                        )}
+                        {!isClientUser && !teamOwnerId && task.createdBy && task.createdBy !== task.assignedTo && (
                           <span className="text-[11px] text-muted">
                             {t('Created by')} {getUserName(task.createdBy, 'Unknown')}
                         </span>

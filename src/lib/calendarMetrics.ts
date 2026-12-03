@@ -71,3 +71,53 @@ export const filterCalendarTasks = (
     return !dueDate;
   });
 };
+
+/** Who and which company the calendar is narrowed to. Empty means everyone. */
+export interface CalendarScope {
+  company: string;
+  staff: string;
+}
+
+export interface CalendarScopeOption {
+  value: string;
+  label: string;
+}
+
+/** Tasks of one company share a key: its id when known, otherwise its name. */
+export const getCalendarCompanyKey = (task: Pick<Task, 'clientId' | 'clientName'>) => (
+  task.clientId ? `id:${task.clientId}` : `name:${(task.clientName || '').trim().toLowerCase()}`
+);
+
+/** Cancelled work is left off the calendar so it does not crowd live work. */
+export const getCalendarTasks = (tasks: Task[]) => tasks.filter(task => task.status !== 'Cancelled');
+
+export const filterCalendarTasksByScope = (tasks: Task[], scope: CalendarScope): Task[] => tasks.filter(task => (
+  (!scope.company || getCalendarCompanyKey(task) === scope.company)
+  && (!scope.staff || task.assignedTo === scope.staff)
+));
+
+const byLabel = (left: CalendarScopeOption, right: CalendarScopeOption) => left.label.localeCompare(right.label);
+
+/** Companies and assignees that appear in the tasks this person can see. */
+export const getCalendarScopeOptions = (
+  tasks: Task[],
+  userName: (id: string) => string | undefined,
+): { companies: CalendarScopeOption[]; staff: CalendarScopeOption[] } => {
+  const companies = new Map<string, string>();
+  const staff = new Map<string, string>();
+  for (const task of tasks) {
+    const name = (task.clientName || '').trim();
+    if (name) {
+      const key = getCalendarCompanyKey(task);
+      if (!companies.has(key)) companies.set(key, name);
+    }
+    if (task.assignedTo && !staff.has(task.assignedTo)) {
+      const label = userName(task.assignedTo);
+      if (label) staff.set(task.assignedTo, label);
+    }
+  }
+  return {
+    companies: [...companies].map(([value, label]) => ({ value, label })).sort(byLabel),
+    staff: [...staff].map(([value, label]) => ({ value, label })).sort(byLabel),
+  };
+};

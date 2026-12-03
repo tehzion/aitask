@@ -167,6 +167,11 @@ describe('session and acknowledgement integrity', () => {
     expect(useStore.getState().backend.lastSavedAt).toBeTruthy();
     expect(useStore.getState().backend.error).toBeUndefined();
     expect(isWorkspaceMutationLocked(useStore.getState())).toBe(false);
+    // The refresh runs after the save is reported; let it finish quietly.
+    await vi.waitFor(() => expect(mocks.load).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(useStore.getState().backend.isPulling).toBe(false));
+    expect(useStore.getState().backend).toMatchObject({ hasLocalChanges: false, pendingMutations: 0 });
+    expect(useStore.getState().backend.error).toBeUndefined();
   });
   it('clears a rejected save code after loading canonical data', async () => {
     mocks.load.mockResolvedValue({ currentUser: actor, state: { ...initial, users: [actor], tasks: [] }, revision: { version: 2 }, notificationFeed: { items: [], unreadCount: 0 } });
