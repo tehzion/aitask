@@ -87,7 +87,7 @@ test('a revision can start on a later billing date of the plan, and only on a bi
     });
     const created = useStore.getState().createClientWithPlan({ clientName: 'Later Start Co', planName: 'META ADS X GRAPHIC DESIGN', origin: 'custom',
       serviceItems: [{ id: 'ads', name: 'META ADS X GRAPHIC DESIGN', platforms: ['FB&IG'], unit: 'month', quantity: 1, unitPriceMinor: 100000 }],
-      startDate: '2026-09-09', billingDay: 9, discountType: 'none', discountValue: 0, taxRateBps: 0,
+      startDate: '2026-10-09', billingDay: 9, discountType: 'none', discountValue: 0, taxRateBps: 0,
     });
     if (!created.ok) throw new Error(created.error);
     useStore.getState().activateClientPlan(created.planId!);

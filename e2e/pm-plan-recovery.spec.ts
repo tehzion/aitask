@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function seed(page: Page, projectAccess = false, prices = true) {
+  // Keep today inside the first month, so next month's plan starts in the future.
+  await page.clock.install({ time: new Date('2026-11-10T04:00:00Z') });
   await page.goto('/login');
   await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
   const fixture = await page.evaluate(async ({ projectAccess, prices }) => {

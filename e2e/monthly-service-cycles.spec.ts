@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.use({ timezoneId: 'Asia/Kuala_Lumpur' });
 
-test('monthly plans roll over on their billing date and retain previous months after reload', async ({ page }) => {
+test('a scheduled next-month plan starts on its billing date and previous months stay after reload', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-10-08T04:00:00Z') });
   await page.goto('/login');
   // Let the app finish its startup load so seeded state is not overwritten.
@@ -24,6 +24,11 @@ test('monthly plans roll over on their billing date and retain previous months a
     if (!activated.ok) throw new Error(activated.error);
     useStore.getState().setServiceCycleStatus(activated.cycleId!, 'Published');
     useStore.getState().updateDeliverableStatus(useStore.getState().deliverables[0].id, 'Delivered');
+    // Nothing renews by itself: next month starts from a plan someone wrote and scheduled.
+    const revision = useStore.getState().createClientPlanRevision(created.planId!);
+    if (!revision.ok) throw new Error(revision.error);
+    const scheduled = useStore.getState().scheduleClientPlanRevision(revision.planId!, '2026-10-09');
+    if (!scheduled.ok) throw new Error(scheduled.error);
     return created.clientId!;
   });
   await page.goto(`/clients/${clientId}`);
