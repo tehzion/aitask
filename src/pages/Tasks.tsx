@@ -13,7 +13,8 @@ import { format } from 'date-fns/format';
 import { Priority, Task } from '../types';
 import TaskDetailsModal from '../components/TaskDetailsModal';
 import SideSheet from '../components/SideSheet';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { resolveTaskReturnTo } from '../lib/taskReturn';
 import { Badge, Button, PageHeader } from '../components/ui';
 import { cardBase, inputBase, pageShell, tableShell } from '../components/uiTokens';
 import { cn, getRelativeDueDateString, parseOptionalDate } from '../lib/utils';
@@ -163,6 +164,8 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
     }
   };
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const viewType = searchParams.get('view') === 'board' ? 'board' : 'table';
   const setViewType = useCallback((value: 'table' | 'board') => {
     setSearchParams(previous => { const next = new URLSearchParams(previous); next.set('view', value); return next; }, { replace: true });
@@ -1033,6 +1036,11 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
         isOpen={!!selectedTask}
         onClose={() => {
           setSelectedTask(null);
+          const returnTo = resolveTaskReturnTo(location.state, taskIdFilter);
+          if (returnTo) {
+            navigate(returnTo, { replace: true });
+            return;
+          }
           if (taskIdFilter) clearRouteFilter('taskId');
         }}
         task={selectedLiveTask}

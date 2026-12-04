@@ -1,7 +1,8 @@
 import '../lib/pageCopy';
 import React from 'react';
 import { ArrowRight, CalendarDays, CheckCircle2, Filter, Search, TimerReset, X } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { resolveTaskReturnTo } from '../lib/taskReturn';
 import { useShallow } from 'zustand/react/shallow';
 import type { ClientDeliveryStage } from '../lib/clientPortal';
 import {
@@ -61,6 +62,8 @@ const ClientDeliveries = () => {
     ? requestedStage as ClientDeliveryStage
     : 'all';
   const taskId = searchParams.get('taskId');
+  const location = useLocation();
+  const navigate = useNavigate();
   const selectedTask = taskId ? tasks.find(task => task.id === taskId) || null : null;
   const services = React.useMemo(() => [...new Set(tasks.map(task => task.serviceType).filter(Boolean))].sort(), [tasks]);
 
@@ -177,7 +180,14 @@ const ClientDeliveries = () => {
         </div>
       </SideSheet>
 
-      <ClientDeliveryFocus task={selectedTask} onClose={() => setParam('taskId')} />
+      <ClientDeliveryFocus
+        task={selectedTask}
+        onClose={() => {
+          const returnTo = resolveTaskReturnTo(location.state, taskId);
+          if (returnTo) navigate(returnTo, { replace: true });
+          else setParam('taskId');
+        }}
+      />
     </div>
   );
 };

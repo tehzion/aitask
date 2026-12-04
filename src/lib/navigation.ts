@@ -197,3 +197,4 @@ export const getMobileNavigation = (
   // The bottom bar has no room for "Delivery tracker" at 320px.
   return items.map(item => item.label === 'Delivery tracker' ? { ...item, label: 'Deliveries' } : item);
 };
+
