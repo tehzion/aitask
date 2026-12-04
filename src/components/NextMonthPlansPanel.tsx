@@ -67,6 +67,7 @@ const NextMonthPlansPanel = () => {
             <p className="truncate text-xs text-muted">
               <span data-i18n-skip>{row.plan.name}</span> · {t(row.draft ? 'Draft written, not scheduled' : 'No plan written yet')}
             </p>
+            {row.contractEnded && <p className="text-xs text-muted">{t('Contract ended')} <span data-i18n-skip>{dateLabel(row.contractEnded)}</span> · {t('renew or stop?')}</p>}
           </div>
           <span className={cn('shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold', row.daysLeft <= 2 ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700')}>
             {row.daysLeft < 0

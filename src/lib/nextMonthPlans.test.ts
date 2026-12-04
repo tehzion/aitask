@@ -29,11 +29,13 @@ describe('next month plans needed', () => {
       plan('ending', { contractEndDate: '2026-12-09' }),
       plan('renewing', { nextCycleStart: '2026-12-12', contractEndDate: '2026-12-12' }),
     ], '2026-12-04');
-    expect(rows.map(row => [row.plan.id, row.daysLeft, row.draft?.id])).toEqual([
-      ['missed', -3, undefined],
-      ['drafted', 6, 'drafted-next'],
-      ['renewing', 8, undefined],
-      ['later', 11, undefined],
+    expect(rows.map(row => [row.plan.id, row.daysLeft, row.draft?.id, row.contractEnded])).toEqual([
+      ['missed', -3, undefined, undefined],
+      ['drafted', 6, 'drafted-next', undefined],
+      // The contract end date is a reminder only: still listed, and flagged.
+      ['ending', 6, undefined, '2026-12-09'],
+      ['renewing', 8, undefined, undefined],
+      ['later', 11, undefined, undefined],
     ]);
   });
 
