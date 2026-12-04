@@ -28,7 +28,9 @@ export const PrivateRoute: React.FC<{ children: React.ReactNode }> = ({ children
     return <Navigate to="/login" replace state={{ returnTo }} />;
   }
   if (currentUser.mustResetPassword && !hasPasswordResetBypass(currentUser.id) && location.pathname !== '/settings') {
-    return <Navigate to="/settings" replace />;
+    // Keep the page they were opening so setting the password can continue there.
+    const returnTo = `${location.pathname}${location.search}${location.hash}`;
+    return <Navigate to="/settings" replace state={{ returnTo }} />;
   }
   return <>{children}</>;
 };

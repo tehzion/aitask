@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { readTaskReturnTo, recordTaskEntry, resetTaskEntryForTests, resolveTaskReturnTo, taskReturnState } from './taskReturn';
+import { readTaskReturnTo, recordTaskEntry, resetTaskEntryForTests, resolveTaskReturnTo, safeWorkspaceReturnPath, taskReturnState } from './taskReturn';
 
 describe('task return path', () => {
   beforeEach(() => resetTaskEntryForTests());
@@ -58,5 +58,19 @@ describe('task return path', () => {
     expect(readTaskReturnTo({ returnTo: '/account/password' })).toBeNull();
     expect(readTaskReturnTo({ returnTo: '/feedback/results' })).toBeNull();
     expect(readTaskReturnTo({ returnTo: '/loginhelp' })).toBe('/loginhelp');
+  });
+
+  it('keeps any workspace page, including a task, as a page to continue to', () => {
+    expect(safeWorkspaceReturnPath('/tasks?taskId=t1')).toBe('/tasks?taskId=t1');
+    expect(safeWorkspaceReturnPath('/calendar')).toBe('/calendar');
+    expect(safeWorkspaceReturnPath('/login')).toBeNull();
+    expect(safeWorkspaceReturnPath('https://example.com')).toBeNull();
+    expect(safeWorkspaceReturnPath(undefined)).toBeNull();
+  });
+
+  it('does not return to a page that redirected to the task', () => {
+    recordTaskEntry('/settings', '');
+    recordTaskEntry('/tasks', '?taskId=t1', true);
+    expect(resolveTaskReturnTo(null, 't1')).toBeNull();
   });
 });

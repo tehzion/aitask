@@ -36,6 +36,19 @@ const getLoginDestination = (mustResetPassword: boolean, userId: string, request
   mustResetPassword && !hasPasswordResetBypass(userId) ? '/settings' : requestedPath
 );
 
+// A first sign-in that must set a password goes to Settings first; carry the
+// page they were opening so they continue there afterwards.
+const goToLoginDestination = (
+  navigate: ReturnType<typeof useNavigate>,
+  mustResetPassword: boolean,
+  userId: string,
+  requestedPath: string,
+) => {
+  const destination = getLoginDestination(mustResetPassword, userId, requestedPath);
+  const carryRequest = destination === '/settings' && requestedPath !== '/' && requestedPath !== '/settings';
+  navigate(destination, carryRequest ? { replace: true, state: { returnTo: requestedPath } } : { replace: true });
+};
+
 const Login: React.FC = () => {
   const { t } = useI18n();
   const { resolvedTheme, toggleTheme } = useColorTheme();
@@ -84,7 +97,7 @@ const Login: React.FC = () => {
   const [isSubmittingRegistration, setIsSubmittingRegistration] = useState(false);
 
   React.useEffect(() => {
-    if (currentUser) navigate(getLoginDestination(Boolean(currentUser.mustResetPassword), currentUser.id, requestedPath), { replace: true });
+    if (currentUser) goToLoginDestination(navigate, Boolean(currentUser.mustResetPassword), currentUser.id, requestedPath);
   }, [currentUser, navigate, requestedPath]);
 
   const fillDemo = (account: typeof DEMO_ACCOUNTS[0]) => {
@@ -136,7 +149,7 @@ const Login: React.FC = () => {
       attemptsRef.current = 0;
       const user = useStore.getState().currentUser;
       if (user) {
-        setTimeout(() => navigate(getLoginDestination(Boolean(user.mustResetPassword), user.id, requestedPath), { replace: true }), 50);
+        setTimeout(() => goToLoginDestination(navigate, Boolean(user.mustResetPassword), user.id, requestedPath), 50);
       }
       return;
     }

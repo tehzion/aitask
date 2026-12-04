@@ -25,11 +25,17 @@ const isOutsideWorkspace = (path: string) => OUTSIDE_WORKSPACE.some(prefix => (
   path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`) || path.startsWith(`${prefix}#`)
 ));
 
-const safeReturnPath = (value: unknown): string | null => {
+// A same-app workspace path to send someone back to, or null.
+export const safeWorkspaceReturnPath = (value: unknown): string | null => {
   if (typeof value !== 'string') return null;
   if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null;
-  if (isJobListPath(value) || isOutsideWorkspace(value)) return null;
+  if (isOutsideWorkspace(value)) return null;
   return value;
+};
+
+const safeReturnPath = (value: unknown): string | null => {
+  const path = safeWorkspaceReturnPath(value);
+  return path && !isJobListPath(path) ? path : null;
 };
 
 export const readTaskReturnTo = (state: unknown): string | null => (
@@ -41,10 +47,14 @@ type TaskEntry = { taskId: string; returnTo: string };
 let previousPath: string | null = null;
 let taskEntry: TaskEntry | null = null;
 
-export const recordTaskEntry = (pathname: string, search: string) => {
+// `replaced` is true when this navigation replaced the previous history entry
+// (a redirect, such as sign-in or the first-password step). That page is gone
+// from history and was never where the person chose to be, so it is not a page
+// to return to.
+export const recordTaskEntry = (pathname: string, search: string, replaced = false) => {
   const path = `${pathname}${search}`;
   if (pathname === '/tasks') {
-    const cameFrom = previousPath ? safeReturnPath(previousPath) : null;
+    const cameFrom = previousPath && !replaced ? safeReturnPath(previousPath) : null;
     if (cameFrom) {
       const taskId = new URLSearchParams(search).get('taskId');
       taskEntry = taskId ? { taskId, returnTo: cameFrom } : null;
