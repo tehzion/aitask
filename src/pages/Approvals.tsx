@@ -2246,6 +2246,7 @@ const Approvals: React.FC = () => {
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">{t('Full Name')}</label>
                   <input
+                    aria-label={t('Full Name')}
                     className={cn(inputBase, 'px-3 py-2.5')}
                     value={newUser.name}
                     onChange={e => setNewUser({ ...newUser, name: e.target.value })}
@@ -2257,6 +2258,7 @@ const Approvals: React.FC = () => {
                   <label className="block text-sm font-medium text-slate-700 mb-1">{t('Email')}</label>
                   <input
                     type="email"
+                    aria-label={t('Email')}
                     className={cn(inputBase, 'px-3 py-2.5')}
                     value={newUser.email}
                     onChange={e => setNewUser({ ...newUser, email: e.target.value })}
@@ -2388,6 +2390,7 @@ const Approvals: React.FC = () => {
                   <label className="block text-sm font-medium text-slate-700 mb-1">{t('Default Password')}</label>
                   <input
                     type="text"
+                    aria-label={t('Default Password')}
                     className={cn(inputBase, 'px-3 py-2.5')}
                     value={newUser.password}
                     onChange={e => setNewUser({ ...newUser, password: e.target.value })}
