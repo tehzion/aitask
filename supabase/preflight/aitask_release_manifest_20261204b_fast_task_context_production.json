@@ -5,7 +5,7 @@
   "immutable": false,
   "capturedAt": "2026-12-04T07:30:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: 20261204130000 is not yet applied to production.",
+  "status": "APPLIED 2026-12-04: production records 20261204130000. Repository and production migration versions match (183/183).",
   "validatedMigrationTail": [
     "20261028120000_pm_no_hod_assignment_fallback",
     "20261028130000_service_command_guard_direct_writes",
@@ -67,15 +67,14 @@
     "20261204120000_open_month_when_late_plan_scheduled",
     "20261204130000_fast_workflow_task_context"
   ],
-  "pendingProductionMigrations": [
-    "20261204130000_fast_workflow_task_context"
-  ],
+  "pendingProductionMigrations": [],
   "productionVerification": {
     "historyAligned": true,
-    "historyThrough": "20261204120000_open_month_when_late_plan_scheduled",
-    "latestAppliedMigration": "20261204120000_open_month_when_late_plan_scheduled",
-    "historyCount": 182,
+    "historyThrough": "20261204130000_fast_workflow_task_context",
+    "latestAppliedMigration": "20261204130000_fast_workflow_task_context",
+    "historyCount": 183,
     "productionOnlyMigrations": [],
-    "checks": "Pending. Sign-in failed when aitask_get_workflow_task_context passed the 8 second statement timeout (152 tasks took 4.6 seconds when the database was quiet). Review input helpers now check the step kind before scanning tasks."
+    "checks": "Applied with the repository version in one transaction, together with the history row. aitask_get_workflow_task_context for the owner account (152 tasks) went from 4.6 seconds to 2.5 seconds and still returns all 152 tasks. The new helpers keep the postgres-only grant.",
+    "beforeHistoryCount": 182
   }
 }
