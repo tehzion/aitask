@@ -8,6 +8,7 @@ import { readRecoveredDraft, writeRecoveredDraft, removeRecoveredDraft } from '.
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { calculatePlanTotalMinor, formatMoney, getPlanContractStartDate, isRevisionStartBoundary, nextBillingDate, nextRevisionBoundary, resolveRevisionStart, snapshotWorkflow } from '../lib/serviceManagement';
 import { getBillingToday, validateRevisionItems } from '../lib/monthlyRecords';
+import { shouldUseSecureSupabase } from '../lib/supabaseClient';
 import { captureWorkspaceSession, isWorkspaceSessionCurrent } from '../lib/workspaceSession';
 import { canViewServicePrices } from '../lib/access';
 import { formatLocalizedDate } from '../lib/i18n';
@@ -176,6 +177,13 @@ const DraftServicePlanEditor = ({ plan, source }: { plan: ClientServicePlan; sou
       const canonical = useStore.getState().clientPlans.find(item => item.id === plan.id);
       if (!confirmSubmission(canonical)) return;
       setFeedback({ text: t(kind === 'save' ? 'Draft saved. Review the changes before scheduling.' : kind === 'schedule' ? 'Next month’s plan is scheduled.' : 'Plan returned to draft. Review and schedule it again when ready.'), error: false });
+      // A plan scheduled for today or a date that has passed opens its month
+      // straight away (on the server when the save commits), so show it now.
+      const startsBy = canonical?.effectiveFromCycleStart || '';
+      if (kind === 'schedule' && startsBy && startsBy <= getBillingToday()) {
+        if (shouldUseSecureSupabase()) await useStore.getState().pullBackendNow({ force: true, silent: true });
+        else useStore.getState().generateDueLocalServiceCycles();
+      }
     } catch (failure) { if (mounted.current && isWorkspaceSessionCurrent(session)) error(failure instanceof Error ? failure.message : 'Unable to update this revision.'); }
     finally { busyRef.current = false; if (mounted.current && isWorkspaceSessionCurrent(session)) setBusy(false); }
   };

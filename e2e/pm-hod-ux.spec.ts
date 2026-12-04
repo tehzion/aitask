@@ -20,7 +20,8 @@ const seed = async (page: Page, who: Who, locale: 'en' | 'zh' = 'en') => {
     }
     const actor = role === 'pm' ? pm : role === 'hod' ? hod : staff;
     const iso = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString();
-    const ymd = (offset: number) => iso(offset).slice(0, 10);
+    // Calendar dates in the browser's own time zone, as the app reads them.
+    const ymd = (offset: number) => new Date(Date.now() + offset * 86_400_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
     const base = { ...state.tasks[0], clientId: 'manage-co', clientName: 'Manage Co', projectId: 'manage-project', projectName: 'Manage project', department: 'Designer',
       createdBy: pm.id, assignedBy: pm.id, assignedTo: staff.id, responsibleHodId: hod.id, serviceType: 'Design', priority: 'Medium', startDate: '2026-01-01',
       comments: [], approvalHistory: [], workHistory: [], workState: {}, revisionCount: 0, visibility: 'internal', clientApprovalStatus: 'Pending', approvalMode: 'hod', isCompleted: false, completedAt: undefined };
@@ -256,7 +257,7 @@ test('the Today summary counts what needs attention, links to it, and can be hid
   await seed(page, 'pm');
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
-    const ymd = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const ymd = (offset: number) => new Date(Date.now() + offset * 86_400_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
     useStore.setState(state => ({ tasks: [...state.tasks, { ...state.tasks[0], id: 'u-late', title: 'Already late', status: 'In Progress', dueDate: ymd(-4), updatedAt: new Date().toISOString() }] }));
   });
   await page.goto('/manage?tab=active');

@@ -2106,8 +2106,10 @@ const loadSecureWorkspaceInternal = async (authUser: User, options: WorkspaceLoa
     retryableCommand = null;
     retryableBatch = null;
     clearPersistedRetryableCommand();
-  } else if (retainedBeforeLoad) {
-    retryableCommand = retainedBeforeLoad;
+  } else if (retainedBeforeLoad && retryableCommand === retainedBeforeLoad) {
+    // Only keep it while it is still the change waiting to be saved. If it
+    // was confirmed or discarded during the load, bringing it back would lock
+    // every later edit behind a save that already happened.
     persistRetryableCommand();
   }
   if (!options.preserveRetainedCommand) {
