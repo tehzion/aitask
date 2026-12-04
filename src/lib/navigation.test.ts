@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CustomRole, User } from '../types';
 import { canCreateManualTasks, canCreateTasksFromAnywhere, defaultRolePermissions, getDefaultAccessiblePath } from './access';
-import { getDeliveryWorkspaceLabel, getMobileNavigation, getNavigationSections } from './navigation';
+import { getDeliveryWorkspaceLabel, getMobileNavigation, getNavigationSections, readTaskReturnTo, taskReturnState } from './navigation';
 
 const internalUsers: User[] = [
   { id: 'boss', name: 'Boss Koo', role: 'Project Manager', departments: ['Management'], department: 'Management', isSuperAdmin: true },
@@ -125,5 +125,19 @@ describe('one home per role (team feedback, 9 Nov 2026)', () => {
     const permitted = { ...staff, permissions: { createTasks: true } } as typeof staff;
     expect(canCreateManualTasks(permitted)).toBe(false);
     expect(canCreateManualTasks(pm)).toBe(true);
+  });
+});
+
+describe('task return path', () => {
+  it('returns to the calendar view the task was opened from', () => {
+    expect(readTaskReturnTo(taskReturnState('/calendar', '?view=week'))).toBe('/calendar?view=week');
+  });
+
+  it('ignores missing, external and job-list paths', () => {
+    expect(readTaskReturnTo(null)).toBeNull();
+    expect(readTaskReturnTo({ returnTo: 42 })).toBeNull();
+    expect(readTaskReturnTo({ returnTo: 'https://example.com' })).toBeNull();
+    expect(readTaskReturnTo({ returnTo: '//example.com' })).toBeNull();
+    expect(readTaskReturnTo({ returnTo: '/tasks?taskId=1' })).toBeNull();
   });
 });

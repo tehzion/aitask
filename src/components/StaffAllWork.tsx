@@ -6,7 +6,8 @@ import '../lib/staffWorkflowCopy';
 import '../lib/taskStageCopy';
 import React from 'react';
 import { Filter, ListFilter, Plus, Search, X } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { readTaskReturnTo } from '../lib/navigation';
 import { useShallow } from 'zustand/react/shallow';
 import type { Priority, TaskStatus } from '../types';
 import { useStore } from '../store';
@@ -44,6 +45,9 @@ const priorities: Priority[] = ['Urgent', 'High', 'Medium', 'Low'];
 const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) => {
   const { locale, t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const taskReturnTo = readTaskReturnTo(location.state);
   const { currentUser, tasks: allTasks, rolePermissions, taskStatuses, clients: clientProfiles, projects, users, serviceCycles, deliverables, setCreateTaskModalOpen } = useStore(useShallow(state => ({
     currentUser: state.currentUser,
     tasks: state.tasks,
@@ -183,6 +187,13 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
       return next;
     }, { replace: true });
   };
+  const closeTask = () => {
+    if (taskReturnTo) {
+      navigate(taskReturnTo);
+      return;
+    }
+    setTaskId();
+  };
 
   const clearFilters = () => {
     searchInput.commit('');
@@ -272,7 +283,7 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
             </div>
           )}
 
-          {taskId && !selectedTask && <UnavailableWork onDismiss={() => setTaskId()} />}
+          {taskId && !selectedTask && <UnavailableWork onDismiss={closeTask} />}
           <Surface as="div" id="all-work-panel" className="overflow-hidden divide-y divide-line/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
             {filteredTasks.map(task => <StaffWorkItem key={task.id} task={task} allTasks={visibleTasks} users={users} onOpen={item => setTaskId(item.id)} />)}
             {filteredTasks.length === 0 && <div className="px-5 py-16 text-center"><ListFilter aria-hidden="true" className="mx-auto h-6 w-6 text-muted" /><p className="mt-3 font-semibold text-ink">{t(activeFilterCount > 0 || needsActionOnly || overdueOnly ? 'feedback.noMatches' : tasks.length === 0 ? 'feedback.noAssignments' : stage === 'active' ? 'No active tasks. Completed work stays under Completed.' : 'No tasks in this stage.')}</p>{activeFilterCount > 0 ? <button type="button" onClick={clearFilters} className="mt-2 min-h-11 px-2 text-sm font-semibold text-accent hover:underline">{t('Clear filters')}</button> : tasks.length > 0 && stage !== 'active' && <p className="mt-1 text-sm text-muted">{t('Try another stage or clear your filters.')}</p>}</div>}
@@ -304,13 +315,13 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
       <StaffTaskFocus
         isOpen={Boolean(selectedTask) && !fullEditorOpen}
         task={selectedTask}
-        onClose={() => setTaskId()}
+        onClose={closeTask}
         onOpenFullEditor={() => setFullEditorOpen(true)}
       />
       <TaskDetailsModal
         isOpen={Boolean(selectedTask) && fullEditorOpen && canEditTask(currentUser, selectedTask, rolePermissions, { clients: clientProfiles, projects })}
         task={selectedTask}
-        onClose={() => { setFullEditorOpen(false); setTaskId(); }}
+        onClose={() => { setFullEditorOpen(false); closeTask(); }}
       />
     </div>
   );

@@ -36,7 +36,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { taskReturnState } from '../lib/navigation';
 import ModalShell from '../components/ModalShell';
 import BackendFreshness from '../components/BackendFreshness';
 import { Badge, Button } from '../components/ui';
@@ -197,6 +198,8 @@ const Calendar: React.FC = () => {
     projects: state.projects,
   })));
   const navigate = useNavigate();
+  const location = useLocation();
+  const taskLinkState = taskReturnState(location.pathname, location.search);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<'month' | 'week'>('month');
@@ -484,7 +487,7 @@ const Calendar: React.FC = () => {
     }
     if (dateDirty && !window.confirm(t('Discard unsaved changes?'))) return;
     if (!canEditTaskByRole(currentUser, task, rolePermissions, { clients: clientProfiles, projects })) {
-      navigate(`/tasks?taskId=${encodeURIComponent(task.id)}`);
+      navigate(`/tasks?taskId=${encodeURIComponent(task.id)}`, { state: taskLinkState });
       return;
     }
     dateBaseline.current = { startDate: task.startDate, dueDate: task.dueDate };
@@ -1392,6 +1395,7 @@ const Calendar: React.FC = () => {
                           <Link
                             data-i18n-skip
                             to={`/tasks?taskId=${encodeURIComponent(task.id)}`}
+                            state={taskLinkState}
                       className={clsx(
                         'rounded-sm text-sm font-semibold leading-snug text-ink transition-colors hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                         task.isCompleted && 'text-muted line-through',
@@ -1606,6 +1610,7 @@ const Calendar: React.FC = () => {
             <div className={clsx(modalFooter, 'sm:justify-between')}>
               <Link
                 to={`/tasks?taskId=${encodeURIComponent(editingTask.id)}`}
+                state={taskLinkState}
                 onClick={event => {
                   if (editingPendingAttempt || savingTaskIdRef.current || !closeDateEditor()) event.preventDefault();
                 }}
