@@ -16,12 +16,14 @@ const startPm = async (page: Page) => {
     const base = { ...state.tasks[0], clientId: undefined, clientName: 'Rate Co', projectId: 'rate-project', projectName: 'Rate project', department: 'Designer',
       createdBy: pm.id, assignedBy: pm.id, assignedTo: staff.id, comments: [], approvalHistory: [], workHistory: [], workState: {},
       deliverableId: undefined, serviceCycleId: undefined, generatedFromDeliverable: false, workflowStepId: undefined, startDate: '2026-01-01', dueDate: '2099-01-01', visibility: 'client-visible' };
+    // Each "changes requested" decision is one client revision round.
+    const asks = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `rate-ask-${index}`, userId: 'rate-client', status: 'Rejected', createdAt: '2026-11-10T01:00:00.000Z' }));
     useStore.setState({
       currentUser: { ...pm, mustResetPassword: false },
       projects: [{ id: 'rate-project', clientName: 'Rate Co', projectName: 'Rate project', createdBy: pm.id, projectManagerIds: [pm.id], includedRevisions: 2, services: ['Design'], startDate: '2026-01-01', deadline: '' }],
       tasks: [
-        { ...base, id: 'rate-open', title: 'Revising banner', status: 'In Progress', isCompleted: false, revisionCount: 1, clientApprovalStatus: 'Pending' },
-        { ...base, id: 'rate-done', title: 'Accepted banner', status: 'Completed', isCompleted: true, completedAt: '2026-11-18T01:00:00.000Z', revisionCount: 3, clientApprovalStatus: 'Approved' },
+        { ...base, id: 'rate-open', title: 'Revising banner', status: 'In Progress', isCompleted: false, revisionCount: 1, approvalHistory: asks(1), clientApprovalStatus: 'Pending' },
+        { ...base, id: 'rate-done', title: 'Accepted banner', status: 'Completed', isCompleted: true, completedAt: '2026-11-18T01:00:00.000Z', revisionCount: 3, approvalHistory: asks(3), clientApprovalStatus: 'Approved' },
       ],
       backend: { ...state.backend, mode: 'local', status: 'local', hasLocalChanges: false, pendingMutations: 0 },
     });
@@ -33,7 +35,7 @@ test('a task shows the revision rounds used against what the project includes', 
   await startPm(page);
   await page.goto('/tasks');
   const card = page.getByRole('article').filter({ hasText: 'Revising banner' }).or(page.locator('li, div').filter({ hasText: 'Revising banner' }).first());
-  await expect(card.getByText('Revision 1 of 2').first()).toBeVisible();
+  await expect(card.getByText('Revision 1 · client 1 / 2').first()).toBeVisible();
 });
 
 test('a PM rates an accepted delivery and the rating is stored once saved', async ({ page }) => {
@@ -54,7 +56,7 @@ test('an unfinished task cannot be rated', async ({ page }) => {
   await startPm(page);
   await page.goto('/tasks?taskId=rate-open');
   await expect(page.getByRole('dialog').first()).toBeVisible();
-  await expect(page.getByText('Revision 1 of 2').first()).toBeVisible();
+  await expect(page.getByText('Revision 1 · client 1 / 2').first()).toBeVisible();
   await expect(page.getByRole('region', { name: 'Client satisfaction' })).toHaveCount(0);
 });
 

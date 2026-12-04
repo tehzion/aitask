@@ -19,7 +19,7 @@ select is(private.aitask_client_project_projection('{"id":"P1","projectName":"X"
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000008201',true);
 select is((public.aitask_read_client_portal('pgtap-client-rating')->'projects'->0->>'includedRevisions'),'2','the portal read returns the project allowance');
-select is((public.aitask_read_client_portal('pgtap-client-rating')->'tasks'->0->>'revisionCount'),'1','the portal read returns the revision count');
+select is((public.aitask_read_client_portal('pgtap-client-rating')->'tasks'->0->>'revisionCount'),'0','the portal read counts only the client''s own revision rounds, not the team''s internal one');
 
 create function pg_temp.ops(p_status text, p_rating jsonb) returns jsonb language sql as $$
   select jsonb_build_array(

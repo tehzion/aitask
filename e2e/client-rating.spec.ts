@@ -18,7 +18,8 @@ const seed = async (page: Page) => {
       id: 'rate-task', clientName: 'Rate Co', clientId: 'rate-company', projectId: 'rate-project', title: 'Logo delivery', serviceType: 'Design',
       description: 'Final logo', department: 'Designer', assignedTo: staff.id, createdBy: staff.id, startDate: '2026-10-01', dueDate: '2026-10-08',
       priority: 'Medium', status: 'Approved', isCompleted: false, completionPercentage: 80, clientApprovalStatus: 'Pending', revisionCount: 1,
-      isRecurring: false, visibility: 'client-visible', comments: [], approvalHistory: [],
+      isRecurring: false, visibility: 'client-visible', comments: [],
+      approvalHistory: [{ id: 'rate-ask-1', userId: client.id, status: 'Rejected', note: 'Darker blue', createdAt: '2026-10-05T01:00:00.000Z' }],
     };
     useStore.setState({ currentUser: client, users: [client, staff], projects: [project], tasks: [task] });
   });

@@ -1,4 +1,4 @@
-import type { ClientServicePlan, ServiceCycle, Task } from '../types';
+import type { ClientServicePlan, ServiceCycle, Task, TaskComment } from '../types';
 import { parseOptionalDate } from './utils';
 
 export type ClientTaskStage = 'active' | 'awaiting_review' | 'approved' | 'cancelled';
@@ -75,6 +75,21 @@ const compareClientDeliveryTasks = (left: Task, right: Task) => (
   || dateTime(right.updatedAt) - dateTime(left.updatedAt)
   || left.id.localeCompare(right.id)
 );
+
+// Notes saved before comments carried a visibility flag start with this.
+const INTERNAL_REVISION_NOTE_PREFIX = 'Revision requested: ';
+
+/**
+ * Comments a client may read. Team-only notes, such as a PM's revision request
+ * to the assignee, stay inside the team; the client still sees its own words.
+ */
+export const getClientVisibleComments = (
+  comments: readonly TaskComment[] | undefined,
+  clientUserId: string | undefined,
+): TaskComment[] => (comments || []).filter(comment => (
+  comment.userId === clientUserId
+  || (comment.visibility !== 'internal' && !comment.text?.startsWith(INTERNAL_REVISION_NOTE_PREFIX))
+));
 
 export const getClientDeliveryStage = (task: Task, now = new Date()): ClientDeliveryStage => {
   if (task.status === 'Cancelled') return 'cancelled';

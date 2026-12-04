@@ -156,6 +156,8 @@ export interface TaskComment {
   userId: string;
   text: string;
   createdAt: string;
+  /** 'internal': a team-only note (such as a PM's revision request); hidden from clients. */
+  visibility?: 'internal';
 }
 
 export interface TaskApprovalEvent {
