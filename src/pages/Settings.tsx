@@ -12,6 +12,7 @@ import React from 'react';
 import { AlertTriangle, ArrowRight, Bell, CheckCircle2, Cloud, Database, Download, Lock, PackageCheck, RefreshCw, ShieldCheck, SlidersHorizontal, Trash2, Upload, UserCircle, Volume2, VolumeX, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { safeWorkspaceReturnPath } from '../lib/taskReturn';
+import { markSignedOutOnPurpose } from '../lib/signOutIntent';
 import { useStore, selectPersistedWorkspaceState } from '../store';
 import { useShallow } from 'zustand/react/shallow';
 import { useToastStore } from '../store/useToastStore';
@@ -274,6 +275,7 @@ const Settings: React.FC = () => {
   const requestedReturn = safeWorkspaceReturnPath((location.state as { returnTo?: unknown } | null)?.returnTo);
   const afterPasswordPath = requestedReturn && !requestedReturn.startsWith('/settings') ? requestedReturn : defaultAccessiblePath;
   const completeSignOut = async () => {
+    markSignedOutOnPurpose();
     clearWorkspaceSession({ discardPending: true });
     if (secureAccounts) {
       await signOutSecureSession();

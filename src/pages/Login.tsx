@@ -14,6 +14,7 @@ import { STAFF_DEPARTMENTS } from '../lib/departments';
 import { useColorTheme } from '../hooks/useColorTheme';
 import { isLocalServiceDemoEnabled } from '../mock/localServiceDemo';
 import { LanguageSwitcher, useI18n } from '../components/I18nProvider';
+import { clearSignedOutOnPurpose } from '../lib/signOutIntent';
 
 /** Max failed attempts before a short lockout is applied */
 const MAX_ATTEMPTS = 5;
@@ -95,6 +96,9 @@ const Login: React.FC = () => {
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [regError, setRegError] = useState('');
   const [isSubmittingRegistration, setIsSubmittingRegistration] = useState(false);
+
+  // The sign-in page is showing: a later expired session keeps its page again.
+  React.useEffect(() => { clearSignedOutOnPurpose(); }, []);
 
   React.useEffect(() => {
     if (currentUser) goToLoginDestination(navigate, Boolean(currentUser.mustResetPassword), currentUser.id, requestedPath);

@@ -13,6 +13,7 @@ import { getRetainedSecureCommand } from '../lib/secureWorkspace';
 import { useHodWaitingCounts } from '../hooks/useHodWaitingCounts';
 import { getMobileNavigation, getNavigationSections, type NavigationItem } from '../lib/navigation';
 import { useI18n } from './I18nProvider';
+import { markSignedOutOnPurpose } from '../lib/signOutIntent';
 const ConfirmDialog = React.lazy(() => import('./ConfirmDialog'));
 
 interface SidebarProps {
@@ -65,6 +66,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggl
 
   const completeLogout = async () => {
     const signingOutUser = useStore.getState().currentUser;
+    markSignedOutOnPurpose();
     clearWorkspaceSession({ discardPending: true });
     if (shouldUseSecureSupabase()) {
       await signOutSecureSession();

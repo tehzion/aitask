@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useI18n } from '../components/I18nProvider';
 import { canAccessPath } from '../lib/access';
 import { hasPasswordResetBypass } from '../lib/auth';
+import { wasSignedOutOnPurpose } from '../lib/signOutIntent';
 import { msg } from '../lib/messages';
 import { useStore } from '../store';
 
@@ -24,6 +25,8 @@ export const PrivateRoute: React.FC<{ children: React.ReactNode }> = ({ children
 
   if (backend.isLoading) return <RouteLoading />;
   if (!currentUser) {
+    // After a chosen sign-out, do not hand this page to the next account.
+    if (wasSignedOutOnPurpose()) return <Navigate to="/login" replace />;
     const returnTo = `${location.pathname}${location.search}${location.hash}`;
     return <Navigate to="/login" replace state={{ returnTo }} />;
   }
