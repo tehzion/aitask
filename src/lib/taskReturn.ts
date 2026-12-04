@@ -17,10 +17,18 @@ export const taskReturnState = (pathname: string, search = ''): TaskReturnState 
 
 const isJobListPath = (path: string) => path === '/tasks' || path.startsWith('/tasks?') || path.startsWith('/tasks/');
 
+// Sign-in, password and public feedback pages sit outside the workspace. Someone
+// who opens a task link while signed out passes through sign-in first; closing
+// the task must not send them back there.
+const OUTSIDE_WORKSPACE = ['/login', '/account', '/feedback'];
+const isOutsideWorkspace = (path: string) => OUTSIDE_WORKSPACE.some(prefix => (
+  path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`) || path.startsWith(`${prefix}#`)
+));
+
 const safeReturnPath = (value: unknown): string | null => {
   if (typeof value !== 'string') return null;
   if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null;
-  if (isJobListPath(value)) return null;
+  if (isJobListPath(value) || isOutsideWorkspace(value)) return null;
   return value;
 };
 

@@ -48,4 +48,15 @@ describe('task return path', () => {
     recordTaskEntry('/tasks', '?taskId=t1');
     expect(resolveTaskReturnTo(null, 't1')).toBeNull();
   });
+
+  it('never returns to sign-in or other pages outside the workspace', () => {
+    recordTaskEntry('/tasks', '?taskId=t1');
+    recordTaskEntry('/login', '');
+    recordTaskEntry('/tasks', '?taskId=t1');
+    expect(resolveTaskReturnTo(null, 't1')).toBeNull();
+    expect(readTaskReturnTo({ returnTo: '/login?next=1' })).toBeNull();
+    expect(readTaskReturnTo({ returnTo: '/account/password' })).toBeNull();
+    expect(readTaskReturnTo({ returnTo: '/feedback/results' })).toBeNull();
+    expect(readTaskReturnTo({ returnTo: '/loginhelp' })).toBe('/loginhelp');
+  });
 });
