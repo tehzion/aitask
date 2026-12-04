@@ -16,6 +16,11 @@ export interface NextMonthPlanNeeded {
   daysLeft: number;
   /** A draft is written but not scheduled yet. */
   draft?: ClientServicePlan;
+  /**
+   * The contract end date (a reminder only; months keep starting after it)
+   * falls before next month. Shown so the PM decides to renew or stop.
+   */
+  contractEnded?: string;
 }
 
 export const NEXT_MONTH_PLAN_HORIZON_DAYS = 14;
@@ -40,11 +45,13 @@ export const getNextMonthPlansNeeded = (
     .flatMap(plan => {
       const dueDate = plan.nextCycleStart || '';
       if (plan.status !== 'Active' || !DATE.test(dueDate) || scheduled.has(plan.id)) return [];
-      // The contract ends before next month would start: nothing to write.
-      if (plan.contractEndDate && DATE.test(plan.contractEndDate) && plan.contractEndDate < dueDate) return [];
       const daysLeft = differenceInCalendarDays(parseISO(dueDate), todayDate);
       if (daysLeft > horizonDays) return [];
-      return [{ plan, dueDate, daysLeft, draft: drafts.get(plan.id) }];
+      // The contract end date is a reminder only and is often just the end of
+      // the first month, so it never hides a company that is still running.
+      const contractEnded = plan.contractEndDate && DATE.test(plan.contractEndDate) && plan.contractEndDate < dueDate
+        ? plan.contractEndDate : undefined;
+      return [{ plan, dueDate, daysLeft, draft: drafts.get(plan.id), ...(contractEnded ? { contractEnded } : {}) }];
     })
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.plan.clientName.localeCompare(b.plan.clientName));
 };

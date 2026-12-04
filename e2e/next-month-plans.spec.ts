@@ -15,17 +15,18 @@ test('Manage work lists companies with no next month scheduled, and drops them o
     localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${pm.id}`, 'acknowledged');
     useStore.setState({ currentUser: { ...pm, mustResetPassword: false }, clients: [], projects: [], clientPlans: [], serviceCycles: [], deliverables: [], servicePricingSnapshots: [],
       backend: { ...state.backend, mode: 'local', status: 'local', hasLocalChanges: false, pendingMutations: 0 } });
-    const make = (name: string, startDate: string, billingDay: number) => {
+    const make = (name: string, startDate: string, billingDay: number, contractEndDate?: string) => {
       const created = useStore.getState().createClientWithPlan({ clientName: name, planName: `${name} plan`, origin: 'custom',
         serviceItems: [{ id: name, name: 'Management', platforms: [], unit: 'month', quantity: 1, unitPriceMinor: 100000 }],
-        startDate, billingDay, discountType: 'none', discountValue: 0, taxRateBps: 0 });
+        startDate, billingDay, contractEndDate, discountType: 'none', discountValue: 0, taxRateBps: 0 });
       if (!created.ok) throw new Error(created.error);
       const activated = useStore.getState().activateClientPlan(created.planId!);
       if (!activated.ok) throw new Error(activated.error);
       return created.planId!;
     };
     make('Missed Co', '2026-11-02', 2);
-    make('Soon Co', '2026-11-05', 5);
+    // A one-month contract end date is a reminder only: still listed.
+    make('Soon Co', '2026-11-05', 5, '2026-12-04');
     const drafted = make('Drafted Co', '2026-11-09', 9);
     make('Later Co', '2026-11-28', 28);
     const revision = useStore.getState().createClientPlanRevision(drafted);
@@ -36,7 +37,7 @@ test('Manage work lists companies with no next month scheduled, and drops them o
   const panel = page.getByRole('region', { name: 'Next month’s plans needed' });
   await expect(panel).toBeVisible();
   await expect(panel).toContainText('1 company has not started its month.');
-  await expect(panel.getByRole('listitem')).toHaveText([/Missed Co.*No plan written yet.*Month not started/s, /Soon Co.*No plan written yet.*1 day left/s, /Drafted Co.*Draft written, not scheduled.*5 days left/s]);
+  await expect(panel.getByRole('listitem')).toHaveText([/Missed Co.*No plan written yet.*Month not started/s, /Soon Co.*No plan written yet.*Contract ended.*renew or stop\?.*1 day left/s, /Drafted Co.*Draft written, not scheduled.*5 days left/s]);
   await expect(panel).not.toContainText('Later Co');
   await expect(panel.getByRole('link', { name: 'Missed Co', exact: true })).toHaveAttribute('href', /\/clients\/.+\?tab=plan$/);
 

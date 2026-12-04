@@ -1738,6 +1738,8 @@ registerUiTranslations({
   'company has not started its month.': '家公司的新月份尚未开始。',
   'companies have not started their month.': '家公司的新月份尚未开始。',
   'Draft written, not scheduled': '已写草稿，尚未安排',
+  'Contract ended': '合约结束于',
+  'renew or stop?': '续约还是停止？',
   'No plan written yet': '尚未撰写方案',
   'Month not started': '月份未开始',
   'day left': '天后到期',
