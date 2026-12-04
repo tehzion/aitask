@@ -1,4 +1,6 @@
 import '../lib/pageCopy';
+import React from 'react';
+import { useLocation } from 'react-router-dom';
 import CyclePaymentControl from './CyclePaymentControl';
 import { CalendarClock, Eye, History, Plus } from 'lucide-react';
 import type { ClientServicePlan, Deliverable, ServiceCycle } from '../types';
@@ -27,6 +29,16 @@ const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManage
   onViewHistory?: () => void;
 }) => {
   const { t, locale } = useI18n();
+  const { hash } = useLocation();
+  // "Record payment" links (Companies → Unpaid months) point at one month's
+  // payment row; bring it into view once the history has rendered.
+  React.useEffect(() => {
+    if (!hash.startsWith('#payment-')) return;
+    let id = hash.slice(1);
+    try { id = decodeURIComponent(id); } catch { /* keep the raw id */ }
+    const frame = requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    return () => cancelAnimationFrame(frame);
+  }, [hash]);
   const todayKey = getTodayInputDate(today);
   const cycle = getCurrentPlanCycle(plan, cycles, today, { includeDraft: true });
   const nextDate = plan.status === 'Active' ? plan.nextCycleStart || plan.startDate : plan.startDate;
@@ -98,7 +110,7 @@ const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManage
       <h3 className="text-sm font-semibold text-ink">{t('Plan History')}</h3>
       <table className="mt-3 w-full min-w-[520px] text-left text-sm">
         <thead className="text-xs text-muted"><tr><th className="pb-2 font-medium">{t('Month')}</th><th className="pb-2 font-medium">{t('Period')}</th><th className="pb-2 font-medium">{t('Status')}</th><th className="pb-2 font-medium">{t('Payment')}</th><th className="pb-2 text-right font-medium">{t('Action')}</th></tr></thead>
-        <tbody className="divide-y divide-line/70">{history.map(item => <tr key={item.id}><td className="py-3 font-medium text-ink">{dateLabel(item.periodStart)}</td><td className="py-3 text-muted">{dateLabel(item.periodStart)} – {dateLabel(item.periodEnd)}</td><td className="py-3">{monthStatus(item)}</td><td className="py-3"><CyclePaymentControl cycle={item} /></td><td className="py-3 text-right"><Button variant="secondary" className="min-h-9 px-3 py-1.5" onClick={() => onViewCycle?.(item.id)}>{t('View')}</Button></td></tr>)}</tbody>
+        <tbody className="divide-y divide-line/70">{history.map(item => <tr key={item.id} id={`payment-${item.id}`} className="scroll-mt-24"><td className="py-3 font-medium text-ink">{dateLabel(item.periodStart)}</td><td className="py-3 text-muted">{dateLabel(item.periodStart)} – {dateLabel(item.periodEnd)}</td><td className="py-3">{monthStatus(item)}</td><td className="py-3"><CyclePaymentControl cycle={item} /></td><td className="py-3 text-right"><Button variant="secondary" className="min-h-9 px-3 py-1.5" onClick={() => onViewCycle?.(item.id)}>{t('View')}</Button></td></tr>)}</tbody>
       </table>
     </div>}
   </section>;

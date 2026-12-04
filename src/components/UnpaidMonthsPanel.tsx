@@ -34,7 +34,7 @@ const UnpaidMonthsPanel: React.FC<{ rows: UnpaidMonth[] }> = ({ rows }) => {
             </div>
             <div className="flex items-center gap-3">
               <span className="calm-number font-semibold text-ink">{formatMoney(row.remainingMinor, 'MYR', locale)}</span>
-              <Link to={`/clients/${encodeURIComponent(row.clientId)}`} className="inline-flex min-h-10 items-center gap-1 text-accent underline-offset-2 hover:underline" aria-label={`${t('Open')} ${row.clientName}`}>{t('Record payment')} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+              <Link to={`/clients/${encodeURIComponent(row.clientId)}?cycleId=${encodeURIComponent(row.cycleId)}#payment-${encodeURIComponent(row.cycleId)}`} className="inline-flex min-h-10 items-center gap-1 text-accent underline-offset-2 hover:underline" aria-label={`${t('Record payment')}: ${row.clientName}, ${monthLabel(row.periodStart)} – ${monthLabel(row.periodEnd)}`}>{t('Record payment')} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
             </div>
           </li>
         ))}
