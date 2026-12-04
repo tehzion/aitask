@@ -8,7 +8,7 @@ import type { Department, Task, User } from '../types';
 import { getMemberDepartments, normalizeDepartment } from './departments';
 import { parseOptionalDate } from './utils';
 import { isTaskCompleted, isTaskOpen } from './taskCompletion';
-export { isTaskOpen } from './taskCompletion';
+export { isTaskInRevision, isTaskOpen } from './taskCompletion';
 import { getWorkWeekRange } from './workWeek';
 import { formatLocalizedDate, formatLocalizedMonth, type AppLocale } from './i18n';
 

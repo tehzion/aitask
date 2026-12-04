@@ -19,7 +19,7 @@ import BulkApprovePanel from './BulkApprovePanel';
 import { getClientReviewFollowUps } from '../lib/clientReviewFollowUp';
 import StaffingGapsPanel from './StaffingGapsPanel';
 import { isTaskCompleted } from '../lib/taskCompletion';
-import { isTaskOpen } from '../lib/taskReporting';
+import { isTaskInRevision, isTaskOpen } from '../lib/taskReporting';
 import { CountLabel, DataRow, MetricStrip, ProgressBar, StatGroup, StatusChip, Surface } from './ui';
 import { formatLocalizedDate } from '../lib/i18n';
 import { useI18n } from './I18nProvider';
@@ -193,7 +193,7 @@ const ServiceRoleDashboard = () => {
   const waitingInternal = portfolioReviews.internal;
   const waitingClient = portfolioReviews.client;
   const awaitingStaffAssignment = scopeTasks.filter(isAwaitingHodAssignment);
-  const revisions = scopeTasks.filter(task => task.revisionCount > 0 && isTaskOpen(task));
+  const revisions = scopeTasks.filter(isTaskInRevision);
   const completed = workSummary.done;
   const renewalPlans = activePlans.filter(plan => plan.contractEndDate).sort((a, b) => (a.contractEndDate || '').localeCompare(b.contractEndDate || ''));
   const workers = store.users.filter(user => user.role === 'Staff' || user.role === 'HOD').map(user => ({

@@ -1,7 +1,7 @@
 import type { ClientProfile, ClientServicePlan, Task } from '../types';
 import { getContractDaysRemaining } from './dashboardData';
 import { getTaskBlockers, getUnavailableTaskDependencyCount } from './staffWorkspace';
-import { isTaskOpen } from './taskReporting';
+import { isTaskInRevision, isTaskOpen } from './taskReporting';
 import { getTodayInputDate } from './utils';
 
 // The caller supplies its queue scope and all permission-visible dependency tasks.
@@ -54,6 +54,6 @@ export const getStaffDashboardMetrics = (
     linkedOutputs: new Set(tasks.filter(task => task.status !== 'Cancelled').map(task => task.deliverableId).filter(Boolean)).size,
     dueToday: tasks.filter(task => isTaskOpen(task) && task.dueDate === todayKey).length,
     waitingReview: tasks.filter(task => isTaskOpen(task) && task.status === 'Waiting Approval').length,
-    revisions: tasks.filter(task => isTaskOpen(task) && task.revisionCount > 0).length,
+    revisions: tasks.filter(isTaskInRevision).length,
   };
 };
