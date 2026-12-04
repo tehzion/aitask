@@ -198,19 +198,3 @@ export const getMobileNavigation = (
   return items.map(item => item.label === 'Delivery tracker' ? { ...item, label: 'Deliveries' } : item);
 };
 
-// Pages that open a task in the job list (for example the calendar) pass their
-// own address as location state, so closing the task goes back there instead of
-// leaving the person on the full job list. Only same-app paths are accepted.
-export type TaskReturnState = { returnTo?: string };
-
-export const taskReturnState = (pathname: string, search = ''): TaskReturnState => ({
-  returnTo: `${pathname}${search}`,
-});
-
-export const readTaskReturnTo = (state: unknown): string | null => {
-  const value = (state as TaskReturnState | null | undefined)?.returnTo;
-  if (typeof value !== 'string') return null;
-  if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null;
-  if (value === '/tasks' || value.startsWith('/tasks?') || value.startsWith('/tasks/')) return null;
-  return value;
-};

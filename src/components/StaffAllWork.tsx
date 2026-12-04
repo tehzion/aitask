@@ -7,7 +7,7 @@ import '../lib/taskStageCopy';
 import React from 'react';
 import { Filter, ListFilter, Plus, Search, X } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { readTaskReturnTo } from '../lib/navigation';
+import { resolveTaskReturnTo } from '../lib/taskReturn';
 import { useShallow } from 'zustand/react/shallow';
 import type { Priority, TaskStatus } from '../types';
 import { useStore } from '../store';
@@ -47,7 +47,6 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const taskReturnTo = readTaskReturnTo(location.state);
   const { currentUser, tasks: allTasks, rolePermissions, taskStatuses, clients: clientProfiles, projects, users, serviceCycles, deliverables, setCreateTaskModalOpen } = useStore(useShallow(state => ({
     currentUser: state.currentUser,
     tasks: state.tasks,
@@ -188,8 +187,9 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
     }, { replace: true });
   };
   const closeTask = () => {
-    if (taskReturnTo) {
-      navigate(taskReturnTo);
+    const returnTo = resolveTaskReturnTo(location.state, taskId);
+    if (returnTo) {
+      navigate(returnTo, { replace: true });
       return;
     }
     setTaskId();

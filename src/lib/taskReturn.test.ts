@@ -1,0 +1,51 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { readTaskReturnTo, recordTaskEntry, resetTaskEntryForTests, resolveTaskReturnTo, taskReturnState } from './taskReturn';
+
+describe('task return path', () => {
+  beforeEach(() => resetTaskEntryForTests());
+
+  it('uses the address a link passed along', () => {
+    expect(readTaskReturnTo(taskReturnState('/calendar', '?view=week'))).toBe('/calendar?view=week');
+    expect(resolveTaskReturnTo(taskReturnState('/calendar'), 't1')).toBe('/calendar');
+  });
+
+  it('ignores missing, external and job-list paths', () => {
+    expect(readTaskReturnTo(null)).toBeNull();
+    expect(readTaskReturnTo({ returnTo: 42 })).toBeNull();
+    expect(readTaskReturnTo({ returnTo: 'https://example.com' })).toBeNull();
+    expect(readTaskReturnTo({ returnTo: '//example.com' })).toBeNull();
+    expect(readTaskReturnTo({ returnTo: '/tasks?taskId=1' })).toBeNull();
+  });
+
+  it('returns to the page a task was opened from', () => {
+    recordTaskEntry('/notifications', '');
+    recordTaskEntry('/tasks', '?taskId=t1');
+    expect(resolveTaskReturnTo(null, 't1')).toBe('/notifications');
+  });
+
+  it('keeps the origin while filters change on the same task', () => {
+    recordTaskEntry('/', '');
+    recordTaskEntry('/tasks', '?taskId=t1');
+    recordTaskEntry('/tasks', '?taskId=t1&view=board');
+    expect(resolveTaskReturnTo(null, 't1')).toBe('/');
+  });
+
+  it('stays on the job list for a task opened from inside it', () => {
+    recordTaskEntry('/projects', '');
+    recordTaskEntry('/tasks', '?client=UrbanEats');
+    recordTaskEntry('/tasks', '?client=UrbanEats&taskId=t2');
+    expect(resolveTaskReturnTo(null, 't2')).toBeNull();
+  });
+
+  it('stays on the job list after switching to another task', () => {
+    recordTaskEntry('/calendar', '');
+    recordTaskEntry('/tasks', '?taskId=t1');
+    recordTaskEntry('/tasks', '?taskId=t3');
+    expect(resolveTaskReturnTo(null, 't3')).toBeNull();
+  });
+
+  it('stays on the job list when the page was opened directly', () => {
+    recordTaskEntry('/tasks', '?taskId=t1');
+    expect(resolveTaskReturnTo(null, 't1')).toBeNull();
+  });
+});

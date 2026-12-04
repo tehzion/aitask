@@ -37,7 +37,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { taskReturnState } from '../lib/navigation';
+import { taskReturnState } from '../lib/taskReturn';
 import ModalShell from '../components/ModalShell';
 import BackendFreshness from '../components/BackendFreshness';
 import { Badge, Button } from '../components/ui';

@@ -1,4 +1,5 @@
 import NavigationGuard from '../components/NavigationGuard';
+import TaskEntryTracker from './TaskEntryTracker';
 import NotFound from '../components/NotFound';
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
@@ -33,6 +34,7 @@ function AppContent() {
   return (
     <>
       <NavigationGuard />
+      <TaskEntryTracker />
       <React.Suspense fallback={<RouteLoading />}>
         <Routes>
           <Route path="/login" element={<Login />} />
