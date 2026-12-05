@@ -10,6 +10,7 @@ import {
   CLIENT_DELIVERY_STAGE_ORDER,
   getClientDeliveryStage,
   getClientTaskTitle,
+  getClientVisibleComments,
   groupClientDeliveries,
 } from '../lib/clientPortal';
 import { getVisibleTasks } from '../lib/access';
@@ -157,7 +158,7 @@ const ClientDeliveries = () => {
               <div className="divide-y divide-line/70">
                 {groups[stage].map(task => {
                   const dueDate = parseOptionalDate(task.dueDate);
-                  const latestTeamComment = task.comments?.filter(comment => comment.userId !== currentUser?.id).sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+                  const latestTeamComment = getClientVisibleComments(task.comments, currentUser?.id).filter(comment => comment.userId !== currentUser?.id).sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
                   return (
                     <article key={task.id} className="group grid gap-4 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
                       <div className="min-w-0">

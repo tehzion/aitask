@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientServicePlan, ServiceCycle, Task } from '../types';
 import {
+  getClientVisibleComments,
   getClientCurrentCycle,
   getClientApprovalDate,
   getClientServicePlan,
@@ -234,5 +235,19 @@ describe('client task titles', () => {
     expect(getClientTaskTitle({ title: '10. Posting' })).toBe('Posting');
     expect(getClientTaskTitle({ title: '2026 launch video' })).toBe('2026 launch video');
     expect(getClientTaskTitle({ title: 'Plan v1.5 review' })).toBe('Plan v1.5 review');
+  });
+});
+
+describe('getClientVisibleComments', () => {
+  const at = '2026-12-01T00:00:00.000Z';
+  it('hides internal team notes from the client', () => {
+    const comments = [
+      { id: 'c1', userId: 'pm', text: 'Revision requested: tighten the copy', createdAt: at, visibility: 'internal' as const },
+      { id: 'c2', userId: 'pm', text: 'Revision requested: older note without a flag', createdAt: at },
+      { id: 'c3', userId: 'pm', text: 'Draft is ready for you', createdAt: at },
+      { id: 'c4', userId: 'client', text: 'Revision requested: my own words', createdAt: at },
+    ];
+    expect(getClientVisibleComments(comments, 'client').map(comment => comment.id)).toEqual(['c3', 'c4']);
+    expect(getClientVisibleComments(undefined, 'client')).toEqual([]);
   });
 });

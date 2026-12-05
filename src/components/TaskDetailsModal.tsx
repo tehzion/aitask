@@ -1044,7 +1044,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                 </div>
                 <div className="bg-slate-50 border border-slate-100 rounded-lg p-3">
                   <label className="block text-xs font-medium text-slate-500 mb-1">{t('Revisions')}</label>
-                  <span className="text-sm font-bold text-slate-800">{revisionAllowance.allowance.included === undefined ? task.revisionCount : t('delivery.revisionsUsedOf', { used: task.revisionCount, included: revisionAllowance.allowance.included })}</span>
+                  <span className="text-sm font-bold text-slate-800">{revisionAllowance.allowance.included === undefined ? task.revisionCount : `${task.revisionCount} · ${t('delivery.clientRevisionsOf', { used: revisionAllowance.allowance.used, included: revisionAllowance.allowance.included })}`}</span>
                   {revisionAllowance.allowance.over && <p className="mt-1 text-xs font-medium text-amber-700">{t('Beyond the revisions included in this project.')}</p>}
                 </div>
               </div>

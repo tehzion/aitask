@@ -74,16 +74,15 @@ test('a PM writes a brief, the HOD and Staff read it but cannot change it, and r
     expect(refused.ok).toBe(false);
   }
 
-  // The PM sees that another revision goes beyond what the project includes.
+  // The PM sees every round, and only the client's rounds count against the project allowance.
   await page.evaluate(async ({ taskId, staffId }) => {
     const { useStore } = await import('/src/store/index.ts');
     useStore.setState({ tasks: useStore.getState().tasks.map(task => task.id === taskId
-      ? { ...task, status: 'Waiting Approval', revisionCount: 1, assignedTo: staffId, workState: { reviewRequestedBy: staffId, reviewRequestedAt: new Date().toISOString() } } : task) });
+      ? { ...task, status: 'Waiting Approval', revisionCount: 2, approvalHistory: [{ id: 'journey-client-ask', userId: 'journey-client', status: 'Rejected', createdAt: new Date().toISOString() }], assignedTo: staffId, workState: { reviewRequestedBy: staffId, reviewRequestedAt: new Date().toISOString() } } : task) });
   }, { taskId: created.id, staffId: ids.staffId });
   await actAs(page, ids.pmId);
   await page.goto(`/tasks?taskId=${created.id}`);
-  await expect(page.getByText('Revision 1 of 1').first()).toBeVisible();
-  await expect(page.getByText('This will be one more revision than the project includes.')).toBeVisible();
+  await expect(page.getByText('Revision 2 · client 1 / 1').first()).toBeVisible();
 });
 
 test('an HOD sees the department delivery pulse and the brief flag on department work', async ({ page }) => {

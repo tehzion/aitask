@@ -20,15 +20,25 @@ export const normalizeIncludedRevisions = (value: unknown): number | undefined =
 };
 
 /**
- * Fiverr-style revision allowance: what the task has used against what its
- * project includes. Tasks outside a project, or projects with no allowance,
- * report usage only.
+ * Revision rounds the client asked for: each "changes requested" decision.
+ * Rounds the team requested internally (a PM or reviewer sending work back)
+ * are in `revisionCount` but are not the client's and do not use up the
+ * client's allowance.
+ */
+export const countClientRevisions = (task: Pick<Task, 'approvalHistory'>) => (
+  (task.approvalHistory || []).filter(event => event.status === 'Rejected').length
+);
+
+/**
+ * Fiverr-style revision allowance: the client's revision rounds against what
+ * the project includes. Tasks outside a project, or projects with no
+ * allowance, report usage only.
  */
 export const getRevisionAllowance = (
-  task: Pick<Task, 'revisionCount' | 'projectId'>,
+  task: Pick<Task, 'approvalHistory' | 'projectId'>,
   projects: readonly Pick<Project, 'id' | 'includedRevisions'>[],
 ): RevisionAllowance => {
-  const used = Math.max(0, Math.trunc(Number(task.revisionCount) || 0));
+  const used = countClientRevisions(task);
   const included = normalizeIncludedRevisions(projects.find(project => project.id === task.projectId)?.includedRevisions);
   if (included === undefined) return { used, over: false };
   return { used, included, remaining: Math.max(0, included - used), over: used > included };

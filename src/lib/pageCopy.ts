@@ -1785,7 +1785,6 @@ registerUiTranslations({
   'Client Brief Updated': '客户需求简报已更新',
   'Department delivery': '部门交付情况',
   'See details in Reports': '在报告中查看详情',
-  'This will be one more revision than the project includes.': '这会比本项目包含的修订次数多一轮。',
   'Edit brief': '编辑简报',
   'Add brief': '添加简报',
   'Save brief': '保存简报',

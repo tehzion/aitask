@@ -76,7 +76,7 @@ test('new surfaces are fully translated in Chinese', async ({ page }) => {
 
   await page.goto('/tasks?taskId=a-done');
   const drawer = page.getByRole('dialog');
-  await expect(drawer).toContainText('修订 3/2');
+  await expect(drawer).toContainText('修订 3 · 客户 0/2');
   await expect(drawer.getByRole('region', { name: '客户需求简报' })).toBeVisible();
   await expect(drawer.getByRole('region', { name: '客户满意度' })).toBeVisible();
   await expect(drawer).not.toContainText(/\{[a-z]+\}|Revision \d|Client brief|Client satisfaction/);

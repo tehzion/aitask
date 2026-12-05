@@ -12,7 +12,7 @@ import { CalendarDays, CheckCircle2, ExternalLink, FileText, History, MessageSqu
 import { useShallow } from 'zustand/react/shallow';
 import type { Task } from '../types';
 import { canCommentOnTask, canReviewTaskAsClient, canViewTask } from '../lib/access';
-import { getClientDeliveryStage, getClientDeliveryStageLabel, getClientDeliveryStageTone, getClientTaskTitle } from '../lib/clientPortal';
+import { getClientDeliveryStage, getClientDeliveryStageLabel, getClientDeliveryStageTone, getClientTaskTitle, getClientVisibleComments } from '../lib/clientPortal';
 import { formatLocalizedDate } from '../lib/i18n';
 import { getRevisionAllowance, revisionLabelKey } from '../lib/revisionAllowance';
 import { formatLocalizedDistanceToNow } from '../lib/relativeTime';
@@ -148,6 +148,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
     ? { ...task, clientApprovalStatus: 'Pending' } : task;
   const stage = getClientDeliveryStage(displayTask);
   const revisionAllowance = getRevisionAllowance(task, projects);
+  const visibleComments = getClientVisibleComments(task.comments, currentUser.id);
   const isSaving = isSubmitting || backend.isSaving || isDiscarding;
   const mutationLocked = backend.upgradeRequired || pendingResolution || backend.isPulling;
 
@@ -358,11 +359,11 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
         <section aria-labelledby="delivery-conversation-title">
           <div className="flex items-center gap-2"><MessageSquareText className="h-4 w-4 text-accent" /><h3 id="delivery-conversation-title" className="font-semibold text-ink">{t('Feedback and updates')}</h3></div>
           <div className="mt-4 space-y-4">
-            {(task.comments || []).map(comment => {
+            {visibleComments.map(comment => {
               const author = users.find(user => user.id === comment.userId && user.role === 'Client');
               return <article key={comment.id} className="rounded-control bg-inset px-4 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-ink">{author?.name ? <span data-i18n-skip>{author.name}</span> : t('Team member')}</p><time className="text-xs text-muted">{formatLocalizedDistanceToNow(new Date(comment.createdAt), locale)}</time></div><p data-i18n-skip className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted">{comment.text}</p></article>;
             })}
-            {(task.comments || []).length === 0 && <p className="rounded-control border border-dashed border-line px-4 py-6 text-sm text-muted">{t('No feedback has been shared yet.')}</p>}
+            {visibleComments.length === 0 && <p className="rounded-control border border-dashed border-line px-4 py-6 text-sm text-muted">{t('No feedback has been shared yet.')}</p>}
           </div>
           {(canComment || pendingSave?.command === 'comment.add') && <form onSubmit={submitComment} className="mt-4"><label className="sr-only" htmlFor={`delivery-comment-${task.id}`}>{t('Share feedback')}</label><div className="flex items-end gap-2"><textarea id={`delivery-comment-${task.id}`} value={commentText} onChange={event => setCommentText(event.target.value)} rows={2} className={cn(inputBase, 'min-h-12 resize-none px-3 py-2.5')} placeholder={t('Share feedback with the team…')} /><Button type="submit" disabled={!commentText.trim() || isSaving || Boolean(pendingSave) || mutationLocked} className="h-12 w-12 shrink-0 px-0" aria-label={t('Send feedback')}><Send className="h-4 w-4" /></Button></div></form>}
         </section>

@@ -14,6 +14,7 @@ import {
   getClientDeliveryStageLabel,
   getClientFocusTask,
   getClientTaskTitle,
+  getClientVisibleComments,
   getClientLatestUpdates,
   groupClientDeliveries,
 } from '../lib/clientPortal';
@@ -74,8 +75,8 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
   const updates = getClientLatestUpdates(tasks).filter(task => task.id !== focusTask?.id).slice(0, 5);
   const delivered = getClientLatestUpdates(groups.delivered).slice(0, 5);
   const contactName = () => t('Agency team');
-  const latestTeamComment = focusTask?.comments
-    ?.filter(comment => comment.userId !== currentUser?.id)
+  const latestTeamComment = getClientVisibleComments(focusTask?.comments, currentUser?.id)
+    .filter(comment => comment.userId !== currentUser?.id)
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
 
   const deliveryRow = (task: Task, actionLabel = t('delivery.view')) => (

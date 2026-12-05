@@ -3975,6 +3975,8 @@ export const useStore = create<StoreState>()(
               userId: currentUser.id,
               text: `Revision requested: ${note.trim()}`,
               createdAt: new Date().toISOString(),
+              // An internal review note for the assignee, never shown to the client.
+              visibility: 'internal',
             }
           : null;
 
