@@ -5,7 +5,7 @@
   "immutable": false,
   "capturedAt": "2026-12-04T10:30:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING 2026-12-04: 20261204150000 waits for an approved production apply.",
+  "status": "APPLIED 2026-12-06: production records 20261204150000. Repository and production migration versions match (184/184).",
   "validatedMigrationTail": [
     "20261028130000_service_command_guard_direct_writes",
     "20261028140000_task_stage_guard_corrections",
@@ -70,11 +70,11 @@
   "pendingProductionMigrations": [],
   "productionVerification": {
     "historyAligned": true,
-    "historyThrough": "20261204130000_fast_workflow_task_context",
-    "latestAppliedMigration": "20261204130000_fast_workflow_task_context",
-    "historyCount": 183,
+    "historyThrough": "20261204150000_hide_internal_revisions_from_client",
+    "latestAppliedMigration": "20261204150000_hide_internal_revisions_from_client",
+    "historyCount": 184,
     "productionOnlyMigrations": [],
-    "checks": "Applied with the repository version in one transaction, together with the history row. aitask_get_workflow_task_context for the owner account (152 tasks) went from 4.6 seconds to 2.5 seconds and still returns all 152 tasks. The new helpers keep the postgres-only grant.",
-    "beforeHistoryCount": 182
+    "checks": "Applied with the repository version in one transaction, together with the history row. Before applying, the live aitask_read_client_portal matched the definition the migration's anchors were written against (md5 15f26bbb2ca5bc7c47d778c1528a855c). Afterwards it carries the internal-comment filter and the client-only revisionCount (md5 of prosrc 5ade0570af298e3539f7ba0233afd4b5), stays security definer with an empty search_path, and keeps its grants. Passed pgTAP (1587 tests) on a local stack before rollout.",
+    "beforeHistoryCount": 183
   }
 }
