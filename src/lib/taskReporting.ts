@@ -10,7 +10,7 @@ import { parseOptionalDate } from './utils';
 import { isTaskCompleted, isTaskOpen } from './taskCompletion';
 import { isTaskAssignee } from './taskAssignees';
 export { isTaskOpen } from './taskCompletion';
-import { getWorkWeekRange } from './workWeek';
+import { getDueWeekRange, getWorkWeekRange } from './workWeek';
 import { formatLocalizedDate, formatLocalizedMonth, type AppLocale } from './i18n';
 
 export interface OperationsPeriod {
@@ -122,8 +122,9 @@ export const getWorkloadSignal = (
   return 'available';
 };
 
+// The due-date week: on a Sunday this is the coming Monday-to-Saturday.
 export const getOperationsPeriod = (now = new Date(), locale: AppLocale = 'en'): OperationsPeriod => {
-  const { start, end } = getWorkWeekRange(now);
+  const { start, end } = getDueWeekRange(now);
   return {
     start,
     end,
@@ -137,6 +138,7 @@ export const getAgencyPulseMetrics = (tasks: Task[], now = new Date(), locale: A
   const todayStart = startOfDay(now);
   const todayEnd = endOfDay(now);
   const period = getOperationsPeriod(now, locale);
+  const completedWeek = getWorkWeekRange(now);
   // "Due" reports outstanding work only, so a task completed today is never
   // counted as both Due and Completed.
   const dueToday = tasks.filter(task => !isCancelled(task) && isTaskOpen(task) && isInPeriod(task.dueDate, todayStart, todayEnd));
@@ -150,7 +152,8 @@ export const getAgencyPulseMetrics = (tasks: Task[], now = new Date(), locale: A
       open: dueToday.filter(isTaskOpen).length,
     },
     week: {
-      completed: tasks.filter(task => isTaskCompleted(task) && isInPeriod(task.completedAt, period.start, period.end)).length,
+      // Completions look back over the work week, which on a Sunday has just ended.
+      completed: tasks.filter(task => isTaskCompleted(task) && isInPeriod(task.completedAt, completedWeek.start, completedWeek.end)).length,
       due: dueThisWeek.length,
       remaining: dueThisWeek.filter(isTaskOpen).length,
       overdue: tasks.filter(task => {
@@ -192,7 +195,7 @@ export const getRecentCompletionTasks = (
 ) => {
   const todayStart = startOfDay(now);
   const todayEnd = endOfDay(now);
-  const week = getOperationsPeriod(now);
+  const week = getWorkWeekRange(now);
   return tasks
     .filter(task => {
       if (!isTaskCompleted(task)) return false;
@@ -214,6 +217,7 @@ export const getTeamWorkloadSummaries = (
   const todayStart = startOfDay(now);
   const todayEnd = endOfDay(now);
   const week = getOperationsPeriod(now);
+  const completedWeek = getWorkWeekRange(now);
 
   return users
     .filter(member => member.role !== 'Client' && !member.directoryOnly)
@@ -228,7 +232,7 @@ export const getTeamWorkloadSummaries = (
         return Boolean(dueDate && dueDate < todayStart);
       }).length;
       const completedThisWeek = assignedTasks.filter(task => (
-        isTaskCompleted(task) && isInPeriod(task.completedAt, week.start, week.end)
+        isTaskCompleted(task) && isInPeriod(task.completedAt, completedWeek.start, completedWeek.end)
       )).length;
       const periodOpen = period === 'today'
         ? dueToday

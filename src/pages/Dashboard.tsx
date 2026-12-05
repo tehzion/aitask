@@ -40,7 +40,7 @@ import { useI18n } from '../components/I18nProvider';
 import { isLocalServiceDemoEnabled, LOCAL_SERVICE_DEMO_URBAN_CLIENT_ID } from '../mock/localServiceDemo';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { getContractDaysRemaining } from '../lib/dashboardData';
-import { getWorkWeekRange } from '../lib/workWeek';
+import { getDueWeekRange } from '../lib/workWeek';
 
 type BossTab = 'overview' | 'portfolio' | 'pulse' | 'workload';
 const BOSS_TAB_IDS: readonly BossTab[] = ['overview', 'portfolio', 'pulse', 'workload'];
@@ -259,7 +259,7 @@ const Dashboard: React.FC = () => {
       : t('Your live workspace is ready.');
 
   const stats = useMemo(() => {
-    const weekRange = getWorkWeekRange(today);
+    const weekRange = getDueWeekRange(today);
     let pendingTasks = 0;
     let completedTasks = 0;
     let overdueTasks = 0;

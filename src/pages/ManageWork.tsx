@@ -23,6 +23,7 @@ import UnavailableWork from '../components/UnavailableWork';
 import BulkManageBar from '../components/BulkManageBar';
 import AttentionDigest from '../components/AttentionDigest';
 import BulkApprovePanel from '../components/BulkApprovePanel';
+import BackendFreshness from '../components/BackendFreshness';
 
 const TAB_LABEL: Record<ManageTabId, string> = {
   active: 'Active',
@@ -117,9 +118,14 @@ const ManageWork: React.FC = () => {
         compact
         title={t('Manage work')}
         description={t('Every task you manage, split by what it needs next.')}
-        action={canCreateTasksFromAnywhere(currentUser, rolePermissions) ? (
-          <Button onClick={() => setCreateTaskModalOpen(true)}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t('New task')}</Button>
-        ) : undefined}
+        action={(
+          <div className="flex flex-wrap items-center gap-2.5">
+            <BackendFreshness />
+            {canCreateTasksFromAnywhere(currentUser, rolePermissions) && (
+              <Button onClick={() => setCreateTaskModalOpen(true)}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t('New task')}</Button>
+            )}
+          </div>
+        )}
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">

@@ -16,6 +16,15 @@ export const getWorkWeekRange = (anchor: Date): { start: Date; end: Date } => {
   return { start, end: endOfDay(addDays(start, DAYS_IN_WORK_WEEK - 1)) };
 };
 
+/**
+ * The week ahead for due-date views ("Due this week"). On a Sunday the week
+ * just ended has nothing left to do, so these views look at the coming
+ * Monday-to-Saturday instead. Completion history keeps getWorkWeekRange.
+ */
+export const getDueWeekRange = (anchor: Date): { start: Date; end: Date } => (
+  getWorkWeekRange(anchor.getDay() === 0 ? addDays(anchor, 1) : anchor)
+);
+
 export const getWorkWeekStart = (anchor: Date): Date => getWorkWeekRange(anchor).start;
 
 export const isWorkWeekDay = (date: Date): boolean => date.getDay() !== 0;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getWorkWeekRange, isWorkWeekDay, WORK_WEEKDAYS, DAYS_IN_WORK_WEEK } from './workWeek';
+import { getDueWeekRange, getWorkWeekRange, isWorkWeekDay, WORK_WEEKDAYS, DAYS_IN_WORK_WEEK } from './workWeek';
 
 describe('work week', () => {
   it('runs Monday through Saturday with no Sunday', () => {
@@ -18,5 +18,12 @@ describe('work week', () => {
     const { start, end } = getWorkWeekRange(new Date(2026, 7, 2, 12)); // Sunday 2 Aug 2026
     expect(start.getDate()).toBe(27);
     expect(end.getDate()).toBe(1);
+  });
+
+  it('looks at the coming week for due dates on a Sunday only', () => {
+    const sunday = getDueWeekRange(new Date(2026, 7, 2, 12)); // Sunday 2 Aug 2026
+    expect([sunday.start.getDate(), sunday.end.getDate()]).toEqual([3, 8]);
+    const saturday = getDueWeekRange(new Date(2026, 7, 1, 12));
+    expect([saturday.start.getDate(), saturday.end.getDate()]).toEqual([27, 1]);
   });
 });
