@@ -10,7 +10,9 @@ import { clearWorkspaceSession } from '../store';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import React from 'react';
 import { AlertTriangle, ArrowRight, Bell, CheckCircle2, Cloud, Database, Download, Lock, PackageCheck, RefreshCw, ShieldCheck, SlidersHorizontal, Trash2, Upload, UserCircle, Volume2, VolumeX, X } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { safeWorkspaceReturnPath } from '../lib/taskReturn';
+import { markSignedOutOnPurpose } from '../lib/signOutIntent';
 import { useStore, selectPersistedWorkspaceState } from '../store';
 import { useShallow } from 'zustand/react/shallow';
 import { useToastStore } from '../store/useToastStore';
@@ -268,7 +270,12 @@ const Settings: React.FC = () => {
   const canResetLocalDemo = !isPasswordSetupOnly && currentUser?.role === 'Project Manager' && isLocalServiceDemoEnabled();
   const secureAccounts = shouldUseSecureSupabase();
   const defaultAccessiblePath = getDefaultAccessiblePath(currentUser, rolePermissions);
+  const location = useLocation();
+  // After a required first password, continue to the page they were opening.
+  const requestedReturn = safeWorkspaceReturnPath((location.state as { returnTo?: unknown } | null)?.returnTo);
+  const afterPasswordPath = requestedReturn && !requestedReturn.startsWith('/settings') ? requestedReturn : defaultAccessiblePath;
   const completeSignOut = async () => {
+    markSignedOutOnPurpose();
     clearWorkspaceSession({ discardPending: true });
     if (secureAccounts) {
       await signOutSecureSession();
@@ -481,7 +488,7 @@ const Settings: React.FC = () => {
     if (result.ok) {
       setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
       if (wasResetRequired) {
-        navigate(defaultAccessiblePath, { replace: true });
+        navigate(afterPasswordPath, { replace: true });
       }
     }
 
@@ -511,7 +518,7 @@ const Settings: React.FC = () => {
       tone: 'success',
       text: 'Opening the workspace for this browser session...',
     });
-    navigate(defaultAccessiblePath, { replace: true });
+    navigate(afterPasswordPath, { replace: true });
   };
 
   const handleResetLocalDemo = () => {

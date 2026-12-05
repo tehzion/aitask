@@ -103,6 +103,11 @@ const ClientDeliveries = () => {
   // Clients never see internal team identities; the hosted projection omits the
   // assignee, so local data must not reveal it either.
   const contactName = () => t('Agency team');
+  const closeTask = () => {
+    const returnTo = resolveTaskReturnTo(location.state, taskId);
+    if (returnTo) navigate(returnTo, { replace: true });
+    else setParam('taskId');
+  };
   const taskUrl = (id: string) => {
     const next = new URLSearchParams(searchParams);
     next.set('taskId', id);
@@ -123,7 +128,7 @@ const ClientDeliveries = () => {
       {taskId && !selectedTask && (
         <div role="status" className="flex items-center justify-between gap-3 rounded-control border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-100">
           <span>{t('delivery.unavailable')}</span>
-          <button type="button" onClick={() => setParam('taskId')} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control hover:bg-amber-100" aria-label={t('delivery.dismissUnavailable')}><X className="h-4 w-4" /></button>
+          <button type="button" onClick={closeTask} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control hover:bg-amber-100" aria-label={t('delivery.dismissUnavailable')}><X className="h-4 w-4" /></button>
         </div>
       )}
 
@@ -180,14 +185,7 @@ const ClientDeliveries = () => {
         </div>
       </SideSheet>
 
-      <ClientDeliveryFocus
-        task={selectedTask}
-        onClose={() => {
-          const returnTo = resolveTaskReturnTo(location.state, taskId);
-          if (returnTo) navigate(returnTo, { replace: true });
-          else setParam('taskId');
-        }}
-      />
+      <ClientDeliveryFocus task={selectedTask} onClose={closeTask} />
     </div>
   );
 };

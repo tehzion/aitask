@@ -14,6 +14,7 @@ import { STAFF_DEPARTMENTS } from '../lib/departments';
 import { useColorTheme } from '../hooks/useColorTheme';
 import { isLocalServiceDemoEnabled } from '../mock/localServiceDemo';
 import { LanguageSwitcher, useI18n } from '../components/I18nProvider';
+import { clearSignedOutOnPurpose } from '../lib/signOutIntent';
 
 /** Max failed attempts before a short lockout is applied */
 const MAX_ATTEMPTS = 5;
@@ -35,6 +36,19 @@ const LOCAL_STAFF_DEMO_ACCOUNTS = [
 const getLoginDestination = (mustResetPassword: boolean, userId: string, requestedPath: string) => (
   mustResetPassword && !hasPasswordResetBypass(userId) ? '/settings' : requestedPath
 );
+
+// A first sign-in that must set a password goes to Settings first; carry the
+// page they were opening so they continue there afterwards.
+const goToLoginDestination = (
+  navigate: ReturnType<typeof useNavigate>,
+  mustResetPassword: boolean,
+  userId: string,
+  requestedPath: string,
+) => {
+  const destination = getLoginDestination(mustResetPassword, userId, requestedPath);
+  const carryRequest = destination === '/settings' && requestedPath !== '/' && requestedPath !== '/settings';
+  navigate(destination, carryRequest ? { replace: true, state: { returnTo: requestedPath } } : { replace: true });
+};
 
 const Login: React.FC = () => {
   const { t } = useI18n();
@@ -83,8 +97,11 @@ const Login: React.FC = () => {
   const [regError, setRegError] = useState('');
   const [isSubmittingRegistration, setIsSubmittingRegistration] = useState(false);
 
+  // The sign-in page is showing: a later expired session keeps its page again.
+  React.useEffect(() => { clearSignedOutOnPurpose(); }, []);
+
   React.useEffect(() => {
-    if (currentUser) navigate(getLoginDestination(Boolean(currentUser.mustResetPassword), currentUser.id, requestedPath), { replace: true });
+    if (currentUser) goToLoginDestination(navigate, Boolean(currentUser.mustResetPassword), currentUser.id, requestedPath);
   }, [currentUser, navigate, requestedPath]);
 
   const fillDemo = (account: typeof DEMO_ACCOUNTS[0]) => {
@@ -136,7 +153,7 @@ const Login: React.FC = () => {
       attemptsRef.current = 0;
       const user = useStore.getState().currentUser;
       if (user) {
-        setTimeout(() => navigate(getLoginDestination(Boolean(user.mustResetPassword), user.id, requestedPath), { replace: true }), 50);
+        setTimeout(() => goToLoginDestination(navigate, Boolean(user.mustResetPassword), user.id, requestedPath), 50);
       }
       return;
     }
