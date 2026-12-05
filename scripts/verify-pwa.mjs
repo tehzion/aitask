@@ -34,6 +34,16 @@ assert.match(indexHtml, /<link rel="manifest" href="\/manifest[.]webmanifest"/);
 assert.match(indexHtml, /<link rel="apple-touch-icon" href="\/apple-touch-icon[.]png"/);
 assert.match(indexHtml, /<meta name="theme-color" content="#E5231B"/);
 assert.match(indexHtml, /id="root"/);
+// The production CSP is script-src 'self', which blocks inline scripts, so the
+// pre-paint theme loads from its own file. The SPA rewrite must not turn that
+// file into index.html.
+assert.doesNotMatch(indexHtml, /<script(?![^>]*\ssrc=)[^>]*>/, 'index.html must not contain inline scripts (blocked by the CSP).');
+assert.match(indexHtml, /<script src="\/theme-init[.]js"><\/script>/);
+assert.match(await read('theme-init.js'), /aitask-color-theme/);
+assert(
+  vercelConfig.rewrites.every(rule => !new RegExp(`^${rule.source}$`).test('/theme-init.js')),
+  'The SPA rewrite must leave /theme-init.js alone.',
+);
 assert.equal(buildInfo.version, packageJson.version, 'Build-info version must match package.json.');
 assert.match(buildInfo.commit || '', /^[0-9a-f]{7,40}$/i, 'Build-info must include the Git commit.');
 assert.equal(typeof buildInfo.channel, 'string', 'Build-info must include the build channel.');

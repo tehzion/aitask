@@ -133,12 +133,12 @@ const ManagementOverview: React.FC<{ part: ManagementOverviewPart }> = ({ part }
       </div>
       <MetricStrip label={t('Company at a glance')} items={[
         { label: t('Active projects'), value: snapshot.activeProjects, to: '/projects' },
-        { label: t('At-risk projects'), value: snapshot.atRiskProjects, to: '/projects?health=atRisk', tone: 'danger' },
+        { label: t('At-risk projects'), value: snapshot.atRiskProjects, to: '/?tab=portfolio', tone: 'danger' },
         { label: t('Overdue tasks'), value: snapshot.overdueTasks, to: '/tasks?focus=overdue', tone: 'danger' },
         { label: t('At-risk tasks'), value: snapshot.atRiskTasks, to: '/manage?tab=active&filter=risk', tone: 'warning' },
         { label: t('Waiting on the client'), value: snapshot.withClient, to: '/manage?tab=client' },
-        { label: t('Pending approvals'), value: snapshot.pendingApprovals, to: '/tasks?focus=waiting', tone: 'warning' },
-        { label: t('Approvals waiting 7+ days'), value: snapshot.staleApprovals, to: '/tasks?focus=waiting', tone: 'danger' },
+        { label: t('Pending approvals'), value: snapshot.pendingApprovals, to: '/tasks?focus=waiting&show=all', tone: 'warning' },
+        { label: t('Approvals waiting 7+ days'), value: snapshot.staleApprovals, to: '/tasks?focus=stale', tone: 'danger' },
         { label: t('Monthly renewals in 30 days'), value: snapshot.upcomingRenewals, to: '/clients', tone: 'warning' },
         { label: t('Overdue deliverables'), value: snapshot.overdueDeliverables, to: '/clients', tone: 'danger' },
       ]} />

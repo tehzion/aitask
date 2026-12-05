@@ -14,6 +14,7 @@ import { useStore } from '../store';
 import { getVisibleTasks, isDepartmentScopedUser, isHodUser, canCreateTasksFromAnywhere } from '../lib/access';
 import { buildStaffWorkQueue, getHodScopeTasks, isStaffGuidedActionEnabled } from '../lib/staffWorkspace';
 import { normalizeDepartment } from '../lib/departments';
+import { isAwaitingHodAssignment } from '../lib/taskWorkflowAccess';
 import { getTodayInputDate } from '../lib/utils';
 import { Button, PageHeader, SegmentedTabs, Surface } from './ui';
 import ShortcutKey from './ShortcutKey';
@@ -130,8 +131,10 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
   const queue = React.useMemo(
     () => buildStaffWorkQueue(tasks, today, {
       isActionable: task => isStaffGuidedActionEnabled(task, taskStatuses, currentUser, rolePermissions, { users, clients: clientProfiles, projects }, { tasks: allTasks, cycles: serviceCycles, deliverables }),
+      // Same rule as My work, so the home "Needs action" count and this list agree.
+      needsAction: task => isHod && Boolean(currentUser) && task.assignedTo === currentUser?.id && isAwaitingHodAssignment(task),
     }),
-    [allTasks, clientProfiles, currentUser, deliverables, projects, rolePermissions, serviceCycles, taskStatuses, tasks, today, users],
+    [allTasks, clientProfiles, currentUser, deliverables, isHod, projects, rolePermissions, serviceCycles, taskStatuses, tasks, today, users],
   );
   // Most urgent first inside every stage; finished work newest first. An
   // explicit status filter (for example Completed) overrides the stage tabs.

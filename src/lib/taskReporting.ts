@@ -8,6 +8,7 @@ import type { Department, Task, User } from '../types';
 import { getMemberDepartments, normalizeDepartment } from './departments';
 import { parseOptionalDate } from './utils';
 import { isTaskCompleted, isTaskOpen } from './taskCompletion';
+import { isTaskAssignee } from './taskAssignees';
 export { isTaskOpen } from './taskCompletion';
 import { getWorkWeekRange } from './workWeek';
 import { formatLocalizedDate, formatLocalizedMonth, type AppLocale } from './i18n';
@@ -217,7 +218,8 @@ export const getTeamWorkloadSummaries = (
   return users
     .filter(member => member.role !== 'Client' && !member.directoryOnly)
     .map(member => {
-      const assignedTasks = tasks.filter(task => task.assignedTo === member.id);
+      // Second assignees carry the work too, matching /tasks?assignee= and My work.
+      const assignedTasks = tasks.filter(task => isTaskAssignee(task, member.id));
       const openTasks = assignedTasks.filter(isTaskOpen);
       const dueToday = openTasks.filter(task => isInPeriod(task.dueDate, todayStart, todayEnd)).length;
       const dueThisWeek = openTasks.filter(task => isInPeriod(task.dueDate, week.start, week.end)).length;

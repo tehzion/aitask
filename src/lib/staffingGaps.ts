@@ -1,5 +1,6 @@
 import type { Department, Project, Task, User } from '../types';
 import { STAFF_DEPARTMENTS } from './departments';
+import { isTaskOpen } from './taskCompletion';
 import { projectHasNoHod } from './taskWorkflowAccess';
 
 export interface DepartmentGap { department: Department; hodNames: string[]; openTasks: number }
@@ -14,7 +15,6 @@ const memberDepartments = (user: Pick<User, 'departments' | 'department'>) => (
   user.departments?.length ? user.departments : user.department ? [user.department] : []
 );
 const isActiveProject = (project: Project) => !project.status || project.status === 'Active';
-const isOpen = (task: Task) => !task.isCompleted && task.status !== 'Completed';
 
 /**
  * Where work cannot reach a Staff member (team feedback item 7): departments
@@ -22,7 +22,7 @@ const isOpen = (task: Task) => !task.isCompleted && task.status !== 'Completed';
  * members, and active projects with no HOD (the PM assigns directly there).
  */
 export const getStaffingGaps = (users: readonly User[], projects: readonly Project[], tasks: readonly Task[]): StaffingGaps => {
-  const openTasks = tasks.filter(isOpen);
+  const openTasks = tasks.filter(isTaskOpen);
   const departmentsWithoutStaff = STAFF_DEPARTMENTS.flatMap(department => {
     const members = users.filter(user => memberDepartments(user).includes(department));
     if (members.some(user => user.role === 'Staff')) return [];

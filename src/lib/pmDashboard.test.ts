@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assessProjectHealth, getPortfolioReviewQueues } from './pmDashboard';
+import { assessProjectHealth, getPortfolioReviewQueues, isPortfolioReviewTask, isStaleApproval } from './pmDashboard';
 import type { Project, Task } from '../types';
 const task = (id: string, status: string, visibility: Task['visibility'] = 'client-visible', clientApprovalStatus: Task['clientApprovalStatus'] = 'Pending') => ({ id, title: id, clientName: 'Company', status, visibility, clientApprovalStatus, isCompleted: status === 'Completed' } as Task);
 const project: Project = { id: 'project-1', clientName: 'Company', projectName: 'Launch', services: ['Design'], startDate: '2026-10-01', deadline: '2026-10-30' };
@@ -15,6 +15,19 @@ describe('PM review queues', () => {
     expect(result.completion.map(task => task.id)).toEqual(['approved', 'accepted', 'internal']);
     expect(result.client.map(task => task.id)).toEqual(['approved', 'completed']);
     expect(result.waitingCount).toBe(4);
+  });
+  it('lists exactly the tasks the Pending approvals card counts', () => {
+    const tasks = [task('approved', 'Approved'), task('accepted', 'Approved', 'client-visible', 'Approved'), task('internal', 'Approved', 'internal'), task('completed', 'Completed'), task('done', 'Completed', 'client-visible', 'Approved'), task('cancelled', 'Cancelled'), task('submitted', 'Waiting Approval'), task('working', 'In Progress')];
+    expect(tasks.filter(isPortfolioReviewTask).length).toBe(getPortfolioReviewQueues(tasks).waitingCount);
+    expect(tasks.filter(isPortfolioReviewTask).map(item => item.id)).toEqual(['approved', 'accepted', 'internal', 'completed', 'submitted']);
+  });
+  it('flags internal reviews waiting more than seven days', () => {
+    const now = new Date(2026, 10, 20, 9);
+    const waiting = (id: string, extra: Partial<Task>) => ({ ...task(id, 'Waiting Approval'), ...extra } as Task);
+    expect(isStaleApproval(waiting('old', { workState: { reviewRequestedAt: '2026-11-10T08:00:00Z' } as Task['workState'] }), now)).toBe(true);
+    expect(isStaleApproval(waiting('fresh', { workState: { reviewRequestedAt: '2026-11-18T08:00:00Z' } as Task['workState'] }), now)).toBe(false);
+    expect(isStaleApproval(waiting('legacy', { updatedAt: '2026-11-01T08:00:00Z' }), now)).toBe(true);
+    expect(isStaleApproval({ ...task('approved', 'Approved'), updatedAt: '2026-11-01T08:00:00Z' } as Task, now)).toBe(false);
   });
 });
 

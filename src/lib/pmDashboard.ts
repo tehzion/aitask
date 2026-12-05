@@ -14,12 +14,28 @@ import { getInternalReviewLane, isAwaitingMyInternalReview, isReadyForMyCompleti
 
 // Internal submission, PM completion, and customer acceptance are distinct
 // stages. Visibility alone does not tell us who is waiting to review.
+const isAwaitingCompletion = (task: Task) => task.status === 'Approved' && !task.isCompleted;
+
 export const getPortfolioReviewQueues = (tasks: readonly Task[]) => {
   const internal = tasks.filter(isAwaitingInternalReview);
-  const completion = tasks.filter(task => task.status === 'Approved' && !task.isCompleted);
+  const completion = tasks.filter(isAwaitingCompletion);
   const client = tasks.filter(isAwaitingClientReview);
   const waitingCount = new Set([...internal, ...completion, ...client].map(task => task.id)).size;
   return { internal, completion, client, waitingCount };
+};
+
+// One task-level test for the same union, so the "Pending approvals" list
+// shows exactly the tasks the card counts.
+export const isPortfolioReviewTask = (task: Task) => (
+  isAwaitingInternalReview(task) || isAwaitingCompletion(task) || isAwaitingClientReview(task)
+);
+
+// Waiting on internal review for more than seven days. Legacy rows have no
+// review timestamp, so fall back to the last update, then the due date.
+export const isStaleApproval = (task: Task, now = new Date()) => {
+  if (task.status !== 'Waiting Approval' || !isTaskOpen(task)) return false;
+  const since = parseOptionalDate((task.workState?.reviewRequestedAt || task.updatedAt || task.dueDate)?.slice(0, 10));
+  return Boolean(since && isBefore(since, addDays(startOfDay(now), -7)));
 };
 
 // The same stages, split by who must act next. `mine` and `completion` are

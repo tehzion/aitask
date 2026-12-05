@@ -104,4 +104,9 @@ describe('summarizeManageTeam', () => {
     ], people, teamNow);
     expect(cards).toEqual([]);
   });
+
+  it('counts a task for both of its assignees', () => {
+    const cards = summarizeManageTeam([teamTask({ id: '1', assignedTo: 'a', secondaryAssigneeId: 'b' })], people, teamNow);
+    expect(cards.map(card => [card.name, card.open]).sort()).toEqual([['Ana', 1], ['Ben', 1]]);
+  });
 });

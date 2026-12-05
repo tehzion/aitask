@@ -60,6 +60,9 @@ describe('Boss operations reporting', () => {
     expect(groups.find(group => group.department === 'Designer')).toMatchObject({ open: 1, waitingApproval: 1, members: 1 });
     expect(groups.reduce((sum, group) => sum + group.open, 0)).toBe(3);
     expect(getTeamWorkloadSummaries(tasks, [member], 'week', now)[0].open).toBe(3);
+    // A second assignee carries the task too, as /tasks?assignee= shows it.
+    const shared = makeTask({ id: 'shared', assignedTo: 'someone-else', secondaryAssigneeId: member.id });
+    expect(getTeamWorkloadSummaries([...tasks, shared], [member], 'week', now)[0].open).toBe(4);
     expect(getDepartmentWorkloadSummaries(tasks, [{ ...member, departments: [...member.departments].reverse() }], 'week', now)).toEqual(groups);
   });
 

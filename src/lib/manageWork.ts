@@ -8,6 +8,7 @@ import { computeDeliveryMetrics, onTimeRate } from './deliveryMetrics';
 import { isTaskAtRisk } from './taskRisk';
 import { parseOptionalDate } from './utils';
 import { compareByReviewAge } from './reviewAge';
+import { getTaskAssigneeIds } from './taskAssignees';
 
 /**
  * Fiverr-style "Manage orders" for a PM or HOD: one place with the work split
@@ -143,8 +144,9 @@ export const summarizeManageTeam = (
 ): ManageTeamCard[] => {
   const byPerson = new Map<string, Task[]>();
   for (const task of tasks) {
-    if (!task.assignedTo) continue;
-    byPerson.set(task.assignedTo, [...(byPerson.get(task.assignedTo) || []), task]);
+    for (const userId of getTaskAssigneeIds(task)) {
+      byPerson.set(userId, [...(byPerson.get(userId) || []), task]);
+    }
   }
   const cards: ManageTeamCard[] = [];
   for (const [userId, list] of byPerson) {

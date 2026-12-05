@@ -43,6 +43,7 @@ import { getContractDaysRemaining } from '../lib/dashboardData';
 import { getWorkWeekRange } from '../lib/workWeek';
 
 type BossTab = 'overview' | 'portfolio' | 'pulse' | 'workload';
+const BOSS_TAB_IDS: readonly BossTab[] = ['overview', 'portfolio', 'pulse', 'workload'];
 
 interface StatCardProps {
   title: string;
@@ -76,9 +77,15 @@ const Dashboard: React.FC = () => {
   })));
   const { locale, t } = useI18n();
   const today = useLocalToday();
-  const [bossTab, setBossTab] = useState<BossTab>('overview');
-  const [portfolioOwner, setPortfolioOwner] = useState('All');
   const [searchParams] = useSearchParams();
+  // A card can deep-link to a tab (/?tab=portfolio); an unknown value keeps Overview.
+  const requestedBossTab = searchParams.get('tab');
+  const linkedBossTab = BOSS_TAB_IDS.includes(requestedBossTab as BossTab) ? requestedBossTab as BossTab : null;
+  const [bossTab, setBossTab] = useState<BossTab>(linkedBossTab || 'overview');
+  useEffect(() => {
+    if (linkedBossTab) setBossTab(linkedBossTab);
+  }, [linkedBossTab]);
+  const [portfolioOwner, setPortfolioOwner] = useState('All');
   const portfolioSearch = searchParams.get('search') || '';
   const [portfolioPage, setPortfolioPage] = useState(1);
 
