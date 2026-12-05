@@ -3,7 +3,7 @@ import type { VisibilityScope } from './access';
 import { isAwaitingClientReview } from './clientPortal';
 import { getPersonalReviewQueues } from './pmDashboard';
 import { isTaskCompleted } from './taskCompletion';
-import { isTaskOverdue, isTaskOpen } from './taskReporting';
+import { isTaskInRevision, isTaskOverdue, isTaskOpen } from './taskReporting';
 import { computeDeliveryMetrics, onTimeRate } from './deliveryMetrics';
 import { isTaskAtRisk } from './taskRisk';
 import { parseOptionalDate } from './utils';
@@ -55,7 +55,7 @@ export const buildManageWork = (tasks: readonly Task[], context: ManageContext):
     active: tasks.filter(isTaskOpen),
     review: tasks.filter(task => reviewIds.has(task.id)),
     waiting: tasks.filter(task => waitingIds.has(task.id)),
-    revision: tasks.filter(task => isTaskOpen(task) && (task.status === 'Revision' || task.revisionCount > 0)),
+    revision: tasks.filter(isTaskInRevision),
     client: tasks.filter(isAwaitingClientReview),
     completed: tasks.filter(isTaskCompleted),
     cancelled: tasks.filter(task => task.status === 'Cancelled'),

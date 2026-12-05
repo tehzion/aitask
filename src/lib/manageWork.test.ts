@@ -34,6 +34,17 @@ describe('manage work', () => {
     expect(byTab.active.map(item => item.id).sort()).toEqual(['open', 'revising']);
     expect(byTab.client.map(item => item.id)).toEqual(['with-client']);
   });
+  it('keeps revised work under In revision only while it is being reworked', () => {
+    const tasks = [
+      task('reworking', { status: 'In Progress', revisionCount: 1 }),
+      task('resubmitted', { status: 'Waiting Approval', revisionCount: 1 }),
+      task('approved', { status: 'Approved', revisionCount: 2, visibility: 'client-visible', clientApprovalStatus: 'Rejected' }),
+      task('never-revised', { status: 'In Progress' }),
+    ];
+    const { byTab } = buildManageWork(tasks, { user: pm, users, now });
+    expect(byTab.revision.map(item => item.id)).toEqual(['reworking']);
+    expect(byTab.client.map(item => item.id)).toEqual(['approved']);
+  });
   it('orders active work overdue first, then by due date, undated last', () => {
     const { byTab } = buildManageWork([
       task('later', { dueDate: '2026-12-20' }),
