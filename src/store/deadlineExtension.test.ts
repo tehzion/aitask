@@ -74,4 +74,11 @@ describe('asking the client for more time', () => {
     expect(useStore.getState().withdrawDeadlineExtension(task.id).ok).toBe(true);
     expect(current().extensionRequest).toBeUndefined();
   });
+
+  it('drops an unanswered request when the PM sets the date directly', async () => {
+    useStore.getState().requestDeadlineExtension(task.id, '2026-12-15', 'Waiting for the product photos');
+    expect(useStore.getState().updateTaskDueDate(task.id, '2026-12-20').ok).toBe(true);
+    expect(current().dueDate).toBe('2026-12-20');
+    expect(current().extensionRequest).toBeUndefined();
+  });
 });

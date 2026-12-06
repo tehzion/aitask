@@ -36,6 +36,14 @@ export const buildExtensionRequest = (task: Task, proposedDueDate: string, reaso
 });
 
 /**
+ * When the team sets the due date itself, a request the client has not
+ * answered no longer matches the date it was made from, so it is dropped.
+ */
+export const withoutStaleExtension = (task: Pick<Task, 'dueDate' | 'extensionRequest'>, nextDueDate: string | undefined) => (
+  pendingExtension(task) && (nextDueDate || '') !== (task.dueDate || '') ? undefined : task.extensionRequest
+);
+
+/**
  * The client's answer. Accepting moves the due date and records the move
  * with the team's reason, the same note a direct date change shows.
  * Mirrors public.aitask_client_decide_extension on the server.

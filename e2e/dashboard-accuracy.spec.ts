@@ -98,9 +98,11 @@ test('agency pulse updates at midnight without a task mutation', async ({ page }
   await expectMetric(page.getByRole('tabpanel'), 'Overdue now', 1);
 });
 
-test('team workload resets its week and selected member groups at Monday midnight', async ({ page }) => {
+// On Sunday "due this week" means the coming work week and "done" counts the
+// week just finished, so the rollover happens when Saturday ends.
+test('team workload moves to the coming work week once Saturday ends', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await seedDashboard(page, '2026-10-11T16:59:50Z');
+  await seedDashboard(page, '2026-10-10T16:59:50Z');
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
     const base = useStore.getState().tasks[0];
@@ -113,6 +115,7 @@ test('team workload resets its week and selected member groups at Monday midnigh
   const row = page.getByRole('row').filter({ hasText: 'Accuracy Staff' });
   await expect(row.locator('td').nth(2)).toHaveText('0');
   await expect(row.locator('td').nth(6)).toHaveText('1');
+  await expect(page.getByRole('columnheader', { name: 'Done this week' })).toBeVisible();
   await row.getByRole('button').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Completed this week', exact: true })).toBeVisible();
@@ -120,7 +123,8 @@ test('team workload resets its week and selected member groups at Monday midnigh
   await expect(dialog.getByRole('heading', { name: 'Completed this week', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(row.locator('td').nth(2)).toHaveText('1');
-  await expect(row.locator('td').nth(6)).toHaveText('0');
+  await expect(row.locator('td').nth(6)).toHaveText('1');
+  await expect(page.getByRole('columnheader', { name: 'Done last week' })).toBeVisible();
 });
 
 test('a resumed tab catches up after its clock changes without running timers', async ({ page }) => {

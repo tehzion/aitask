@@ -168,7 +168,7 @@ import { isTaskCompleted, isTaskOpen, resolveTaskCompletedAt } from '../lib/task
 import { isAwaitingClientReview } from '../lib/clientPortal';
 import { findMentionedUserIds } from '../lib/mentions';
 import { canMessageClient, isClientFacingTask, type CommentAudience } from '../lib/clientMessages';
-import { applyExtensionDecision, buildExtensionRequest, extensionRequestError, pendingExtension } from '../lib/deadlineExtension';
+import { applyExtensionDecision, buildExtensionRequest, extensionRequestError, pendingExtension, withoutStaleExtension } from '../lib/deadlineExtension';
 import { TASK_EFFORTS } from '../lib/taskEffort';
 import { CLIENT_REMINDER_COOLDOWN_MS, CLIENT_REMINDER_TITLE, lastClientReminderAt } from '../lib/clientReviewFollowUp';
 import { isWorkflowTask, prepareWorkflowTasks, workflowTransitionError } from '../lib/workflowReview';
@@ -3431,7 +3431,7 @@ export const useStore = create<StoreState>()(
         result = { ok: true };
         return {
           tasks: state.tasks.map(t =>
-            t.id === taskId ? recordTaskWorkTransition(t, { ...t, dueDate: nextDueDate, dateChange: nextDateChange(t, nextDueDate, reason, state.currentUser!.id, new Date().toISOString()), dueReminderSent: false, updatedAt: new Date().toISOString() }, state.currentUser!.id) : t
+            t.id === taskId ? recordTaskWorkTransition(t, { ...t, dueDate: nextDueDate, dateChange: nextDateChange(t, nextDueDate, reason, state.currentUser!.id, new Date().toISOString()), extensionRequest: withoutStaleExtension(t, nextDueDate), dueReminderSent: false, updatedAt: new Date().toISOString() }, state.currentUser!.id) : t
           ),
         };
         });
@@ -3700,6 +3700,7 @@ export const useStore = create<StoreState>()(
           startDate,
           dueDate,
           dateChange: nextDateChange(task, dueDate, data.dateChangeReason, currentUser.id, now),
+          extensionRequest: withoutStaleExtension(task, dueDate),
           postingDate,
           effort,
           status,

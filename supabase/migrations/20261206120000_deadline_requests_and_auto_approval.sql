@@ -94,6 +94,10 @@ begin
     or coalesce(v_data ->> 'dueDate', '') !~ '^\d{4}-\d{2}-\d{2}$' then
     raise check_violation using message = 'This request has no valid date.';
   end if;
+  -- The team moved the date after asking; this request is out of date.
+  if v_request ->> 'fromDueDate' is distinct from v_data ->> 'dueDate' then
+    raise check_violation using message = 'The date changed since this request was made.';
+  end if;
 
   v_requested_by := nullif(btrim(v_request ->> 'requestedBy'), '');
   v_request := v_request || jsonb_build_object('status', case when p_accept then 'accepted' else 'declined' end, 'decidedAt', v_now);

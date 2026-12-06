@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(25);
 
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) values
 ('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-000000008401','authenticated','authenticated','ext-client@aitask.local','','{}','{}',now(),now()),
@@ -46,6 +46,10 @@ select throws_ok($$select public.aitask_client_decide_extension('pgtap-ext','ext
 -- Declining keeps the date.
 select is(public.aitask_client_decide_extension('pgtap-ext','ext-task-2',false)->>'status','declined','declining is recorded');
 select is((select data->>'dueDate' from public.aitask_entities where workspace_id='pgtap-ext' and entity_id='ext-task-2'),'2026-12-12','declining keeps the date');
+
+insert into public.aitask_entities(workspace_id,entity_type,entity_id,parent_id,data) values
+('pgtap-ext','task','ext-stale',null,'{"id":"ext-stale","clientName":"Acme","title":"Stale","createdBy":"ext-pm","visibility":"client-visible","status":"In Progress","isCompleted":false,"dueDate":"2026-12-25","clientApprovalStatus":"Pending","extensionRequest":{"proposedDueDate":"2026-12-15","fromDueDate":"2026-12-10","reason":"Old","requestedBy":"ext-pm","requestedAt":"2026-12-05T01:00:00.000Z","status":"pending"}}');
+select throws_ok($$select public.aitask_client_decide_extension('pgtap-ext','ext-stale',true)$$, '23514', null, 'a request made before the team moved the date cannot be accepted');
 
 -- Automatic approval.
 select set_config('request.jwt.claim.sub','',true);
