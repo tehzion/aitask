@@ -1927,6 +1927,8 @@ registerUiTranslations({
   'Finished in': '完成时间',
   'All work finished': '工作已全部完成',
   'Mark project completed': '将项目标记为已完成',
+  'Mark all completed': '全部标记为已完成',
+  'Yes, mark completed': '是，标记为已完成',
   'Tasks in this project': '此项目中的任务',
   'No finished projects yet.': '暂无已完成的项目。',
   'Showing the latest 30 projects. Search to find older ones.': '仅显示最近 30 个项目。搜索可查找更早的项目。',

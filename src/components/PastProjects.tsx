@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { Project, ProjectLifecycleStatus, Task, User } from '../types';
 import { formatLocalizedDate } from '../lib/i18n';
 import { canManageProjectLifecycle } from '../lib/projectManagement';
-import { buildPastProjects, filterPastProjects, PAST_WORK_PERIODS, searchPastProjects, wasDeliveredOnTime, type PastProject, type PastWorkPeriod } from '../lib/pastWork';
+import { buildPastProjects, filterPastProjects, PAST_WORK_PERIODS, projectsReadyToComplete, searchPastProjects, wasDeliveredOnTime, type PastProject, type PastWorkPeriod } from '../lib/pastWork';
 import { useStore } from '../store';
 import { useI18n } from './I18nProvider';
 import { Surface } from './ui';
@@ -75,6 +75,69 @@ const ProjectStep: React.FC<{ row: PastProject }> = ({ row }) => {
 };
 
 /**
+ * Marks every listed project whose work is all finished as completed, in one
+ * save, after the PM confirms. Only projects this person may manage count.
+ */
+const BulkComplete: React.FC<{ rows: readonly PastProject[] }> = ({ rows }) => {
+  const { t } = useI18n();
+  const { currentUser, setProjectStatus, commit } = useStore(useShallow(state => ({
+    currentUser: state.currentUser, setProjectStatus: state.setProjectStatus, commit: state.commitPendingMutation,
+  })));
+  const ready = React.useMemo(() => projectsReadyToComplete(rows, currentUser), [currentUser, rows]);
+  const [confirming, setConfirming] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const [result, setResult] = React.useState<{ ok: boolean; text: string } | null>(null);
+  if (ready.length === 0 && !result) return null;
+  const count = ready.length;
+  const run = async () => {
+    setResult(null);
+    let changed = 0;
+    let firstError = '';
+    for (const row of ready) {
+      const outcome = setProjectStatus(row.id, 'Completed');
+      if (outcome.ok) changed += 1;
+      else firstError ||= outcome.error || 'Unable to save.';
+    }
+    if (changed === 0) {
+      setConfirming(false);
+      setResult({ ok: false, text: String(t(firstError || 'Unable to save.')) });
+      return;
+    }
+    setBusy(true);
+    const saved = await commit();
+    setBusy(false);
+    setConfirming(false);
+    setResult(saved.ok
+      ? { ok: true, text: String(t(changed === 1 ? 'past.doneOne' : 'past.doneMany', { count: changed })) }
+      : { ok: false, text: String(t(saved.error || 'Unable to save.')) });
+  };
+  return (
+    <div data-testid="past-bulk-complete" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line bg-inset/40 px-4 py-3 text-sm">
+      {count > 0 && (
+        <span className="min-w-0 flex-1 text-ink">
+          {confirming
+            ? t(count === 1 ? 'past.confirmOne' : 'past.confirmMany', { count })
+            : t(count === 1 ? 'past.readyOne' : 'past.readyMany', { count })}
+        </span>
+      )}
+      {count > 0 && (confirming ? (
+        <span className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={() => void run()} className={`${pill} border-accent bg-accent/10 text-ink`}>
+            {busy ? t('Saving…') : t('Yes, mark completed')}
+          </button>
+          <button type="button" disabled={busy} onClick={() => setConfirming(false)} className={`${pill} border-line text-muted hover:bg-inset`}>{t('Cancel')}</button>
+        </span>
+      ) : (
+        <button type="button" onClick={() => { setResult(null); setConfirming(true); }} className={`${pill} border-line text-ink hover:bg-inset`}>{t('Mark all completed')}</button>
+      ))}
+      {result && (
+        <span role={result.ok ? 'status' : 'alert'} className={`basis-full ${result.ok ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'}`}>{result.text}</span>
+      )}
+    </div>
+  );
+};
+
+/**
  * Past work: finished projects with their tasks, newest first. A PM looks back
  * at what was delivered, when, how punctually and how the client rated it,
  * opens any task, and completes, closes or reopens the project in place.
@@ -102,6 +165,7 @@ const PastProjects: React.FC<PastProjectsProps> = ({ tasks, projects, users, que
           </button>
         ))}
       </div>
+      <BulkComplete rows={rows} />
       <Surface as="div" id="manage-work-panel" role="tabpanel" aria-labelledby="manage-work-tab-past" tabIndex={0} className="overflow-hidden divide-y divide-line/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
         {rows.slice(0, SHOWN).map(row => (
           <details key={row.id} className="group" data-testid="past-project">

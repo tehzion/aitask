@@ -133,6 +133,54 @@ test('a PM completes, closes and reopens a project from Past work', async ({ pag
   await expect(spring.locator('summary')).toContainText('All work finished');
 });
 
+test('a PM marks every finished project completed at once, after confirming', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await seed(page, 'pm');
+  await page.goto('/manage?tab=past');
+  const bulk = page.getByTestId('past-bulk-complete');
+  await expect(bulk).toContainText('2 projects have all their work finished but are still open.');
+  await bulk.getByRole('button', { name: 'Mark all completed' }).click();
+  await expect(bulk).toContainText('Mark these 2 projects completed?');
+  await bulk.getByRole('button', { name: 'Cancel' }).click();
+  expect(await projectStatus(page, 'p-finished')).toBe('Active');
+  expect(await projectStatus(page, 'p-old')).toBe('Active');
+
+  await bulk.getByRole('button', { name: 'Mark all completed' }).click();
+  await bulk.getByRole('button', { name: 'Yes, mark completed' }).click();
+  await expect(bulk.getByRole('status')).toHaveText('2 projects marked completed.');
+  expect(await projectStatus(page, 'p-finished')).toBe('Completed');
+  expect(await projectStatus(page, 'p-old')).toBe('Completed');
+  // Projects already completed or closed, and projects with open work, are left alone.
+  expect(await projectStatus(page, 'p-completed')).toBe('Completed');
+  expect(await projectStatus(page, 'p-closed')).toBe('Closed');
+  expect(await projectStatus(page, 'p-live')).toBe('Active');
+  await expect(bulk.getByRole('button', { name: 'Mark all completed' })).toHaveCount(0);
+  await expect(row(page, 'Spring campaign').locator('summary')).toContainText('Completed');
+  // Tasks are untouched.
+  const taskStatuses = await page.evaluate(async () => (await import('/src/store/index.ts')).useStore.getState().tasks.map(task => `${task.id}:${task.status}`).join(','));
+  expect(taskStatuses).toBe('f-1:Completed,f-2:Completed,f-3:Cancelled,c-1:Completed,a-1:Completed,l-1:In Progress,l-2:Completed,o-1:Completed');
+});
+
+test('bulk completion follows the period filter and search, and reports a failed save', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await seed(page, 'pm');
+  await page.goto('/manage?tab=past');
+  await page.getByRole('group', { name: 'Finished in' }).getByRole('button', { name: 'Last 3 months' }).click();
+  const bulk = page.getByTestId('past-bulk-complete');
+  await expect(bulk).toContainText('1 project has all its work finished but is still open.');
+  await page.getByRole('searchbox', { name: 'Search task, company or person' }).fill('winter');
+  await expect(bulk).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'Search task, company or person' }).fill('');
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    useStore.setState({ commitPendingMutation: async () => ({ ok: false, error: 'The change could not be saved.' }) });
+  });
+  await bulk.getByRole('button', { name: 'Mark all completed' }).click();
+  await expect(bulk).toContainText('Mark this project completed?');
+  await bulk.getByRole('button', { name: 'Yes, mark completed' }).click();
+  await expect(bulk.getByRole('alert')).toBeVisible();
+});
+
 test('closing a project with an unfinished milestone asks first', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await seed(page, 'pm');
@@ -255,5 +303,7 @@ test('Past work is fully translated in Chinese', async ({ page }) => {
   await expect(spring).toContainText('已完成 2 项');
   await expect(spring).toContainText('2 项中 1 项准时');
   await expect(spring.getByRole('button', { name: '将项目标记为已完成' })).toBeVisible();
+  await expect(page.getByTestId('past-bulk-complete')).toContainText('有 2 个项目的工作已全部完成，但仍处于进行中。');
+  await expect(page.getByTestId('past-bulk-complete').getByRole('button', { name: '全部标记为已完成' })).toBeVisible();
   await expect(main).not.toContainText(/\{[a-z]+\}|Past work|All time|All work finished|finished|on time|Mark project completed|Tasks in this project/);
 });

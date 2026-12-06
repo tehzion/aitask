@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Project, Task } from '../types';
-import { buildPastProjects, filterPastProjects, searchPastProjects, wasDeliveredOnTime } from './pastWork';
+import type { Project, Task, User } from '../types';
+import { buildPastProjects, filterPastProjects, projectsReadyToComplete, searchPastProjects, wasDeliveredOnTime } from './pastWork';
 
 const task = (id: string, values: Partial<Task>): Task => ({
   id, title: id, clientName: 'Acme', projectId: 'p-done', projectName: 'Done project', status: 'Completed', isCompleted: true,
   revisionCount: 0, assignedTo: 'staff-1', dueDate: '2026-11-10', completedAt: '2026-11-12T09:00:00', ...values,
 }) as unknown as Task;
-const project = (id: string, values: Partial<Project> = {}): Project => ({ id, projectName: id, clientName: 'Acme', ...values }) as unknown as Project;
+const project = (id: string, values: Partial<Project> = {}): Project => ({ id, projectName: id, clientName: 'Acme', projectManagerIds: ['pm'], ...values }) as unknown as Project;
 
 describe('past work', () => {
   const tasks = [
@@ -40,5 +40,16 @@ describe('past work', () => {
     expect(filterPastProjects(rows, 'all', new Date('2026-12-07T12:00:00'))).toHaveLength(2);
     expect(searchPastProjects(rows, 'done-b', () => '').map(row => row.id)).toEqual(['p-done']);
     expect(searchPastProjects(rows, 'mei', id => (id === 'staff-1' ? 'Mei Ling' : '')).map(row => row.id)).toEqual(['p-done']);
+  });
+
+  it('offers bulk completion only for finished Active projects the person manages', () => {
+    const rows = buildPastProjects(tasks, projects);
+    const pm = { id: 'pm', role: 'Project Manager' } as User;
+    const otherPm = { id: 'pm-2', role: 'Project Manager' } as User;
+    const staff = { id: 'staff-1', role: 'Staff' } as User;
+    expect(projectsReadyToComplete(rows, pm).map(row => row.id)).toEqual(['p-done']);
+    expect(projectsReadyToComplete(rows, otherPm)).toEqual([]);
+    expect(projectsReadyToComplete(rows, staff)).toEqual([]);
+    expect(projectsReadyToComplete(rows, null)).toEqual([]);
   });
 });

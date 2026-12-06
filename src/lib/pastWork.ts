@@ -1,6 +1,6 @@
-import type { Project, ProjectLifecycleStatus, Task } from '../types';
+import type { Project, ProjectLifecycleStatus, Task, User } from '../types';
 import { getTaskDeliveredAt, isTaskCompleted, isTaskOpen } from './taskCompletion';
-import { projectStatus } from './projectManagement';
+import { canManageProjectLifecycle, projectStatus } from './projectManagement';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -93,3 +93,8 @@ export const searchPastProjects = (rows: readonly PastProject[], query: string, 
   return rows.filter(row => [row.name, row.clientName, ...row.tasks.flatMap(task => [task.title, nameOf(task.assignedTo)])]
     .some(value => (value || '').toLowerCase().includes(needle)));
 };
+
+/** Projects whose work is all finished but which are still Active, that this person may mark completed. */
+export const projectsReadyToComplete = (rows: readonly PastProject[], actor: User | null | undefined): PastProject[] => (
+  rows.filter(row => row.status === 'Active' && row.project && canManageProjectLifecycle(actor, row.project))
+);
