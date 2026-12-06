@@ -16,6 +16,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { Task, TaskStatus } from '../types';
 import { getMentionCandidates, isPendingMutationResolution, useStore } from '../store';
 import { CommentText, MentionSuggestions } from './Mentions';
+import { WORK_FIELD_LABELS } from '../lib/taskTimeline';
 import { getStaffGuidedAction, getTaskBlockers, getUnavailableTaskDependencyCount } from '../lib/staffWorkspace';
 import { safeHttpsUrl } from '../lib/security';
 import { getRelativeDueDateString } from '../lib/utils';
@@ -588,7 +589,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
   );
 };
 
-const workFieldLabels: Record<string, string> = { title: 'Title changed', description: 'Brief changed', notes: 'Notes changed', dueDate: 'Deadline changed', startDate: 'Start date changed', assignedTo: 'Assignee changed', secondaryAssigneeId: 'Second assignee changed', department: 'Department changed', status: 'Status changed', priority: 'Priority changed', attachmentLink: 'Output link changed', requiresInternalApproval: 'Approval requirement changed', acceptedBy: 'Assignment acceptance changed', blocker: 'Help request changed' };
+const workFieldLabels = WORK_FIELD_LABELS;
 const workIntentApplied = (task: Task | undefined, intent: TaskWorkIntent, actorId?: string) => Boolean(task && (intent.kind === 'accept' ? task.workState?.acceptedBy === actorId : intent.kind === 'block' ? task.workState?.blocker?.reason === intent.reason?.trim() : !task.workState?.blocker));
 const StaffTaskFocus: React.FC<StaffTaskFocusProps> = props => {
   const account = useStore(state => state.currentUser?.id);

@@ -51,4 +51,18 @@ describe('buildTaskTimeline', () => {
     ] } as Task, users, 'team');
     expect(entries).toEqual([]);
   });
+
+  it('shows who changed what to the team only, with the shared date reason', () => {
+    const changed = {
+      ...task,
+      workHistory: [
+        { id: 'w1', userId: 'pm', createdAt: '2026-11-02T10:00:30Z', fields: ['dueDate', 'priority'] },
+        { id: 'w2', userId: 'hod', createdAt: '2026-11-01T09:00:00Z', fields: ['assignedTo'] },
+      ],
+      dateChange: { from: '2026-11-05', reason: 'Waiting for logo', changedBy: 'pm', changedAt: '2026-11-02T10:00:10Z' },
+    } as Task;
+    const team = buildTaskTimeline(changed, users, 'team').filter(entry => entry.kind === 'changed');
+    expect(team).toEqual([expect.objectContaining({ id: 'w1', actorName: 'Pat PM', fields: ['dueDate', 'priority'], note: 'Waiting for logo' })]);
+    expect(buildTaskTimeline(changed, users, 'client').some(entry => entry.kind === 'changed')).toBe(false);
+  });
 });

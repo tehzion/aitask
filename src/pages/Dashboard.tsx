@@ -17,6 +17,8 @@ import ShortcutKey from '../components/ShortcutKey';
 import { cardBase, pageShell } from '../components/uiTokens';
 import { getCompaniesDashboardAction, getDefaultAccessiblePath, getVisibleProjects, getVisibleTasks, isBossKoo, isPortfolioHomeUser, canCreateTasksFromAnywhere } from '../lib/access';
 import BackendFreshness from '../components/BackendFreshness';
+import ReviewHoldersPanel from '../components/ReviewHoldersPanel';
+import { getReviewHolders } from '../lib/reviewHolders';
 import { cn, getRelativeDueDateString, parseOptionalDate, themeTokenColor } from '../lib/utils';
 import { useColorTheme } from '../hooks/useColorTheme';
 import type { User } from '../types';
@@ -92,6 +94,10 @@ const Dashboard: React.FC = () => {
   const tasks = useMemo(
     () => getVisibleTasks(currentUser, allTasks, rolePermissions, { clients: clientProfiles, projects }),
     [allTasks, clientProfiles, currentUser, projects, rolePermissions]
+  );
+  const reviewHolders = useMemo(
+    () => (bossTab === 'pulse' ? getReviewHolders(tasks, users, rolePermissions, { users, clients: clientProfiles, projects }, today) : []),
+    [bossTab, clientProfiles, projects, rolePermissions, tasks, today, users],
   );
   const { resolvedTheme } = useColorTheme();
   const chartColors = useMemo(() => {
@@ -748,6 +754,7 @@ const Dashboard: React.FC = () => {
             {bossTab === 'pulse' && (
               <div id="boss-panel-pulse" role="tabpanel" aria-labelledby="boss-tab-pulse" tabIndex={0} className="space-y-6">
                 <OperationsGlance tasks={activeWorkloadTasks} users={users} scope="agency" />
+                <ReviewHoldersPanel holders={reviewHolders} />
                 {analyticsSection}
               </div>
             )}

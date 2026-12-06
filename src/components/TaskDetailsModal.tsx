@@ -1339,7 +1339,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
               <h3 className="font-semibold text-slate-800">{t(isClientTaskViewer ? 'Feedback & Updates' : 'Comments & Updates')}</h3>
             </div>
 
-            {(task.approvalHistory?.length || task.assignedAt || task.internalReview || task.clientRating || task.isCompleted) ? (
+            {(task.approvalHistory?.length || task.assignedAt || task.internalReview || task.clientRating || task.isCompleted || (!isClientTaskViewer && task.workHistory?.length)) ? (
               <div className="px-4 py-3 bg-white border-b border-slate-200 space-y-3">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 tracking-wide">
                   <History className="w-3.5 h-3.5" /> {t('Delivery timeline')}
