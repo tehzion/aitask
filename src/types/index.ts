@@ -526,6 +526,8 @@ export interface TaskAssignmentOverride {
   createdAt: string;
 }
 
+export type TaskEffort = 'S' | 'M' | 'L';
+
 export interface Task {
   id: string;
   version?: number;
@@ -591,6 +593,8 @@ export interface Task {
   dueDate: string; // Optional ISO Date String, blank when unset
   /** Optional ISO date the deliverable is scheduled to be posted/published. */
   postingDate?: string;
+  /** Rough size set by the PM or HOD: S (under an hour), M (about half a day), L (a day or more). */
+  effort?: TaskEffort;
   priority: Priority;
   status: TaskStatus;
   completionPercentage: number;

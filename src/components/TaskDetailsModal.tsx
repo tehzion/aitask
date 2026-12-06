@@ -24,12 +24,14 @@ import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { useRecoverableForm } from '../hooks/useRecoverableForm';
 import { mergeDraft } from '../lib/draftMerge';
 import DraftRecoveryNotice from './DraftRecoveryNotice';
-import React, { useEffect, useState } from 'react';
-import { isPendingMutationResolution, useStore } from '../store';
+import React, { useEffect, useMemo, useState } from 'react';
+import { getMentionCandidates, isPendingMutationResolution, useStore } from '../store';
+import { CommentText, MentionSuggestions } from './Mentions';
 import { useShallow } from 'zustand/react/shallow';
 import { X, Send, MessageSquare, Paperclip, Clock, Calendar, CheckCircle2, XCircle, RotateCcw, History, Pencil, Trash2, Save, ChevronDown, AlertTriangle, UsersRound } from 'lucide-react';
-import { Department, Priority, Task, TaskStatus } from '../types';
-import { canViewTask, getVisibleTasks, getTaskAccess, canReviewTaskAsClient, isDepartmentScopedUser, isHodUser } from '../lib/access';
+import { Department, Priority, Task, TaskEffort, TaskStatus } from '../types';
+import { TASK_EFFORTS, TASK_EFFORT_LABELS } from '../lib/taskEffort';
+import { canViewTask, getVisibleTasks, getTaskAccess, canReviewTaskAsClient, isBossKoo, isDepartmentScopedUser, isHodUser } from '../lib/access';
 import { safeHttpsUrl } from '../lib/security';
 import { getTodayInputDate, parseOptionalDate, cn } from '../lib/utils';
 import { assignableDepartments } from '../lib/departments';
@@ -153,6 +155,8 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
   const isOpen = requestedOpen || isDeletingTask;
   const { busy: isDeletionSaving, run: runDeletion } = useSaveAction(requestedTask?.id);
   const [commentText, setCommentText] = useState('');
+  const mentionUsers = useStore(state => state.users);
+  const mentionNames = useMemo(() => mentionUsers.filter(user => user.role !== 'Client').map(user => user.name), [mentionUsers]);
   const pendingComment = React.useRef<{ taskId: string; id: string; text: string } | null>(null);
   const [attachmentLink, setAttachmentLink] = useState('');
   const [attachmentName, setAttachmentName] = useState('');
@@ -186,6 +190,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
     startDate: '',
     dueDate: '',
     postingDate: '',
+    effort: '' as '' | TaskEffort,
     notes: '',
   });
 
@@ -262,6 +267,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
         startDate: draftTask.startDate || getTodayInputDate(),
         dueDate: draftTask.dueDate,
         postingDate: draftTask.postingDate || '',
+        effort: (draftTask.effort || '') as '' | TaskEffort,
         notes: draftTask.notes || '',
       };
       editBaseline.current = initialEdit; setEditForm(initialEdit);
@@ -271,6 +277,8 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
   if (!isOpen || !requestedTask) return null;
   const task = tasks.find(item => item.id === requestedTask.id) || (isDeletingTask ? ownedDeletion?.task : null);
   if (!task) return null;
+  const mentionCandidates = getMentionCandidates(useStore.getState(), task);
+  const canSizeEffort = Boolean(currentUser && (currentUser.role === 'Project Manager' || isBossKoo(currentUser) || isHodUser(currentUser, rolePermissions)));
 
   const outputLocked = task.status === 'Approved' || task.status === 'Completed';
   const assignee = users.find(u => u.id === task.assignedTo);
@@ -631,7 +639,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
         {recovery.available && !formDirty && <DraftRecoveryNotice onDiscard={recovery.clear} onRestore={() => {
           const recovered = recovery.draft;
           if (!recovered) return;
-          const latest = { title: task.title, description: task.description || '', clientName: task.clientName, serviceType: task.serviceType, department: task.department, assignedTo: task.assignedTo, secondaryAssigneeId: task.secondaryAssigneeId || '', priority: task.priority, startDate: task.startDate, dueDate: task.dueDate, postingDate: task.postingDate || '', notes: task.notes || '' };
+          const latest = { title: task.title, description: task.description || '', clientName: task.clientName, serviceType: task.serviceType, department: task.department, assignedTo: task.assignedTo, secondaryAssigneeId: task.secondaryAssigneeId || '', priority: task.priority, startDate: task.startDate, dueDate: task.dueDate, postingDate: task.postingDate || '', effort: (task.effort || '') as '' | TaskEffort, notes: task.notes || '' };
           let restoredDetails: typeof editForm | undefined;
           let restoredAttachment: { link: string; name: string } | undefined;
           let hasConflicts = false;
@@ -978,6 +986,17 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                         />
                       </label>
                     )}
+                    {canSizeEffort && <label className="block">
+                      <span className={fieldLabel}>{t('Effort')}</span>
+                      <select
+                        value={editForm.effort}
+                        onChange={(e) => setEditForm({ ...editForm, effort: e.target.value as '' | TaskEffort })}
+                        className={cn(inputBase, 'px-2.5 py-2.5')}
+                      >
+                        <option value="">{t('Not sized')}</option>
+                        {TASK_EFFORTS.map(size => <option key={size} value={size}>{t(TASK_EFFORT_LABELS[size])}</option>)}
+                      </select>
+                    </label>}
                     <label className="block">
                       <span className={fieldLabel}>{t('Posting Date')}</span>
                       <input
@@ -1152,6 +1171,10 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     {dueDateValue ? formatLocalizedDate(dueDateValue, locale) : t('common.noDueDate')}
                   </div>
                 </div>
+                {!isClientTaskViewer && <div>
+                    <label className="block text-xs font-medium text-slate-500 mb-1">{t('Effort')}</label>
+                  <div className="text-sm font-medium text-slate-800">{task.effort ? t(TASK_EFFORT_LABELS[task.effort]) : t('Not sized')}</div>
+                </div>}
                 {!isClientTaskViewer && <div>
                     <label className="block text-xs font-medium text-slate-500 mb-1">{t('Posting Date')}</label>
                   <div className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
@@ -1351,7 +1374,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                         <span className="text-xs text-slate-400">{formatLocalizedDistanceToNow(new Date(comment.createdAt), locale)}</span>
                       </div>
                       <div data-i18n-skip className="text-sm text-slate-700 bg-white p-3 rounded-lg border border-slate-200 shadow-sm whitespace-pre-wrap">
-                        {comment.text}
+                        <CommentText text={comment.text} names={mentionNames} />
                       </div>
                     </div>
                   </div>
@@ -1370,6 +1393,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     className="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-3 pr-12 outline-none shadow-sm resize-none"
                     rows={2}
                   />
+                  {!isClientTaskViewer && <MentionSuggestions text={commentText} candidates={mentionCandidates} onPick={setCommentText} />}
                   <button
                     type="submit"
                     disabled={!commentText.trim() || isSubmitting}

@@ -18,6 +18,7 @@ import { applyTaskWorkIntent, recordTaskWorkTransition, taskWorkContactId, type 
 import { getTaskAssigneeIds } from '../lib/taskAssignees';
 import {
   User,
+  TaskEffort,
   ClientProfile,
   Project,
   Task,
@@ -164,6 +165,8 @@ import {
 } from '../lib/departments';
 import { isTaskCompleted, isTaskOpen, resolveTaskCompletedAt } from '../lib/taskCompletion';
 import { isAwaitingClientReview } from '../lib/clientPortal';
+import { findMentionedUserIds } from '../lib/mentions';
+import { TASK_EFFORTS } from '../lib/taskEffort';
 import { CLIENT_REMINDER_COOLDOWN_MS, CLIENT_REMINDER_TITLE, lastClientReminderAt } from '../lib/clientReviewFollowUp';
 import { isWorkflowTask, prepareWorkflowTasks, workflowTransitionError } from '../lib/workflowReview';
 import { enrichNotificationMetadata } from '../modules/notifications/services/notificationCenter';
@@ -210,7 +213,7 @@ interface BackendRuntimeState {
   message: string;
 }
 
-type TaskUpdateInput = { dateChangeReason?: string } & Partial<Pick<
+type TaskUpdateInput = { dateChangeReason?: string; /** '' clears the size. */ effort?: TaskEffort | '' } & Partial<Pick<
   Task,
   | 'projectId'
   | 'serviceCycleId'
@@ -960,6 +963,29 @@ const resolveTaskUpdateRecipientIds = (
   if (includeTaskContact && contact && contact.hasLogin !== false && contact.role !== 'Client'
     && canViewTask(contact, task, roles, { clients, projects })) recipientIds.add(contact.id);
   return [...recipientIds];
+};
+
+/**
+ * Who the actor may @mention on a task: internal members who can see it. The
+ * server lets Staff notify only the assignee, the owning PM, the task contact
+ * or a super admin, so a Staff member's mentions are limited to those people.
+ */
+export const getMentionCandidates = (
+  state: Pick<StoreState, 'currentUser' | 'users' | 'clients' | 'projects' | 'rolePermissions'>,
+  task: Task,
+): { id: string; name: string }[] => {
+  const actor = state.currentUser;
+  if (!actor || actor.role === 'Client') return [];
+  const scope = { users: state.users, clients: state.clients, projects: state.projects };
+  const staffAllowed = actor.role === 'Staff' && !isHodUser(actor, state.rolePermissions)
+    ? new Set([...resolveTaskUpdateRecipientIds(state.users, task, state.clients, state.projects, state.rolePermissions), task.assignedTo])
+    : null;
+  return state.users
+    .filter(user => user.id !== actor.id && user.role !== 'Client' && !user.directoryOnly && user.hasLogin !== false)
+    .filter(user => !staffAllowed || staffAllowed.has(user.id))
+    .filter(user => canViewTask(user, task, state.rolePermissions, scope))
+    .map(user => ({ id: user.id, name: user.name }))
+    .sort((left, right) => left.name.localeCompare(right.name));
 };
 
 const taskUpdateNotifications = (
@@ -3590,6 +3616,13 @@ export const useStore = create<StoreState>()(
         const startDate = data.startDate !== undefined ? normalizeRequiredStartDate(data.startDate) : normalizeRequiredStartDate(task.startDate);
         const dueDate = data.dueDate !== undefined ? normalizeOptionalIsoDate(data.dueDate) : task.dueDate;
         const postingDate = data.postingDate !== undefined ? normalizeOptionalIsoDate(data.postingDate) || undefined : task.postingDate;
+        // An empty choice clears the size; anything else must be S, M or L.
+        const effort: TaskEffort | undefined = data.effort !== undefined ? (data.effort === '' ? undefined : data.effort) : task.effort;
+        if (effort !== undefined && !TASK_EFFORTS.includes(effort)) return { ok: false, error: 'Choose a valid effort size.' };
+        // Sizing is a planning decision for the PM or HOD, and the server's Staff path rejects it.
+        if (effort !== task.effort && currentUser.role !== 'Project Manager' && !isBossKoo(currentUser) && !isHodUser(currentUser, state.rolePermissions)) {
+          return { ok: false, error: 'Only a Project Manager or HOD can set the effort size.' };
+        }
         const status = data.status !== undefined
           ? resolveTaskStatus(data.status, state.taskStatuses)
           : task.status;
@@ -3657,6 +3690,7 @@ export const useStore = create<StoreState>()(
           dueDate,
           dateChange: nextDateChange(task, dueDate, data.dateChangeReason, currentUser.id, now),
           postingDate,
+          effort,
           status,
           isCompleted,
           completedAt: statusChanged
@@ -5753,6 +5787,21 @@ export const useStore = create<StoreState>()(
             route: { page: 'tasks', entityId: taskId },
             iconType: 'status'
           });
+        }
+
+        // @mentions: tell each named teammate directly, once, unless this
+        // comment already notifies them.
+        if (currentUser.role !== 'Client') {
+          const alreadyNotified = new Set(newNotifs.map(item => item.targetUserId).filter(Boolean));
+          findMentionedUserIds(safeText, getMentionCandidates(state, task))
+            .filter(id => !alreadyNotified.has(id))
+            .forEach(targetUserId => appendNotification(newNotifs, {
+              targetUserId,
+              title: 'You were mentioned',
+              message: `${currentUser.name} mentioned you on "${task.title}".`,
+              route: { page: 'tasks', entityId: taskId },
+              iconType: 'status',
+            }));
         }
 
         if (currentUser.role !== 'Client' && task.visibility !== 'internal' && task.clientName) {

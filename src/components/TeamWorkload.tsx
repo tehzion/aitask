@@ -321,7 +321,10 @@ const TeamWorkload: React.FC<TeamWorkloadProps> = ({ tasks, users, onCreateTaskF
                   </td>
                   <td className="px-3 py-3 text-center font-semibold text-slate-700">{summary.dueToday}</td>
                   <td className="px-3 py-3 text-center font-semibold text-slate-700">{summary.dueThisWeek}</td>
-                  <td className="px-3 py-3 text-center font-semibold text-slate-700">{summary.open}</td>
+                  <td className="px-3 py-3 text-center font-semibold text-slate-700">
+                    {summary.open}
+                    {Boolean(summary.effortHours) && <span className="block text-[11px] font-medium text-muted">{t('record.hours', { hours: summary.effortHours })}</span>}
+                  </td>
                   <td className={cn('px-3 py-3 text-center font-semibold text-slate-700', summary.overdue > 0 && 'text-red-700')}>{summary.overdue}</td>
                   <td className={cn('px-3 py-3 text-center font-semibold text-slate-700', summary.waitingApproval > 0 && 'text-amber-700')}>{summary.waitingApproval}</td>
                   <td className="px-3 py-3 text-center font-semibold text-emerald-700">{summary.completedThisWeek}</td>

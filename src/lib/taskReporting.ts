@@ -9,6 +9,7 @@ import { getMemberDepartments, normalizeDepartment } from './departments';
 import { parseOptionalDate } from './utils';
 import { isTaskCompleted, isTaskOpen } from './taskCompletion';
 import { isTaskAssignee } from './taskAssignees';
+import { summarizeEffort } from './taskEffort';
 export { isTaskOpen } from './taskCompletion';
 import { getDueWeekRange, getWorkWeekRange } from './workWeek';
 import { formatLocalizedDate, formatLocalizedMonth, type AppLocale } from './i18n';
@@ -73,6 +74,10 @@ export interface TeamWorkloadSummary {
   completedThisWeek: number;
   periodOpen: number;
   signal: TeamWorkloadSignal;
+  /** Estimated hours of open work that has an effort size. */
+  effortHours?: number;
+  /** Open tasks without an effort size. */
+  unsizedOpen?: number;
 }
 
 export interface TeamTaskGroups {
@@ -225,6 +230,7 @@ export const getTeamWorkloadSummaries = (
       // Second assignees carry the work too, matching /tasks?assignee= and My work.
       const assignedTasks = tasks.filter(task => isTaskAssignee(task, member.id));
       const openTasks = assignedTasks.filter(isTaskOpen);
+      const effort = summarizeEffort(openTasks);
       const dueToday = openTasks.filter(task => isInPeriod(task.dueDate, todayStart, todayEnd)).length;
       const dueThisWeek = openTasks.filter(task => isInPeriod(task.dueDate, week.start, week.end)).length;
       const overdue = openTasks.filter(task => {
@@ -250,6 +256,8 @@ export const getTeamWorkloadSummaries = (
         completedThisWeek,
         periodOpen,
         signal: getWorkloadSignal(period, periodOpen, overdue, openTasks.length),
+        effortHours: effort.hours,
+        unsizedOpen: effort.unsized,
       };
     });
 };

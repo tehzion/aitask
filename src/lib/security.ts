@@ -491,6 +491,7 @@ export const parseTask = (value: unknown): Task | null => {
     startDate: safeIsoDate(value.startDate, today),
     dueDate: cleanText(value.dueDate, 10) ? safeIsoDate(value.dueDate, '') : '',
     postingDate: cleanText(value.postingDate, 10) ? safeIsoDate(value.postingDate, '') || undefined : undefined,
+    effort: value.effort === 'S' || value.effort === 'M' || value.effort === 'L' ? value.effort : undefined,
     priority,
     status,
     completionPercentage: Math.min(100, Math.max(0, Number(value.completionPercentage) || 0)),
