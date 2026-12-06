@@ -105,7 +105,7 @@ const Dashboard: React.FC = () => {
   );
   const showProfitability = bossTab === 'pulse' && isBossKoo(currentUser) && canViewServicePrices(currentUser, rolePermissions);
   const profitability = useMemo(
-    () => (showProfitability ? getClientProfitability(getBillingToday(today).slice(0, 7), serviceCycles, pricingSnapshots || [], tasks, clientProfiles) : []),
+    () => (showProfitability ? getClientProfitability(getBillingToday(today), serviceCycles, pricingSnapshots || [], tasks, clientProfiles) : []),
     [clientProfiles, pricingSnapshots, serviceCycles, showProfitability, tasks, today],
   );
   const { resolvedTheme } = useColorTheme();

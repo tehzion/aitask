@@ -58,6 +58,14 @@ describe('mentions and effort', () => {
     expect(names).not.toContain(colleague.id);
   });
 
+  it('sends a Staff or HOD mention as a comment notice the server accepts', () => {
+    useStore.setState({ currentUser: staff, tasks: [{ ...task, secondaryAssigneeId: colleague.id }] });
+    expect(useStore.getState().addComment(task.id, '@Staff XinDi please check the sizes').ok).toBe(true);
+    const notices = useStore.getState().notifications;
+    expect(notices.filter(item => item.targetUserId === colleague.id).map(item => item.title)).toEqual(['New Comment']);
+    expect(notices.some(item => item.title === 'You were mentioned')).toBe(false);
+  });
+
   it('lets a PM size work and stops Staff from changing it', () => {
     expect(useStore.getState().updateTask(task.id, { effort: 'L' }).ok).toBe(true);
     expect(useStore.getState().tasks[0].effort).toBe('L');

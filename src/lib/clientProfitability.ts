@@ -1,5 +1,6 @@
 import type { ServiceCycle, ServicePricingSnapshot, Task } from '../types';
 import { cycleChargeMinor } from './cyclePayments';
+import { getBillingToday } from './monthlyRecords';
 import { TASK_EFFORT_HOURS } from './taskEffort';
 import { isTaskCompleted, isTaskOpen } from './taskCompletion';
 
@@ -19,17 +20,14 @@ export interface ClientProfitabilityRow {
   valuePerHourMinor: number | null;
 }
 
-const monthOf = (value: string | undefined) => (value || '').slice(0, 7);
-
 export const getClientProfitability = (
-  month: string, // YYYY-MM
+  day: string, // YYYY-MM-DD in the workspace's calendar, usually today
   cycles: readonly ServiceCycle[],
   snapshots: readonly ServicePricingSnapshot[],
   tasks: readonly Task[],
   clients: readonly { id: string; clientName: string }[],
 ): ClientProfitabilityRow[] => {
-  const monthStart = `${month}-01`;
-  const monthEnd = `${month}-31`;
+  const periods = new Map<string, { start: string; end: string }>();
   const nameToId = new Map(clients.map(client => [client.clientName.trim().toLowerCase(), client.id]));
   const rows = new Map<string, ClientProfitabilityRow>();
   const rowFor = (clientId: string, clientName: string) => {
@@ -41,21 +39,29 @@ export const getClientProfitability = (
     return row;
   };
 
+  // The billing period running on that day: periods can start mid-month, so
+  // matching the calendar month would count two of them.
   cycles
     .filter(cycle => (cycle.status === 'Published' || cycle.status === 'Completed')
-      && cycle.periodStart <= monthEnd && cycle.periodEnd >= monthStart)
-    .forEach(cycle => { rowFor(cycle.clientId, cycle.clientName).valueMinor += cycleChargeMinor(cycle, [...snapshots]); });
+      && cycle.periodStart <= day && cycle.periodEnd >= day)
+    .forEach(cycle => {
+      rowFor(cycle.clientId, cycle.clientName).valueMinor += cycleChargeMinor(cycle, [...snapshots]);
+      periods.set(cycle.clientId, { start: cycle.periodStart, end: cycle.periodEnd });
+    });
 
   tasks
     .filter(task => task.status !== 'Cancelled')
-    // This month's work: finished in the month, or still open and due in it.
-    .filter(task => (isTaskCompleted(task) && monthOf(task.completedAt) === month)
-      || (isTaskOpen(task) && monthOf(task.dueDate) === month))
     .forEach(task => {
       const clientId = task.clientId || nameToId.get((task.clientName || '').trim().toLowerCase());
-      // Only companies with a contract this month are compared.
+      // Only companies with a contract running now are compared.
       const row = clientId ? rows.get(clientId) : undefined;
-      if (!row) return;
+      const period = clientId ? periods.get(clientId) : undefined;
+      if (!row || !period) return;
+      // The same period's work: finished in it, or still open and due in it.
+      const completedDay = isTaskCompleted(task) && task.completedAt && Number.isFinite(Date.parse(task.completedAt))
+        ? getBillingToday(new Date(task.completedAt)) : '';
+      const inPeriod = (value: string) => Boolean(value) && value >= period.start && value <= period.end;
+      if (!(inPeriod(completedDay) || (isTaskOpen(task) && inPeriod((task.dueDate || '').slice(0, 10))))) return;
       if (task.effort) {
         row.hours += TASK_EFFORT_HOURS[task.effort];
         row.sizedTasks += 1;

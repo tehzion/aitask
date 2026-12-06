@@ -59,10 +59,10 @@ const ManageWork: React.FC = () => {
   const { t } = useI18n();
   const today = useLocalToday();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { tasks, currentUser, users, rolePermissions, clients, projects, deliverables, setCreateTaskModalOpen, remindClientReview, notifications } = useStore(useShallow(state => ({
+  const { tasks, currentUser, users, rolePermissions, clients, projects, deliverables, setCreateTaskModalOpen, remindClientReview, notifications, commitPendingMutation } = useStore(useShallow(state => ({
     tasks: state.tasks, currentUser: state.currentUser, users: state.users, rolePermissions: state.rolePermissions,
     clients: state.clients, projects: state.projects, deliverables: state.deliverables, setCreateTaskModalOpen: state.setCreateTaskModalOpen,
-    remindClientReview: state.remindClientReview, notifications: state.notifications,
+    remindClientReview: state.remindClientReview, notifications: state.notifications, commitPendingMutation: state.commitPendingMutation,
   })));
   const [reminderNotice, setReminderNotice] = React.useState<{ taskId: string; text: string } | null>(null);
   // The Boss overview links to #ready-to-deliver; an SPA navigation does not scroll there on its own.
@@ -118,9 +118,13 @@ const ManageWork: React.FC = () => {
     if (location.hash !== '#ready-to-deliver' || readyToDeliver.length === 0) return;
     document.getElementById('ready-to-deliver')?.scrollIntoView({ block: 'start' });
   }, [location.hash, readyToDeliver.length]);
-  const remind = (task: Task) => {
+  const remind = async (task: Task) => {
     const result = remindClientReview(task.id);
-    setReminderNotice({ taskId: task.id, text: result.ok ? t('Reminder sent to the client.') : t(result.error || 'Unable to remind the client.') });
+    if (!result.ok) { setReminderNotice({ taskId: task.id, text: t(result.error || 'Unable to remind the client.') }); return; }
+    setReminderNotice({ taskId: task.id, text: t('Sending…') });
+    // Say it was sent only once the server has saved it.
+    const saved = await commitPendingMutation();
+    setReminderNotice({ taskId: task.id, text: saved.ok ? t('Reminder sent to the client.') : t(saved.error || 'The reminder was not sent. Try again.') });
   };
   const clientRows = React.useMemo(() => summarizeManageClients(visible), [visible]);
   const teamRows = React.useMemo(() => summarizeManageTeam(visible, users, new Date(Math.max(Date.now(), today.getTime()))), [today, users, visible]);
@@ -258,7 +262,7 @@ const ManageWork: React.FC = () => {
                         <button
                           type="button"
                           disabled={remindedToday}
-                          onClick={() => remind(task)}
+                          onClick={() => { void remind(task); }}
                           className="min-h-9 rounded-full border border-line px-3 font-medium text-ink transition-colors hover:bg-inset disabled:cursor-not-allowed disabled:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"
                         >
                           {remindedToday ? t('Reminded today') : t('Remind client')}

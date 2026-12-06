@@ -19,7 +19,7 @@ const clients = [{ id: 'c1', clientName: 'Alpha' }, { id: 'c2', clientName: 'Bet
 
 describe('getClientProfitability', () => {
   it('compares contract value with sized hours, lowest return first', () => {
-    const rows = getClientProfitability('2026-12',
+    const rows = getClientProfitability('2026-12-06',
       [cycle('y1', 'c1', 'Alpha'), cycle('y2', 'c2', 'Beta'), cycle('y3', 'c2', 'Beta', 'Draft')],
       [snap('y1', 'c1', 400000), snap('y2', 'c2', 100000), snap('y3', 'c2', 999999)],
       [
@@ -36,7 +36,17 @@ describe('getClientProfitability', () => {
     expect(rows[1]).toMatchObject({ valueMinor: 400000, hours: 8, unsizedTasks: 1, valuePerHourMinor: 50000 });
   });
 
+  it('counts only the billing period running on the day, even when it starts mid-month', () => {
+    const mid = (id: string, start: string, end: string) => ({ ...cycle(id, 'c1', 'Alpha'), periodStart: start, periodEnd: end }) as ServiceCycle;
+    const rows = getClientProfitability('2026-12-20',
+      [mid('nov', '2026-11-15', '2026-12-14'), mid('dec', '2026-12-15', '2027-01-14')],
+      [snap('nov', 'c1', 300000), snap('dec', 'c1', 300000)],
+      [task('in', 'c1', { effort: 'M', dueDate: '2027-01-10' }), task('before', 'c1', { effort: 'L', dueDate: '2026-12-10' })],
+      clients);
+    expect(rows).toEqual([expect.objectContaining({ valueMinor: 300000, hours: 4, sizedTasks: 1 })]);
+  });
+
   it('leaves out companies with no priced contract this month', () => {
-    expect(getClientProfitability('2026-12', [], [], [task('a', 'c1', { effort: 'S' })], clients)).toEqual([]);
+    expect(getClientProfitability('2026-12-06', [], [], [task('a', 'c1', { effort: 'S' })], clients)).toEqual([]);
   });
 });

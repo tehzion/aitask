@@ -114,7 +114,8 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
   const clearUnsaved = useUnsavedChanges(isOpen && Boolean(comment.trim() || helpReason.trim() || revisionNote.trim() || isSaving || pendingSave || outputUpload.busy || outputUpload.pending));
   const liveTask = task ? tasks.find(item => item.id === task.id) || null : null;
   const mentionNames = React.useMemo(() => users.filter(user => user.role !== 'Client').map(user => user.name), [users]);
-  const mentionCandidates = React.useMemo(() => (liveTask ? getMentionCandidates(useStore.getState(), liveTask) : []), [liveTask]);
+  const mentionScope = useStore(useShallow(state => ({ currentUser: state.currentUser, users: state.users, clients: state.clients, projects: state.projects, rolePermissions: state.rolePermissions })));
+  const mentionCandidates = React.useMemo(() => (liveTask ? getMentionCandidates(mentionScope, liveTask) : []), [liveTask, mentionScope]);
   const revision = useRevisionAllowance(liveTask ?? { revisionCount: 0, projectId: undefined });
   useReviewCoverExpiry(liveTask?.reviewCover?.expiresAt);
 

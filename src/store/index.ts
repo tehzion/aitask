@@ -967,8 +967,9 @@ const resolveTaskUpdateRecipientIds = (
 
 /**
  * Who the actor may @mention on a task: internal members who can see it. The
- * server lets Staff notify only the assignee, the owning PM, the task contact
- * or a super admin, so a Staff member's mentions are limited to those people.
+ * server lets any Staff-role member (HODs included) notify only the assignees,
+ * the owning PM, the task contact or a super admin, so their mentions are
+ * limited to those people.
  */
 export const getMentionCandidates = (
   state: Pick<StoreState, 'currentUser' | 'users' | 'clients' | 'projects' | 'rolePermissions'>,
@@ -977,8 +978,8 @@ export const getMentionCandidates = (
   const actor = state.currentUser;
   if (!actor || actor.role === 'Client') return [];
   const scope = { users: state.users, clients: state.clients, projects: state.projects };
-  const staffAllowed = actor.role === 'Staff' && !isHodUser(actor, state.rolePermissions)
-    ? new Set([...resolveTaskUpdateRecipientIds(state.users, task, state.clients, state.projects, state.rolePermissions), task.assignedTo])
+  const staffAllowed = actor.role === 'Staff'
+    ? new Set([...resolveTaskUpdateRecipientIds(state.users, task, state.clients, state.projects, state.rolePermissions), task.assignedTo, task.secondaryAssigneeId])
     : null;
   return state.users
     .filter(user => user.id !== actor.id && user.role !== 'Client' && !user.directoryOnly && user.hasLogin !== false)
@@ -5797,7 +5798,9 @@ export const useStore = create<StoreState>()(
             .filter(id => !alreadyNotified.has(id))
             .forEach(targetUserId => appendNotification(newNotifs, {
               targetUserId,
-              title: 'You were mentioned',
+              // The server accepts only known titles from Staff-role members
+              // (HODs included), and a comment notice is one of them.
+              title: currentUser.role === 'Staff' ? 'New Comment' : 'You were mentioned',
               message: `${currentUser.name} mentioned you on "${task.title}".`,
               route: { page: 'tasks', entityId: taskId },
               iconType: 'status',

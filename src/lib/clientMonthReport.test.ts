@@ -6,6 +6,20 @@ const task = (id: string, extra: Partial<Task>) => ({
   id, title: id, clientId: 'c1', clientName: 'Acme', visibility: 'client-visible', status: 'In Progress', isCompleted: false, dueDate: '', ...extra,
 } as Task);
 
+describe('client month report dates', () => {
+  it('counts on-time by the local day and lists only work still ahead', () => {
+    const base = { clientName: 'Acme', clientId: 'c1', visibility: 'client-visible', title: 't' };
+    const tasks = [
+      { ...base, id: 'late', status: 'Completed', isCompleted: true, dueDate: '2026-12-10', completedAt: '2026-12-10T18:00:00Z' },
+      { ...base, id: 'overdue', status: 'In Progress', isCompleted: false, dueDate: '2026-12-05' },
+      { ...base, id: 'ahead', status: 'In Progress', isCompleted: false, dueDate: '2026-12-28' },
+    ] as unknown as Task[];
+    const report = buildClientMonthReport({ id: 'c1', clientName: 'Acme' }, '2026-12', tasks, [], [], new Date(2026, 11, 20, 12));
+    expect(report.onTime).toEqual({ measured: 1, onTime: 0 });
+    expect(report.comingUp.map(task => task.id)).toEqual(['ahead']);
+  });
+});
+
 describe('client month report', () => {
   it('summarises one month of client-visible work', () => {
     const tasks = [

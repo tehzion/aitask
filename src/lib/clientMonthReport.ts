@@ -1,9 +1,11 @@
 import { endOfMonth } from 'date-fns/endOfMonth';
 import { addMonths } from 'date-fns/addMonths';
 import { format } from 'date-fns/format';
+import { startOfDay } from 'date-fns/startOfDay';
 import { startOfMonth } from 'date-fns/startOfMonth';
 import type { Deliverable, ServiceCycle, Task } from '../types';
 import { isTaskCompleted, isTaskOpen } from './taskCompletion';
+import { getBillingToday } from './monthlyRecords';
 import { parseOptionalDate } from './utils';
 
 /**
@@ -39,6 +41,7 @@ export const buildClientMonthReport = (
   tasks: readonly Task[],
   deliverables: readonly Deliverable[],
   cycles: readonly ServiceCycle[],
+  now = new Date(),
 ): ClientMonthReport => {
   const monthStart = startOfMonth(parseOptionalDate(`${month}-01`) || new Date());
   const monthEnd = endOfMonth(monthStart);
@@ -51,11 +54,9 @@ export const buildClientMonthReport = (
 
   const monthCycleIds = new Set(cycles
     .filter(cycle => isClients(cycle) && cycle.status !== 'Draft' && cycle.status !== 'Cancelled')
-    .filter(cycle => {
-      const start = parseOptionalDate(cycle.periodStart);
-      const end = parseOptionalDate(cycle.periodEnd);
-      return Boolean(start && end && start <= monthEnd && end >= monthStart);
-    })
+    // A billing period can start mid-month, so a month overlaps two of them;
+    // count the one that starts in it.
+    .filter(cycle => cycle.periodStart.slice(0, 7) === month)
     .map(cycle => cycle.id));
   const clientDeliverables = deliverables.filter(isClients);
   const planned = clientDeliverables.filter(item => monthCycleIds.has(item.cycleId)).length;
@@ -67,16 +68,22 @@ export const buildClientMonthReport = (
     .filter(task => isTaskCompleted(task) && inRange(task.completedAt, monthStart, monthEnd))
     .sort((left, right) => (left.completedAt || '').localeCompare(right.completedAt || ''));
   const withDueDate = completed.filter(task => parseOptionalDate(task.dueDate));
-  const onTime = withDueDate.filter(task => (task.completedAt || '').slice(0, 10) <= task.dueDate).length;
+  // Compare calendar days in the workspace's time zone, not UTC.
+  const onTime = withDueDate.filter(task => getBillingToday(new Date(task.completedAt || '')) <= task.dueDate).length;
 
   const decisions = shared.flatMap(task => task.approvalHistory || []).filter(event => inRange(event.createdAt, monthStart, monthEnd));
   const ratings = shared.map(task => task.clientRating).filter((rating): rating is NonNullable<Task['clientRating']> => Boolean(rating && inRange(rating.ratedAt, monthStart, monthEnd)));
 
   const nextStart = startOfMonth(addMonths(monthStart, 1));
   const nextEnd = endOfMonth(nextStart);
+  // Upcoming work only: overdue tasks are not "coming up".
+  const today = startOfDay(now);
+  const from = today > monthEnd ? nextStart : today < monthStart ? monthStart : today;
   const comingUp = shared
-    .filter(task => isTaskOpen(task) && inRange(parseOptionalDate(task.dueDate)?.toISOString(), monthStart, nextEnd))
-    .filter(task => (parseOptionalDate(task.dueDate) || nextEnd) >= (monthEnd < new Date() ? nextStart : monthStart))
+    .filter(task => {
+      const due = parseOptionalDate(task.dueDate);
+      return isTaskOpen(task) && Boolean(due && due >= from && due <= nextEnd);
+    })
     .sort((left, right) => left.dueDate.localeCompare(right.dueDate))
     .slice(0, 12);
 

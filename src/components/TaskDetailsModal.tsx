@@ -581,6 +581,9 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
       secondaryAssigneeId: canChooseSecondAssignee && submitted.secondaryAssigneeId !== editBaseline.current.secondaryAssigneeId
         ? submitted.secondaryAssigneeId
         : undefined,
+      // Only a size changed in this form is sent, so a size someone else set
+      // after the form opened is neither reverted nor blocks the save.
+      effort: canSizeEffort && submitted.effort !== editBaseline.current.effort ? submitted.effort : undefined,
     });
     if (!result.ok) { setEditError(result.error || 'Unable to update this task.'); return; }
     const persisted = useStore.getState().tasks.find(item => item.id === task.id);
