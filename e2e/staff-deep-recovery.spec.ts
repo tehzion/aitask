@@ -2,33 +2,36 @@ import { expect, test, type Page } from '@playwright/test';
 
 const id = 'staff-deep-task';
 const title = 'Staff deep recovery task';
-const seed = async (page: Page, route = '/calendar') => {
+// Only a PM or HOD changes task dates, so the calendar date tests run as the PM who created the task.
+const seed = async (page: Page, route = '/calendar', actor: 'staff' | 'pm' = 'staff') => {
   await page.goto('/login');
   // Let the app finish its startup load so seeded state is not overwritten.
   await page.waitForFunction(() => Boolean(document.querySelector('form input, main')));
-  await page.evaluate(async () => {
+  await page.evaluate(async as => {
     const { useStore } = await import('/src/store/index.ts');
     const { enablePasswordResetBypass } = await import('/src/lib/auth.ts');
     const state = useStore.getState();
     const staff = state.users.find(user => user.name === 'Staff Demo')!;
-    enablePasswordResetBypass(staff.id);
-    localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${staff.id}`, 'acknowledged');
+    const pm = state.users.find(user => user.role === 'Project Manager' && !user.isSuperAdmin)!;
+    const actorUser = as === 'pm' ? pm : staff;
+    enablePasswordResetBypass(actorUser.id);
+    localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${actorUser.id}`, 'acknowledged');
     const today = new Date();
     const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    useStore.setState({ currentUser: { ...staff, mustResetPassword: false },
+    useStore.setState({ currentUser: { ...actorUser, mustResetPassword: false },
       backend: { ...state.backend, mode: 'local', status: 'local', hasLocalChanges: false, pendingMutations: 0 },
       tasks: [{ ...state.tasks[0], id: 'staff-deep-task', title: 'Staff deep recovery task', clientName: 'Staff deep company',
         clientId: undefined, projectId: undefined, projectName: undefined, serviceCycleId: undefined, deliverableId: undefined,
-        assignedTo: staff.id, createdBy: staff.id, department: staff.department, predecessorTaskIds: [],
+        assignedTo: staff.id, createdBy: actorUser.id, assignedBy: actorUser.id, department: staff.department, predecessorTaskIds: [],
         startDate: date, dueDate: date, status: 'Pending', completionPercentage: 0, isCompleted: false,
         comments: [], attachmentLink: '', attachmentName: '', updatedAt: '2026-10-07T00:00:00.000Z' }],
       clients: [], projects: [], notifications: [], serviceCycles: [], deliverables: [], clientPlans: [] });
-  });
+  }, actor);
   await page.goto(route);
 };
 
 const dates = async (page: Page) => {
-  await seed(page);
+  await seed(page, '/calendar', 'pm');
   await page.getByRole('button', { name: `Edit dates for ${title}`, exact: true }).click();
   return page.getByRole('dialog', { name: 'Edit task dates' });
 };
@@ -40,8 +43,14 @@ const hold = async (page: Page) => page.evaluate(async () => {
 });
 const finish = (page: Page, ok = true) => page.evaluate(saved => (window as unknown as { finishDeepSave: (ok: boolean) => void }).finishDeepSave(saved), ok);
 
+test('Staff see their schedule in the calendar but are not offered a date editor', async ({ page }) => {
+  await seed(page);
+  await expect(page.getByText(title).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: `Edit dates for ${title}`, exact: true })).toHaveCount(0);
+});
+
 for (const mobile of [false, true]) {
- test(`${mobile ? 'mobile' : 'desktop'} Staff date draft requires confirmation before Escape`, async ({ page }) => {
+ test(`${mobile ? 'mobile' : 'desktop'} date draft requires confirmation before Escape`, async ({ page }) => {
   await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
   const dialog = await dates(page);
   await dialog.locator('input[type=date]').last().fill('2026-12-20');
@@ -56,7 +65,7 @@ for (const mobile of [false, true]) {
 }
 
 
-test('Staff calendar locks submitted dates and task navigation during save', async ({ page }) => {
+test('Calendar locks submitted dates and task navigation during save', async ({ page }) => {
   const dialog = await dates(page);
   await hold(page);
   await dialog.locator('input[type=date]').last().fill('2026-12-20');
@@ -68,7 +77,7 @@ test('Staff calendar locks submitted dates and task navigation during save', asy
   await expect(dialog).toBeHidden();
 });
 
-test('Staff calendar handles a rejected save promise without leaving controls stuck', async ({ page }) => {
+test('Calendar handles a rejected save promise without leaving controls stuck', async ({ page }) => {
   const dialog = await dates(page);
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
@@ -82,7 +91,7 @@ test('Staff calendar handles a rejected save promise without leaving controls st
 });
 
 for (const sessionChange of [false, true]) {
-  test(`Staff calendar failure preserves ${sessionChange ? 'another session' : 'newer pulled'} dates`, async ({ page }) => {
+  test(`Calendar failure preserves ${sessionChange ? 'another session' : 'newer pulled'} dates`, async ({ page }) => {
     const dialog = await dates(page);
     await hold(page);
     await dialog.locator('input[type=date]').last().fill('2026-12-20');
@@ -109,7 +118,7 @@ test('Staff Full edit preserves a newer details draft when earlier details save 
   await expect(page.getByLabel('Task Title', { exact: true })).toHaveValue('Later unsent title');
 });
 
-test('Staff date retry applies the retained attempt once and clears the editor', async ({ page }) => {
+test('Date retry applies the retained attempt once and clears the editor', async ({ page }) => {
   const dialog = await dates(page);
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
@@ -127,7 +136,7 @@ test('Staff date retry applies the retained attempt once and clears the editor',
   expect(await page.evaluate(async () => (await import('/src/lib/unsavedChanges.ts')).hasUnsavedChanges())).toBe(false);
 });
 
-test('Staff date retry with no applied command never claims the dates were saved', async ({ page }) => {
+test('Date retry with no applied command never claims the dates were saved', async ({ page }) => {
   const dialog = await dates(page);
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
@@ -142,7 +151,7 @@ test('Staff date retry with no applied command never claims the dates were saved
   await expect(page.getByText('Dates saved.', { exact: true })).toHaveCount(0);
 });
 
-test('Staff date recovery catches retry and reload exceptions and can use latest afterward', async ({ page }) => {
+test('Date recovery catches retry and reload exceptions and can use latest afterward', async ({ page }) => {
   const dialog = await dates(page);
   const original = await dialog.locator('input[type=date]').last().inputValue();
   await page.evaluate(async () => {
@@ -219,7 +228,7 @@ test('Staff Full edit retry preserves a draft whose original command was discard
 
 for (const locale of ['en', 'zh'] as const) {
   test(`Calendar ${locale} recovery describes saved dates and explains a permission rejection`, async ({ page }) => {
-    await seed(page);
+    await seed(page, '/calendar', 'pm');
     await page.evaluate(value => localStorage.setItem('aitask:locale', value), locale);
     await page.reload();
     await page.getByRole('button', { name: `${locale === 'zh' ? '编辑日期：' : 'Edit dates for'} ${title}`, exact: true }).click();

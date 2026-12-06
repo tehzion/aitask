@@ -107,8 +107,7 @@ import {
   canViewTask,
   isHodRole,
   isDepartmentScopedUser,
-  sanitizeRolePermissions,
-} from '../lib/access';
+  sanitizeRolePermissions, canChangeTaskDates, STAFF_DATE_CHANGE_MESSAGE } from '../lib/access';
 import { parseWorkspaceSnapshot, safeAvatarSource, safeHttpsUrl } from '../lib/security';
 import { getTodayInputDate } from '../lib/utils';
 import { getBillingToday, migrateLegacyPlanSchedules, validateRevisionItems } from '../lib/monthlyRecords';
@@ -3438,6 +3437,10 @@ export const useStore = create<StoreState>()(
           result = { ok: false, error: 'You do not have permission to edit this task.' };
           return state;
         }
+        if (!canChangeTaskDates(state.currentUser, state.rolePermissions)) {
+          result = { ok: false, error: STAFF_DATE_CHANGE_MESSAGE };
+          return state;
+        }
         const nextDueDate = normalizeOptionalIsoDate(newDueDate);
 
         if (nextDueDate && !isValidIsoDate(nextDueDate)) {
@@ -3672,6 +3675,9 @@ export const useStore = create<StoreState>()(
         }
         if (startDate && dueDate && new Date(dueDate) < new Date(startDate)) {
           return { ok: false, error: 'Due date cannot be earlier than the start date.' };
+        }
+        if ((startDate !== normalizeRequiredStartDate(task.startDate) || (dueDate || '') !== (task.dueDate || '')) && !canChangeTaskDates(currentUser, state.rolePermissions)) {
+          return { ok: false, error: STAFF_DATE_CHANGE_MESSAGE };
         }
         if (postingDate && !isValidIsoDate(postingDate)) return { ok: false, error: 'Posting date must be valid when provided.' };
         if (data.status !== undefined && !status) return { ok: false, error: 'Choose a valid task status.' };

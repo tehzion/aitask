@@ -33,7 +33,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { X, Send, MessageSquare, Paperclip, Clock, Calendar, CheckCircle2, XCircle, RotateCcw, History, Pencil, Trash2, Save, ChevronDown, AlertTriangle, UsersRound } from 'lucide-react';
 import { Department, Priority, Task, TaskEffort, TaskStatus } from '../types';
 import { TASK_EFFORTS, TASK_EFFORT_LABELS } from '../lib/taskEffort';
-import { canViewTask, getVisibleTasks, getTaskAccess, canReviewTaskAsClient, isBossKoo, isDepartmentScopedUser, isHodUser } from '../lib/access';
+import { canViewTask, canChangeTaskDates, getVisibleTasks, getTaskAccess, canReviewTaskAsClient, isBossKoo, isDepartmentScopedUser, isHodUser, STAFF_DATE_CHANGE_MESSAGE } from '../lib/access';
 import { safeHttpsUrl } from '../lib/security';
 import { getTodayInputDate, parseOptionalDate, cn } from '../lib/utils';
 import { assignableDepartments } from '../lib/departments';
@@ -294,6 +294,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
   if (!taskAccess.canView) return null;
   const pendingResolution = isPendingMutationResolution(backend);
   const canEditTask = !isDeletingTask && !upgradeRequired && !pendingResolution && taskAccess.canEdit;
+  const canEditDates = canChangeTaskDates(currentUser, rolePermissions);
   const canDeleteTask = !isDeletingTask && !upgradeRequired && !pendingResolution && taskAccess.canDelete;
   const canAddComment = !isDeletingTask && !upgradeRequired && !pendingResolution && taskAccess.canComment;
   const canClientReview = !isDeletingTask && !upgradeRequired && !pendingResolution && taskAccess.canView && canReviewTaskAsClient(currentUser, task, rolePermissions);
@@ -953,8 +954,10 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                         type="date"
                         required
                         value={editForm.startDate}
+                        disabled={!canEditDates}
+                        aria-describedby={canEditDates ? undefined : `${task.id}-dates-locked`}
                         onChange={(e) => setEditForm({ ...editForm, startDate: e.target.value, ...(editDueSameAsStart ? { dueDate: e.target.value } : {}) })}
-                        className={cn(inputBase, 'px-2.5 py-2.5')}
+                        className={cn(inputBase, 'px-2.5 py-2.5 disabled:cursor-not-allowed disabled:opacity-70')}
                       />
                     </label>
                     <div className="block">
@@ -964,6 +967,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                           <input
                             type="checkbox"
                             checked={editDueSameAsStart}
+                            disabled={!canEditDates}
                             onChange={(e) => {
                               setEditDueSameAsStart(e.target.checked);
                               if (e.target.checked) setEditForm({ ...editForm, dueDate: editForm.startDate });
@@ -977,11 +981,13 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                         id={`${task.id}-edit-due-date`}
                         type="date"
                         value={editForm.dueDate}
-                        disabled={editDueSameAsStart}
+                        disabled={editDueSameAsStart || !canEditDates}
+                        aria-describedby={canEditDates ? undefined : `${task.id}-dates-locked`}
                         onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })}
                         className={cn(inputBase, 'px-2.5 py-2.5 disabled:cursor-not-allowed disabled:opacity-70')}
                       />
                     </div>
+                    {!canEditDates && <p id={`${task.id}-dates-locked`} className="text-xs text-muted sm:col-span-2">{t(STAFF_DATE_CHANGE_MESSAGE)}</p>}
                     {Boolean(task.dueDate && editForm.dueDate && editForm.dueDate !== task.dueDate) && (
                       <label className="block sm:col-span-2">
                         <span className={fieldLabel}>{t('Reason for the new date (the client will see it)')}</span>

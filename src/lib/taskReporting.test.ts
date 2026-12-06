@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Task, User } from '../types';
 import {
+  classifyDueWork,
   isHandedInOnTime,
   getAgencyPulseMetrics,
   getDueWorkPerformance,
@@ -256,5 +257,20 @@ describe('work handed in on time', () => {
     expect(isHandedInOnTime({ ...base, workState: { reviewRequestedAt: '2026-12-03T03:00:00.000Z' } } as Task)).toBe(false);
     expect(isHandedInOnTime({ ...base, status: 'In Progress' })).toBe(false);
     expect(isHandedInOnTime({ ...base, workState: {} } as Task)).toBe(false);
+  });
+});
+
+describe('due work outcome uses the hand-in time', () => {
+  const now = new Date(2026, 11, 5, 12, 0);
+  it('counts finished work as on time when it was handed in by the due date', () => {
+    const task = { id: 'x', dueDate: '2026-12-01', status: 'Completed', isCompleted: true, completedAt: '2026-12-04T03:00:00.000Z', workState: { handedInAt: new Date(2026, 11, 1, 17, 0).toISOString() } } as unknown as Task;
+    expect(classifyDueWork(task, now)).toBe('onTime');
+    expect(classifyDueWork({ ...task, workState: {} }, now)).toBe('late');
+  });
+  it('does not count work waiting on the reviewer as overdue when it was handed in on time', () => {
+    const task = { id: 'y', dueDate: '2026-12-01', status: 'Waiting Approval', isCompleted: false, workState: { handedInAt: new Date(2026, 10, 30, 17, 0).toISOString() } } as unknown as Task;
+    expect(classifyDueWork(task, now)).toBe('open');
+    expect(isHandedInOnTime(task)).toBe(true);
+    expect(classifyDueWork({ ...task, status: 'In Progress', workState: {} }, now)).toBe('overdue');
   });
 });

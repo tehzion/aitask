@@ -530,6 +530,8 @@ export interface TaskWorkState {
   acceptedAt?: string;
   reviewRequestedBy?: string;
   reviewRequestedAt?: string;
+  /** When the assignee last handed the work in for review. Kept after approval and completion. */
+  handedInAt?: string;
   blocker?: { reason: string; openedBy: string; openedAt: string };
 }
 

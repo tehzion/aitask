@@ -192,6 +192,22 @@ test('Full edit recovery merges newer untouched fields and confirms overlapping 
   await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(key => key.includes('staff-full-edit')).length)).toBe(0);
 });
 
+test('Staff see the dates but cannot change them; their other edits still save', async ({ page }) => {
+  await seed(page);
+  await page.getByRole('button', { name: 'Edit task', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: title });
+  await expect(dialog.getByLabel('Start Date')).toBeDisabled();
+  await expect(dialog.getByLabel('Due Date', { exact: true })).toBeDisabled();
+  await expect(dialog.getByText('Only a Project Manager or HOD can change task dates.')).toBeVisible();
+  const before = await saved(page);
+  await page.getByLabel('Task Title', { exact: true }).fill('Artwork with a clearer title');
+  await page.getByRole('button', { name: 'Save Changes', exact: true }).click();
+  await expect.poll(async () => (await saved(page)).title).toBe('Artwork with a clearer title');
+  const after = await saved(page);
+  expect([after.startDate, after.dueDate]).toEqual([before.startDate, before.dueDate]);
+});
+
 test('Full edit recovery requires a choice for overlapping manager changes', async ({ page }) => {
   await seed(page);
   await page.getByRole('button', { name: 'Edit task', exact: true }).click();

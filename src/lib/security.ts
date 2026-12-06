@@ -533,6 +533,7 @@ export const parseTask = (value: unknown): Task | null => {
       acceptedAt: safeIsoTimestamp(value.workState.acceptedAt),
       reviewRequestedBy: optionalText(value.workState.reviewRequestedBy, 160),
       reviewRequestedAt: safeIsoTimestamp(value.workState.reviewRequestedAt),
+      handedInAt: safeIsoTimestamp(value.workState.handedInAt),
       blocker: isRecord(value.workState.blocker) && cleanText(value.workState.blocker.reason, 2000) && safeIsoTimestamp(value.workState.blocker.openedAt) ? {
         reason: cleanText(value.workState.blocker.reason, 2000), openedBy: cleanText(value.workState.blocker.openedBy, 160), openedAt: safeIsoTimestamp(value.workState.blocker.openedAt)!,
       } : undefined,
