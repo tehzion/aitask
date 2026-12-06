@@ -1397,6 +1397,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     rows={2}
                   />
                   {!isClientTaskViewer && <MentionSuggestions text={commentText} candidates={mentionCandidates} onPick={setCommentText} />}
+                  {!isClientTaskViewer && task.visibility === 'client-visible' && <p className="mt-1.5 text-xs text-amber-700">{t('The client can read comments on this task.')}</p>}
                   <button
                     type="submit"
                     disabled={!commentText.trim() || isSubmitting}

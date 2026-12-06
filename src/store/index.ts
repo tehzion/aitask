@@ -5433,6 +5433,8 @@ export const useStore = create<StoreState>()(
           message: `"${task.title}" is waiting for your review. Please approve it or ask for changes.`,
           route: { page: 'tasks', entityId: taskId },
           iconType: 'alert',
+          category: 'review',
+          importance: 'action',
         });
         if (!notification) return { ok: false, error: 'Unable to remind the client.' };
         set(current => ({ notifications: [...current.notifications, notification] }));

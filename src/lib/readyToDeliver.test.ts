@@ -44,3 +44,12 @@ describe('work without a due date', () => {
     expect(isOpenWithoutDueDate(task({ status: 'Completed', isCompleted: true }))).toBe(false);
   });
 });
+
+describe('client reminder in the inbox', () => {
+  it('is a review that needs action, even without stored metadata', async () => {
+    const { classifyNotification, getNotificationImportance } = await import('../modules/notifications/services/notificationCenter');
+    const reminder = { title: CLIENT_REMINDER_TITLE, message: '"Poster" is waiting for your review. Please approve it or ask for changes.', route: { page: 'tasks' as const, entityId: 't1' } };
+    expect(classifyNotification(reminder)).toBe('review');
+    expect(getNotificationImportance(reminder)).toBe('action');
+  });
+});

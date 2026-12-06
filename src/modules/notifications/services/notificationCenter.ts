@@ -46,7 +46,7 @@ export const classifyNotification = (
   const content = `${notification.title} ${notification.message}`.toLowerCase();
   if (/assign(?:ed|ment)?/.test(content)) return 'assignment';
   if (/deadline|due soon|due date|overdue/.test(content)) return 'deadline';
-  if (/approval|approved|revision|requested changes|ready for (?:approval|review)/.test(content)) return 'review';
+  if (/approval|approved|revision|requested changes|ready for (?:approval|review)|waiting for your review/.test(content)) return 'review';
   if (/comment|feedback|replied|reply/.test(content)) return 'feedback';
   if (/registration|member|account|password|invite/.test(content)) return 'account';
   if (/status|completed|task created|created by staff/.test(content)) return 'status';

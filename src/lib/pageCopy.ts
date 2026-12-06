@@ -1523,6 +1523,8 @@ registerUiTranslations({
   'Prepared on': '制作日期',
   'Who is holding reviews': '谁在处理审核',
   'Value against effort': '合同价值与工作量',
+  'Needs your review': '需要您审核',
+  'The client can read comments on this task.': '客户可以看到此任务的评论。',
   'Completed last week': '上周已完成',
   'Sending…': '正在发送…',
   'The reminder was not sent. Try again.': '提醒未发送，请重试。',

@@ -548,7 +548,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           {canEdit && !canComment && <p className="mt-2 text-xs text-muted">{t('Read-only task view. You can update tasks assigned to you or created by you.')}</p>}
           {canComment ? (
             <form onSubmit={submitComment} className="mt-2 flex items-end gap-2">
-              <label className="min-w-0 flex-1"><span className="sr-only">{t('Add work update')}</span><textarea value={comment} onChange={event => setComment(event.target.value)} rows={2} placeholder={t('Add a work update…')} className={`${inputBase} resize-none px-3 py-2.5`} /><MentionSuggestions text={comment} candidates={mentionCandidates} onPick={setComment} /></label>
+              <label className="min-w-0 flex-1"><span className="sr-only">{t('Add work update')}</span><textarea value={comment} onChange={event => setComment(event.target.value)} rows={2} placeholder={t('Add a work update…')} className={`${inputBase} resize-none px-3 py-2.5`} /><MentionSuggestions text={comment} candidates={mentionCandidates} onPick={setComment} />{liveTask.visibility === 'client-visible' && <span className="mt-1.5 block text-xs text-amber-700">{t('The client can read comments on this task.')}</span>}</label>
               <Button type="submit" aria-label={t('Send work update')} disabled={!comment.trim() || mutationLocked || isSaving || Boolean(pendingSave)} className="h-11 w-11 shrink-0 px-0"><Send className="h-4 w-4" /></Button>
             </form>
           ) : null}
