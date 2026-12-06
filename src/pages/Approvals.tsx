@@ -936,7 +936,18 @@ const Approvals: React.FC = () => {
       setRoleDeptValue([]);
       return;
     }
-    await applyRoleChange(user, nextRole, customRoleId);
+    // A role decides what the member can see and approve, so a slip of the
+    // dropdown must not change it on its own.
+    const nextRoleName = customRoleId
+      ? rolePermissions.find(item => item.id === customRoleId)?.name || t(getRoleDisplayName(nextRole))
+      : t(getRoleDisplayName(nextRole));
+    setConfirmation({
+      title: 'Change role',
+      description: t('ui.changeMemberRole', { name: user.name, from: t(getEffectiveRoleName(user, rolePermissions)), to: nextRoleName }),
+      confirmLabel: 'Change role',
+      tone: 'primary',
+      action: async () => { await applyRoleChange(user, nextRole, customRoleId); },
+    });
   };
 
   const applyRoleChange = async (

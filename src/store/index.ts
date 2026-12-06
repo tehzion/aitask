@@ -1,5 +1,5 @@
 import { nextDateChange } from '../lib/dateChange';
-import { dateChangeNoticeMessage, isLowClientRating, withoutRoutineBossNotice } from '../lib/notificationRules';
+import { dateChangeNoticeMessage, isLowClientRating, withoutBossOversightNotice, withoutRoutineBossNotice } from '../lib/notificationRules';
 import { normalizeIncludedRevisions } from '../lib/revisionAllowance';
 import { recordClientEvent } from '../lib/clientTelemetry';
 import { changedTaskIds, clearTaskSaveMarks, markTaskSavesFailed, markTasksChanged } from '../lib/taskSaveMarks';
@@ -974,6 +974,12 @@ const resolveTaskUpdateRecipientIds = (
     && canViewTask(contact, task, roles, { clients, projects })) recipientIds.add(contact.id);
   return [...recipientIds];
 };
+
+/** People personally on a task, for deciding when Boss Koo still needs a routine notice. */
+const taskInvolvedIds = (task: Task, projects: Project[]) => [
+  task.createdBy, task.assignedBy, taskWorkContactId(task), ...getTaskAssigneeIds(task),
+  ...((task.projectId ? projects.find(item => item.id === task.projectId)?.projectManagerIds : undefined) ?? []),
+];
 
 /**
  * Who the actor may @mention on a task: internal members who can see it. The
@@ -3003,7 +3009,7 @@ export const useStore = create<StoreState>()(
           withoutRoutineBossNotice(
             resolveTaskUpdateRecipientIds(state.users, task, state.clients, state.projects, state.rolePermissions)
               .filter(id => !(submittedForReview && reviewerIds.has(id))),
-            state.users, task.status, nextStatus,
+            state.users, task.status, nextStatus, taskInvolvedIds(task, state.projects),
           ),
           {
             title: 'Task Status Updated',
@@ -3760,10 +3766,12 @@ export const useStore = create<StoreState>()(
           JSON.stringify(task[field as keyof Task] ?? null) !== JSON.stringify(updatedTask[field as keyof Task] ?? null)
         ));
         if (datesChanged || instructionsChanged) {
-          const accountableRecipients = [...new Set([
+          // Boss Koo oversees every task from the dashboard; routine edits only
+          // reach Boss Koo on work they are personally part of.
+          const accountableRecipients = withoutBossOversightNotice([...new Set([
             ...resolveTaskUpdateRecipientIds(state.users, updatedTask, state.clients, state.projects, state.rolePermissions),
             ...getTaskAssigneeIds(updatedTask),
-          ].filter((id): id is string => Boolean(id)))];
+          ].filter((id): id is string => Boolean(id)))], state.users, taskInvolvedIds(updatedTask, state.projects));
           if (datesChanged) notifications.push(...taskUpdateNotifications(accountableRecipients, {
             title: 'Task Dates Updated',
             message: dateChangeNoticeMessage(updatedTask.title, currentUser.name, updatedTask.dateChange?.reason),
@@ -3782,7 +3790,10 @@ export const useStore = create<StoreState>()(
           }, currentUser.id));
         }
         if (task.status !== updatedTask.status && updatedTask.status === 'Approved') notifications.push(...taskUpdateNotifications(
-          resolveTaskUpdateRecipientIds(state.users, updatedTask, state.clients, state.projects, state.rolePermissions), {
+          withoutRoutineBossNotice(
+            resolveTaskUpdateRecipientIds(state.users, updatedTask, state.clients, state.projects, state.rolePermissions),
+            state.users, task.status, updatedTask.status, taskInvolvedIds(updatedTask, state.projects),
+          ), {
             title: 'Task Status Updated', message: `"${updatedTask.title}" was approved by ${currentUser.name}.`,
             route: { page: 'tasks', entityId: taskId }, iconType: 'status',
           }, currentUser.id,
