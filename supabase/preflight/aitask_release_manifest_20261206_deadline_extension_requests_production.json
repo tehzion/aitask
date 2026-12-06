@@ -5,7 +5,7 @@
   "immutable": false,
   "capturedAt": "2026-12-06T09:30:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING 2026-12-06: 20261206120000 waits for an approved production apply.",
+  "status": "APPLIED 2026-12-06: production records 20261206120000 and 20261206130000. Repository and production migration versions match (186/186).",
   "validatedMigrationTail": [
     "20261028150000_hod_patch_empty_defaults",
     "20261028160000_optional_task_output",
@@ -67,17 +67,14 @@
     "20261206120000_deadline_extension_requests",
     "20261206130000_faster_workflow_task_context"
   ],
-  "pendingProductionMigrations": [
-    "20261206120000_deadline_extension_requests",
-    "20261206130000_faster_workflow_task_context"
-  ],
+  "pendingProductionMigrations": [],
   "productionVerification": {
     "historyAligned": true,
-    "historyThrough": "20261204150000_hide_internal_revisions_from_client",
-    "latestAppliedMigration": "20261204150000_hide_internal_revisions_from_client",
-    "historyCount": 184,
+    "historyThrough": "20261206130000_faster_workflow_task_context",
+    "latestAppliedMigration": "20261206130000_faster_workflow_task_context",
+    "historyCount": 186,
     "productionOnlyMigrations": [],
-    "checks": "Applied with the repository version in one transaction, together with the history row. Before applying, the live aitask_read_client_portal matched the definition the migration's anchors were written against (md5 15f26bbb2ca5bc7c47d778c1528a855c). Afterwards it carries the internal-comment filter and the client-only revisionCount (md5 of prosrc 5ade0570af298e3539f7ba0233afd4b5), stays security definer with an empty search_path, and keeps its grants. Passed pgTAP (1587 tests) on a local stack before rollout.",
-    "beforeHistoryCount": 183
+    "checks": "Both applied through the Supabase connector, then their history rows were set to the repository versions. 20261206130000: aitask_get_workflow_task_context matched the live function's output for every team member account beforehand; afterwards Project Managers load in about 0.5 s (was about 3 s). 20261206120000 ships deadline extension requests only; automatic approval was removed before rollout, and production has no auto-approve function or cron job. aitask_client_decide_extension is security definer with an empty search_path, callable by authenticated and not anon, and refuses a team member with 42501. The client task projection returns a row for every task.",
+    "beforeHistoryCount": 184
   }
 }
