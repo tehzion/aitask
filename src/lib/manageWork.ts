@@ -9,6 +9,7 @@ import { isTaskAtRisk } from './taskRisk';
 import { parseOptionalDate } from './utils';
 import { compareByReviewAge } from './reviewAge';
 import { getTaskAssigneeIds } from './taskAssignees';
+import { summarizeEffort } from './taskEffort';
 
 /**
  * Fiverr-style "Manage orders" for a PM or HOD: one place with the work split
@@ -128,6 +129,8 @@ export interface ManageTeamCard {
   ratingCount: number;
   /** Median hours from being assigned to accepting work. */
   acceptanceHours?: number;
+  /** Estimated hours of open work that has an effort size. */
+  effortHours: number;
 }
 
 /**
@@ -166,6 +169,7 @@ export const summarizeManageTeam = (
       ratingAverage: metrics.averageRating,
       ratingCount: metrics.ratedCount,
       acceptanceHours: metrics.medianAcceptanceHours,
+      effortHours: summarizeEffort(open).hours,
     });
   }
   return cards

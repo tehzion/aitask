@@ -105,6 +105,15 @@ describe('summarizeManageTeam', () => {
     expect(cards).toEqual([]);
   });
 
+  it('adds up the estimated hours of sized open work', () => {
+    const cards = summarizeManageTeam([
+      teamTask({ id: '1', assignedTo: 'a', effort: 'M' }),
+      teamTask({ id: '2', assignedTo: 'a', effort: 'S' }),
+      teamTask({ id: '3', assignedTo: 'a' }),
+    ], people, teamNow);
+    expect(cards.find(card => card.name === 'Ana')?.effortHours).toBe(5);
+  });
+
   it('counts a task for both of its assignees', () => {
     const cards = summarizeManageTeam([teamTask({ id: '1', assignedTo: 'a', secondaryAssigneeId: 'b' })], people, teamNow);
     expect(cards.map(card => [card.name, card.open]).sort()).toEqual([['Ana', 1], ['Ben', 1]]);

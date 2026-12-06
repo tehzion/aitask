@@ -329,6 +329,7 @@ const ManageWork: React.FC = () => {
                         <span data-i18n-skip className="block truncate font-medium text-ink">{row.name}</span>
                         <span className="block text-xs text-muted">
                           {t('ui.openCount', { count: row.open })}
+                          {row.effortHours > 0 && <> ({t('record.hours', { hours: row.effortHours })})</>}
                           {row.overdue > 0 && <> · <span className="font-medium text-red-700">{t('ui.overdueCount', { count: row.overdue })}</span></>}
                           {row.atRisk > 0 && <> · <span className="font-medium text-amber-700">{t('ui.atRiskCount', { count: row.atRisk })}</span></>}
                         </span>
