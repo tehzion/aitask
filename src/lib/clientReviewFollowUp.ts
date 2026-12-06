@@ -30,3 +30,16 @@ export const daysWaitingForClient = (task: Task, now = new Date()) => {
   const since = clientReviewWaitingSince(task);
   return since === undefined ? 0 : Math.max(0, Math.floor((now.getTime() - since) / DAY));
 };
+
+/** A client is reminded about one delivery at most once a day. */
+export const CLIENT_REMINDER_COOLDOWN_MS = DAY;
+export const CLIENT_REMINDER_TITLE = 'Reminder: review waiting';
+
+export const lastClientReminderAt = (
+  taskId: string,
+  notifications: readonly { title: string; createdAt: string; targetClient?: string; route?: { page?: string; entityId?: string } }[],
+): number | undefined => notifications
+  .filter(item => item.title === CLIENT_REMINDER_TITLE && item.targetClient && item.route?.page === 'tasks' && item.route.entityId === taskId)
+  .map(item => Date.parse(item.createdAt))
+  .filter(Number.isFinite)
+  .sort((left, right) => right - left)[0];

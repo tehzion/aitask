@@ -18,7 +18,7 @@ import { assessProjectHealth, getPortfolioReviewQueues, isStaleApproval } from '
 import { projectStatus } from './projectManagement';
 import { isDeliverableWorkDone } from './serviceManagement';
 import { isTaskCompleted } from './taskCompletion';
-import { getOperationsPeriod, getWorkloadSignal, isTaskOpen, isTaskOverdue } from './taskReporting';
+import { getOperationsPeriod, getWorkloadSignal, isOpenWithoutDueDate, isTaskOpen, isTaskOverdue } from './taskReporting';
 import { parseOptionalDate } from './utils';
 
 export type ManagementAttentionSeverity = 'information' | 'attention' | 'critical';
@@ -67,6 +67,10 @@ export interface ManagementSnapshot {
   pendingApprovals: number;
   /** Waiting for approval for more than a week. */
   staleApprovals: number;
+  /** Open work with no due date, which never counts as due or overdue. */
+  noDueDateTasks: number;
+  /** Finished deliverables not yet delivered to the client. */
+  readyToDeliver: number;
   activeMonthlyPlans: number;
   upcomingRenewals: number;
   overdueRenewals: number;
@@ -190,6 +194,8 @@ export const getManagementSnapshot = ({
     overdueTasks: tasks.filter(task => isTaskOverdue(task, now)).length,
     pendingApprovals: getPortfolioReviewQueues(tasks).waitingCount,
     staleApprovals: tasks.filter(task => isStaleApproval(task, now)).length,
+    noDueDateTasks: tasks.filter(isOpenWithoutDueDate).length,
+    readyToDeliver: deliverables.filter(item => item.status === 'Ready').length,
     activeMonthlyPlans: activePlans.length,
     upcomingRenewals: renewalDates.filter(date => Boolean(date && !isBefore(date, today) && date <= renewalWindowEnd)).length,
     overdueRenewals: renewalDates.filter(date => Boolean(date && isBefore(date, today))).length,

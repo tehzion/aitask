@@ -163,6 +163,8 @@ import {
   normalizeMemberDepartments,
 } from '../lib/departments';
 import { isTaskCompleted, isTaskOpen, resolveTaskCompletedAt } from '../lib/taskCompletion';
+import { isAwaitingClientReview } from '../lib/clientPortal';
+import { CLIENT_REMINDER_COOLDOWN_MS, CLIENT_REMINDER_TITLE, lastClientReminderAt } from '../lib/clientReviewFollowUp';
 import { isWorkflowTask, prepareWorkflowTasks, workflowTransitionError } from '../lib/workflowReview';
 import { enrichNotificationMetadata } from '../modules/notifications/services/notificationCenter';
 import {
@@ -449,6 +451,8 @@ export interface StoreState {
   voidServiceCyclePayment: (paymentId: string, reason: string) => { ok: boolean; error?: string };
   setServiceCycleStatus: (cycleId: string, status: ServiceCycleStatus) => { ok: boolean; error?: string };
   updateDeliverableStatus: (deliverableId: string, status: DeliverableStatus) => { ok: boolean; error?: string };
+  /** Nudge the client about a delivery waiting for their review (once a day per task). */
+  remindClientReview: (taskId: string) => MutationActionResult;
   linkTaskToDeliverable: (taskId: string, cycleId?: string, deliverableId?: string) => { ok: boolean; error?: string };
   correctDeliverableName: (deliverableId: string, title: string) => { ok: boolean; error?: string; previousTitle?: string };
   unlinkInvalidTaskDelivery: (taskId: string) => { ok: boolean; error?: string };
@@ -5372,6 +5376,31 @@ export const useStore = create<StoreState>()(
         }
         const now = new Date().toISOString();
         set(current => ({ serviceCycles: current.serviceCycles.map(item => item.id === cycleId ? { ...item, status, publishedAt: status === 'Published' ? item.publishedAt || now : item.publishedAt, updatedAt: now } : item) }));
+        return { ok: true };
+      },
+
+      remindClientReview: (taskId) => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        const actor = state.currentUser;
+        const task = state.tasks.find(item => item.id === taskId);
+        if (!actor || !task) return { ok: false, error: 'Task not found.' };
+        if (!(isBossKoo(actor) || actor.role === 'Project Manager') || !canEditTask(actor, task, state.rolePermissions, { users: state.users, clients: state.clients, projects: state.projects })) {
+          return { ok: false, error: 'You do not have permission to remind this client.' };
+        }
+        // The server accepts client notices only for a client-visible task of that client.
+        if (!isAwaitingClientReview(task) || task.visibility !== 'client-visible') return { ok: false, error: 'This delivery is not waiting for the client.' };
+        const last = lastClientReminderAt(taskId, state.notifications);
+        if (last !== undefined && Date.now() - last < CLIENT_REMINDER_COOLDOWN_MS) return { ok: false, error: 'The client was already reminded today.' };
+        const notification = makeNotification({
+          targetClient: task.clientName,
+          title: CLIENT_REMINDER_TITLE,
+          message: `"${task.title}" is waiting for your review. Please approve it or ask for changes.`,
+          route: { page: 'tasks', entityId: taskId },
+          iconType: 'alert',
+        });
+        if (!notification) return { ok: false, error: 'Unable to remind the client.' };
+        set(current => ({ notifications: [...current.notifications, notification] }));
         return { ok: true };
       },
 

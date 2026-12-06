@@ -23,7 +23,7 @@ import { SkeletonTableRow, SkeletonMobileCard } from '../components/SkeletonCard
 import { safeHttpsUrl } from '../lib/security';
 import { DEPARTMENTS } from '../lib/departments';
 import { formatTaskAssigneeName, assignableTaskAssignees } from '../lib/taskWorkflowAccess';
-import { getOperationsPeriod, isTaskOpen, isTaskOverdue, type TeamWorkloadPeriod } from '../lib/taskReporting';
+import { getOperationsPeriod, isOpenWithoutDueDate, isTaskOpen, isTaskOverdue, type TeamWorkloadPeriod } from '../lib/taskReporting';
 import { isTaskCompleted } from '../lib/taskCompletion';
 import { isPortfolioReviewTask, isStaleApproval } from '../lib/pmDashboard';
 import { getClientTaskStage } from '../lib/clientPortal';
@@ -333,7 +333,9 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
             ? isStaleApproval(task, today)
             : routeFocus === 'unassigned'
               ? isTaskOpen(task) && !task.assignedTo
-              : true;
+              : routeFocus === 'nodue'
+                ? isOpenWithoutDueDate(task)
+                : true;
 
       return matchesSearch && matchesDept && matchesAssignee && matchesClient && matchesStatus && matchesPriority && matchesDateFrom && matchesDateTo && matchesProject && matchesTask && matchesRoutePeriod && matchesFocus;
     });
@@ -428,6 +430,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
     routeFocus === 'waiting' && 'Waiting approval',
     routeFocus === 'stale' && 'Waiting approval 7+ days',
     routeFocus === 'unassigned' && 'Not assigned yet',
+    routeFocus === 'nodue' && 'No due date',
     periodRouteFilter && (periodRouteFilter === 'today' ? 'Today' : periodRouteFilter === 'week' ? 'This week' : 'Overall'),
   ].filter((label): label is string => Boolean(label));
 
@@ -555,7 +558,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
       {routeFocus && (
         <div className="flex items-center gap-3 rounded-lg border border-accent/20 bg-accent-soft px-4 py-3 text-accent">
           <span className="min-w-0 flex-1 text-sm font-medium">
-            {t('Showing')} <strong className="font-bold">{routeFocus === 'overdue' ? t('overdue tasks') : routeFocus === 'waiting' ? t('tasks waiting for approval') : routeFocus === 'stale' ? t('approvals waiting 7+ days') : routeFocus === 'unassigned' ? t('tasks not assigned yet') : t('focused tasks')}</strong>
+            {t('Showing')} <strong className="font-bold">{routeFocus === 'overdue' ? t('overdue tasks') : routeFocus === 'waiting' ? t('tasks waiting for approval') : routeFocus === 'stale' ? t('approvals waiting 7+ days') : routeFocus === 'unassigned' ? t('tasks not assigned yet') : routeFocus === 'nodue' ? t('tasks without a due date') : t('focused tasks')}</strong>
           </span>
           <button
             type="button"

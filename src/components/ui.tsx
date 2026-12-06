@@ -1,6 +1,6 @@
 import '../lib/pageCopy';
 import React from 'react';
-import { ArrowUpRight, LucideIcon } from 'lucide-react';
+import { ArrowUpRight, Check, LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '../lib/utils';
 import { buttonBase, cardBase } from './uiTokens';
@@ -169,11 +169,15 @@ export const MetricStrip = ({ label, items }: { label: string; items: StripMetri
   <dl aria-label={label} className={`grid overflow-hidden rounded-panel bg-surface ring-1 ring-line/70 ${items.length === 3 ? 'grid-cols-1 sm:grid-cols-3' : items.length > 4 ? 'grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]' : 'grid-cols-2 sm:grid-cols-4'}`}>
     {items.map(item => {
       const toneClass = item.tone === 'danger' && Number(item.value) > 0 ? 'text-red-700' : item.tone === 'warning' && Number(item.value) > 0 ? 'text-amber-700' : 'text-ink';
+      // A warning count of zero is good news: say so instead of opening an empty list.
+      const isClear = (item.tone === 'danger' || item.tone === 'warning') && item.value === 0;
+      const to = isClear ? undefined : item.to;
       // Valid dl structure (div > dt + dd); a stretched link keeps the whole cell clickable.
-      return <div key={item.label} className={`relative bg-surface px-4 py-3 shadow-[inset_-1px_-1px_0_rgb(var(--calm-line)/0.7)] ${item.to ? 'transition-colors hover:bg-inset focus-within:ring-2 focus-within:ring-inset focus-within:ring-accent/40' : ''}`}>
+      return <div key={item.label} className={`relative bg-surface px-4 py-3 shadow-[inset_-1px_-1px_0_rgb(var(--calm-line)/0.7)] ${to ? 'transition-colors hover:bg-inset focus-within:ring-2 focus-within:ring-inset focus-within:ring-accent/40' : ''}`}>
         <dt className="text-xs font-medium text-muted">{item.label}</dt>
         <dd className={`calm-number mt-1 text-2xl font-semibold tracking-[-0.04em] ${toneClass}`}>
-          {item.to ? <Link to={item.to} aria-label={`${item.label}: ${item.value}`} className="after:absolute after:inset-0 focus:outline-none">{item.value}</Link> : item.value}
+          {to ? <Link to={to} aria-label={`${item.label}: ${item.value}`} className="after:absolute after:inset-0 focus:outline-none">{item.value}</Link> : item.value}
+          {isClear && <Check aria-hidden="true" className="ml-1.5 inline h-4 w-4 align-baseline text-emerald-600" />}
         </dd>
       </div>;
     })}

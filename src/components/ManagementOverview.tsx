@@ -139,6 +139,8 @@ const ManagementOverview: React.FC<{ part: ManagementOverviewPart }> = ({ part }
         { label: t('Waiting on the client'), value: snapshot.withClient, to: '/manage?tab=client' },
         { label: t('Pending approvals'), value: snapshot.pendingApprovals, to: '/tasks?focus=waiting&show=all', tone: 'warning' },
         { label: t('Approvals waiting 7+ days'), value: snapshot.staleApprovals, to: '/tasks?focus=stale', tone: 'danger' },
+        { label: t('Ready to deliver'), value: snapshot.readyToDeliver, to: '/manage#ready-to-deliver', tone: 'warning' },
+        { label: t('No due date'), value: snapshot.noDueDateTasks, to: '/tasks?focus=nodue', tone: 'warning' },
         { label: t('Monthly renewals in 30 days'), value: snapshot.upcomingRenewals, to: '/clients', tone: 'warning' },
         { label: t('Overdue deliverables'), value: snapshot.overdueDeliverables, to: '/clients', tone: 'danger' },
       ]} />

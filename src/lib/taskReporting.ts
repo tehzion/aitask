@@ -466,3 +466,6 @@ export const getDueWorkDepartmentPerformance = (weeks: DueWorkWeek[]): Departmen
     .map(entry => ({ ...entry, completionRate: entry.tracked ? Math.round((entry.onTime / entry.tracked) * 100) : 0 }))
     .sort((a, b) => b.total - a.total);
 };
+
+/** Open work with no due date never shows as due or overdue, so it is listed on its own. */
+export const isOpenWithoutDueDate = (task: Task) => isTaskOpen(task) && !parseOptionalDate(task.dueDate);
