@@ -334,7 +334,7 @@ const ManageWork: React.FC = () => {
                           {row.atRisk > 0 && <> · <span className="font-medium text-amber-700">{t('ui.atRiskCount', { count: row.atRisk })}</span></>}
                         </span>
                         <span className="block text-xs text-muted">
-                          {row.onTimePercent === undefined ? t('No due dates') : t('ui.onTimePercent', { percent: row.onTimePercent })} · {t('ui.finishedCount', { count: row.finished })}
+                          {row.finished === 0 ? t('Nothing finished yet') : <>{row.onTimePercent === undefined ? t('No due dates') : t('ui.onTimePercent', { percent: row.onTimePercent })} · {t('ui.finishedCount', { count: row.finished })}</>}
                           {row.acceptanceHours !== undefined && <> · {t('ui.acceptsInHours', { hours: row.acceptanceHours })}</>}
                         </span>
                       </span>

@@ -43,7 +43,7 @@ export const enMessages = {
   "feedback.helpPrompt": "Describe what is blocking your work. A handover request does not reassign the task.",
   "feedback.notSavedPhoto": "Photo ready. Save profile to apply it.",
 
-  'clientPortal.reviewCount': '{count} deliveries need your review',
+  'clientPortal.reviewCount': 'Deliveries to review: {count}',
   'ui.openCount': '{count} open',
   'ui.waitingOnClientCount': '{count} with client',
   'ui.onTimePercent': '{percent}% on time',
@@ -58,7 +58,7 @@ export const enMessages = {
   'ui.reviewWaitDay': 'Waiting for review 1 day',
   'ui.acceptsInHours': 'accepts work in ~{hours} h',
   'record.hours': '~{hours} h',
-  'ui.needYourReviewCount': '{count} need your review',
+  'ui.needYourReviewCount': '{count} to review',
   'ui.withClientCount': '{count} with the client',
   'ui.noDueDateCount': '{count} without a due date',
   'ui.readyToDeliverCount': '{count} ready to deliver',

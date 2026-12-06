@@ -927,6 +927,20 @@ const makeNotification = (data: NotificationDraft): AppNotification | null => {
   });
 };
 
+// Changing a start date and then a due date are two saves seconds apart; the
+// people told about the first change open the task and see both. One notice
+// per task and editor within this window, kept for this session only.
+const DATE_NOTICE_MERGE_MS = 2 * 60 * 1000;
+const recentDateNotices = new Map<string, number>();
+const shouldSendDateNotice = (taskId: string, actorId: string, now = Date.now()) => {
+  const key = `${actorId}:${taskId}`;
+  const last = recentDateNotices.get(key);
+  if (last !== undefined && now - last < DATE_NOTICE_MERGE_MS) return false;
+  recentDateNotices.set(key, now);
+  return true;
+};
+export const resetDateNoticeMerging = () => recentDateNotices.clear();
+
 const appendNotification = (notifications: AppNotification[], data: NotificationDraft) => {
   const notification = makeNotification(data);
   if (notification) notifications.push(notification);
@@ -3772,7 +3786,7 @@ export const useStore = create<StoreState>()(
             ...resolveTaskUpdateRecipientIds(state.users, updatedTask, state.clients, state.projects, state.rolePermissions),
             ...getTaskAssigneeIds(updatedTask),
           ].filter((id): id is string => Boolean(id)))], state.users, taskInvolvedIds(updatedTask, state.projects));
-          if (datesChanged) notifications.push(...taskUpdateNotifications(accountableRecipients, {
+          if (datesChanged && shouldSendDateNotice(taskId, currentUser.id)) notifications.push(...taskUpdateNotifications(accountableRecipients, {
             title: 'Task Dates Updated',
             message: dateChangeNoticeMessage(updatedTask.title, currentUser.name, updatedTask.dateChange?.reason),
             route: { page: 'tasks', entityId: taskId },

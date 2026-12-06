@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Project, Task, User } from '../types';
-import { useStore } from './index';
+import { resetDateNoticeMerging, useStore } from './index';
 
 const initialState = useStore.getState();
 
@@ -34,7 +34,7 @@ describe('Boss Koo hears about outcomes, not every routine edit', () => {
     rolePermissions: [],
     backend: { ...initialState.backend, mode: 'local', status: 'local', hasLocalChanges: false, pendingMutations: 0 },
   }, true);
-  beforeEach(() => seed(task()));
+  beforeEach(() => { resetDateNoticeMerging(); seed(task()); });
   afterEach(() => useStore.setState(initialState, true));
 
   it('keeps a PM date change on someone else\'s work away from Boss Koo', () => {
@@ -47,6 +47,12 @@ describe('Boss Koo hears about outcomes, not every routine edit', () => {
     seed(task({ assignedBy: boss.id, createdBy: boss.id }));
     expect(useStore.getState().updateTask('task-n', { dueDate: '2026-12-12' }).ok).toBe(true);
     expect(titlesFor(boss.id)).toContain('Task Dates Updated');
+  });
+
+  it('sends one dates notice when the start and due dates are saved one after the other', () => {
+    expect(useStore.getState().updateTask('task-n', { startDate: '2026-12-02' }).ok).toBe(true);
+    expect(useStore.getState().updateTask('task-n', { dueDate: '2026-12-12' }).ok).toBe(true);
+    expect(titlesFor(staff.id).filter(title => title === 'Task Dates Updated')).toHaveLength(1);
   });
 
   it('tells Boss Koo when work is completed', () => {
