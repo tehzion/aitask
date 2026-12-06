@@ -5,7 +5,7 @@
   "immutable": false,
   "capturedAt": "2026-12-07T00:15:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: 20261207100000 is not applied to production yet. Production is at 20261206130000 (186 migrations); the repository has 187.",
+  "status": "APPLIED 2026-12-07: production records 20261207100000. Repository and production migration versions match (187/187).",
   "validatedMigrationTail": [
     "20261028150000_hod_patch_empty_defaults",
     "20261028160000_optional_task_output",
@@ -68,15 +68,14 @@
     "20261206130000_faster_workflow_task_context",
     "20261207100000_staff_dates_hand_in_and_approval_reminders"
   ],
-  "pendingProductionMigrations": [
-    "20261207100000_staff_dates_hand_in_and_approval_reminders"
-  ],
+  "pendingProductionMigrations": [],
   "productionVerification": {
-    "historyAligned": false,
-    "historyThrough": "20261206130000_faster_workflow_task_context",
-    "latestAppliedMigration": "20261206130000_faster_workflow_task_context",
-    "historyCount": 186,
+    "historyAligned": true,
+    "historyThrough": "20261207100000_staff_dates_hand_in_and_approval_reminders",
+    "latestAppliedMigration": "20261207100000_staff_dates_hand_in_and_approval_reminders",
+    "historyCount": 187,
     "productionOnlyMigrations": [],
-    "checks": "Not applied. Checked on production inside transactions that always rolled back: every replaced anchor occurs exactly once in the live functions; Staff are refused a due or start date change while the HOD and PM are not; handing in records workState.handedInAt and it survives PM approval and completion, including work handed in before the change; overdue and due-soon notices skip the assignee of Waiting Approval and Approved work; the approval reminder sends nothing in the first 24 hours, then one notice to the owning PM per task per day, between 09:00 and 17:59 Kuala Lumpur time, and none for the HOD review lane. Local Supabase: all 124 pgTAP files (1,618 tests) pass with the migration applied from scratch."
+    "checks": "Applied through the Supabase connector, then its history row (stamped 20261206175041) was set to the repository version. Afterwards: trigger aitask_01_guard_staff_task_dates is enabled; the task workflow guard stamps handedInAt; due-soon and overdue notices skip the assignee of Waiting Approval and Approved work; cron job aitask-approval-wait-reminders runs at '7 * * * *'. In a rolled-back transaction a Staff assignee was refused a due date change and a PM was allowed it; a 10:07 Kuala Lumpur run would send 17 reminders (17 tasks, 2 PMs, oldest waiting 32 days) and a 22:00 run sends none. Before applying, the same checks passed in rolled-back transactions and all 124 pgTAP files (1,618 tests) passed locally.",
+    "beforeHistoryCount": 186
   }
 }
