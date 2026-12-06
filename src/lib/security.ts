@@ -20,7 +20,7 @@ import type {
   Task,
   TaskApprovalEvent,
   TaskBrief,
-  TaskClientRating, TaskDateChange,
+  TaskClientRating, TaskDateChange, TaskExtensionRequest,
   TaskComment,
   User,
 } from '../types';
@@ -235,6 +235,7 @@ const parseApprovalEvent = (value: unknown): TaskApprovalEvent | null => {
     createdAt,
     version: Math.max(1, Number(value.version) || 1),
     updatedAt: safeIsoTimestamp(value.updatedAt),
+    ...(value.automatic === true ? { automatic: true } : {}),
   };
 };
 
@@ -266,6 +267,21 @@ const parseDateChange = (value: unknown): TaskDateChange | undefined => {
   const changedAt = safeIsoTimestamp(value.changedAt);
   if (!from || !changedAt) return undefined;
   return { from, reason: optionalText(value.reason, 200), changedBy: optionalText(value.changedBy, 160), changedAt };
+};
+
+const parseExtensionRequest = (value: unknown): TaskExtensionRequest | undefined => {
+  if (!isRecord(value)) return undefined;
+  const proposedDueDate = safeIsoDate(value.proposedDueDate, '');
+  const fromDueDate = safeIsoDate(value.fromDueDate, '');
+  const reason = cleanText(value.reason, 200);
+  const requestedAt = safeIsoTimestamp(value.requestedAt);
+  const status = value.status === 'accepted' || value.status === 'declined' || value.status === 'pending' ? value.status : undefined;
+  if (!proposedDueDate || !fromDueDate || !reason || !requestedAt || !status) return undefined;
+  return {
+    proposedDueDate, fromDueDate, reason, requestedAt, status,
+    requestedBy: optionalText(value.requestedBy, 160),
+    decidedAt: value.decidedAt ? safeIsoTimestamp(value.decidedAt) : undefined,
+  };
 };
 
 const parseUser = (value: unknown): User | null => {
@@ -503,6 +519,7 @@ export const parseTask = (value: unknown): Task | null => {
     revisionCount: Math.max(0, Number(value.revisionCount) || 0),
     clientRating: parseClientRating(value.clientRating),
     dateChange: parseDateChange(value.dateChange),
+    extensionRequest: parseExtensionRequest(value.extensionRequest),
     brief: parseTaskBrief(value.brief),
     clientApprovalStatus: approvalStatuses.has(clientApprovalStatus) ? clientApprovalStatus : 'Pending',
     isRecurring: value.isRecurring === true,

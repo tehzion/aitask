@@ -168,6 +168,8 @@ export interface TaskApprovalEvent {
   status: ClientApprovalStatus;
   note?: string;
   createdAt: string;
+  /** Approved by the server because the client did not reply in time. */
+  automatic?: boolean;
 }
 
 export interface Registration {
@@ -465,6 +467,22 @@ export interface TaskBrief {
 }
 
 /** Set when an existing due date moves, so the client can see why. */
+/**
+ * The team asks the client to move a delivery date; the date only moves when
+ * the client accepts. Who asked stays internal.
+ */
+export interface TaskExtensionRequest {
+  /** The date being asked for (YYYY-MM-DD). */
+  proposedDueDate: string;
+  /** The due date when the request was made (YYYY-MM-DD). */
+  fromDueDate: string;
+  reason: string;
+  requestedBy?: string;
+  requestedAt: string;
+  status: 'pending' | 'accepted' | 'declined';
+  decidedAt?: string;
+}
+
 export interface TaskDateChange {
   /** The date it moved from (YYYY-MM-DD). */
   from: string;
@@ -608,6 +626,8 @@ export interface Task {
   clientRating?: TaskClientRating;
   /** The latest move of an existing due date, with an optional reason for the client. */
   dateChange?: TaskDateChange;
+  /** The team's latest request to move the due date, answered by the client. */
+  extensionRequest?: TaskExtensionRequest;
   /** What the client asked for, written once so the team does not guess. */
   brief?: TaskBrief;
   clientApprovalStatus: ClientApprovalStatus;

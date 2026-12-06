@@ -26,7 +26,8 @@ import BulkApprovePanel from '../components/BulkApprovePanel';
 import BackendFreshness from '../components/BackendFreshness';
 import ReadyToDeliverPanel from '../components/ReadyToDeliverPanel';
 import { getReadyDeliveries } from '../lib/readyToDeliver';
-import { CLIENT_REMINDER_COOLDOWN_MS, CLIENT_REVIEW_FOLLOW_UP_DAYS, daysWaitingForClient, lastClientReminderAt } from '../lib/clientReviewFollowUp';
+import { CLIENT_REMINDER_COOLDOWN_MS, CLIENT_REVIEW_FOLLOW_UP_DAYS, clientAutoApproveAt, daysWaitingForClient, lastClientReminderAt } from '../lib/clientReviewFollowUp';
+import { formatLocalizedDate } from '../lib/i18n';
 import { isServiceClientInScope } from '../store';
 import type { Task } from '../types';
 
@@ -56,7 +57,7 @@ const TAB_EMPTY: Record<ManageTabId, string> = {
  * cards with their quick actions, and the clients and people behind the work.
  */
 const ManageWork: React.FC = () => {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const today = useLocalToday();
   const [searchParams, setSearchParams] = useSearchParams();
   const { tasks, currentUser, users, rolePermissions, clients, projects, deliverables, setCreateTaskModalOpen, remindClientReview, notifications, commitPendingMutation } = useStore(useShallow(state => ({
@@ -255,6 +256,7 @@ const ManageWork: React.FC = () => {
                     <span className={daysWaitingForClient(task, now) >= CLIENT_REVIEW_FOLLOW_UP_DAYS ? 'font-medium text-amber-700' : 'text-muted'}>
                       {t('ui.waitingOnClientDays', { count: daysWaitingForClient(task, now) })}
                     </span>
+                    {(() => { const at = clientAutoApproveAt(task); return at ? <span className="text-muted">{t('ui.autoApprovesOn', { date: formatLocalizedDate(at, locale) })}</span> : null; })()}
                     {canRemind && (() => {
                       const last = lastClientReminderAt(task.id, notifications);
                       const remindedToday = last !== undefined && now.getTime() - last < CLIENT_REMINDER_COOLDOWN_MS;

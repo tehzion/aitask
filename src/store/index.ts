@@ -122,6 +122,7 @@ import {
   getLastAttemptedEntityTypes,
   findUnsavedRows,
   isWorkspaceConflict,
+  decideSecureDeadlineExtension,
   loadSecureBackendCapabilities,
   loadSecureWorkspace,
   loadSecureWorkspaceRevision,
@@ -166,6 +167,8 @@ import {
 import { isTaskCompleted, isTaskOpen, resolveTaskCompletedAt } from '../lib/taskCompletion';
 import { isAwaitingClientReview } from '../lib/clientPortal';
 import { findMentionedUserIds } from '../lib/mentions';
+import { canMessageClient, isClientFacingTask, type CommentAudience } from '../lib/clientMessages';
+import { applyExtensionDecision, buildExtensionRequest, extensionRequestError, pendingExtension } from '../lib/deadlineExtension';
 import { TASK_EFFORTS } from '../lib/taskEffort';
 import { CLIENT_REMINDER_COOLDOWN_MS, CLIENT_REMINDER_TITLE, lastClientReminderAt } from '../lib/clientReviewFollowUp';
 import { isWorkflowTask, prepareWorkflowTasks, workflowTransitionError } from '../lib/workflowReview';
@@ -464,7 +467,14 @@ export interface StoreState {
   addCycleComment: (cycleId: string, text: string, visibility: CommentVisibility) => { ok: boolean; id?: string; error?: string };
   addCycleCommentAttachment: (commentId: string, attachment: AttachmentRef) => { ok: boolean; error?: string };
   updateCycleComment: (commentId: string, text: string) => { ok: boolean; error?: string };
-  addComment: (taskId: string, text: string) => { ok: boolean; id?: string; error?: string };
+  /** PM/HOD asks the client to accept a later due date. */
+  requestDeadlineExtension: (taskId: string, proposedDueDate: string, reason: string) => { ok: boolean; error?: string };
+  /** PM/HOD takes back a request the client has not answered. */
+  withdrawDeadlineExtension: (taskId: string) => { ok: boolean; error?: string };
+  /** The client accepts or declines the team's request for more time. */
+  decideDeadlineExtension: (taskId: string, accept: boolean) => Promise<{ ok: boolean; error?: string }>;
+  /** Team members' comments are team notes unless `audience: 'client'` is chosen by someone who may message the client. */
+  addComment: (taskId: string, text: string, options?: { audience?: CommentAudience }) => { ok: boolean; id?: string; error?: string };
   markNotificationRead: (id: string) => void;
   markNotificationUnread: (id: string) => void;
   markAllNotificationsRead: () => void;
@@ -5736,7 +5746,88 @@ export const useStore = create<StoreState>()(
         return { ok: true };
       },
 
-      addComment: (taskId, text) => {
+      requestDeadlineExtension: (taskId, proposedDueDate, reason) => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        const currentUser = state.currentUser;
+        const task = state.tasks.find(t => t.id === taskId);
+        const scope = { users: state.users, clients: state.clients, projects: state.projects };
+        if (!currentUser || !task || !canMessageClient(currentUser, task) || !canEditTask(currentUser, task, state.rolePermissions, scope)) {
+          return { ok: false, error: 'Only the project manager can ask the client for more time.' };
+        }
+        const error = extensionRequestError(task, proposedDueDate, reason);
+        if (error) return { ok: false, error };
+        const now = new Date().toISOString();
+        const extensionRequest = buildExtensionRequest(task, proposedDueDate, reason, currentUser.id, now);
+        const newNotifs: AppNotification[] = [];
+        appendNotification(newNotifs, {
+          targetClient: task.clientName,
+          title: 'New date requested',
+          message: `The team asked to move "${task.title}" to ${proposedDueDate}.`,
+          route: { page: 'tasks', entityId: taskId },
+          iconType: 'alert',
+          category: 'review',
+          importance: 'action',
+        });
+        set({
+          tasks: state.tasks.map(t => (t.id === taskId ? { ...t, extensionRequest, updatedAt: now } : t)),
+          notifications: [...newNotifs, ...(state.notifications || [])],
+        });
+        return { ok: true };
+      },
+
+      withdrawDeadlineExtension: (taskId) => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        const currentUser = state.currentUser;
+        const task = state.tasks.find(t => t.id === taskId);
+        const scope = { users: state.users, clients: state.clients, projects: state.projects };
+        if (!currentUser || !task || !canMessageClient(currentUser, task) || !canEditTask(currentUser, task, state.rolePermissions, scope)) {
+          return { ok: false, error: 'Only the project manager can change this request.' };
+        }
+        if (!pendingExtension(task)) return { ok: false, error: 'There is no request waiting for the client.' };
+        const now = new Date().toISOString();
+        set({ tasks: state.tasks.map(t => (t.id === taskId ? { ...t, extensionRequest: undefined, updatedAt: now } : t)) });
+        return { ok: true };
+      },
+
+      decideDeadlineExtension: async (taskId, accept) => {
+        const state = get();
+        const currentUser = state.currentUser;
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!currentUser || currentUser.role !== 'Client' || !task || !canCommentOnTask(currentUser, task, state.rolePermissions, { users: state.users, clients: state.clients, projects: state.projects })) {
+          return { ok: false, error: 'You cannot answer this request.' };
+        }
+        const request = pendingExtension(task);
+        if (!request) return { ok: false, error: 'This request was already answered or withdrawn.' };
+        if (shouldUseSecureSupabase()) {
+          // Clients cannot edit tasks; the server checks and applies the answer.
+          const result = await decideSecureDeadlineExtension(taskId, accept);
+          if (!result.ok) return result;
+          await get().pullBackendNow({ force: true, silent: true });
+          return { ok: true };
+        }
+        const now = new Date().toISOString();
+        const newNotifs: AppNotification[] = [];
+        if (request.requestedBy) {
+          appendNotification(newNotifs, {
+            targetUserId: request.requestedBy,
+            title: accept ? 'New date accepted' : 'New date declined',
+            message: accept
+              ? `${currentUser.name} accepted moving "${task.title}" to ${request.proposedDueDate}.`
+              : `${currentUser.name} declined moving "${task.title}". It is still due ${task.dueDate}.`,
+            route: { page: 'tasks', entityId: taskId },
+            iconType: 'status',
+          });
+        }
+        set({
+          tasks: get().tasks.map(t => (t.id === taskId ? applyExtensionDecision(t, accept, now) : t)),
+          notifications: [...newNotifs, ...(get().notifications || [])],
+        });
+        return { ok: true };
+      },
+
+      addComment: (taskId, text, options) => {
         const state = get();
         if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
         const currentUser = state.currentUser;
@@ -5752,11 +5843,18 @@ export const useStore = create<StoreState>()(
         const safeText = currentUser.role === 'Client' ? text.trim() : text.trim().slice(0, 2000);
         if (!safeText) return { ok: false, error: 'Comment cannot be empty.' };
 
+        if (options?.audience === 'client' && !canMessageClient(currentUser, task)) {
+          return { ok: false, error: 'Only the project manager can message the client on this task.' };
+        }
+        // A team member's comment on a client's task stays with the team
+        // unless they chose to send it to the client.
+        const toClient = currentUser.role === 'Client' || (options?.audience === 'client' && isClientFacingTask(task));
         const newComment: TaskComment = {
           id: nowId('C'),
           userId: currentUser.id,
           text: safeText,
           createdAt: new Date().toISOString(),
+          ...(toClient ? {} : { visibility: 'internal' as const }),
         };
 
         const newTasks = state.tasks.map(t => {
@@ -5809,7 +5907,7 @@ export const useStore = create<StoreState>()(
             }));
         }
 
-        if (currentUser.role !== 'Client' && task.visibility !== 'internal' && task.clientName) {
+        if (currentUser.role !== 'Client' && toClient && task.clientName) {
           appendNotification(newNotifs, {
             targetClient: task.clientName,
             title: 'Team Update',

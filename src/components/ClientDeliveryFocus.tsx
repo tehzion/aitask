@@ -26,6 +26,8 @@ import TaskTimeline from './TaskTimeline';
 import BackendFreshness from './BackendFreshness';
 import SessionRecoveryButton from './SessionRecoveryButton';
 import { useI18n } from './I18nProvider';
+import { ClientExtensionCard } from './DeadlineExtension';
+import { clientAutoApproveAt } from '../lib/clientReviewFollowUp';
 
 /** Fiverr-style revision reasons: a tap starts the note so the team gets specific feedback. */
 const CHANGE_REASONS = ['Colours', 'Text or wording', 'Layout', 'Size or format', 'Brand match', 'Something else'] as const;
@@ -147,6 +149,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
   const displayTask: Task = pendingSave?.command === 'approval.review'
     ? { ...task, clientApprovalStatus: 'Pending' } : task;
   const stage = getClientDeliveryStage(displayTask);
+  const autoApproveAt = clientAutoApproveAt(displayTask);
   const revisionAllowance = getRevisionAllowance(task, projects);
   const visibleComments = getClientVisibleComments(task.comments, currentUser.id);
   const isSaving = isSubmitting || backend.isSaving || isDiscarding;
@@ -255,6 +258,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
               {task.dateChange.reason && <p data-i18n-skip className="mt-1 text-muted">{task.dateChange.reason}</p>}
             </div>
           )}
+          <ClientExtensionCard task={task} />
           {revisionAllowance.used > 0 && (
             <p data-testid="client-revision-usage" className="mt-3 text-sm font-medium text-ink">
               {t(revisionLabelKey(revisionAllowance), { used: revisionAllowance.used, included: revisionAllowance.included ?? 0 })}
@@ -277,6 +281,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
           <section aria-labelledby="delivery-decision-title">
             <h3 id="delivery-decision-title" className="font-semibold text-ink">{t('Your decision')}</h3>
             <p className="mt-1 text-sm leading-6 text-muted">{t('A note is optional when approving. A clear reason is required when requesting changes.')}</p>
+            {canReview && autoApproveAt && <p data-testid="client-auto-approve" className="mt-1 text-sm font-medium text-amber-700">{t('ui.autoApproveOn', { date: formatLocalizedDate(autoApproveAt, locale) })}</p>}
             {canReview && (
               <div role="group" aria-label={t('What needs to change?')} className="mt-3">
                 <p className="text-xs font-medium text-muted">{t('What needs to change? Tap to start your note.')}</p>

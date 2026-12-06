@@ -27,6 +27,8 @@ import DraftRecoveryNotice from './DraftRecoveryNotice';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getMentionCandidates, isPendingMutationResolution, useStore } from '../store';
 import { CommentText, MentionSuggestions } from './Mentions';
+import { CommentAudienceBadge, CommentAudiencePicker } from './CommentAudience';
+import type { CommentAudience } from '../lib/clientMessages';
 import { useShallow } from 'zustand/react/shallow';
 import { X, Send, MessageSquare, Paperclip, Clock, Calendar, CheckCircle2, XCircle, RotateCcw, History, Pencil, Trash2, Save, ChevronDown, AlertTriangle, UsersRound } from 'lucide-react';
 import { Department, Priority, Task, TaskEffort, TaskStatus } from '../types';
@@ -155,6 +157,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
   const isOpen = requestedOpen || isDeletingTask;
   const { busy: isDeletionSaving, run: runDeletion } = useSaveAction(requestedTask?.id);
   const [commentText, setCommentText] = useState('');
+  const [commentAudience, setCommentAudience] = useState<CommentAudience>('team');
   const mentionUsers = useStore(state => state.users);
   const mentionNames = useMemo(() => mentionUsers.filter(user => user.role !== 'Client').map(user => user.name), [mentionUsers]);
   const pendingComment = React.useRef<{ taskId: string; id: string; text: string } | null>(null);
@@ -490,12 +493,13 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
     if (!commentText.trim() || isSubmitting || !canAddComment) return;
     if (pendingComment.current) { await resolvePendingMutation('retry'); return; }
     const submittedText = commentText;
-    const localResult = addComment(task.id, submittedText);
+    const localResult = addComment(task.id, submittedText, { audience: commentAudience });
     if (!localResult.ok) {
       setMutationError(localResult.error || 'You do not have permission to comment on this task.');
       return;
     }
     if (!localResult.id) return;
+    setCommentAudience('team');
     pendingComment.current = { taskId: task.id, id: localResult.id, text: submittedText };
     if (await confirmPendingMutation('comment.add')) acknowledgeComment();
   };
@@ -1374,7 +1378,10 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     <div className="flex-1">
                       <div className="flex items-baseline justify-between mb-1">
                         <span data-i18n-skip className="text-sm font-semibold text-slate-800">{getUserName(comment.userId)}</span>
-                        <span className="text-xs text-slate-400">{formatLocalizedDistanceToNow(new Date(comment.createdAt), locale)}</span>
+                        <span className="flex items-center gap-2">
+                          {!isClientTaskViewer && <CommentAudienceBadge comment={comment} task={task} users={users} />}
+                          <span className="text-xs text-slate-400">{formatLocalizedDistanceToNow(new Date(comment.createdAt), locale)}</span>
+                        </span>
                       </div>
                       <div data-i18n-skip className="text-sm text-slate-700 bg-white p-3 rounded-lg border border-slate-200 shadow-sm whitespace-pre-wrap">
                         <CommentText text={comment.text} names={mentionNames} />
@@ -1389,6 +1396,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
             {canAddComment ? (
               <div className="p-4 bg-white border-t border-slate-200 shrink-0">
                 <form onSubmit={handleAddComment} className="relative">
+                  {!isClientTaskViewer && <CommentAudiencePicker task={task} user={currentUser} audience={commentAudience} onChange={setCommentAudience} className="mb-2" />}
                   <textarea
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
@@ -1397,7 +1405,6 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     rows={2}
                   />
                   {!isClientTaskViewer && <MentionSuggestions text={commentText} candidates={mentionCandidates} onPick={setCommentText} />}
-                  {!isClientTaskViewer && task.visibility === 'client-visible' && <p className="mt-1.5 text-xs text-amber-700">{t('The client can read comments on this task.')}</p>}
                   <button
                     type="submit"
                     disabled={!commentText.trim() || isSubmitting}
