@@ -13,7 +13,7 @@ import { Department, Priority, ServiceType, TaskApprovalMode, TaskVisibility } f
 import CreateProjectModal from './CreateProjectModal';
 import { useNavigate } from 'react-router-dom';
 import { getServiceOptions, hasChoice } from '../lib/choiceOptions';
-import { canAssignTasksToOthers, canCreateManualTasks, canManageProjects, isHodUser, canManageServiceCycles, getAssignableProjects, getVisibleClientNames, getVisibleTasks } from '../lib/access';
+import { canAssignTasksToOthers, canCreateManualTasks, canManageProjects, isHodUser, canManageServiceCycles, getAssignableProjects, getVisibleClientNames, getVisibleTasks, isBossKoo } from '../lib/access';
 import { safeHttpsUrl } from '../lib/security';
 import { getTodayInputDate } from '../lib/utils';
 import { getCurrentPublishedCycle, getLinkableDeliverables, suggestDeliverableForTask } from '../lib/deliveryLinks';
@@ -168,7 +168,9 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
     );
     const names = clients
       .filter(client => !client.discovered)
-      .filter(client => currentUser?.role === 'Project Manager'
+      // A Project Manager starts work for the companies they own; Boss Koo
+      // (also a Project Manager account) can start work for any company.
+      .filter(client => currentUser?.role === 'Project Manager' && !isBossKoo(currentUser)
         ? client.createdBy === currentUser.id
         : client.createdBy === currentUser?.id || visibleKeys.has(client.clientName.trim().toLowerCase()))
       .map(client => client.clientName.trim());
@@ -424,7 +426,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
     const trimmedClientName = clientName.trim();
     const selectedClient = clients.find(client => (
       client.clientName.trim().toLowerCase() === trimmedClientName.toLowerCase()
-      && (currentUser.role !== 'Project Manager' || client.createdBy === currentUser.id)
+      && (currentUser.role !== 'Project Manager' || isBossKoo(currentUser) || client.createdBy === currentUser.id)
     ));
     const trimmedServiceType = serviceType.trim();
     const finalStartDate = startDate.trim() || getTodayInputDate();

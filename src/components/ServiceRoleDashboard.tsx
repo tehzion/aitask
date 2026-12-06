@@ -391,7 +391,7 @@ const ServiceRoleDashboard = () => {
                 <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
                   <span>{health.openCount} {t('open tasks')}</span>
                   {health.overdueCount > 0 && <span className="text-red-700">{health.overdueCount} {t('overdue')}</span>}
-                  {health.pendingApprovalCount > 0 && <span>{health.pendingApprovalCount} {t('pending reviews')}</span>}
+                  {health.pendingApprovalCount > 0 && <span>{health.pendingApprovalCount} {t('waiting review')}</span>}
                 </div>
               </div>
             </div>;

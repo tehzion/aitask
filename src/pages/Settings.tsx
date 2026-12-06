@@ -244,7 +244,7 @@ const Settings: React.FC = () => {
   const effectiveRoleName = getEffectiveRoleName(currentUser, rolePermissions);
   const enabledPermissions = Object.entries(effectivePermissions)
     .filter(([, enabled]) => enabled)
-    .map(([key]) => permissionLabels[key as keyof typeof permissionLabels]);
+    .map(([key]) => t(permissionLabels[key as keyof typeof permissionLabels]));
   const loadedUnreadCount = notifications.filter(notification => (
     isNotificationVisible(currentUser, notification) &&
     !isNotificationReadByUser(currentUser, notification)

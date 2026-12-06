@@ -1629,7 +1629,7 @@ const Approvals: React.FC = () => {
               )}
               {getGrantablePermissionGroups(roleForm.baseRole, { departmentScoped: roleForm.departmentScoped }).map(group => (
                 <div key={group.title}>
-                  <p className="text-xs font-semibold tracking-wide text-slate-400 mb-2">{group.title}</p>
+                  <p className="text-xs font-semibold tracking-wide text-slate-400 mb-2">{t(group.title)}</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {group.keys.map(key => (
                       <label key={key} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700">
@@ -1639,7 +1639,7 @@ const Approvals: React.FC = () => {
                           onChange={() => togglePermission(key)}
                           className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                         />
-                        <span>{permissionLabels[key]}</span>
+                        <span>{t(permissionLabels[key])}</span>
                       </label>
                     ))}
                   </div>
@@ -1685,7 +1685,7 @@ const Approvals: React.FC = () => {
                       <p className="mt-1 text-sm text-slate-500">{t(BUILTIN_ROLE_DESCRIPTIONS[role])}</p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {Object.entries(permissions).filter(([, enabled]) => enabled).map(([key]) => (
-                          <Badge key={key} tone="indigo">{permissionLabels[key as RolePermissionKey]}</Badge>
+                          <Badge key={key} tone="indigo">{t(permissionLabels[key as RolePermissionKey])}</Badge>
                         ))}
                       </div>
                     </div>
@@ -1718,7 +1718,7 @@ const Approvals: React.FC = () => {
                   {Object.entries(customRole.permissions)
                     .filter(([, enabled]) => enabled)
                     .map(([key]) => (
-                      <Badge key={key} tone="indigo">{permissionLabels[key as RolePermissionKey]}</Badge>
+                      <Badge key={key} tone="indigo">{t(permissionLabels[key as RolePermissionKey])}</Badge>
                     ))}
                 </div>
               </div>
@@ -2187,13 +2187,13 @@ const Approvals: React.FC = () => {
                 <div>
                   <p className="text-[11px] font-semibold tracking-wide text-emerald-700">{t('Added')}</p>
                   <p className="mt-1 text-xs leading-5 text-slate-600">
-                    {addedMemberPermissions.length > 0 ? addedMemberPermissions.map(key => permissionLabels[key]).join(', ') : t('No additions')}
+                    {addedMemberPermissions.length > 0 ? addedMemberPermissions.map(key => t(permissionLabels[key])).join(', ') : t('No additions')}
                   </p>
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold tracking-wide text-red-700">{t('Removed')}</p>
                   <p className="mt-1 text-xs leading-5 text-slate-600">
-                    {removedMemberPermissions.length > 0 ? removedMemberPermissions.map(key => permissionLabels[key]).join(', ') : t('No removals')}
+                    {removedMemberPermissions.length > 0 ? removedMemberPermissions.map(key => t(permissionLabels[key])).join(', ') : t('No removals')}
                   </p>
                 </div>
               </div>
@@ -2203,12 +2203,12 @@ const Approvals: React.FC = () => {
               <legend className="sr-only">{t('Member permissions')}</legend>
               {memberPermissionGroups.map(group => (
                 <div key={group.title}>
-                  <p className="mb-2 text-xs font-semibold tracking-wide text-slate-400">{group.title}</p>
+                  <p className="mb-2 text-xs font-semibold tracking-wide text-slate-400">{t(group.title)}</p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {group.keys.map(key => (
                       <label key={key} className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700">
                         <input type="checkbox" checked={memberPermissions[key]} onChange={() => toggleMemberPermission(key)} className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
-                        {permissionLabels[key]}
+                        {t(permissionLabels[key])}
                       </label>
                     ))}
                   </div>

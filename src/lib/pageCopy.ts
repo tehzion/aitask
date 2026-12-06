@@ -356,6 +356,8 @@ registerUiTranslations({
   'On track': '进展正常',
   'Next deadline': '下一个截止日期',
   'pending reviews': '项待审核',
+  'waiting review': '项等待审核',
+  'approvals': '项待审批',
   'No projects are assigned to you yet.': '目前没有分配给您的项目。',
   'All projects': '全部项目',
   'Client & project monitor': '客户与项目监控',

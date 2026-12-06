@@ -89,7 +89,7 @@ const ManagementOverview: React.FC<{ part: ManagementOverviewPart }> = ({ part }
                 <Link key={row.project.id} to={`/tasks?projectId=${encodeURIComponent(row.project.id)}`} className="group flex items-center justify-between gap-4 px-5 py-3 transition hover:bg-inset/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/35">
                   <div className="min-w-0">
                     <p data-i18n-skip className="truncate text-sm font-semibold text-ink">{row.project.projectName}</p>
-                    <p className="mt-1 truncate text-xs text-muted"><span data-i18n-skip>{row.project.clientName}</span> · {row.health.overdueCount} {t('overdue')} · {row.health.pendingApprovalCount} {t('pending reviews')}</p>
+                    <p className="mt-1 truncate text-xs text-muted"><span data-i18n-skip>{row.project.clientName}</span> · {row.health.overdueCount} {t('overdue')} · {row.health.pendingApprovalCount} {t('waiting review')}</p>
                   </div>
                   <span className={cn('shrink-0 rounded-md px-2 py-1 text-xs font-semibold', isRisk ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700')}>{t(isRisk ? 'At risk' : 'Attention required')}</span>
                 </Link>
@@ -111,7 +111,7 @@ const ManagementOverview: React.FC<{ part: ManagementOverviewPart }> = ({ part }
               <Link key={row.member.id} to={`/manage?tab=active&owner=${encodeURIComponent(row.member.id)}`} aria-label={`${row.member.name}: ${t('Open their work')}`} className="grid grid-cols-[minmax(0,1fr)_repeat(3,auto)] items-center gap-3 px-5 py-3 transition hover:bg-inset/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/35">
                 <div className="min-w-0"><p data-i18n-skip className="truncate text-sm font-semibold text-ink">{row.member.name}</p><p className="mt-1 text-xs text-muted">{row.projects} {t('projects')} · {row.openTasks} {t('open')}{row.openTasks > 0 && <> · <span className={row.overdueTasks / row.openTasks >= 0.5 ? 'font-semibold text-red-700' : ''}>{Math.round((row.overdueTasks / row.openTasks) * 100)}% {t('overdue')}</span></>}</p></div>
                 <div className="text-right"><p className={cn('calm-number text-sm font-semibold', row.overdueTasks > 0 ? 'text-red-700' : 'text-ink')}>{row.overdueTasks}</p><p className="text-[11px] text-muted">{t('overdue')}</p></div>
-                <div className="text-right"><p className={cn('calm-number text-sm font-semibold', row.pendingReviews > 0 ? 'text-amber-700' : 'text-ink')}>{row.pendingReviews}</p><p className="text-[11px] text-muted">{t('reviews')}</p></div>
+                <div className="text-right"><p className={cn('calm-number text-sm font-semibold', row.pendingReviews > 0 ? 'text-amber-700' : 'text-ink')}>{row.pendingReviews}</p><p className="text-[11px] text-muted">{t('approvals')}</p></div>
                 <div className="text-right"><p className={cn('calm-number text-sm font-semibold', row.atRiskProjects > 0 ? 'text-red-700' : 'text-ink')}>{row.atRiskProjects}</p><p className="text-[11px] text-muted">{t('at risk')}</p></div>
               </Link>
             ))}
