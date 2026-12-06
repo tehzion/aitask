@@ -1919,6 +1919,7 @@ registerUiTranslations({
   'Finished': '已完成',
   'No due dates': '没有截止日期',
   'Nothing finished yet': '暂无已完成工作',
+  'Handed in on time': '已按时提交',
   'Needed revisions': '需要修订',
   'Time to accept': '接受任务用时',
   'Median': '中位数',

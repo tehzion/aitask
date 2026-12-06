@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Task, User } from '../types';
 import {
+  isHandedInOnTime,
   getAgencyPulseMetrics,
   getDueWorkPerformance,
   getNeedsAttentionTasks,
@@ -242,5 +243,18 @@ describe('Boss operations reporting', () => {
     expect(groups.later.map(task => task.id)).toEqual(['later']);
     expect(groups.noDueDate.map(task => task.id)).toEqual(['unscheduled']);
     expect(groups.completedThisWeek.map(task => task.id)).toEqual(['completed']);
+  });
+});
+
+describe('work handed in on time', () => {
+  const base = { id: 'h', dueDate: '2026-12-01', status: 'Waiting Approval', workState: { reviewRequestedAt: '2026-11-28T03:00:00.000Z' } } as unknown as Task;
+  it('is not late while it waits for the reviewer past its due date', () => {
+    expect(isHandedInOnTime(base)).toBe(true);
+    expect(isHandedInOnTime({ ...base, status: 'Approved' })).toBe(true);
+  });
+  it('is late when it was handed in after the due date, or not handed in at all', () => {
+    expect(isHandedInOnTime({ ...base, workState: { reviewRequestedAt: '2026-12-03T03:00:00.000Z' } } as Task)).toBe(false);
+    expect(isHandedInOnTime({ ...base, status: 'In Progress' })).toBe(false);
+    expect(isHandedInOnTime({ ...base, workState: {} } as Task)).toBe(false);
   });
 });

@@ -101,6 +101,18 @@ export const isTaskOverdue = (task: Task, now = new Date()) => {
   return Boolean(isTaskOpen(task) && due && due < startOfDay(now));
 };
 
+/**
+ * Work the assignee handed in for review by its due date and that is still
+ * with the reviewer. It is past due only because the review is pending, so
+ * the assignee is not shown as late.
+ */
+export const isHandedInOnTime = (task: Task) => {
+  if (task.status !== 'Waiting Approval' && task.status !== 'Approved') return false;
+  const due = parseOptionalDate(task.dueDate);
+  const handedIn = Date.parse(task.workState?.reviewRequestedAt || '');
+  return Boolean(due) && Number.isFinite(handedIn) && handedIn < startOfDay(due!).getTime() + 24 * 60 * 60 * 1000;
+};
+
 const isInPeriod = (value: string | undefined, start: Date, end: Date) => {
   const date = parseOptionalDate(value);
   return Boolean(date && isWithinInterval(date, { start, end }));
