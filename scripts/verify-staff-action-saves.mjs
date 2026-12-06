@@ -82,7 +82,13 @@ try {
   await login('staff');
   await save('Staff full edit', useStore.getState().updateTask('task', { title: 'Updated artwork', notes: 'Ready soon' }), 'task.update');
   await login('staff');
-  await save('Staff due date', useStore.getState().updateTaskDueDate('task', '2026-10-29'), 'task.update');
+  // Only a PM or HOD changes task dates: the app refuses, and so does the server if the app is bypassed.
+  assert.equal(useStore.getState().updateTaskDueDate('task', '2026-10-29').ok, false, 'Staff cannot change a due date in the app');
+  useStore.setState(state => ({ tasks: state.tasks.map(item => (item.id === 'task' ? { ...item, dueDate: '2026-10-29' } : item)) }));
+  const forcedDate = await secure.saveSecureWorkspace(snapshot(), 'task.update', undefined, { actorMemberId: 'staff', excludeSuperAdminEntities: true });
+  assert.equal(forcedDate.ok, false, 'the server refuses a Staff due date change');
+  await login('staff');
+  assert.equal(useStore.getState().tasks.find(item => item.id === 'task').dueDate, '2026-10-30');
   await login('staff');
   await save('Staff comment', useStore.getState().addComment('task', 'Progress update'), 'comment.add');
   await login('staff');
@@ -135,14 +141,14 @@ try {
   await login('staff');
   assert.equal(useStore.getState().tasks.find(item => item.id === 'delegate').assignedTo, 'staff');
   assert.equal(useStore.getState().tasks.find(item => item.id === 'delegate').createdBy, 'pm');
-  assert.equal(useStore.getState().updateTaskDueDate('task', '2026-10-28').ok, true);
+  assert.equal(useStore.getState().updateTaskPriority('task', 'Low').ok, true);
   loseConfirmation = true;
   const uncertain = await secure.saveSecureWorkspace(snapshot(), 'task.update', undefined, { actorMemberId: 'staff', excludeSuperAdminEntities: true });
   assert.equal(uncertain.ok, false, 'lost acknowledgement must retain an uncertain save');
   const retried = await secure.retrySecureWorkspaceCommand();
   assert.equal(retried.ok, true, `retry failed: ${retried.error}`);
   await login('staff');
-  assert.equal(useStore.getState().tasks.find(item => item.id === 'task').dueDate, '2026-10-28');
+  assert.equal(useStore.getState().tasks.find(item => item.id === 'task').priority, 'Low');
   // Real Auth/REST must accept legacy reverse-only links as the frontend does.
   sql("update public.aitask_entities set data=(data - 'deliverableId') || '{\"status\":\"Completed\",\"isCompleted\":true}'::jsonb where workspace_id='aitask-main' and entity_type='task' and entity_id='task'; update public.aitask_entities set data=(data - 'deliveredAt') || '{\"status\":\"Ready\"}'::jsonb where workspace_id='aitask-main' and entity_type='deliverable' and entity_id='deliverable';");
   await login('staff');
