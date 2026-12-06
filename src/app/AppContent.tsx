@@ -16,6 +16,7 @@ const Calendar = React.lazy(() => import('../pages/Calendar'));
 const ManageWork = React.lazy(() => import('../pages/ManageWork'));
 const DeliveryTracker = React.lazy(() => import('../pages/DeliveryTracker'));
 const ClientWorkspace = React.lazy(() => import('../pages/ClientWorkspace'));
+const ClientMonthReport = React.lazy(() => import('../pages/ClientMonthReport'));
 const Companies = React.lazy(() => import('../pages/Clients'));
 const Reports = React.lazy(() => import('../pages/Reports'));
 const Approvals = React.lazy(() => import('../pages/Approvals'));
@@ -55,6 +56,8 @@ function AppContent() {
             <Route path="clients" element={<RoleRoute path="/clients"><DeliveryTracker /></RoleRoute>} />
             {/* ClientWorkspace performs client ownership and assigned-staff checks itself. */}
             <Route path="clients/:clientId" element={<ClientWorkspace />} />
+            {/* The report checks PM ownership of the company itself. */}
+            <Route path="clients/:clientId/report" element={<ClientMonthReport />} />
             <Route path="projects" element={<RoleRoute path="/projects"><Companies /></RoleRoute>} />
             <Route path="reports" element={<RoleRoute path="/reports"><Reports /></RoleRoute>} />
             <Route path="approvals" element={<RoleRoute path="/approvals"><Approvals /></RoleRoute>} />

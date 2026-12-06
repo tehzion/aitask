@@ -71,6 +71,7 @@ import {
   canOpenServiceClient,
   canViewServicePrices,
   getVisibleTasks,
+  isBossKoo,
   isDepartmentScopedUser,
 } from "../lib/access";
 import { SECURE_WORKSPACE_ID } from "../lib/secureWorkspace";
@@ -608,11 +609,18 @@ const OperationsClientWorkspace = () => {
           </>
         }
         action={
-          planToActivate ? (
-            <Button onClick={() => setActivationConfirmOpen(true)}>
-              <Play className="h-4 w-4" />{t(activationPublishesNow ? "Start plan and this month" : "Start plan")}
-            </Button>
-          ) : null
+          <div className="flex flex-wrap items-center gap-2">
+            {(isBossKoo(store.currentUser) || store.currentUser?.role === "Project Manager") && (
+              <Link to={`/clients/${encodeURIComponent(client.id)}/report`} className="inline-flex min-h-10 items-center rounded-control border border-line bg-surface px-3 text-sm font-semibold text-ink hover:bg-inset focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
+                {t("Monthly report")}
+              </Link>
+            )}
+            {planToActivate ? (
+              <Button onClick={() => setActivationConfirmOpen(true)}>
+                <Play className="h-4 w-4" />{t(activationPublishesNow ? "Start plan and this month" : "Start plan")}
+              </Button>
+            ) : null}
+          </div>
         }
       />
       {activationConfirmOpen && planToActivate && <ModalShell labelledBy={activationTitleId} onClose={() => { if (!serviceSaving) setActivationConfirmOpen(false); }} panelClassName="max-w-lg"><div className="p-5">
