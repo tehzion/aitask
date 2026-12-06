@@ -236,6 +236,7 @@ const parseApprovalEvent = (value: unknown): TaskApprovalEvent | null => {
     version: Math.max(1, Number(value.version) || 1),
     updatedAt: safeIsoTimestamp(value.updatedAt),
     ...(value.automatic === true ? { automatic: true } : {}),
+    ...(value.recordedForClient === true ? { recordedForClient: true } : {}),
   };
 };
 

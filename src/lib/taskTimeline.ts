@@ -36,6 +36,8 @@ export interface TimelineEntry {
   fields?: string[];
   /** The client did not reply in time, so the server approved it. */
   automatic?: boolean;
+  /** The PM recorded an approval the client gave outside the app. */
+  recordedForClient?: boolean;
 }
 
 export type TimelineAudience = 'team' | 'client';
@@ -93,6 +95,7 @@ export const buildTaskTimeline = (
       note: event.note?.trim() || undefined,
       revision: event.status === 'Rejected' ? revision : undefined,
       ...(event.automatic ? { automatic: true, actorId: undefined, actorName: undefined } : {}),
+      ...(event.recordedForClient ? { recordedForClient: true } : {}),
     });
   }
 

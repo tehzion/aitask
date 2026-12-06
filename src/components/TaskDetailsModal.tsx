@@ -57,6 +57,7 @@ import ReviewReplyChips from './ReviewReplyChips';
 import { assigneeLabelWithLoad } from '../lib/staffWorkload';
 import { useAssigneeWorkload } from '../hooks/useAssigneeWorkload';
 import { getRevisionAllowance } from '../lib/revisionAllowance';
+import RecordClientApproval from './RecordClientApproval';
 
 interface Props {
   isOpen: boolean;
@@ -1312,6 +1313,8 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                   </Button>
                 </form>
               )}
+
+              <RecordClientApproval task={task} className="rounded-lg border border-emerald-100 bg-emerald-50/70 p-3" />
 
               {canClientReview && (
                 <div data-onboarding-target="delivery-review" className="rounded-lg border border-emerald-100 bg-emerald-50/70 p-4 space-y-3">

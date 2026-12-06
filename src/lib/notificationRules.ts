@@ -17,6 +17,16 @@ export const isBossMilestoneStatusMove = (previous: TaskStatus | string, next: T
 };
 
 /**
+ * A move between working statuses (Pending, In Progress, Revision): someone
+ * started, paused or picked work back up. Managers see that on their boards;
+ * only the person whose task it is hears about it, and only when someone else
+ * moved it.
+ */
+export const isRoutineWorkingMove = (previous: TaskStatus | string, next: TaskStatus | string) => (
+  previous !== next && WORKING_STATUSES.includes(previous) && WORKING_STATUSES.includes(next)
+);
+
+/**
  * Drops Boss Koo from an oversight notice (dates, instructions, routine
  * progress) unless Boss Koo is personally on the task: created or assigned it,
  * is its contact, works on it, or manages its project.

@@ -170,6 +170,8 @@ export interface TaskApprovalEvent {
   createdAt: string;
   /** Approved by the server because the client did not reply in time. */
   automatic?: boolean;
+  /** A PM or Boss Koo recorded the client's approval given outside the app. */
+  recordedForClient?: boolean;
 }
 
 export interface Registration {

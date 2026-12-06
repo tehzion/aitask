@@ -1,5 +1,5 @@
 import { nextDateChange } from '../lib/dateChange';
-import { dateChangeNoticeMessage, isLowClientRating, withoutBossOversightNotice, withoutRoutineBossNotice } from '../lib/notificationRules';
+import { dateChangeNoticeMessage, isLowClientRating, isRoutineWorkingMove, withoutBossOversightNotice, withoutRoutineBossNotice } from '../lib/notificationRules';
 import { normalizeIncludedRevisions } from '../lib/revisionAllowance';
 import { recordClientEvent } from '../lib/clientTelemetry';
 import { changedTaskIds, clearTaskSaveMarks, markTaskSavesFailed, markTasksChanged } from '../lib/taskSaveMarks';
@@ -85,6 +85,7 @@ import {
   canDeleteUser,
   canManageProjects,
   canCommentOnTask,
+  canRecordClientApproval,
   canReviewTaskAsClient,
   canManageClientPlans,
   canManageServiceCatalog,
@@ -426,6 +427,8 @@ export interface StoreState {
   deleteTask: (taskId: string) => { ok: boolean; error?: string };
   /** `rating` is optional and only valid with an approval; the server stamps who rated and when. */
   reviewClientApproval: (taskId: string, status: ClientApprovalStatus, note?: string, rating?: { stars: number; comment?: string }) => MutationActionResult;
+  /** A PM or Boss Koo records an approval the client gave outside the app. */
+  recordClientApproval: (taskId: string, note: string) => MutationActionResult;
   requestRevision: (taskId: string, note?: string) => MutationActionResult;
   addTask: (task: Omit<Task, 'id' | 'isCompleted' | 'completedAt' | 'revisionCount' | 'clientApprovalStatus' | 'dueReminderSent' | 'approvalHistory'>) => string;
   addProject: (project: Omit<Project, 'id'>) => string;
@@ -3019,12 +3022,15 @@ export const useStore = create<StoreState>()(
           ).map(reviewer => reviewer.id),
         );
         const newNotifs: AppNotification[] = taskUpdateNotifications(
-          // Boss Koo hears about milestones (approved, completed, cancelled, sent back), not every everyday move.
-          withoutRoutineBossNotice(
-            resolveTaskUpdateRecipientIds(state.users, task, state.clients, state.projects, state.rolePermissions)
-              .filter(id => !(submittedForReview && reviewerIds.has(id))),
-            state.users, task.status, nextStatus, taskInvolvedIds(task, state.projects),
-          ),
+          isRoutineWorkingMove(task.status, nextStatus)
+            // Starting or pausing work is routine: only the assignee hears, when someone else moved it.
+            ? getTaskAssigneeIds(task).filter((id): id is string => Boolean(id) && id !== currentUser?.id)
+            // Boss Koo hears about milestones (approved, completed, cancelled, sent back), not every everyday move.
+            : withoutRoutineBossNotice(
+              resolveTaskUpdateRecipientIds(state.users, task, state.clients, state.projects, state.rolePermissions)
+                .filter(id => !(submittedForReview && reviewerIds.has(id))),
+              state.users, task.status, nextStatus, taskInvolvedIds(task, state.projects),
+            ),
           {
             title: 'Task Status Updated',
             message: `"${task.title}" was moved to ${nextStatus} by ${currentUser?.name}.`,
@@ -4012,6 +4018,74 @@ export const useStore = create<StoreState>()(
           // Hosted clients receive projected tasks; the server derives progress
           // from the complete task chain. Local workspaces derive it here.
           ...(currentUser.role === 'Client' && shouldUseSecureSupabase() ? {} : deriveServiceProgress(newTasks, state.deliverables, state.serviceCycles)),
+        };
+        });
+        return result;
+      },
+
+      recordClientApproval: (taskId, note) => {
+        let result: MutationActionResult = { ok: false, error: 'Unable to record the client’s approval.' };
+        set((state) => {
+        if (isWorkspaceMutationLocked(state)) {
+          useToastStore.getState().addToast(pendingMutationMessage, 'warning');
+          result = { ok: false, error: pendingMutationMessage };
+          return state;
+        }
+        const currentUser = state.currentUser;
+        const task = state.tasks.find(t => t.id === taskId);
+        const scope = { users: state.users, clients: state.clients, projects: state.projects };
+        if (!currentUser || !task || !canRecordClientApproval(currentUser, task, state.rolePermissions, scope)) {
+          result = { ok: false, error: 'Only the project manager can record the client’s approval for this work.' };
+          return state;
+        }
+        const reviewNote = note.trim();
+        if (!reviewNote) {
+          result = { ok: false, error: 'Say how the client approved, for example by phone or message.' };
+          return state;
+        }
+        if ([...reviewNote].length > 2000) {
+          result = { ok: false, error: 'Decision notes must be 2,000 characters or less.' };
+          return state;
+        }
+        const now = new Date().toISOString();
+        const event: TaskApprovalEvent = {
+          id: nowId('A'),
+          userId: currentUser.id,
+          status: 'Approved',
+          note: reviewNote,
+          createdAt: now,
+          recordedForClient: true,
+        };
+        // The server accepts a team-recorded client approval only together with
+        // final completion, so approved work is completed in the same save.
+        const newTasks = state.tasks.map(t => {
+          if (t.id !== taskId) return t;
+          const wasCompleted = t.status === 'Completed' || t.isCompleted;
+          const transitioned = recordTaskWorkTransition(t, {
+            ...t,
+            clientApprovalStatus: 'Approved',
+            status: 'Completed',
+            isCompleted: true,
+            completedAt: wasCompleted ? t.completedAt || now : now,
+            approvalHistory: [...(t.approvalHistory || []), event],
+            updatedAt: now,
+          }, currentUser.id, now);
+          return { ...transitioned, reviewDecision: t.reviewDecision, completionPercentage: 100 };
+        });
+        const recipients = getTaskAssigneeIds(task).filter((id): id is string => Boolean(id) && id !== currentUser.id);
+        const notifications: AppNotification[] = [...taskUpdateNotifications(recipients, {
+          title: 'Client Approved Task',
+          message: `${currentUser.name} recorded ${task.clientName || 'the client'}’s approval of "${task.title}".`,
+          route: { page: 'tasks', entityId: taskId },
+          iconType: 'success',
+          category: 'review',
+          importance: 'informational',
+        }, currentUser.id)];
+        result = { ok: true };
+        return {
+          tasks: newTasks,
+          notifications: [...notifications, ...(state.notifications || [])],
+          ...deriveServiceProgress(newTasks, state.deliverables, state.serviceCycles),
         };
         });
         return result;

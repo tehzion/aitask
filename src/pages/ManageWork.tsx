@@ -26,6 +26,8 @@ import BulkApprovePanel from '../components/BulkApprovePanel';
 import BackendFreshness from '../components/BackendFreshness';
 import ReadyToDeliverPanel from '../components/ReadyToDeliverPanel';
 import { getReadyDeliveries } from '../lib/readyToDeliver';
+import RecordClientApproval from '../components/RecordClientApproval';
+import { hasClientAccount } from '../lib/clientMessages';
 import { CLIENT_REMINDER_COOLDOWN_MS, CLIENT_REVIEW_FOLLOW_UP_DAYS, daysWaitingForClient, lastClientReminderAt } from '../lib/clientReviewFollowUp';
 import { isServiceClientInScope } from '../store';
 import type { Task } from '../types';
@@ -247,7 +249,7 @@ const ManageWork: React.FC = () => {
           <Surface as="div" id="manage-work-panel" role="tabpanel" aria-labelledby={`manage-work-tab-${tab}`} tabIndex={0} className="overflow-hidden divide-y divide-line/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
             {shown.slice(0, 50).map(task => {
               const item = <StaffWorkItem key={task.id} task={task} allTasks={visible} users={users} onOpen={entry => setParam('taskId', entry.id)} />;
-              const canRemind = tab === 'client' && task.visibility === 'client-visible' && (isBossKoo(currentUser) || currentUser.role === 'Project Manager');
+              const canRemind = tab === 'client' && task.visibility === 'client-visible' && (isBossKoo(currentUser) || currentUser.role === 'Project Manager') && hasClientAccount(users, task);
               const card = tab === 'client' ? (
                 <div key={task.id}>
                   {item}
@@ -270,6 +272,7 @@ const ManageWork: React.FC = () => {
                       );
                     })()}
                     {reminderNotice?.taskId === task.id && <span role="status" className="text-muted">{reminderNotice.text}</span>}
+                    <RecordClientApproval task={task} className="basis-full" />
                   </div>
                 </div>
               ) : item;
