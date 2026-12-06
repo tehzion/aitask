@@ -140,7 +140,8 @@ const OperationsGlance: React.FC<OperationsGlanceProps> = ({ tasks, users, scope
             <Clock3 className="h-4 w-4 text-blue-600" aria-hidden="true" /> {t('This week')}
           </div>
           <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 sm:grid-cols-3 sm:divide-y-0">
-            <PulseValue label={t('Completed')} value={pulse.week.completed} tone="success" />
+            {/* On a Sunday "this week" is the coming week, but completions look back at the week just ended. */}
+            <PulseValue label={t(now.getDay() === 0 ? 'Completed last week' : 'Completed')} value={pulse.week.completed} tone="success" />
             <PulseValue label={t('Due')} value={pulse.week.due} tone="warning" />
             <PulseValue label={t('Overdue now')} value={pulse.week.overdue} tone="danger" />
           </div>

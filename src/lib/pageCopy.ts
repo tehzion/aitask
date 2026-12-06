@@ -1523,6 +1523,7 @@ registerUiTranslations({
   'Prepared on': '制作日期',
   'Who is holding reviews': '谁在处理审核',
   'Value against effort': '合同价值与工作量',
+  'Completed last week': '上周已完成',
   'Sending…': '正在发送…',
   'The reminder was not sent. Try again.': '提醒未发送，请重试。',
   'This month\'s contract value per company against estimated work hours. Lowest return first. Hours come from task sizes, so size tasks to make this accurate.': '本月每家公司的合同价值与预估工时对比，回报最低的排在前面。工时来自任务的工作量大小，请为任务设定大小以提高准确度。',
