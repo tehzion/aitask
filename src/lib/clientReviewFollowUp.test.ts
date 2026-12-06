@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../types';
-import { clientAutoApproveAt, daysWaitingForClient, getClientReviewFollowUps } from './clientReviewFollowUp';
+import { daysWaitingForClient, getClientReviewFollowUps } from './clientReviewFollowUp';
 
 const now = new Date('2026-11-19T12:00:00Z');
 const delivery = (id: string, values: Partial<Task>): Task => ({
@@ -31,11 +31,5 @@ describe('client review follow-up', () => {
   });
   it('counts whole days waiting', () => {
     expect(daysWaitingForClient(delivery('d', { completedAt: '2026-11-14T10:00:00Z' }), now)).toBe(5);
-  });
-  it('shows when a waiting delivery is approved automatically, never a date in the past', () => {
-    expect(clientAutoApproveAt(delivery('recent', { completedAt: '2026-11-17T12:00:00Z' }), now)?.toISOString()).toBe('2026-11-24T12:00:00.000Z');
-    expect(clientAutoApproveAt(delivery('overdue', { completedAt: '2026-11-01T00:00:00Z' }), now)?.toISOString()).toBe(now.toISOString());
-    expect(clientAutoApproveAt(delivery('accepted', { clientApprovalStatus: 'Approved' }), now)).toBeUndefined();
-    expect(clientAutoApproveAt(delivery('internal', { visibility: 'internal' }), now)).toBeUndefined();
   });
 });

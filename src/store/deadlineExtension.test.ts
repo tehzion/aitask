@@ -42,6 +42,14 @@ describe('asking the client for more time', () => {
     expect(useStore.getState().requestDeadlineExtension(task.id, '2026-12-20', 'More').ok).toBe(false);
   });
 
+  it('is not offered when the company has no client account to answer it', () => {
+    useStore.setState({ users: [pm, staff] });
+    const result = useStore.getState().requestDeadlineExtension(task.id, '2026-12-15', 'Waiting for the product photos');
+    expect(result.ok).toBe(false);
+    expect(current().extensionRequest).toBeUndefined();
+    expect(useStore.getState().notifications).toEqual([]);
+  });
+
   it('rejects an earlier date, a missing reason, and Staff', () => {
     expect(useStore.getState().requestDeadlineExtension(task.id, '2026-12-09', 'Earlier').ok).toBe(false);
     expect(useStore.getState().requestDeadlineExtension(task.id, '2026-12-15', '  ').ok).toBe(false);

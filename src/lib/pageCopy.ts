@@ -1546,6 +1546,7 @@ registerUiTranslations({
   'Keep the reason to 200 characters or less.': '原因请控制在 200 个字符以内。',
   'The client has not answered the last request yet.': '客户还没有回复上一个申请。',
   'Only the project manager can ask the client for more time.': '只有项目经理可以向客户申请延期。',
+  'This company has no client account to answer the request. Agree the new date with the client and change it yourself.': '该公司没有客户账号可以回复此申请。请先与客户确认新日期，再自行修改。',
   'Only the project manager can change this request.': '只有项目经理可以修改此申请。',
   'There is no request waiting for the client.': '没有等待客户回复的申请。',
   'You cannot answer this request.': '你无法回复此申请。',

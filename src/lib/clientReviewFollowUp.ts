@@ -14,8 +14,8 @@ export const clientReviewWaitingSince = (task: Task): number | undefined => {
 
 /**
  * Deliveries the client has had for at least `days` days without accepting or
- * asking for changes, oldest first, so the PM can follow up before the server
- * approves them on its own after CLIENT_AUTO_APPROVE_DAYS.
+ * asking for changes, oldest first, so the PM can follow up. The PM records
+ * the client's approval; nothing is approved automatically.
  */
 export const getClientReviewFollowUps = (tasks: readonly Task[], now = new Date(), days = CLIENT_REVIEW_FOLLOW_UP_DAYS): Task[] => (
   tasks
@@ -29,26 +29,6 @@ export const getClientReviewFollowUps = (tasks: readonly Task[], now = new Date(
 export const daysWaitingForClient = (task: Task, now = new Date()) => {
   const since = clientReviewWaitingSince(task);
   return since === undefined ? 0 : Math.max(0, Math.floor((now.getTime() - since) / DAY));
-};
-
-/**
- * Like a marketplace order, a delivery the client leaves unanswered is
- * approved on its own: the client is warned after the warning days and the
- * server job (private.aitask_auto_approve_silent_deliveries) approves it after
- * CLIENT_AUTO_APPROVE_DAYS. Keep these in step with that job.
- */
-export const CLIENT_AUTO_APPROVE_DAYS = 7;
-export const CLIENT_AUTO_APPROVE_WARNING_DAYS = 5;
-
-/**
- * When an unanswered delivery will be approved automatically, if it is
- * waiting. A delivery already past the limit is approved on the job's next
- * hourly run, so it shows today rather than a date in the past.
- */
-export const clientAutoApproveAt = (task: Task, now = new Date()): Date | undefined => {
-  if (!isAwaitingClientReview(task)) return undefined;
-  const since = clientReviewWaitingSince(task);
-  return since === undefined ? undefined : new Date(Math.max(since + CLIENT_AUTO_APPROVE_DAYS * DAY, now.getTime()));
 };
 
 /** A client is reminded about one delivery at most once a day. */

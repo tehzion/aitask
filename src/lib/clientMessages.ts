@@ -17,6 +17,19 @@ export const canMessageClient = (user: Pick<User, 'role'> | null | undefined, ta
   Boolean(user && (user.role === 'Project Manager' || user.role === 'HOD') && isClientFacingTask(task))
 );
 
+/**
+ * The company has a client portal account that can answer requests on its
+ * work. Without one, nothing sent to the client can be answered in the app,
+ * so the PM handles the client directly.
+ */
+export const hasClientAccount = (
+  users: readonly Pick<User, 'role' | 'companyName'>[],
+  task: Pick<Task, 'clientName'>,
+) => {
+  const key = (task.clientName || '').trim().toLowerCase();
+  return Boolean(key) && users.some(user => user.role === 'Client' && (user.companyName || '').trim().toLowerCase() === key);
+};
+
 /** Matches the client portal's filter: these never reach the client. */
 export const isTeamOnlyComment = (comment: Pick<TaskComment, 'visibility' | 'text'>) => (
   comment.visibility === 'internal' || comment.text.startsWith('Revision requested: ')

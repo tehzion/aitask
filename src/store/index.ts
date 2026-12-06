@@ -167,7 +167,7 @@ import {
 import { isTaskCompleted, isTaskOpen, resolveTaskCompletedAt } from '../lib/taskCompletion';
 import { isAwaitingClientReview } from '../lib/clientPortal';
 import { findMentionedUserIds } from '../lib/mentions';
-import { canMessageClient, isClientFacingTask, type CommentAudience } from '../lib/clientMessages';
+import { canMessageClient, hasClientAccount, isClientFacingTask, type CommentAudience } from '../lib/clientMessages';
 import { applyExtensionDecision, buildExtensionRequest, extensionRequestError, pendingExtension, withoutStaleExtension } from '../lib/deadlineExtension';
 import { TASK_EFFORTS } from '../lib/taskEffort';
 import { CLIENT_REMINDER_COOLDOWN_MS, CLIENT_REMINDER_TITLE, lastClientReminderAt } from '../lib/clientReviewFollowUp';
@@ -5766,6 +5766,9 @@ export const useStore = create<StoreState>()(
         const scope = { users: state.users, clients: state.clients, projects: state.projects };
         if (!currentUser || !task || !canMessageClient(currentUser, task) || !canEditTask(currentUser, task, state.rolePermissions, scope)) {
           return { ok: false, error: 'Only the project manager can ask the client for more time.' };
+        }
+        if (!hasClientAccount(state.users, task)) {
+          return { ok: false, error: 'This company has no client account to answer the request. Agree the new date with the client and change it yourself.' };
         }
         const error = extensionRequestError(task, proposedDueDate, reason);
         if (error) return { ok: false, error };

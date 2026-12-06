@@ -64,11 +64,11 @@
     "20261204120000_open_month_when_late_plan_scheduled",
     "20261204130000_fast_workflow_task_context",
     "20261204150000_hide_internal_revisions_from_client",
-    "20261206120000_deadline_requests_and_auto_approval",
+    "20261206120000_deadline_extension_requests",
     "20261206130000_faster_workflow_task_context"
   ],
   "pendingProductionMigrations": [
-    "20261206120000_deadline_requests_and_auto_approval",
+    "20261206120000_deadline_extension_requests",
     "20261206130000_faster_workflow_task_context"
   ],
   "productionVerification": {

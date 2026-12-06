@@ -5,7 +5,7 @@ import type { Task } from '../types';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
 import type { AppLocale } from '../lib/i18n';
-import { canMessageClient } from '../lib/clientMessages';
+import { canMessageClient, hasClientAccount } from '../lib/clientMessages';
 import { MAX_EXTENSION_REASON_LENGTH, pendingExtension } from '../lib/deadlineExtension';
 import { formatLocalizedDate } from '../lib/i18n';
 import { isTaskOpen } from '../lib/taskCompletion';
@@ -51,8 +51,9 @@ export const ClientExtensionCard: React.FC<{ task: Task }> = ({ task }) => {
 /** The team's side: ask the client for more time, or see the answer. */
 export const TeamExtensionControl: React.FC<{ task: Task; className?: string }> = ({ task, className = '' }) => {
   const { locale, t } = useI18n();
-  const { currentUser, requestExtension, withdrawExtension, commit } = useStore(useShallow(state => ({
+  const { currentUser, users, requestExtension, withdrawExtension, commit } = useStore(useShallow(state => ({
     currentUser: state.currentUser,
+    users: state.users,
     requestExtension: state.requestDeadlineExtension,
     withdrawExtension: state.withdrawDeadlineExtension,
     commit: state.commitPendingMutation,
@@ -64,7 +65,7 @@ export const TeamExtensionControl: React.FC<{ task: Task; className?: string }> 
   const [error, setError] = React.useState('');
   const request = task.extensionRequest;
   const pending = pendingExtension(task);
-  const canAsk = canMessageClient(currentUser, task) && isTaskOpen(task) && Boolean(task.dueDate);
+  const canAsk = canMessageClient(currentUser, task) && hasClientAccount(users, task) && isTaskOpen(task) && Boolean(task.dueDate);
   if (!canAsk && !request) return null;
 
   const save = async (action: () => { ok: boolean; error?: string }) => {
