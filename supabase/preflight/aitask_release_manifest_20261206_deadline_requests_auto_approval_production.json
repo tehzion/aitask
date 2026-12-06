@@ -7,7 +7,6 @@
   "projectRef": "ohjhwyiffgzyatcmmdql",
   "status": "PENDING 2026-12-06: 20261206120000 waits for an approved production apply.",
   "validatedMigrationTail": [
-    "20261028140000_task_stage_guard_corrections",
     "20261028150000_hod_patch_empty_defaults",
     "20261028160000_optional_task_output",
     "20261029120000_pm_company_handover",
@@ -65,10 +64,12 @@
     "20261204120000_open_month_when_late_plan_scheduled",
     "20261204130000_fast_workflow_task_context",
     "20261204150000_hide_internal_revisions_from_client",
-    "20261206120000_deadline_requests_and_auto_approval"
+    "20261206120000_deadline_requests_and_auto_approval",
+    "20261206130000_faster_workflow_task_context"
   ],
   "pendingProductionMigrations": [
-    "20261206120000_deadline_requests_and_auto_approval"
+    "20261206120000_deadline_requests_and_auto_approval",
+    "20261206130000_faster_workflow_task_context"
   ],
   "productionVerification": {
     "historyAligned": true,
