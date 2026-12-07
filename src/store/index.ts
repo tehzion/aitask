@@ -1,5 +1,5 @@
 import { nextDateChange } from '../lib/dateChange';
-import { dateChangeNoticeMessage, isLowClientRating, withoutRoutineBossNotice } from '../lib/notificationRules';
+import { dateChangeNoticeMessage, isLowClientRating, isRoutineWorkingMove, withoutBossOversightNotice, withoutRoutineBossNotice } from '../lib/notificationRules';
 import { normalizeIncludedRevisions } from '../lib/revisionAllowance';
 import { recordClientEvent } from '../lib/clientTelemetry';
 import { changedTaskIds, clearTaskSaveMarks, markTaskSavesFailed, markTasksChanged } from '../lib/taskSaveMarks';
@@ -18,6 +18,7 @@ import { applyTaskWorkIntent, recordTaskWorkTransition, taskWorkContactId, type 
 import { getTaskAssigneeIds } from '../lib/taskAssignees';
 import {
   User,
+  TaskEffort,
   ClientProfile,
   Project,
   Task,
@@ -84,6 +85,7 @@ import {
   canDeleteUser,
   canManageProjects,
   canCommentOnTask,
+  canRecordClientApproval,
   canReviewTaskAsClient,
   canManageClientPlans,
   canManageServiceCatalog,
@@ -105,8 +107,7 @@ import {
   canViewTask,
   isHodRole,
   isDepartmentScopedUser,
-  sanitizeRolePermissions,
-} from '../lib/access';
+  sanitizeRolePermissions, canChangeTaskDates, STAFF_DATE_CHANGE_MESSAGE } from '../lib/access';
 import { parseWorkspaceSnapshot, safeAvatarSource, safeHttpsUrl } from '../lib/security';
 import { getTodayInputDate } from '../lib/utils';
 import { getBillingToday, migrateLegacyPlanSchedules, validateRevisionItems } from '../lib/monthlyRecords';
@@ -121,6 +122,7 @@ import {
   getLastAttemptedEntityTypes,
   findUnsavedRows,
   isWorkspaceConflict,
+  decideSecureDeadlineExtension,
   loadSecureBackendCapabilities,
   loadSecureWorkspace,
   loadSecureWorkspaceRevision,
@@ -163,6 +165,12 @@ import {
   normalizeMemberDepartments,
 } from '../lib/departments';
 import { isTaskCompleted, isTaskOpen, resolveTaskCompletedAt } from '../lib/taskCompletion';
+import { isAwaitingClientReview } from '../lib/clientPortal';
+import { findMentionedUserIds } from '../lib/mentions';
+import { canMessageClient, hasClientAccount, isClientFacingTask, type CommentAudience } from '../lib/clientMessages';
+import { applyExtensionDecision, buildExtensionRequest, extensionRequestError, pendingExtension, withoutStaleExtension } from '../lib/deadlineExtension';
+import { TASK_EFFORTS } from '../lib/taskEffort';
+import { CLIENT_REMINDER_COOLDOWN_MS, CLIENT_REMINDER_TITLE, lastClientReminderAt } from '../lib/clientReviewFollowUp';
 import { isWorkflowTask, prepareWorkflowTasks, workflowTransitionError } from '../lib/workflowReview';
 import { enrichNotificationMetadata } from '../modules/notifications/services/notificationCenter';
 import {
@@ -208,7 +216,7 @@ interface BackendRuntimeState {
   message: string;
 }
 
-type TaskUpdateInput = { dateChangeReason?: string } & Partial<Pick<
+type TaskUpdateInput = { dateChangeReason?: string; /** '' clears the size. */ effort?: TaskEffort | '' } & Partial<Pick<
   Task,
   | 'projectId'
   | 'serviceCycleId'
@@ -418,6 +426,8 @@ export interface StoreState {
   deleteTask: (taskId: string) => { ok: boolean; error?: string };
   /** `rating` is optional and only valid with an approval; the server stamps who rated and when. */
   reviewClientApproval: (taskId: string, status: ClientApprovalStatus, note?: string, rating?: { stars: number; comment?: string }) => MutationActionResult;
+  /** A PM or Boss Koo records an approval the client gave outside the app. */
+  recordClientApproval: (taskId: string, note: string) => MutationActionResult;
   requestRevision: (taskId: string, note?: string) => MutationActionResult;
   addTask: (task: Omit<Task, 'id' | 'isCompleted' | 'completedAt' | 'revisionCount' | 'clientApprovalStatus' | 'dueReminderSent' | 'approvalHistory'>) => string;
   addProject: (project: Omit<Project, 'id'>) => string;
@@ -449,6 +459,8 @@ export interface StoreState {
   voidServiceCyclePayment: (paymentId: string, reason: string) => { ok: boolean; error?: string };
   setServiceCycleStatus: (cycleId: string, status: ServiceCycleStatus) => { ok: boolean; error?: string };
   updateDeliverableStatus: (deliverableId: string, status: DeliverableStatus) => { ok: boolean; error?: string };
+  /** Nudge the client about a delivery waiting for their review (once a day per task). */
+  remindClientReview: (taskId: string) => MutationActionResult;
   linkTaskToDeliverable: (taskId: string, cycleId?: string, deliverableId?: string) => { ok: boolean; error?: string };
   correctDeliverableName: (deliverableId: string, title: string) => { ok: boolean; error?: string; previousTitle?: string };
   unlinkInvalidTaskDelivery: (taskId: string) => { ok: boolean; error?: string };
@@ -457,7 +469,14 @@ export interface StoreState {
   addCycleComment: (cycleId: string, text: string, visibility: CommentVisibility) => { ok: boolean; id?: string; error?: string };
   addCycleCommentAttachment: (commentId: string, attachment: AttachmentRef) => { ok: boolean; error?: string };
   updateCycleComment: (commentId: string, text: string) => { ok: boolean; error?: string };
-  addComment: (taskId: string, text: string) => { ok: boolean; id?: string; error?: string };
+  /** PM/HOD asks the client to accept a later due date. */
+  requestDeadlineExtension: (taskId: string, proposedDueDate: string, reason: string) => { ok: boolean; error?: string };
+  /** PM/HOD takes back a request the client has not answered. */
+  withdrawDeadlineExtension: (taskId: string) => { ok: boolean; error?: string };
+  /** The client accepts or declines the team's request for more time. */
+  decideDeadlineExtension: (taskId: string, accept: boolean) => Promise<{ ok: boolean; error?: string }>;
+  /** Team members' comments are team notes unless `audience: 'client'` is chosen by someone who may message the client. */
+  addComment: (taskId: string, text: string, options?: { audience?: CommentAudience }) => { ok: boolean; id?: string; error?: string };
   markNotificationRead: (id: string) => void;
   markNotificationUnread: (id: string) => void;
   markAllNotificationsRead: () => void;
@@ -910,6 +929,20 @@ const makeNotification = (data: NotificationDraft): AppNotification | null => {
   });
 };
 
+// Changing a start date and then a due date are two saves seconds apart; the
+// people told about the first change open the task and see both. One notice
+// per task and editor within this window, kept for this session only.
+const DATE_NOTICE_MERGE_MS = 2 * 60 * 1000;
+const recentDateNotices = new Map<string, number>();
+const shouldSendDateNotice = (taskId: string, actorId: string, now = Date.now()) => {
+  const key = `${actorId}:${taskId}`;
+  const last = recentDateNotices.get(key);
+  if (last !== undefined && now - last < DATE_NOTICE_MERGE_MS) return false;
+  recentDateNotices.set(key, now);
+  return true;
+};
+export const resetDateNoticeMerging = () => recentDateNotices.clear();
+
 const appendNotification = (notifications: AppNotification[], data: NotificationDraft) => {
   const notification = makeNotification(data);
   if (notification) notifications.push(notification);
@@ -956,6 +989,36 @@ const resolveTaskUpdateRecipientIds = (
   if (includeTaskContact && contact && contact.hasLogin !== false && contact.role !== 'Client'
     && canViewTask(contact, task, roles, { clients, projects })) recipientIds.add(contact.id);
   return [...recipientIds];
+};
+
+/** People personally on a task, for deciding when Boss Koo still needs a routine notice. */
+const taskInvolvedIds = (task: Task, projects: Project[]) => [
+  task.createdBy, task.assignedBy, taskWorkContactId(task), ...getTaskAssigneeIds(task),
+  ...((task.projectId ? projects.find(item => item.id === task.projectId)?.projectManagerIds : undefined) ?? []),
+];
+
+/**
+ * Who the actor may @mention on a task: internal members who can see it. The
+ * server lets any Staff-role member (HODs included) notify only the assignees,
+ * the owning PM, the task contact or a super admin, so their mentions are
+ * limited to those people.
+ */
+export const getMentionCandidates = (
+  state: Pick<StoreState, 'currentUser' | 'users' | 'clients' | 'projects' | 'rolePermissions'>,
+  task: Task,
+): { id: string; name: string }[] => {
+  const actor = state.currentUser;
+  if (!actor || actor.role === 'Client') return [];
+  const scope = { users: state.users, clients: state.clients, projects: state.projects };
+  const staffAllowed = actor.role === 'Staff'
+    ? new Set([...resolveTaskUpdateRecipientIds(state.users, task, state.clients, state.projects, state.rolePermissions), task.assignedTo, task.secondaryAssigneeId])
+    : null;
+  return state.users
+    .filter(user => user.id !== actor.id && user.role !== 'Client' && !user.directoryOnly && user.hasLogin !== false)
+    .filter(user => !staffAllowed || staffAllowed.has(user.id))
+    .filter(user => canViewTask(user, task, state.rolePermissions, scope))
+    .map(user => ({ id: user.id, name: user.name }))
+    .sort((left, right) => left.name.localeCompare(right.name));
 };
 
 const taskUpdateNotifications = (
@@ -2958,12 +3021,15 @@ export const useStore = create<StoreState>()(
           ).map(reviewer => reviewer.id),
         );
         const newNotifs: AppNotification[] = taskUpdateNotifications(
-          // Boss Koo hears about milestones (approved, completed, cancelled, sent back), not every everyday move.
-          withoutRoutineBossNotice(
-            resolveTaskUpdateRecipientIds(state.users, task, state.clients, state.projects, state.rolePermissions)
-              .filter(id => !(submittedForReview && reviewerIds.has(id))),
-            state.users, task.status, nextStatus,
-          ),
+          isRoutineWorkingMove(task.status, nextStatus)
+            // Starting or pausing work is routine: only the assignee hears, when someone else moved it.
+            ? getTaskAssigneeIds(task).filter((id): id is string => Boolean(id) && id !== currentUser?.id)
+            // Boss Koo hears about milestones (approved, completed, cancelled, sent back), not every everyday move.
+            : withoutRoutineBossNotice(
+              resolveTaskUpdateRecipientIds(state.users, task, state.clients, state.projects, state.rolePermissions)
+                .filter(id => !(submittedForReview && reviewerIds.has(id))),
+              state.users, task.status, nextStatus, taskInvolvedIds(task, state.projects),
+            ),
           {
             title: 'Task Status Updated',
             message: `"${task.title}" was moved to ${nextStatus} by ${currentUser?.name}.`,
@@ -3371,6 +3437,10 @@ export const useStore = create<StoreState>()(
           result = { ok: false, error: 'You do not have permission to edit this task.' };
           return state;
         }
+        if (!canChangeTaskDates(state.currentUser, state.rolePermissions)) {
+          result = { ok: false, error: STAFF_DATE_CHANGE_MESSAGE };
+          return state;
+        }
         const nextDueDate = normalizeOptionalIsoDate(newDueDate);
 
         if (nextDueDate && !isValidIsoDate(nextDueDate)) {
@@ -3390,7 +3460,7 @@ export const useStore = create<StoreState>()(
         result = { ok: true };
         return {
           tasks: state.tasks.map(t =>
-            t.id === taskId ? recordTaskWorkTransition(t, { ...t, dueDate: nextDueDate, dateChange: nextDateChange(t, nextDueDate, reason, state.currentUser!.id, new Date().toISOString()), dueReminderSent: false, updatedAt: new Date().toISOString() }, state.currentUser!.id) : t
+            t.id === taskId ? recordTaskWorkTransition(t, { ...t, dueDate: nextDueDate, dateChange: nextDateChange(t, nextDueDate, reason, state.currentUser!.id, new Date().toISOString()), extensionRequest: withoutStaleExtension(t, nextDueDate), dueReminderSent: false, updatedAt: new Date().toISOString() }, state.currentUser!.id) : t
           ),
         };
         });
@@ -3586,6 +3656,13 @@ export const useStore = create<StoreState>()(
         const startDate = data.startDate !== undefined ? normalizeRequiredStartDate(data.startDate) : normalizeRequiredStartDate(task.startDate);
         const dueDate = data.dueDate !== undefined ? normalizeOptionalIsoDate(data.dueDate) : task.dueDate;
         const postingDate = data.postingDate !== undefined ? normalizeOptionalIsoDate(data.postingDate) || undefined : task.postingDate;
+        // An empty choice clears the size; anything else must be S, M or L.
+        const effort: TaskEffort | undefined = data.effort !== undefined ? (data.effort === '' ? undefined : data.effort) : task.effort;
+        if (effort !== undefined && !TASK_EFFORTS.includes(effort)) return { ok: false, error: 'Choose a valid effort size.' };
+        // Sizing is a planning decision for the PM or HOD, and the server's Staff path rejects it.
+        if (effort !== task.effort && currentUser.role !== 'Project Manager' && !isBossKoo(currentUser) && !isHodUser(currentUser, state.rolePermissions)) {
+          return { ok: false, error: 'Only a Project Manager or HOD can set the effort size.' };
+        }
         const status = data.status !== undefined
           ? resolveTaskStatus(data.status, state.taskStatuses)
           : task.status;
@@ -3598,6 +3675,9 @@ export const useStore = create<StoreState>()(
         }
         if (startDate && dueDate && new Date(dueDate) < new Date(startDate)) {
           return { ok: false, error: 'Due date cannot be earlier than the start date.' };
+        }
+        if ((startDate !== normalizeRequiredStartDate(task.startDate) || (dueDate || '') !== (task.dueDate || '')) && !canChangeTaskDates(currentUser, state.rolePermissions)) {
+          return { ok: false, error: STAFF_DATE_CHANGE_MESSAGE };
         }
         if (postingDate && !isValidIsoDate(postingDate)) return { ok: false, error: 'Posting date must be valid when provided.' };
         if (data.status !== undefined && !status) return { ok: false, error: 'Choose a valid task status.' };
@@ -3652,7 +3732,9 @@ export const useStore = create<StoreState>()(
           startDate,
           dueDate,
           dateChange: nextDateChange(task, dueDate, data.dateChangeReason, currentUser.id, now),
+          extensionRequest: withoutStaleExtension(task, dueDate),
           postingDate,
+          effort,
           status,
           isCompleted,
           completedAt: statusChanged
@@ -3710,11 +3792,13 @@ export const useStore = create<StoreState>()(
           JSON.stringify(task[field as keyof Task] ?? null) !== JSON.stringify(updatedTask[field as keyof Task] ?? null)
         ));
         if (datesChanged || instructionsChanged) {
-          const accountableRecipients = [...new Set([
+          // Boss Koo oversees every task from the dashboard; routine edits only
+          // reach Boss Koo on work they are personally part of.
+          const accountableRecipients = withoutBossOversightNotice([...new Set([
             ...resolveTaskUpdateRecipientIds(state.users, updatedTask, state.clients, state.projects, state.rolePermissions),
             ...getTaskAssigneeIds(updatedTask),
-          ].filter((id): id is string => Boolean(id)))];
-          if (datesChanged) notifications.push(...taskUpdateNotifications(accountableRecipients, {
+          ].filter((id): id is string => Boolean(id)))], state.users, taskInvolvedIds(updatedTask, state.projects));
+          if (datesChanged && shouldSendDateNotice(taskId, currentUser.id)) notifications.push(...taskUpdateNotifications(accountableRecipients, {
             title: 'Task Dates Updated',
             message: dateChangeNoticeMessage(updatedTask.title, currentUser.name, updatedTask.dateChange?.reason),
             route: { page: 'tasks', entityId: taskId },
@@ -3732,7 +3816,10 @@ export const useStore = create<StoreState>()(
           }, currentUser.id));
         }
         if (task.status !== updatedTask.status && updatedTask.status === 'Approved') notifications.push(...taskUpdateNotifications(
-          resolveTaskUpdateRecipientIds(state.users, updatedTask, state.clients, state.projects, state.rolePermissions), {
+          withoutRoutineBossNotice(
+            resolveTaskUpdateRecipientIds(state.users, updatedTask, state.clients, state.projects, state.rolePermissions),
+            state.users, task.status, updatedTask.status, taskInvolvedIds(updatedTask, state.projects),
+          ), {
             title: 'Task Status Updated', message: `"${updatedTask.title}" was approved by ${currentUser.name}.`,
             route: { page: 'tasks', entityId: taskId }, iconType: 'status',
           }, currentUser.id,
@@ -3937,6 +4024,74 @@ export const useStore = create<StoreState>()(
           // Hosted clients receive projected tasks; the server derives progress
           // from the complete task chain. Local workspaces derive it here.
           ...(currentUser.role === 'Client' && shouldUseSecureSupabase() ? {} : deriveServiceProgress(newTasks, state.deliverables, state.serviceCycles)),
+        };
+        });
+        return result;
+      },
+
+      recordClientApproval: (taskId, note) => {
+        let result: MutationActionResult = { ok: false, error: 'Unable to record the client’s approval.' };
+        set((state) => {
+        if (isWorkspaceMutationLocked(state)) {
+          useToastStore.getState().addToast(pendingMutationMessage, 'warning');
+          result = { ok: false, error: pendingMutationMessage };
+          return state;
+        }
+        const currentUser = state.currentUser;
+        const task = state.tasks.find(t => t.id === taskId);
+        const scope = { users: state.users, clients: state.clients, projects: state.projects };
+        if (!currentUser || !task || !canRecordClientApproval(currentUser, task, state.rolePermissions, scope)) {
+          result = { ok: false, error: 'Only the project manager can record the client’s approval for this work.' };
+          return state;
+        }
+        const reviewNote = note.trim();
+        if (!reviewNote) {
+          result = { ok: false, error: 'Say how the client approved, for example by phone or message.' };
+          return state;
+        }
+        if ([...reviewNote].length > 2000) {
+          result = { ok: false, error: 'Decision notes must be 2,000 characters or less.' };
+          return state;
+        }
+        const now = new Date().toISOString();
+        const event: TaskApprovalEvent = {
+          id: nowId('A'),
+          userId: currentUser.id,
+          status: 'Approved',
+          note: reviewNote,
+          createdAt: now,
+          recordedForClient: true,
+        };
+        // The server accepts a team-recorded client approval only together with
+        // final completion, so approved work is completed in the same save.
+        const newTasks = state.tasks.map(t => {
+          if (t.id !== taskId) return t;
+          const wasCompleted = t.status === 'Completed' || t.isCompleted;
+          const transitioned = recordTaskWorkTransition(t, {
+            ...t,
+            clientApprovalStatus: 'Approved',
+            status: 'Completed',
+            isCompleted: true,
+            completedAt: wasCompleted ? t.completedAt || now : now,
+            approvalHistory: [...(t.approvalHistory || []), event],
+            updatedAt: now,
+          }, currentUser.id, now);
+          return { ...transitioned, reviewDecision: t.reviewDecision, completionPercentage: 100 };
+        });
+        const recipients = getTaskAssigneeIds(task).filter((id): id is string => Boolean(id) && id !== currentUser.id);
+        const notifications: AppNotification[] = [...taskUpdateNotifications(recipients, {
+          title: 'Client Approved Task',
+          message: `${currentUser.name} recorded ${task.clientName || 'the client'}’s approval of "${task.title}".`,
+          route: { page: 'tasks', entityId: taskId },
+          iconType: 'success',
+          category: 'review',
+          importance: 'informational',
+        }, currentUser.id)];
+        result = { ok: true };
+        return {
+          tasks: newTasks,
+          notifications: [...notifications, ...(state.notifications || [])],
+          ...deriveServiceProgress(newTasks, state.deliverables, state.serviceCycles),
         };
         });
         return result;
@@ -5375,6 +5530,33 @@ export const useStore = create<StoreState>()(
         return { ok: true };
       },
 
+      remindClientReview: (taskId) => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        const actor = state.currentUser;
+        const task = state.tasks.find(item => item.id === taskId);
+        if (!actor || !task) return { ok: false, error: 'Task not found.' };
+        if (!(isBossKoo(actor) || actor.role === 'Project Manager') || !canEditTask(actor, task, state.rolePermissions, { users: state.users, clients: state.clients, projects: state.projects })) {
+          return { ok: false, error: 'You do not have permission to remind this client.' };
+        }
+        // The server accepts client notices only for a client-visible task of that client.
+        if (!isAwaitingClientReview(task) || task.visibility !== 'client-visible') return { ok: false, error: 'This delivery is not waiting for the client.' };
+        const last = lastClientReminderAt(taskId, state.notifications);
+        if (last !== undefined && Date.now() - last < CLIENT_REMINDER_COOLDOWN_MS) return { ok: false, error: 'The client was already reminded today.' };
+        const notification = makeNotification({
+          targetClient: task.clientName,
+          title: CLIENT_REMINDER_TITLE,
+          message: `"${task.title}" is waiting for your review. Please approve it or ask for changes.`,
+          route: { page: 'tasks', entityId: taskId },
+          iconType: 'alert',
+          category: 'review',
+          importance: 'action',
+        });
+        if (!notification) return { ok: false, error: 'Unable to remind the client.' };
+        set(current => ({ notifications: [...current.notifications, notification] }));
+        return { ok: true };
+      },
+
       updateDeliverableStatus: (deliverableId, status) => {
         const state = get();
         if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
@@ -5670,7 +5852,91 @@ export const useStore = create<StoreState>()(
         return { ok: true };
       },
 
-      addComment: (taskId, text) => {
+      requestDeadlineExtension: (taskId, proposedDueDate, reason) => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        const currentUser = state.currentUser;
+        const task = state.tasks.find(t => t.id === taskId);
+        const scope = { users: state.users, clients: state.clients, projects: state.projects };
+        if (!currentUser || !task || !canMessageClient(currentUser, task) || !canEditTask(currentUser, task, state.rolePermissions, scope)) {
+          return { ok: false, error: 'Only the project manager can ask the client for more time.' };
+        }
+        if (!hasClientAccount(state.users, task)) {
+          return { ok: false, error: 'This company has no client account to answer the request. Agree the new date with the client and change it yourself.' };
+        }
+        const error = extensionRequestError(task, proposedDueDate, reason);
+        if (error) return { ok: false, error };
+        const now = new Date().toISOString();
+        const extensionRequest = buildExtensionRequest(task, proposedDueDate, reason, currentUser.id, now);
+        const newNotifs: AppNotification[] = [];
+        appendNotification(newNotifs, {
+          targetClient: task.clientName,
+          title: 'New date requested',
+          message: `The team asked to move "${task.title}" to ${proposedDueDate}.`,
+          route: { page: 'tasks', entityId: taskId },
+          iconType: 'alert',
+          category: 'review',
+          importance: 'action',
+        });
+        set({
+          tasks: state.tasks.map(t => (t.id === taskId ? { ...t, extensionRequest, updatedAt: now } : t)),
+          notifications: [...newNotifs, ...(state.notifications || [])],
+        });
+        return { ok: true };
+      },
+
+      withdrawDeadlineExtension: (taskId) => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        const currentUser = state.currentUser;
+        const task = state.tasks.find(t => t.id === taskId);
+        const scope = { users: state.users, clients: state.clients, projects: state.projects };
+        if (!currentUser || !task || !canMessageClient(currentUser, task) || !canEditTask(currentUser, task, state.rolePermissions, scope)) {
+          return { ok: false, error: 'Only the project manager can change this request.' };
+        }
+        if (!pendingExtension(task)) return { ok: false, error: 'There is no request waiting for the client.' };
+        const now = new Date().toISOString();
+        set({ tasks: state.tasks.map(t => (t.id === taskId ? { ...t, extensionRequest: undefined, updatedAt: now } : t)) });
+        return { ok: true };
+      },
+
+      decideDeadlineExtension: async (taskId, accept) => {
+        const state = get();
+        const currentUser = state.currentUser;
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!currentUser || currentUser.role !== 'Client' || !task || !canCommentOnTask(currentUser, task, state.rolePermissions, { users: state.users, clients: state.clients, projects: state.projects })) {
+          return { ok: false, error: 'You cannot answer this request.' };
+        }
+        const request = pendingExtension(task);
+        if (!request) return { ok: false, error: 'This request was already answered or withdrawn.' };
+        if (shouldUseSecureSupabase()) {
+          // Clients cannot edit tasks; the server checks and applies the answer.
+          const result = await decideSecureDeadlineExtension(taskId, accept);
+          if (!result.ok) return result;
+          await get().pullBackendNow({ force: true, silent: true });
+          return { ok: true };
+        }
+        const now = new Date().toISOString();
+        const newNotifs: AppNotification[] = [];
+        if (request.requestedBy) {
+          appendNotification(newNotifs, {
+            targetUserId: request.requestedBy,
+            title: accept ? 'New date accepted' : 'New date declined',
+            message: accept
+              ? `${currentUser.name} accepted moving "${task.title}" to ${request.proposedDueDate}.`
+              : `${currentUser.name} declined moving "${task.title}". It is still due ${task.dueDate}.`,
+            route: { page: 'tasks', entityId: taskId },
+            iconType: 'status',
+          });
+        }
+        set({
+          tasks: get().tasks.map(t => (t.id === taskId ? applyExtensionDecision(t, accept, now) : t)),
+          notifications: [...newNotifs, ...(get().notifications || [])],
+        });
+        return { ok: true };
+      },
+
+      addComment: (taskId, text, options) => {
         const state = get();
         if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
         const currentUser = state.currentUser;
@@ -5686,11 +5952,18 @@ export const useStore = create<StoreState>()(
         const safeText = currentUser.role === 'Client' ? text.trim() : text.trim().slice(0, 2000);
         if (!safeText) return { ok: false, error: 'Comment cannot be empty.' };
 
+        if (options?.audience === 'client' && !canMessageClient(currentUser, task)) {
+          return { ok: false, error: 'Only the project manager can message the client on this task.' };
+        }
+        // A team member's comment on a client's task stays with the team
+        // unless they chose to send it to the client.
+        const toClient = currentUser.role === 'Client' || (options?.audience === 'client' && isClientFacingTask(task));
         const newComment: TaskComment = {
           id: nowId('C'),
           userId: currentUser.id,
           text: safeText,
           createdAt: new Date().toISOString(),
+          ...(toClient ? {} : { visibility: 'internal' as const }),
         };
 
         const newTasks = state.tasks.map(t => {
@@ -5726,7 +5999,24 @@ export const useStore = create<StoreState>()(
           });
         }
 
-        if (currentUser.role !== 'Client' && task.visibility !== 'internal' && task.clientName) {
+        // @mentions: tell each named teammate directly, once, unless this
+        // comment already notifies them.
+        if (currentUser.role !== 'Client') {
+          const alreadyNotified = new Set(newNotifs.map(item => item.targetUserId).filter(Boolean));
+          findMentionedUserIds(safeText, getMentionCandidates(state, task))
+            .filter(id => !alreadyNotified.has(id))
+            .forEach(targetUserId => appendNotification(newNotifs, {
+              targetUserId,
+              // The server accepts only known titles from Staff-role members
+              // (HODs included), and a comment notice is one of them.
+              title: currentUser.role === 'Staff' ? 'New Comment' : 'You were mentioned',
+              message: `${currentUser.name} mentioned you on "${task.title}".`,
+              route: { page: 'tasks', entityId: taskId },
+              iconType: 'status',
+            }));
+        }
+
+        if (currentUser.role !== 'Client' && toClient && task.clientName) {
           appendNotification(newNotifs, {
             targetClient: task.clientName,
             title: 'Team Update',

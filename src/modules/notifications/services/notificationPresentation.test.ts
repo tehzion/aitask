@@ -24,6 +24,10 @@ describe('system notification presentation', () => {
     expect(presentNotification(notification('Task Status Updated', '"Artwork": assignment accepted by Alex.'), 'zh').iconType).toBe('success');
     expect(presentNotification(notification('Task Status Updated', '"Artwork": blocker cleared by Alex.'), 'en').iconType).toBe('success');
   });
+  it('translates the approval reminder for PMs', () => {
+    expect(presentNotification(notification('Waiting for Your Approval', '"Poster" for Acme Co has been waiting for your approval since 05 Dec 2026.'), 'zh'))
+      .toMatchObject({ title: '等待您的审批', message: '“Poster”（Acme Co）自 05 Dec 2026 起等待您的审批。' });
+  });
   it('translates the role-based notices without touching names, titles or reasons', () => {
     expect(presentNotification(notification('Task Overdue', '"Poster" is overdue (was due 12 Nov 2026).'), 'zh')).toMatchObject({ title: '任务已逾期', message: '“Poster”已逾期（原定 12 Nov 2026 到期）。' });
     expect(presentNotification(notification('Task Overdue', '"Poster" for Acme Co is overdue (was due 12 Nov 2026).'), 'zh').message).toBe('“Poster”（Acme Co）已逾期（原定 12 Nov 2026 到期）。');

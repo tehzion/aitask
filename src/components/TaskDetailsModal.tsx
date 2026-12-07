@@ -24,12 +24,16 @@ import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { useRecoverableForm } from '../hooks/useRecoverableForm';
 import { mergeDraft } from '../lib/draftMerge';
 import DraftRecoveryNotice from './DraftRecoveryNotice';
-import React, { useEffect, useState } from 'react';
-import { isPendingMutationResolution, useStore } from '../store';
+import React, { useEffect, useMemo, useState } from 'react';
+import { getMentionCandidates, isPendingMutationResolution, useStore } from '../store';
+import { CommentText, MentionSuggestions } from './Mentions';
+import { CommentAudienceBadge, CommentAudiencePicker } from './CommentAudience';
+import type { CommentAudience } from '../lib/clientMessages';
 import { useShallow } from 'zustand/react/shallow';
 import { X, Send, MessageSquare, Paperclip, Clock, Calendar, CheckCircle2, XCircle, RotateCcw, History, Pencil, Trash2, Save, ChevronDown, AlertTriangle, UsersRound } from 'lucide-react';
-import { Department, Priority, Task, TaskStatus } from '../types';
-import { canViewTask, getVisibleTasks, getTaskAccess, canReviewTaskAsClient, isDepartmentScopedUser, isHodUser } from '../lib/access';
+import { Department, Priority, Task, TaskEffort, TaskStatus } from '../types';
+import { TASK_EFFORTS, TASK_EFFORT_LABELS } from '../lib/taskEffort';
+import { canViewTask, canChangeTaskDates, getVisibleTasks, getTaskAccess, canReviewTaskAsClient, isBossKoo, isDepartmentScopedUser, isHodUser, STAFF_DATE_CHANGE_MESSAGE } from '../lib/access';
 import { safeHttpsUrl } from '../lib/security';
 import { getTodayInputDate, parseOptionalDate, cn } from '../lib/utils';
 import { assignableDepartments } from '../lib/departments';
@@ -53,6 +57,7 @@ import ReviewReplyChips from './ReviewReplyChips';
 import { assigneeLabelWithLoad } from '../lib/staffWorkload';
 import { useAssigneeWorkload } from '../hooks/useAssigneeWorkload';
 import { getRevisionAllowance } from '../lib/revisionAllowance';
+import RecordClientApproval from './RecordClientApproval';
 
 interface Props {
   isOpen: boolean;
@@ -153,6 +158,9 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
   const isOpen = requestedOpen || isDeletingTask;
   const { busy: isDeletionSaving, run: runDeletion } = useSaveAction(requestedTask?.id);
   const [commentText, setCommentText] = useState('');
+  const [commentAudience, setCommentAudience] = useState<CommentAudience>('team');
+  const mentionUsers = useStore(state => state.users);
+  const mentionNames = useMemo(() => mentionUsers.filter(user => user.role !== 'Client').map(user => user.name), [mentionUsers]);
   const pendingComment = React.useRef<{ taskId: string; id: string; text: string } | null>(null);
   const [attachmentLink, setAttachmentLink] = useState('');
   const [attachmentName, setAttachmentName] = useState('');
@@ -186,6 +194,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
     startDate: '',
     dueDate: '',
     postingDate: '',
+    effort: '' as '' | TaskEffort,
     notes: '',
   });
 
@@ -262,6 +271,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
         startDate: draftTask.startDate || getTodayInputDate(),
         dueDate: draftTask.dueDate,
         postingDate: draftTask.postingDate || '',
+        effort: (draftTask.effort || '') as '' | TaskEffort,
         notes: draftTask.notes || '',
       };
       editBaseline.current = initialEdit; setEditForm(initialEdit);
@@ -271,6 +281,8 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
   if (!isOpen || !requestedTask) return null;
   const task = tasks.find(item => item.id === requestedTask.id) || (isDeletingTask ? ownedDeletion?.task : null);
   if (!task) return null;
+  const mentionCandidates = getMentionCandidates(useStore.getState(), task);
+  const canSizeEffort = Boolean(currentUser && (currentUser.role === 'Project Manager' || isBossKoo(currentUser) || isHodUser(currentUser, rolePermissions)));
 
   const outputLocked = task.status === 'Approved' || task.status === 'Completed';
   const assignee = users.find(u => u.id === task.assignedTo);
@@ -282,6 +294,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
   if (!taskAccess.canView) return null;
   const pendingResolution = isPendingMutationResolution(backend);
   const canEditTask = !isDeletingTask && !upgradeRequired && !pendingResolution && taskAccess.canEdit;
+  const canEditDates = canChangeTaskDates(currentUser, rolePermissions);
   const canDeleteTask = !isDeletingTask && !upgradeRequired && !pendingResolution && taskAccess.canDelete;
   const canAddComment = !isDeletingTask && !upgradeRequired && !pendingResolution && taskAccess.canComment;
   const canClientReview = !isDeletingTask && !upgradeRequired && !pendingResolution && taskAccess.canView && canReviewTaskAsClient(currentUser, task, rolePermissions);
@@ -482,12 +495,13 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
     if (!commentText.trim() || isSubmitting || !canAddComment) return;
     if (pendingComment.current) { await resolvePendingMutation('retry'); return; }
     const submittedText = commentText;
-    const localResult = addComment(task.id, submittedText);
+    const localResult = addComment(task.id, submittedText, { audience: commentAudience });
     if (!localResult.ok) {
       setMutationError(localResult.error || 'You do not have permission to comment on this task.');
       return;
     }
     if (!localResult.id) return;
+    setCommentAudience('team');
     pendingComment.current = { taskId: task.id, id: localResult.id, text: submittedText };
     if (await confirmPendingMutation('comment.add')) acknowledgeComment();
   };
@@ -573,6 +587,9 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
       secondaryAssigneeId: canChooseSecondAssignee && submitted.secondaryAssigneeId !== editBaseline.current.secondaryAssigneeId
         ? submitted.secondaryAssigneeId
         : undefined,
+      // Only a size changed in this form is sent, so a size someone else set
+      // after the form opened is neither reverted nor blocks the save.
+      effort: canSizeEffort && submitted.effort !== editBaseline.current.effort ? submitted.effort : undefined,
     });
     if (!result.ok) { setEditError(result.error || 'Unable to update this task.'); return; }
     const persisted = useStore.getState().tasks.find(item => item.id === task.id);
@@ -631,7 +648,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
         {recovery.available && !formDirty && <DraftRecoveryNotice onDiscard={recovery.clear} onRestore={() => {
           const recovered = recovery.draft;
           if (!recovered) return;
-          const latest = { title: task.title, description: task.description || '', clientName: task.clientName, serviceType: task.serviceType, department: task.department, assignedTo: task.assignedTo, secondaryAssigneeId: task.secondaryAssigneeId || '', priority: task.priority, startDate: task.startDate, dueDate: task.dueDate, postingDate: task.postingDate || '', notes: task.notes || '' };
+          const latest = { title: task.title, description: task.description || '', clientName: task.clientName, serviceType: task.serviceType, department: task.department, assignedTo: task.assignedTo, secondaryAssigneeId: task.secondaryAssigneeId || '', priority: task.priority, startDate: task.startDate, dueDate: task.dueDate, postingDate: task.postingDate || '', effort: (task.effort || '') as '' | TaskEffort, notes: task.notes || '' };
           let restoredDetails: typeof editForm | undefined;
           let restoredAttachment: { link: string; name: string } | undefined;
           let hasConflicts = false;
@@ -937,8 +954,10 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                         type="date"
                         required
                         value={editForm.startDate}
+                        disabled={!canEditDates}
+                        aria-describedby={canEditDates ? undefined : `${task.id}-dates-locked`}
                         onChange={(e) => setEditForm({ ...editForm, startDate: e.target.value, ...(editDueSameAsStart ? { dueDate: e.target.value } : {}) })}
-                        className={cn(inputBase, 'px-2.5 py-2.5')}
+                        className={cn(inputBase, 'px-2.5 py-2.5 disabled:cursor-not-allowed disabled:opacity-70')}
                       />
                     </label>
                     <div className="block">
@@ -948,6 +967,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                           <input
                             type="checkbox"
                             checked={editDueSameAsStart}
+                            disabled={!canEditDates}
                             onChange={(e) => {
                               setEditDueSameAsStart(e.target.checked);
                               if (e.target.checked) setEditForm({ ...editForm, dueDate: editForm.startDate });
@@ -961,11 +981,13 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                         id={`${task.id}-edit-due-date`}
                         type="date"
                         value={editForm.dueDate}
-                        disabled={editDueSameAsStart}
+                        disabled={editDueSameAsStart || !canEditDates}
+                        aria-describedby={canEditDates ? undefined : `${task.id}-dates-locked`}
                         onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })}
                         className={cn(inputBase, 'px-2.5 py-2.5 disabled:cursor-not-allowed disabled:opacity-70')}
                       />
                     </div>
+                    {!canEditDates && <p id={`${task.id}-dates-locked`} className="text-xs text-muted sm:col-span-2">{t(STAFF_DATE_CHANGE_MESSAGE)}</p>}
                     {Boolean(task.dueDate && editForm.dueDate && editForm.dueDate !== task.dueDate) && (
                       <label className="block sm:col-span-2">
                         <span className={fieldLabel}>{t('Reason for the new date (the client will see it)')}</span>
@@ -978,6 +1000,17 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                         />
                       </label>
                     )}
+                    {canSizeEffort && <label className="block">
+                      <span className={fieldLabel}>{t('Effort')}</span>
+                      <select
+                        value={editForm.effort}
+                        onChange={(e) => setEditForm({ ...editForm, effort: e.target.value as '' | TaskEffort })}
+                        className={cn(inputBase, 'px-2.5 py-2.5')}
+                      >
+                        <option value="">{t('Not sized')}</option>
+                        {TASK_EFFORTS.map(size => <option key={size} value={size}>{t(TASK_EFFORT_LABELS[size])}</option>)}
+                      </select>
+                    </label>}
                     <label className="block">
                       <span className={fieldLabel}>{t('Posting Date')}</span>
                       <input
@@ -1153,6 +1186,10 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                   </div>
                 </div>
                 {!isClientTaskViewer && <div>
+                    <label className="block text-xs font-medium text-slate-500 mb-1">{t('Effort')}</label>
+                  <div className="text-sm font-medium text-slate-800">{task.effort ? t(TASK_EFFORT_LABELS[task.effort]) : t('Not sized')}</div>
+                </div>}
+                {!isClientTaskViewer && <div>
                     <label className="block text-xs font-medium text-slate-500 mb-1">{t('Posting Date')}</label>
                   <div className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
                     <Calendar className="w-3.5 h-3.5 text-slate-400" />
@@ -1283,6 +1320,8 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                 </form>
               )}
 
+              <RecordClientApproval task={task} className="rounded-lg border border-emerald-100 bg-emerald-50/70 p-3" />
+
               {canClientReview && (
                 <div data-onboarding-target="delivery-review" className="rounded-lg border border-emerald-100 bg-emerald-50/70 p-4 space-y-3">
                   <div>
@@ -1316,7 +1355,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
               <h3 className="font-semibold text-slate-800">{t(isClientTaskViewer ? 'Feedback & Updates' : 'Comments & Updates')}</h3>
             </div>
 
-            {(task.approvalHistory?.length || task.assignedAt || task.internalReview || task.clientRating || task.isCompleted) ? (
+            {(task.approvalHistory?.length || task.assignedAt || task.internalReview || task.clientRating || task.isCompleted || (!isClientTaskViewer && task.workHistory?.length)) ? (
               <div className="px-4 py-3 bg-white border-b border-slate-200 space-y-3">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 tracking-wide">
                   <History className="w-3.5 h-3.5" /> {t('Delivery timeline')}
@@ -1348,10 +1387,13 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     <div className="flex-1">
                       <div className="flex items-baseline justify-between mb-1">
                         <span data-i18n-skip className="text-sm font-semibold text-slate-800">{getUserName(comment.userId)}</span>
-                        <span className="text-xs text-slate-400">{formatLocalizedDistanceToNow(new Date(comment.createdAt), locale)}</span>
+                        <span className="flex items-center gap-2">
+                          {!isClientTaskViewer && <CommentAudienceBadge comment={comment} task={task} users={users} />}
+                          <span className="text-xs text-slate-400">{formatLocalizedDistanceToNow(new Date(comment.createdAt), locale)}</span>
+                        </span>
                       </div>
                       <div data-i18n-skip className="text-sm text-slate-700 bg-white p-3 rounded-lg border border-slate-200 shadow-sm whitespace-pre-wrap">
-                        {comment.text}
+                        <CommentText text={comment.text} names={mentionNames} />
                       </div>
                     </div>
                   </div>
@@ -1363,6 +1405,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
             {canAddComment ? (
               <div className="p-4 bg-white border-t border-slate-200 shrink-0">
                 <form onSubmit={handleAddComment} className="relative">
+                  {!isClientTaskViewer && <CommentAudiencePicker task={task} user={currentUser} audience={commentAudience} onChange={setCommentAudience} className="mb-2" />}
                   <textarea
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
@@ -1370,6 +1413,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     className="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-3 pr-12 outline-none shadow-sm resize-none"
                     rows={2}
                   />
+                  {!isClientTaskViewer && <MentionSuggestions text={commentText} candidates={mentionCandidates} onPick={setCommentText} />}
                   <button
                     type="submit"
                     disabled={!commentText.trim() || isSubmitting}

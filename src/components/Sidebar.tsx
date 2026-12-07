@@ -356,7 +356,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggl
         <ConfirmDialog
           labelledBy={logoutConfirmationTitleId}
           title={t('Sign out with an unsaved change?')}
-          description={t('Your pending change in this browser tab will be permanently discarded.')}
+          description={t('Your pending change in this tab will be permanently discarded.')}
           confirmLabel={t('Sign out anyway')}
           busy={isLoggingOut}
           onClose={() => setShowLogoutConfirmation(false)}

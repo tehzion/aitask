@@ -2123,6 +2123,28 @@ const loadSecureWorkspaceInternal = async (authUser: User, options: WorkspaceLoa
   return { state, currentUser, revision, notificationFeed };
 };
 
+/**
+ * A client accepts or declines the team's request to move a delivery date.
+ * The server checks the client owns the task and a request is pending, then
+ * moves the date and tells the team; the realtime task signal reloads it here.
+ */
+export const decideSecureDeadlineExtension = async (taskId: string, accept: boolean): Promise<{ ok: boolean; error?: string }> => {
+  const failure = "We couldn't save your answer. Please try again.";
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, error: 'Reconnect before answering the request.' };
+  const invoke = bindSessionRequest(() => withSyncTimeout(supabase.rpc('aitask_client_decide_extension', {
+    p_workspace_id: SECURE_WORKSPACE_ID,
+    p_task_id: taskId,
+    p_accept: accept,
+  })));
+  try {
+    let result = await invoke();
+    if (isAuthError(result.error) && await refreshSecureSession()) result = await invoke();
+    return result.error ? { ok: false, error: userFacingText(result.error, failure) } : { ok: true };
+  } catch {
+    return { ok: false, error: failure };
+  }
+};
+
 export const completeSecurePasswordSetup = async (): Promise<MutationResult<CommandResponse>> => {
   const id = commandId();
   const invoke = bindSessionRequest(() => withSyncTimeout(supabase.rpc('aitask_complete_password_setup', {

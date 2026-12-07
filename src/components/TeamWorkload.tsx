@@ -155,6 +155,8 @@ const TaskGroup = ({
 const TeamWorkload: React.FC<TeamWorkloadProps> = ({ tasks, users, onCreateTaskFor }) => {
   const { locale, t } = useI18n();
   const today = useLocalToday();
+  // On Sunday the done count is the work week just finished.
+  const doneLastWeek = today.getDay() === 0;
   const [period] = useState<TeamWorkloadPeriod>('week');
   const [query, setQuery] = useState('');
   const queryInput = useImeSafeInput(query, setQuery);
@@ -293,7 +295,7 @@ const TeamWorkload: React.FC<TeamWorkloadProps> = ({ tasks, users, onCreateTaskF
                 <th className="px-3 py-3 text-center font-semibold">{t('Open')}</th>
                 <th className="px-3 py-3 text-center font-semibold">{t('Overdue')}</th>
                 <th className="px-3 py-3 text-center font-semibold">{t('Waiting review')}</th>
-                <th className="px-3 py-3 text-center font-semibold">{t('Done this week')}</th>
+                <th className="px-3 py-3 text-center font-semibold">{t(doneLastWeek ? 'Done last week' : 'Done this week')}</th>
                 <th className="px-4 py-3 text-right font-semibold">{t('Workload')}</th>
               </tr>
             </thead>
@@ -321,7 +323,10 @@ const TeamWorkload: React.FC<TeamWorkloadProps> = ({ tasks, users, onCreateTaskF
                   </td>
                   <td className="px-3 py-3 text-center font-semibold text-slate-700">{summary.dueToday}</td>
                   <td className="px-3 py-3 text-center font-semibold text-slate-700">{summary.dueThisWeek}</td>
-                  <td className="px-3 py-3 text-center font-semibold text-slate-700">{summary.open}</td>
+                  <td className="px-3 py-3 text-center font-semibold text-slate-700">
+                    {summary.open}
+                    {Boolean(summary.effortHours) && <span className="block text-[11px] font-medium text-muted">{t('record.hours', { hours: summary.effortHours })}</span>}
+                  </td>
                   <td className={cn('px-3 py-3 text-center font-semibold text-slate-700', summary.overdue > 0 && 'text-red-700')}>{summary.overdue}</td>
                   <td className={cn('px-3 py-3 text-center font-semibold text-slate-700', summary.waitingApproval > 0 && 'text-amber-700')}>{summary.waitingApproval}</td>
                   <td className="px-3 py-3 text-center font-semibold text-emerald-700">{summary.completedThisWeek}</td>
@@ -416,7 +421,7 @@ const TeamWorkload: React.FC<TeamWorkloadProps> = ({ tasks, users, onCreateTaskF
             <div className="border-b border-r border-slate-100 px-4 py-3 sm:border-b-0"><Metric label={t('Open')} value={selectedSummary.open} /></div>
             <div className="border-b border-slate-100 px-4 py-3 sm:border-b-0 sm:border-r"><Metric label={t('Overdue')} value={selectedSummary.overdue} danger /></div>
             <div className="border-r border-slate-100 px-4 py-3"><Metric label={t('Waiting review')} value={selectedSummary.waitingApproval} /></div>
-            <div className="px-4 py-3"><Metric label={t('Done this week')} value={selectedSummary.completedThisWeek} /></div>
+            <div className="px-4 py-3"><Metric label={t(doneLastWeek ? 'Done last week' : 'Done this week')} value={selectedSummary.completedThisWeek} /></div>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -433,7 +438,7 @@ const TeamWorkload: React.FC<TeamWorkloadProps> = ({ tasks, users, onCreateTaskF
                 <TaskGroup title={t('Due this week')} tasks={selectedGroups.thisWeek} locale={locale} noDateLabel={t('No date')} />
                 <TaskGroup title={t('Later')} tasks={selectedGroups.later} locale={locale} noDateLabel={t('No date')} />
                 <TaskGroup title={t('No due date')} tasks={selectedGroups.noDueDate} locale={locale} noDateLabel={t('No date')} />
-                <TaskGroup title={t('Completed this week')} tasks={selectedGroups.completedThisWeek} tone="success" locale={locale} noDateLabel={t('No date')} />
+                <TaskGroup title={t(doneLastWeek ? 'Completed last week' : 'Completed this week')} tasks={selectedGroups.completedThisWeek} tone="success" locale={locale} noDateLabel={t('No date')} />
               </>
             )}
           </div>

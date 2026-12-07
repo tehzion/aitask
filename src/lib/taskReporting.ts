@@ -7,9 +7,11 @@ import { subWeeks } from 'date-fns/subWeeks';
 import type { Department, Task, User } from '../types';
 import { getMemberDepartments, normalizeDepartment } from './departments';
 import { parseOptionalDate } from './utils';
-import { isTaskCompleted, isTaskOpen } from './taskCompletion';
+import { getTaskDeliveredAt, isTaskCompleted, isTaskOpen } from './taskCompletion';
+import { isTaskAssignee } from './taskAssignees';
+import { summarizeEffort } from './taskEffort';
 export { isTaskOpen } from './taskCompletion';
-import { getWorkWeekRange } from './workWeek';
+import { getDueWeekRange, getWorkWeekRange } from './workWeek';
 import { formatLocalizedDate, formatLocalizedMonth, type AppLocale } from './i18n';
 
 export interface OperationsPeriod {
@@ -72,6 +74,10 @@ export interface TeamWorkloadSummary {
   completedThisWeek: number;
   periodOpen: number;
   signal: TeamWorkloadSignal;
+  /** Estimated hours of open work that has an effort size. */
+  effortHours?: number;
+  /** Open tasks without an effort size. */
+  unsizedOpen?: number;
 }
 
 export interface TeamTaskGroups {
@@ -93,6 +99,18 @@ const isCancelled = (task: Task) => task.status === 'Cancelled';
 export const isTaskOverdue = (task: Task, now = new Date()) => {
   const due = parseOptionalDate(task.dueDate);
   return Boolean(isTaskOpen(task) && due && due < startOfDay(now));
+};
+
+/**
+ * Work the assignee handed in for review by its due date and that is still
+ * with the reviewer. It is past due only because the review is pending, so
+ * the assignee is not shown as late.
+ */
+export const isHandedInOnTime = (task: Task) => {
+  if (task.status !== 'Waiting Approval' && task.status !== 'Approved') return false;
+  const due = parseOptionalDate(task.dueDate);
+  const handedIn = Date.parse(task.workState?.handedInAt || task.workState?.reviewRequestedAt || '');
+  return Boolean(due) && Number.isFinite(handedIn) && handedIn < startOfDay(due!).getTime() + 24 * 60 * 60 * 1000;
 };
 
 const isInPeriod = (value: string | undefined, start: Date, end: Date) => {
@@ -121,8 +139,9 @@ export const getWorkloadSignal = (
   return 'available';
 };
 
+// The due-date week: on a Sunday this is the coming Monday-to-Saturday.
 export const getOperationsPeriod = (now = new Date(), locale: AppLocale = 'en'): OperationsPeriod => {
-  const { start, end } = getWorkWeekRange(now);
+  const { start, end } = getDueWeekRange(now);
   return {
     start,
     end,
@@ -136,6 +155,7 @@ export const getAgencyPulseMetrics = (tasks: Task[], now = new Date(), locale: A
   const todayStart = startOfDay(now);
   const todayEnd = endOfDay(now);
   const period = getOperationsPeriod(now, locale);
+  const completedWeek = getWorkWeekRange(now);
   // "Due" reports outstanding work only, so a task completed today is never
   // counted as both Due and Completed.
   const dueToday = tasks.filter(task => !isCancelled(task) && isTaskOpen(task) && isInPeriod(task.dueDate, todayStart, todayEnd));
@@ -149,7 +169,8 @@ export const getAgencyPulseMetrics = (tasks: Task[], now = new Date(), locale: A
       open: dueToday.filter(isTaskOpen).length,
     },
     week: {
-      completed: tasks.filter(task => isTaskCompleted(task) && isInPeriod(task.completedAt, period.start, period.end)).length,
+      // Completions look back over the work week, which on a Sunday has just ended.
+      completed: tasks.filter(task => isTaskCompleted(task) && isInPeriod(task.completedAt, completedWeek.start, completedWeek.end)).length,
       due: dueThisWeek.length,
       remaining: dueThisWeek.filter(isTaskOpen).length,
       overdue: tasks.filter(task => {
@@ -191,7 +212,7 @@ export const getRecentCompletionTasks = (
 ) => {
   const todayStart = startOfDay(now);
   const todayEnd = endOfDay(now);
-  const week = getOperationsPeriod(now);
+  const week = getWorkWeekRange(now);
   return tasks
     .filter(task => {
       if (!isTaskCompleted(task)) return false;
@@ -213,12 +234,15 @@ export const getTeamWorkloadSummaries = (
   const todayStart = startOfDay(now);
   const todayEnd = endOfDay(now);
   const week = getOperationsPeriod(now);
+  const completedWeek = getWorkWeekRange(now);
 
   return users
     .filter(member => member.role !== 'Client' && !member.directoryOnly)
     .map(member => {
-      const assignedTasks = tasks.filter(task => task.assignedTo === member.id);
+      // Second assignees carry the work too, matching /tasks?assignee= and My work.
+      const assignedTasks = tasks.filter(task => isTaskAssignee(task, member.id));
       const openTasks = assignedTasks.filter(isTaskOpen);
+      const effort = summarizeEffort(openTasks);
       const dueToday = openTasks.filter(task => isInPeriod(task.dueDate, todayStart, todayEnd)).length;
       const dueThisWeek = openTasks.filter(task => isInPeriod(task.dueDate, week.start, week.end)).length;
       const overdue = openTasks.filter(task => {
@@ -226,7 +250,7 @@ export const getTeamWorkloadSummaries = (
         return Boolean(dueDate && dueDate < todayStart);
       }).length;
       const completedThisWeek = assignedTasks.filter(task => (
-        isTaskCompleted(task) && isInPeriod(task.completedAt, week.start, week.end)
+        isTaskCompleted(task) && isInPeriod(task.completedAt, completedWeek.start, completedWeek.end)
       )).length;
       const periodOpen = period === 'today'
         ? dueToday
@@ -244,6 +268,8 @@ export const getTeamWorkloadSummaries = (
         completedThisWeek,
         periodOpen,
         signal: getWorkloadSignal(period, periodOpen, overdue, openTasks.length),
+        effortHours: effort.hours,
+        unsizedOpen: effort.unsized,
       };
     });
 };
@@ -374,12 +400,14 @@ export const classifyDueWork = (task: Task, now = new Date()): DueWorkOutcome =>
   if (!isTaskCompleted(task)) {
     const due = parseOptionalDate(task.dueDate);
     if (!due || due >= startOfDay(now) && due <= endOfDay(now)) return 'open';
-    return due > endOfDay(now) ? 'upcoming' : 'overdue';
+    if (due > endOfDay(now)) return 'upcoming';
+    // Handed in by its due date and waiting on the reviewer: not late.
+    return isHandedInOnTime(task) ? 'open' : 'overdue';
   }
   const due = parseOptionalDate(task.dueDate);
-  const completedAt = parseOptionalDate(task.completedAt);
-  if (!due || !completedAt) return 'untracked';
-  return completedAt <= endOfDay(due) ? 'onTime' : 'late';
+  const deliveredAt = parseOptionalDate(getTaskDeliveredAt(task));
+  if (!due || !deliveredAt) return 'untracked';
+  return deliveredAt <= endOfDay(due) ? 'onTime' : 'late';
 };
 
 /** Groups due work into Monday-to-Saturday cohorts for performance reporting. */
@@ -460,3 +488,6 @@ export const getDueWorkDepartmentPerformance = (weeks: DueWorkWeek[]): Departmen
     .map(entry => ({ ...entry, completionRate: entry.tracked ? Math.round((entry.onTime / entry.tracked) * 100) : 0 }))
     .sort((a, b) => b.total - a.total);
 };
+
+/** Open work with no due date never shows as due or overdue, so it is listed on its own. */
+export const isOpenWithoutDueDate = (task: Task) => isTaskOpen(task) && !parseOptionalDate(task.dueDate);

@@ -1,0 +1,45 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import '../lib/pageCopy';
+import type { ReadyDelivery } from '../lib/readyToDeliver';
+import { useI18n } from './I18nProvider';
+import { Surface } from './ui';
+
+/**
+ * Finished deliverables the PM still has to hand to the client, oldest first.
+ * Each row opens the company, where the delivery is sent.
+ */
+const ReadyToDeliverPanel: React.FC<{ items: ReadyDelivery[]; limit?: number }> = ({ items, limit = 6 }) => {
+  const { t } = useI18n();
+  if (items.length === 0) return null;
+  return (
+    <Surface as="section" id="ready-to-deliver" aria-labelledby="ready-to-deliver-title" className="scroll-mt-24 p-4 sm:p-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="ready-to-deliver-title" className="text-sm font-semibold text-ink">{t('Ready to deliver')}</h2>
+        <span className="text-xs text-muted">{t('ui.readyToDeliverCount', { count: items.length })}</span>
+      </div>
+      <p className="mt-0.5 text-xs text-muted">{t('The work is finished. Send it to the client from the company page.')}</p>
+      <ul className="mt-3 divide-y divide-line/60">
+        {items.slice(0, limit).map(({ deliverable, waitingDays }) => (
+          <li key={deliverable.id}>
+            <Link
+              to={`/clients/${encodeURIComponent(deliverable.clientId)}`}
+              className="flex min-h-11 items-center justify-between gap-3 rounded-control py-1 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"
+            >
+              <span className="min-w-0">
+                <span data-i18n-skip className="block truncate font-medium text-ink">{deliverable.title}</span>
+                <span data-i18n-skip className="block truncate text-xs text-muted">{deliverable.clientName}</span>
+              </span>
+              <span className={`shrink-0 text-xs font-medium ${waitingDays >= 3 ? 'text-amber-700' : 'text-muted'}`}>
+                {waitingDays === 0 ? t('Ready today') : t('ui.readyForDays', { count: waitingDays })}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {items.length > limit && <p className="mt-2 text-xs text-muted">{t('ui.showingOldest', { count: limit })}</p>}
+    </Surface>
+  );
+};
+
+export default ReadyToDeliverPanel;

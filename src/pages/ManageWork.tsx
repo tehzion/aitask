@@ -2,14 +2,14 @@ import '../lib/pageCopy';
 import '../lib/staffWorkflowCopy';
 import '../lib/taskStageCopy';
 import React from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
 import { canCreateTasksFromAnywhere, canEditTask, getClientKey, getOwnedPortfolioClientKeys, getVisibleTasks, isBossKoo, isDepartmentScopedUser } from '../lib/access';
 import { buildManageWork, defaultManageTab, filterManageTasks, MANAGE_TAB_ORDER, summarizeManageClients, summarizeManageTeam, type ManageTabId } from '../lib/manageWork';
 import { isTaskAtRisk } from '../lib/taskRisk';
-import { isTaskOverdue } from '../lib/taskReporting';
+import { isOpenWithoutDueDate, isTaskOverdue } from '../lib/taskReporting';
 import { buildAttentionDigest } from '../lib/attentionDigest';
 import NextMonthPlansPanel from '../components/NextMonthPlansPanel';
 import { Button, PageHeader, SegmentedTabs, Surface } from '../components/ui';
@@ -23,8 +23,21 @@ import UnavailableWork from '../components/UnavailableWork';
 import BulkManageBar from '../components/BulkManageBar';
 import AttentionDigest from '../components/AttentionDigest';
 import BulkApprovePanel from '../components/BulkApprovePanel';
+import BackendFreshness from '../components/BackendFreshness';
+import ReadyToDeliverPanel from '../components/ReadyToDeliverPanel';
+import { getReadyDeliveries } from '../lib/readyToDeliver';
+import RecordClientApproval from '../components/RecordClientApproval';
+import { hasClientAccount } from '../lib/clientMessages';
+import PastProjects from '../components/PastProjects';
+import { buildPastProjects } from '../lib/pastWork';
+import { CLIENT_REMINDER_COOLDOWN_MS, CLIENT_REVIEW_FOLLOW_UP_DAYS, daysWaitingForClient, lastClientReminderAt } from '../lib/clientReviewFollowUp';
+import { isServiceClientInScope } from '../store';
+import type { Task } from '../types';
 
-const TAB_LABEL: Record<ManageTabId, string> = {
+/** Past work groups finished projects; it is a page view, not a task stage, so it stays out of buildManageWork. */
+type PageTabId = ManageTabId | 'past';
+
+const TAB_LABEL: Record<PageTabId, string> = {
   active: 'Active',
   review: 'Needs my review',
   waiting: 'With reviewer',
@@ -32,6 +45,7 @@ const TAB_LABEL: Record<ManageTabId, string> = {
   client: 'With client',
   completed: 'Completed',
   cancelled: 'Cancelled',
+  past: 'Past work',
 };
 
 const TAB_EMPTY: Record<ManageTabId, string> = {
@@ -53,10 +67,14 @@ const ManageWork: React.FC = () => {
   const { t } = useI18n();
   const today = useLocalToday();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { tasks, currentUser, users, rolePermissions, clients, projects, setCreateTaskModalOpen } = useStore(useShallow(state => ({
+  const { tasks, currentUser, users, rolePermissions, clients, projects, deliverables, setCreateTaskModalOpen, remindClientReview, notifications, commitPendingMutation } = useStore(useShallow(state => ({
     tasks: state.tasks, currentUser: state.currentUser, users: state.users, rolePermissions: state.rolePermissions,
-    clients: state.clients, projects: state.projects, setCreateTaskModalOpen: state.setCreateTaskModalOpen,
+    clients: state.clients, projects: state.projects, deliverables: state.deliverables, setCreateTaskModalOpen: state.setCreateTaskModalOpen,
+    remindClientReview: state.remindClientReview, notifications: state.notifications, commitPendingMutation: state.commitPendingMutation,
   })));
+  const [reminderNotice, setReminderNotice] = React.useState<{ taskId: string; text: string } | null>(null);
+  // The Boss overview links to #ready-to-deliver; an SPA navigation does not scroll there on its own.
+  const location = useLocation();
   const [query, setQuery] = React.useState(() => searchParams.get('q') || '');
   const [selecting, setSelecting] = React.useState(false);
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
@@ -77,21 +95,52 @@ const ManageWork: React.FC = () => {
     [currentUser, rolePermissions, scope, today, users, visible],
   );
 
-  const requestedTab = searchParams.get('tab') as ManageTabId | null;
-  const tab: ManageTabId = requestedTab && MANAGE_TAB_ORDER.includes(requestedTab) ? requestedTab : defaultManageTab(work.counts);
+  // Looking back over finished projects is the PM's (and Boss Koo's) job; HODs keep the stage tabs.
+  const canSeePast = Boolean(currentUser && (isBossKoo(currentUser) || currentUser.role === 'Project Manager'));
+  const tabOrder: PageTabId[] = canSeePast ? [...MANAGE_TAB_ORDER, 'past'] : MANAGE_TAB_ORDER;
+  const pastCount = React.useMemo(() => (canSeePast ? buildPastProjects(visible, projects).length : 0), [canSeePast, projects, visible]);
+  const requestedTab = searchParams.get('tab') as PageTabId | null;
+  const tab: PageTabId = requestedTab && tabOrder.includes(requestedTab) ? requestedTab : defaultManageTab(work.counts);
+  const isPast = tab === 'past';
+  // The stage lists, filters and bulk actions only apply to the task stage tabs.
+  const stageTasks = React.useMemo(() => (tab === 'past' ? [] : work.byTab[tab]), [tab, work.byTab]);
   const now = React.useMemo(() => new Date(Math.max(Date.now(), today.getTime())), [today]);
   const filter = searchParams.get('filter');
   const riskOnly = filter === 'risk';
   const overdueOnly = filter === 'overdue';
-  const atRiskCount = React.useMemo(() => work.byTab[tab].filter(task => isTaskAtRisk(task, now)).length, [now, tab, work.byTab]);
-  const overdueCount = React.useMemo(() => work.byTab[tab].filter(task => isTaskOverdue(task, now)).length, [now, tab, work.byTab]);
+  const noDueOnly = filter === 'nodue';
+  const atRiskCount = React.useMemo(() => stageTasks.filter(task => isTaskAtRisk(task, now)).length, [now, stageTasks]);
+  const overdueCount = React.useMemo(() => stageTasks.filter(task => isTaskOverdue(task, now)).length, [now, stageTasks]);
   const digest = React.useMemo(() => buildAttentionDigest(work, now), [now, work]);
   const shown = React.useMemo(() => {
-    const matching = filterManageTasks(work.byTab[tab], query, users);
+    const matching = filterManageTasks(stageTasks, query, users);
     if (riskOnly) return matching.filter(task => isTaskAtRisk(task, now));
     if (overdueOnly) return matching.filter(task => isTaskOverdue(task, now));
+    if (noDueOnly) return matching.filter(isOpenWithoutDueDate);
     return matching;
-  }, [now, overdueOnly, query, riskOnly, tab, users, work.byTab]);
+  }, [noDueOnly, now, overdueOnly, query, riskOnly, stageTasks, users]);
+  const noDueCount = React.useMemo(() => stageTasks.filter(isOpenWithoutDueDate).length, [stageTasks]);
+  // Delivering to the client is the PM's step, so HODs do not get this list.
+  const readyToDeliver = React.useMemo(() => {
+    if (!currentUser || !(isBossKoo(currentUser) || currentUser.role === 'Project Manager')) return [];
+    const ownerKeys = owner ? getOwnedPortfolioClientKeys(owner, scope) : null;
+    const state = useStore.getState();
+    return getReadyDeliveries(deliverables, item => (
+      ownerKeys ? ownerKeys.has(getClientKey(item.clientName)) : isServiceClientInScope(state, item.clientId)
+    ), now);
+  }, [currentUser, deliverables, now, owner, scope]);
+  React.useEffect(() => {
+    if (location.hash !== '#ready-to-deliver' || readyToDeliver.length === 0) return;
+    document.getElementById('ready-to-deliver')?.scrollIntoView({ block: 'start' });
+  }, [location.hash, readyToDeliver.length]);
+  const remind = async (task: Task) => {
+    const result = remindClientReview(task.id);
+    if (!result.ok) { setReminderNotice({ taskId: task.id, text: t(result.error || 'Unable to remind the client.') }); return; }
+    setReminderNotice({ taskId: task.id, text: t('Sending…') });
+    // Say it was sent only once the server has saved it.
+    const saved = await commitPendingMutation();
+    setReminderNotice({ taskId: task.id, text: saved.ok ? t('Reminder sent to the client.') : t(saved.error || 'The reminder was not sent. Try again.') });
+  };
   const clientRows = React.useMemo(() => summarizeManageClients(visible), [visible]);
   const teamRows = React.useMemo(() => summarizeManageTeam(visible, users, new Date(Math.max(Date.now(), today.getTime()))), [today, users, visible]);
 
@@ -117,18 +166,24 @@ const ManageWork: React.FC = () => {
         compact
         title={t('Manage work')}
         description={t('Every task you manage, split by what it needs next.')}
-        action={canCreateTasksFromAnywhere(currentUser, rolePermissions) ? (
-          <Button onClick={() => setCreateTaskModalOpen(true)}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t('New task')}</Button>
-        ) : undefined}
+        action={(
+          <div className="flex flex-wrap items-center gap-2.5">
+            <BackendFreshness />
+            {canCreateTasksFromAnywhere(currentUser, rolePermissions) && (
+              <Button onClick={() => setCreateTaskModalOpen(true)}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t('New task')}</Button>
+            )}
+          </div>
+        )}
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <section aria-labelledby="manage-work-list" className="min-w-0 space-y-4">
           <h2 id="manage-work-list" className="sr-only">{t('Work list')}</h2>
-          <AttentionDigest digest={digest} userId={currentUser.id} now={now} onOpen={id => setParam('taskId', id)} />
+          <AttentionDigest digest={digest} readyToDeliver={readyToDeliver.length} userId={currentUser.id} now={now} onOpen={id => setParam('taskId', id)} />
+          <ReadyToDeliverPanel items={readyToDeliver} />
           <NextMonthPlansPanel />
-          <SegmentedTabs<ManageTabId>
-            items={MANAGE_TAB_ORDER.map(id => ({ id, label: t(TAB_LABEL[id]), count: work.counts[id] }))}
+          <SegmentedTabs<PageTabId>
+            items={tabOrder.map(id => ({ id, label: t(TAB_LABEL[id]), count: id === 'past' ? pastCount : work.counts[id] }))}
             value={tab}
             onChange={id => setParam('tab', id)}
             label={t('Work by stage')}
@@ -167,8 +222,18 @@ const ManageWork: React.FC = () => {
             </div>
           )}
           {canBulk && selecting && <BulkManageBar tasks={shown.slice(0, 50)} selected={selected} onSelectedChange={setSelected} onDone={() => { setSelecting(false); setSelected(new Set()); }} />}
-          {(atRiskCount > 0 || riskOnly || overdueCount > 0 || overdueOnly) && (
+          {(atRiskCount > 0 || riskOnly || overdueCount > 0 || overdueOnly || noDueCount > 0 || noDueOnly) && (
             <div className="flex flex-wrap gap-2">
+              {(noDueCount > 0 || noDueOnly) && (
+                <button
+                  type="button"
+                  aria-pressed={noDueOnly}
+                  onClick={() => setParam('filter', noDueOnly ? undefined : 'nodue')}
+                  className={`min-h-9 rounded-full border px-3 text-sm font-medium transition-colors duration-160 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 ${noDueOnly ? 'border-accent bg-accent/10 text-ink' : 'border-line text-muted hover:bg-inset'}`}
+                >
+                  {t('Show only work without a due date')} ({noDueCount})
+                </button>
+              )}
               {(overdueCount > 0 || overdueOnly) && (
                 <button
                   type="button"
@@ -194,9 +259,39 @@ const ManageWork: React.FC = () => {
 
           {tab === 'review' && !query.trim() && !overdueOnly && !riskOnly && !owner && <><BulkApprovePanel tasks={work.byTab.review} /><BulkApprovePanel tasks={work.byTab.review} target="Completed" /></>}
           {taskId && !selectedTask && <UnavailableWork onDismiss={() => setParam('taskId')} />}
+          {isPast ? (
+            <PastProjects tasks={visible} projects={projects} users={users} query={query} now={now} onOpenTask={id => setParam('taskId', id)} />
+          ) : <>
           <Surface as="div" id="manage-work-panel" role="tabpanel" aria-labelledby={`manage-work-tab-${tab}`} tabIndex={0} className="overflow-hidden divide-y divide-line/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
             {shown.slice(0, 50).map(task => {
-              const card = <StaffWorkItem key={task.id} task={task} allTasks={visible} users={users} onOpen={item => setParam('taskId', item.id)} />;
+              const item = <StaffWorkItem key={task.id} task={task} allTasks={visible} users={users} onOpen={entry => setParam('taskId', entry.id)} />;
+              const canRemind = tab === 'client' && task.visibility === 'client-visible' && (isBossKoo(currentUser) || currentUser.role === 'Project Manager') && hasClientAccount(users, task);
+              const card = tab === 'client' ? (
+                <div key={task.id}>
+                  {item}
+                  <div className="flex flex-wrap items-center gap-3 px-5 pb-3 text-xs">
+                    <span className={daysWaitingForClient(task, now) >= CLIENT_REVIEW_FOLLOW_UP_DAYS ? 'font-medium text-amber-700' : 'text-muted'}>
+                      {t('ui.waitingOnClientDays', { count: daysWaitingForClient(task, now) })}
+                    </span>
+                    {canRemind && (() => {
+                      const last = lastClientReminderAt(task.id, notifications);
+                      const remindedToday = last !== undefined && now.getTime() - last < CLIENT_REMINDER_COOLDOWN_MS;
+                      return (
+                        <button
+                          type="button"
+                          disabled={remindedToday}
+                          onClick={() => { void remind(task); }}
+                          className="min-h-9 rounded-full border border-line px-3 font-medium text-ink transition-colors hover:bg-inset disabled:cursor-not-allowed disabled:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"
+                        >
+                          {remindedToday ? t('Reminded today') : t('Remind client')}
+                        </button>
+                      );
+                    })()}
+                    {reminderNotice?.taskId === task.id && <span role="status" className="text-muted">{reminderNotice.text}</span>}
+                    <RecordClientApproval task={task} className="basis-full" />
+                  </div>
+                </div>
+              ) : item;
               if (!selecting) return card;
               return (
                 <div key={task.id} className="flex items-stretch">
@@ -214,10 +309,11 @@ const ManageWork: React.FC = () => {
               );
             })}
             {shown.length === 0 && (
-              <p className="px-5 py-14 text-center text-sm text-muted">{query.trim() ? t('No work matches your search.') : t(TAB_EMPTY[tab])}</p>
+              <p className="px-5 py-14 text-center text-sm text-muted">{query.trim() ? t('No work matches your search.') : t(TAB_EMPTY[tab as ManageTabId])}</p>
             )}
           </Surface>
           {shown.length > 50 && <p className="text-center text-xs text-muted">{t('Showing the first 50. Search to narrow the list.')}</p>}
+          </>}
         </section>
 
         <aside aria-label={t('Clients and team')} className="space-y-4">
@@ -253,11 +349,12 @@ const ManageWork: React.FC = () => {
                         <span data-i18n-skip className="block truncate font-medium text-ink">{row.name}</span>
                         <span className="block text-xs text-muted">
                           {t('ui.openCount', { count: row.open })}
+                          {row.effortHours > 0 && <> ({t('record.hours', { hours: row.effortHours })})</>}
                           {row.overdue > 0 && <> · <span className="font-medium text-red-700">{t('ui.overdueCount', { count: row.overdue })}</span></>}
                           {row.atRisk > 0 && <> · <span className="font-medium text-amber-700">{t('ui.atRiskCount', { count: row.atRisk })}</span></>}
                         </span>
                         <span className="block text-xs text-muted">
-                          {row.onTimePercent === undefined ? t('No due dates') : t('ui.onTimePercent', { percent: row.onTimePercent })} · {t('ui.finishedCount', { count: row.finished })}
+                          {row.finished === 0 ? t('Nothing finished yet') : <>{row.onTimePercent === undefined ? t('No due dates') : t('ui.onTimePercent', { percent: row.onTimePercent })} · {t('ui.finishedCount', { count: row.finished })}</>}
                           {row.acceptanceHours !== undefined && <> · {t('ui.acceptsInHours', { hours: row.acceptanceHours })}</>}
                         </span>
                       </span>

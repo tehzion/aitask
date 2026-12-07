@@ -48,6 +48,7 @@ import { useI18n } from '../components/I18nProvider';
 import { formatLocalizedDate, type AppLocale } from '../lib/i18n';
 import { formatLocalizedDistanceToNow } from '../lib/relativeTime';
 import { getCompanyOwnerNames } from '../lib/companyOwners';
+import { isTaskCompleted, isTaskOpen } from '../lib/taskCompletion';
 
 type ClientSource = 'Profile' | 'Task' | 'Company' | 'Account';
 
@@ -421,11 +422,9 @@ const Clients: React.FC = () => {
 
         summary.sources.add('Task');
         summary.taskCount += 1;
-        if (task.isCompleted || task.status === 'Completed') {
-          summary.completedTaskCount += 1;
-        } else {
-          summary.openTaskCount += 1;
-        }
+        // Cancelled work is neither open nor completed, matching the dashboard and reports.
+        if (isTaskCompleted(task)) summary.completedTaskCount += 1;
+        else if (isTaskOpen(task)) summary.openTaskCount += 1;
         if (task.clientRating) { summary.ratingTotal += task.clientRating.stars; summary.ratingCount += 1; }
         if (task.serviceType) summary.services.add(task.serviceType);
         if (task.projectId) summary.projectIds.add(task.projectId);

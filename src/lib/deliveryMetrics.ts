@@ -1,5 +1,5 @@
 import type { Task } from '../types';
-import { isTaskCompleted } from './taskCompletion';
+import { getTaskDeliveredAt, isTaskCompleted } from './taskCompletion';
 
 export interface DeliveryMetrics {
   /** Tasks finished inside the period. */
@@ -43,7 +43,8 @@ export const isCompletedInPeriod = (task: Task, now: Date, days: number) => {
 };
 
 /**
- * Delivery quality for a set of tasks, Fiverr-style: on-time rate, revision
+ * Delivery quality for a set of tasks, Fiverr-style: on-time rate (handed in
+ * for review by the end of the due day), revision
  * rate, speed of accepting work and client rating. Meant for coaching, so it
  * only describes finished work in the chosen period.
  */
@@ -58,7 +59,7 @@ export const computeDeliveryMetrics = (tasks: readonly Task[], now = new Date(),
     const due = task.dueDate ? endOfDueDate(task.dueDate) : undefined;
     if (due !== undefined) {
       withDueDate += 1;
-      if (Date.parse(task.completedAt!) <= due) onTime += 1;
+      if (Date.parse(getTaskDeliveredAt(task)!) <= due) onTime += 1;
     }
     const assigned = Date.parse(task.assignedAt || '');
     const accepted = Date.parse(task.workState?.acceptedAt || '');
@@ -106,7 +107,7 @@ export const onTimeStreak = (tasks: readonly Task[], now = new Date()): number =
     .sort((a, b) => Date.parse(b.completedAt!) - Date.parse(a.completedAt!));
   let streak = 0;
   for (const task of finished) {
-    if (Date.parse(task.completedAt!) > endOfDueDate(task.dueDate)!) break;
+    if (Date.parse(getTaskDeliveredAt(task)!) > endOfDueDate(task.dueDate)!) break;
     streak += 1;
   }
   return streak;
@@ -149,7 +150,7 @@ export const computeWeeklyTrend = (tasks: readonly Task[], now = new Date(), wee
     const due = task.dueDate ? endOfDueDate(task.dueDate) : undefined;
     if (due !== undefined) {
       point.withDueDate += 1;
-      if (finished <= due) point.onTime += 1;
+      if (Date.parse(getTaskDeliveredAt(task)!) <= due) point.onTime += 1;
     }
   }
   return points;

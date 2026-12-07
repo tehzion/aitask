@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import type { Deliverable, ServiceCycle, Task } from '../types';
+import { buildClientMonthReport, parseReportMonth } from './clientMonthReport';
+
+const task = (id: string, extra: Partial<Task>) => ({
+  id, title: id, clientId: 'c1', clientName: 'Acme', visibility: 'client-visible', status: 'In Progress', isCompleted: false, dueDate: '', ...extra,
+} as Task);
+
+describe('client month report dates', () => {
+  it('counts on-time by the local day and lists only work still ahead', () => {
+    const base = { clientName: 'Acme', clientId: 'c1', visibility: 'client-visible', title: 't' };
+    const tasks = [
+      { ...base, id: 'late', status: 'Completed', isCompleted: true, dueDate: '2026-12-10', completedAt: '2026-12-10T18:00:00Z' },
+      { ...base, id: 'overdue', status: 'In Progress', isCompleted: false, dueDate: '2026-12-05' },
+      { ...base, id: 'ahead', status: 'In Progress', isCompleted: false, dueDate: '2026-12-28' },
+    ] as unknown as Task[];
+    const report = buildClientMonthReport({ id: 'c1', clientName: 'Acme' }, '2026-12', tasks, [], [], new Date(2026, 11, 20, 12));
+    expect(report.onTime).toEqual({ measured: 1, onTime: 0 });
+    expect(report.comingUp.map(task => task.id)).toEqual(['ahead']);
+  });
+});
+
+describe('client month report', () => {
+  it('summarises one month of client-visible work', () => {
+    const tasks = [
+      task('on-time', { status: 'Completed', isCompleted: true, completedAt: '2026-11-10T09:00:00', dueDate: '2026-11-12', clientRating: { stars: 5, ratedBy: 'c', ratedAt: '2026-11-11T09:00:00' },
+        approvalHistory: [{ id: 'a1', userId: 'c', status: 'Rejected', createdAt: '2026-11-05T09:00:00' }, { id: 'a2', userId: 'c', status: 'Approved', createdAt: '2026-11-11T09:00:00' }] }),
+      task('late', { status: 'Completed', isCompleted: true, completedAt: '2026-11-20T09:00:00', dueDate: '2026-11-18', clientRating: { stars: 3, ratedBy: 'c', ratedAt: '2026-11-21T09:00:00' } }),
+      task('internal', { status: 'Completed', isCompleted: true, completedAt: '2026-11-15T09:00:00', visibility: 'internal' }),
+      task('october', { status: 'Completed', isCompleted: true, completedAt: '2026-10-30T09:00:00' }),
+      task('other-client', { clientId: 'c2', clientName: 'Beta', status: 'Completed', isCompleted: true, completedAt: '2026-11-15T09:00:00' }),
+      task('next', { dueDate: '2026-12-05' }),
+    ];
+    const cycles = [{ id: 'cy', clientId: 'c1', clientName: 'Acme', periodStart: '2026-11-01', periodEnd: '2026-11-30', status: 'Published' } as ServiceCycle];
+    const deliverables = [
+      { id: 'd1', clientId: 'c1', clientName: 'Acme', cycleId: 'cy', title: 'Posters', status: 'Delivered', deliveredAt: '2026-11-25T09:00:00' },
+      { id: 'd2', clientId: 'c1', clientName: 'Acme', cycleId: 'cy', title: 'Reel', status: 'In Progress' },
+    ] as Deliverable[];
+    const report = buildClientMonthReport({ id: 'c1', clientName: 'Acme' }, '2026-11', tasks, deliverables, cycles);
+    expect(report.completed.map(item => item.id)).toEqual(['on-time', 'late']);
+    expect(report.onTime).toEqual({ measured: 2, onTime: 1 });
+    expect([report.approvals, report.changesRequested]).toEqual([1, 1]);
+    expect(report.rating).toEqual({ average: 4, count: 2 });
+    expect(report.deliverables.planned).toBe(2);
+    expect(report.deliverables.delivered.map(item => item.id)).toEqual(['d1']);
+    expect(report.comingUp.map(item => item.id)).toEqual(['next']);
+  });
+
+  it('falls back to this month for a bad month value', () => {
+    expect(parseReportMonth('2026-13', new Date(2026, 11, 7))).toBe('2026-12');
+    expect(parseReportMonth('2026-02')).toBe('2026-02');
+  });
+});

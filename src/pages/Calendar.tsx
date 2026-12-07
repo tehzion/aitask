@@ -49,7 +49,7 @@ import {
   shiftCalendarTaskRange,
   type CalendarRangeSegment,
 } from '../lib/calendarRanges';
-import { canEditTask as canEditTaskByRole, getVisibleTasks, canCreateTasksFromAnywhere } from '../lib/access';
+import { canEditTask as canEditTaskByRole, canChangeTaskDates, getVisibleTasks, canCreateTasksFromAnywhere } from '../lib/access';
 import { getHolidaysForDate, HOLIDAY_COLORS, type MalaysiaHoliday } from '../lib/malaysiaHolidays';
 import { getRelativeDueDateString, parseOptionalDate } from '../lib/utils';
 import { getWorkWeekRange } from '../lib/workWeek';
@@ -401,6 +401,7 @@ const Calendar: React.FC = () => {
     (task: Task) => (
       !isTeamTask(task)
       && canEditTaskByRole(currentUser, task, rolePermissions, { clients: clientProfiles, projects })
+      && canChangeTaskDates(currentUser, rolePermissions)
       && !savingTaskIdRef.current
       && !backend.isSaving
       && !hasBlockedMutation
@@ -486,7 +487,7 @@ const Calendar: React.FC = () => {
       return;
     }
     if (dateDirty && !window.confirm(t('Discard unsaved changes?'))) return;
-    if (!canEditTaskByRole(currentUser, task, rolePermissions, { clients: clientProfiles, projects })) {
+    if (!canEditTaskByRole(currentUser, task, rolePermissions, { clients: clientProfiles, projects }) || !canChangeTaskDates(currentUser, rolePermissions)) {
       navigate(`/tasks?taskId=${encodeURIComponent(task.id)}`, { state: taskLinkState });
       return;
     }
@@ -1358,7 +1359,7 @@ const Calendar: React.FC = () => {
               ) : (
                 selectedDayTasks.map(task => {
                   const teamOwnerId = teamOwnerByTaskId.get(task.id);
-                  const canEdit = !teamOwnerId && canEditTaskByRole(currentUser, task, rolePermissions, { clients: clientProfiles, projects });
+                  const canEdit = !teamOwnerId && canEditTaskByRole(currentUser, task, rolePermissions, { clients: clientProfiles, projects }) && canChangeTaskDates(currentUser, rolePermissions);
                   const dueDate = parseOptionalDate(task.dueDate);
                   const isOverdue = Boolean(
                     dueDate

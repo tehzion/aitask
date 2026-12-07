@@ -244,7 +244,7 @@ const Settings: React.FC = () => {
   const effectiveRoleName = getEffectiveRoleName(currentUser, rolePermissions);
   const enabledPermissions = Object.entries(effectivePermissions)
     .filter(([, enabled]) => enabled)
-    .map(([key]) => permissionLabels[key as keyof typeof permissionLabels]);
+    .map(([key]) => t(permissionLabels[key as keyof typeof permissionLabels]));
   const loadedUnreadCount = notifications.filter(notification => (
     isNotificationVisible(currentUser, notification) &&
     !isNotificationReadByUser(currentUser, notification)
@@ -287,7 +287,7 @@ const Settings: React.FC = () => {
     if (secureAccounts && hasPendingChange) {
       setConfirmation({
         title: t('Sign out with an unsaved change?'),
-        description: t('Your pending change in this browser tab will be permanently discarded.'),
+        description: t('Your pending change in this tab will be permanently discarded.'),
         confirmLabel: t('Sign out anyway'),
         action: completeSignOut,
       });
@@ -739,7 +739,7 @@ const Settings: React.FC = () => {
                         setAvatarUploadMessage(null);
                       }}
                       className={cn(inputBase, 'px-3 py-2.5')}
-                      placeholder={t('Upload a photo, generate an avatar, or use a Supabase image URL')}
+                      placeholder={t('Upload a photo, generate an avatar, or paste an image link')}
                       autoComplete="url"
                     />
                   )}
@@ -1157,7 +1157,7 @@ const Settings: React.FC = () => {
               {backend.error && <p className="mt-2 text-red-600" role="alert" aria-live="polite"><SystemMessage message={backend.error} /></p>}
             </div>
             <div>
-              <p className="text-xs font-semibold text-slate-400">{t('Supabase Table')}</p>
+              <p className="text-xs font-semibold text-slate-400">{t('Database table')}</p>
               <p className="mt-1 font-semibold text-slate-900">{backendStatus.stateTable}</p>
               <p className="mt-1 text-slate-500">{t('Snapshot ID')}: {backendStatus.stateId}</p>
             </div>
@@ -1186,15 +1186,15 @@ const Settings: React.FC = () => {
           <div className="border-t border-slate-100 px-6 py-5">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div>
-                <p className="text-sm font-semibold text-slate-900">{t('Supabase readiness')}</p>
+                <p className="text-sm font-semibold text-slate-900">{t('Backend readiness')}</p>
                 <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
                   {hostedLocalBuild
-                    ? t('This hosted build is running with local browser storage. Add the Supabase environment variables in Vercel, then redeploy.')
+                    ? t('This hosted build is running with local storage. Add the backend environment variables in Vercel, then redeploy.')
                     : isSupabaseMode
                     ? backendStatus.ready
-                      ? t('The app is using versioned Supabase workspace commands with row-scoped access.')
-                      : t('Supabase mode is selected, but required environment variables are missing.')
-                    : t('The app is running locally. Set Supabase mode in deployment to share live workspace data.')}
+                      ? t('The app is using versioned workspace commands with row-scoped access.')
+                      : t('Backend mode is selected, but required environment variables are missing.')
+                    : t('The app is running locally. Set backend mode in deployment to share live workspace data.')}
                 </p>
               </div>
               {backend.error ? (

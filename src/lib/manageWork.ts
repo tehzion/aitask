@@ -8,6 +8,8 @@ import { computeDeliveryMetrics, onTimeRate } from './deliveryMetrics';
 import { isTaskAtRisk } from './taskRisk';
 import { parseOptionalDate } from './utils';
 import { compareByReviewAge } from './reviewAge';
+import { getTaskAssigneeIds } from './taskAssignees';
+import { summarizeEffort } from './taskEffort';
 
 /**
  * Fiverr-style "Manage orders" for a PM or HOD: one place with the work split
@@ -127,6 +129,8 @@ export interface ManageTeamCard {
   ratingCount: number;
   /** Median hours from being assigned to accepting work. */
   acceptanceHours?: number;
+  /** Estimated hours of open work that has an effort size. */
+  effortHours: number;
 }
 
 /**
@@ -143,8 +147,9 @@ export const summarizeManageTeam = (
 ): ManageTeamCard[] => {
   const byPerson = new Map<string, Task[]>();
   for (const task of tasks) {
-    if (!task.assignedTo) continue;
-    byPerson.set(task.assignedTo, [...(byPerson.get(task.assignedTo) || []), task]);
+    for (const userId of getTaskAssigneeIds(task)) {
+      byPerson.set(userId, [...(byPerson.get(userId) || []), task]);
+    }
   }
   const cards: ManageTeamCard[] = [];
   for (const [userId, list] of byPerson) {
@@ -164,6 +169,7 @@ export const summarizeManageTeam = (
       ratingAverage: metrics.averageRating,
       ratingCount: metrics.ratedCount,
       acceptanceHours: metrics.medianAcceptanceHours,
+      effortHours: summarizeEffort(open).hours,
     });
   }
   return cards

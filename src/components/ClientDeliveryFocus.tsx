@@ -26,6 +26,7 @@ import TaskTimeline from './TaskTimeline';
 import BackendFreshness from './BackendFreshness';
 import SessionRecoveryButton from './SessionRecoveryButton';
 import { useI18n } from './I18nProvider';
+import { ClientExtensionCard } from './DeadlineExtension';
 
 /** Fiverr-style revision reasons: a tap starts the note so the team gets specific feedback. */
 const CHANGE_REASONS = ['Colours', 'Text or wording', 'Layout', 'Size or format', 'Brand match', 'Something else'] as const;
@@ -255,6 +256,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
               {task.dateChange.reason && <p data-i18n-skip className="mt-1 text-muted">{task.dateChange.reason}</p>}
             </div>
           )}
+          <ClientExtensionCard task={task} />
           {revisionAllowance.used > 0 && (
             <p data-testid="client-revision-usage" className="mt-3 text-sm font-medium text-ink">
               {t(revisionLabelKey(revisionAllowance), { used: revisionAllowance.used, included: revisionAllowance.included ?? 0 })}

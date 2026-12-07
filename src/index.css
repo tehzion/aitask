@@ -780,3 +780,10 @@ html input::placeholder,
 html textarea::placeholder,
 html [class~="placeholder:text-slate-400"]::placeholder,
 html [class~="placeholder:text-slate-500"]::placeholder { color: rgb(var(--calm-muted)); opacity: 1; }
+
+/* Printing (for example the client monthly report): only the page content. */
+@media print {
+  .app-sidebar, .app-toolbar, .app-bottom-nav { display: none !important; }
+  .app-frame { height: auto !important; overflow: visible !important; }
+  .app-frame > div, .app-main { overflow: visible !important; padding: 0 !important; }
+}

@@ -238,8 +238,10 @@ describe('approved output integrity', () => {
     actor(staff);
     expect(useStore.getState().updateTaskAttachment(task.id, 'https://example.com/replacement').ok).toBe(false);
     expect(useStore.getState().updateTask(task.id, { description: 'Different output' }).ok).toBe(false);
-    expect(useStore.getState().updateTaskDueDate(task.id, '2026-10-30').ok).toBe(true);
+    // Dates belong to the PM or HOD, not the assignee.
+    expect(useStore.getState().updateTaskDueDate(task.id, '2026-10-30').ok).toBe(false);
     actor(pm);
+    expect(useStore.getState().updateTaskDueDate(task.id, '2026-10-30').ok).toBe(true);
     expect(useStore.getState().updateTask(task.id, { status: 'Completed', attachmentLink: 'https://example.com/replacement' }).ok).toBe(false);
     expect(useStore.getState().requestRevision(task.id, 'Replace the output').ok).toBe(true);
     actor(staff);

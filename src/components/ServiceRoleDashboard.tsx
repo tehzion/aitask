@@ -311,11 +311,11 @@ const ServiceRoleDashboard = () => {
       <h2 id="portfolio-workbench-title" className="sr-only">{t('Portfolio delivery')}</h2>
       <MetricStrip label={t('Portfolio summary')} items={[
         { label: t('Open tasks'), value: scopeTasks.filter(isTaskOpen).length, to: '/tasks' },
-        { label: t('Overdue'), value: overdue.length, to: '/tasks?queue=needs_action', tone: 'danger' },
-        { label: t('Due today'), value: dueToday.length, to: '/tasks?queue=needs_action' },
-        { label: t('Awaiting your review'), value: personal.mine.length, to: '/tasks?queue=needs_action', tone: 'warning' },
-        { label: t('Ready to finalize'), value: personal.completion.length, to: '/tasks?queue=needs_action', tone: 'warning' },
-        { label: t('Not assigned yet'), value: notAssignedTasks.length, to: '/tasks?queue=needs_action', tone: 'warning' },
+        { label: t('Overdue'), value: overdue.length, to: '/tasks?focus=overdue', tone: 'danger' },
+        { label: t('Due today'), value: dueToday.length, to: '/tasks?period=today' },
+        { label: t('Awaiting your review'), value: personal.mine.length, to: '/manage?tab=review', tone: 'warning' },
+        { label: t('Ready to finalize'), value: personal.completion.length, to: '/manage?tab=review', tone: 'warning' },
+        { label: t('Not assigned yet'), value: notAssignedTasks.length, to: '/tasks?focus=unassigned', tone: 'warning' },
       ]} />
       <section aria-labelledby="pm-day-title" className="space-y-4">
         <h2 id="pm-day-title" className="text-lg font-semibold text-ink">{t('My day')}</h2>
@@ -379,7 +379,7 @@ const ServiceRoleDashboard = () => {
             const label = health.health === 'atRisk' ? 'At risk' : health.health === 'attentionRequired' ? 'Attention required' : 'On track';
             return <div key={project.id} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(230px,0.9fr)] sm:items-center sm:px-5">
               <div className="min-w-0">
-                <Link to={`/tasks?project=${encodeURIComponent(project.projectName)}`} className="truncate text-sm font-semibold text-ink hover:text-accent"><span data-i18n-skip>{project.projectName}</span></Link>
+                <Link to={`/tasks?projectId=${encodeURIComponent(project.id)}&project=${encodeURIComponent(project.projectName)}`} className="truncate text-sm font-semibold text-ink hover:text-accent"><span data-i18n-skip>{project.projectName}</span></Link>
                 <p className="mt-1 truncate text-xs text-muted"><span data-i18n-skip>{project.clientName}</span> · {t('Next deadline')}: {health.nextDueDate ? formatLocalizedDate(parseOptionalDate(health.nextDueDate)!, locale) : t('No deadline')}</p>
               </div>
               <div className="min-w-0">
@@ -391,7 +391,7 @@ const ServiceRoleDashboard = () => {
                 <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
                   <span>{health.openCount} {t('open tasks')}</span>
                   {health.overdueCount > 0 && <span className="text-red-700">{health.overdueCount} {t('overdue')}</span>}
-                  {health.pendingApprovalCount > 0 && <span>{health.pendingApprovalCount} {t('pending reviews')}</span>}
+                  {health.pendingApprovalCount > 0 && <span>{health.pendingApprovalCount} {t('waiting review')}</span>}
                 </div>
               </div>
             </div>;

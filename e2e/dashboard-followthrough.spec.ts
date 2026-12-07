@@ -82,9 +82,11 @@ test('today task links update to the new day at midnight', async ({ page }) => {
   await expect(page.getByText('Followup tomorrow', { exact: true }).first()).toBeVisible();
 });
 
-test('weekly task links update to the new work week on Monday', async ({ page }) => {
+// On Sunday "due this week" already means the coming Monday to Saturday, so
+// the list rolls over at Saturday midnight.
+test('weekly task links move to the coming work week once Saturday ends', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await seedBoss(page, '2026-10-11T16:59:50Z');
+  await seedBoss(page, '2026-10-10T16:59:50Z');
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
     const task = useStore.getState().tasks[0];

@@ -165,3 +165,25 @@ test('failed Client role assignment preserves the company draft for retry', asyn
   await expect(company).toHaveValue('Audit Company');
   await expect(page.getByText('Audit role assignment rejection', { exact: true })).toBeVisible();
 });
+
+test('a role change from the member list waits for Boss Koo to confirm', async ({ page }) => {
+  await seedBoss(page);
+  await page.goto('/approvals?tab=members');
+  const member = page.getByRole('row').filter({ hasText: 'Audit Member' });
+  const roleOf = () => page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    return useStore.getState().users.find(user => user.id === 'boss-audit-member')?.role;
+  });
+
+  await member.getByRole('combobox').selectOption('role:hod');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Change Audit Member from Staff to HOD?');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  expect(await roleOf()).toBe('Staff');
+  await expect(member.getByRole('combobox')).toHaveValue('role:staff');
+
+  await member.getByRole('combobox').selectOption('role:hod');
+  await page.getByRole('dialog').getByRole('button', { name: 'Change role' }).click();
+  await expect.poll(roleOf).toBe('HOD');
+});

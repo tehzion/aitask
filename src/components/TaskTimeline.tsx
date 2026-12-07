@@ -1,7 +1,7 @@
 import React from 'react';
-import { CheckCircle2, Flag, RotateCcw, ShieldCheck, Star, UserPlus, type LucideIcon } from 'lucide-react';
+import { CheckCircle2, Flag, Pencil, RotateCcw, ShieldCheck, Star, UserPlus, type LucideIcon } from 'lucide-react';
 import '../lib/pageCopy';
-import { buildTaskTimeline, type TimelineAudience, type TimelineEntry, type TimelineKind } from '../lib/taskTimeline';
+import { buildTaskTimeline, WORK_FIELD_LABELS, type TimelineAudience, type TimelineEntry, type TimelineKind } from '../lib/taskTimeline';
 import { formatLocalizedDate } from '../lib/i18n';
 import { formatLocalizedDistanceToNow } from '../lib/relativeTime';
 import type { Task, User } from '../types';
@@ -15,6 +15,7 @@ const icons: Record<TimelineKind, LucideIcon> = {
   client_changes: RotateCcw,
   rated: Star,
   completed: Flag,
+  changed: Pencil,
 };
 
 const tones: Record<TimelineKind, string> = {
@@ -24,6 +25,7 @@ const tones: Record<TimelineKind, string> = {
   client_changes: 'bg-amber-50 text-amber-900',
   rated: 'bg-amber-50 text-amber-900',
   completed: 'bg-emerald-50 text-emerald-800',
+  changed: 'bg-inset text-muted',
 };
 
 interface TaskTimelineProps {
@@ -49,13 +51,19 @@ const TaskTimeline = ({ task, users, audience, className }: TaskTimelineProps) =
       case 'internal_review':
         return <>{who(entry)} {t('passed the internal review')}</>;
       case 'client_approved':
-        return <>{who(entry)} {t('approved the delivery')}</>;
+        return entry.automatic
+          ? <span className="font-semibold text-ink">{t('Approved automatically after no reply')}</span>
+          : entry.recordedForClient
+          ? <>{who(entry)} {t(audience === 'client' ? 'recorded your approval' : 'recorded the client’s approval')}</>
+          : <>{who(entry)} {t('approved the delivery')}</>;
       case 'client_changes':
         return <>{who(entry)} {t('requested changes')} <span className="text-muted">({t('timeline.revisionRound', { count: entry.revision ?? 1 })})</span></>;
       case 'rated':
         return <>{who(entry)} {t('rated the delivery')} <span className="sr-only">{t('rating.stars', { count: entry.stars ?? 0 })}</span><span aria-hidden="true" className="ml-1 text-amber-700">{'★'.repeat(entry.stars ?? 0)}<span className="text-muted">{'★'.repeat(5 - (entry.stars ?? 0))}</span></span></>;
       case 'completed':
         return <span className="font-semibold text-ink">{t('Delivery completed')}</span>;
+      case 'changed':
+        return <>{who(entry)} · {(entry.fields || []).map(field => t(WORK_FIELD_LABELS[field] || 'Task updated')).join(', ')}</>;
     }
   };
 

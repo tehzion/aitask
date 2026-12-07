@@ -6,7 +6,17 @@ export type TimelineKind =
   | 'client_approved'
   | 'client_changes'
   | 'rated'
-  | 'completed';
+  | 'completed'
+  | 'changed';
+
+/** Readable labels for the fields the server records in a task's work history. */
+export const WORK_FIELD_LABELS: Record<string, string> = {
+  title: 'Title changed', description: 'Brief changed', notes: 'Notes changed', dueDate: 'Deadline changed',
+  startDate: 'Start date changed', assignedTo: 'Assignee changed', secondaryAssigneeId: 'Second assignee changed',
+  department: 'Department changed', status: 'Status changed', priority: 'Priority changed',
+  attachmentLink: 'Output link changed', requiresInternalApproval: 'Approval requirement changed',
+  acceptedBy: 'Assignment acceptance changed', blocker: 'Help request changed',
+};
 
 export interface TimelineEntry {
   id: string;
@@ -22,6 +32,12 @@ export interface TimelineEntry {
   stars?: number;
   /** 1-based revision round for "changes requested" entries. */
   revision?: number;
+  /** Changed fields, for "changed" entries. */
+  fields?: string[];
+  /** The client did not reply in time, so the server approved it. */
+  automatic?: boolean;
+  /** The PM recorded an approval the client gave outside the app. */
+  recordedForClient?: boolean;
 }
 
 export type TimelineAudience = 'team' | 'client';
@@ -34,7 +50,7 @@ const validTime = (value?: string) => Boolean(value) && Number.isFinite(new Date
  * sees their own decisions, their rating and completion, and never a staff name.
  */
 export const buildTaskTimeline = (
-  task: Pick<Task, 'id' | 'assignedAt' | 'assignedBy' | 'assignedTo' | 'internalReview' | 'approvalHistory' | 'clientRating' | 'completedAt' | 'isCompleted'>,
+  task: Pick<Task, 'id' | 'assignedAt' | 'assignedBy' | 'assignedTo' | 'internalReview' | 'approvalHistory' | 'clientRating' | 'completedAt' | 'isCompleted'> & Partial<Pick<Task, 'workHistory' | 'dateChange'>>,
   users: readonly Pick<User, 'id' | 'name' | 'role'>[],
   audience: TimelineAudience,
 ): TimelineEntry[] => {
@@ -54,6 +70,14 @@ export const buildTaskTimeline = (
     if (task.internalReview && validTime(task.internalReview.reviewedAt)) {
       entries.push({ id: `${task.id}:internal`, kind: 'internal_review', at: task.internalReview.reviewedAt, actorId: task.internalReview.reviewedBy, actorName: nameOf(task.internalReview.reviewedBy) });
     }
+    // Who changed what, as recorded by the server. Assignment already has its own entry.
+    for (const event of task.workHistory || []) {
+      const fields = event.fields.filter(field => field !== 'assignedTo' || !task.assignedAt);
+      if (!validTime(event.createdAt) || fields.length === 0) continue;
+      const movedDate = fields.includes('dueDate') && task.dateChange && task.dateChange.changedAt.slice(0, 16) === event.createdAt.slice(0, 16)
+        ? task.dateChange : undefined;
+      entries.push({ id: event.id, kind: 'changed', at: event.createdAt, actorId: event.userId, actorName: nameOf(event.userId), fields, note: movedDate?.reason?.trim() || undefined });
+    }
   }
 
   let revision = 0;
@@ -70,6 +94,8 @@ export const buildTaskTimeline = (
       actorName: visibleName(event.userId),
       note: event.note?.trim() || undefined,
       revision: event.status === 'Rejected' ? revision : undefined,
+      ...(event.automatic ? { automatic: true, actorId: undefined, actorName: undefined } : {}),
+      ...(event.recordedForClient ? { recordedForClient: true } : {}),
     });
   }
 
@@ -82,6 +108,6 @@ export const buildTaskTimeline = (
   }
 
   // Newest first; ties keep a stable, logical order (completion after the decision that led to it).
-  const rank: Record<TimelineKind, number> = { assigned: 0, internal_review: 1, client_changes: 2, client_approved: 2, rated: 3, completed: 4 };
+  const rank: Record<TimelineKind, number> = { changed: 0, assigned: 0, internal_review: 1, client_changes: 2, client_approved: 2, rated: 3, completed: 4 };
   return entries.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime() || rank[b.kind] - rank[a.kind]);
 };

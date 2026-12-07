@@ -5,36 +5,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#E5231B" />
-    <script>
-      // Apply the persisted/system theme before first paint to avoid a light flash.
-      (function () {
-        try {
-          var stored = window.localStorage.getItem('aitask-color-theme');
-          var preference = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
-          var dark = preference === 'dark'
-            || (preference === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          var root = document.documentElement;
-          root.classList.toggle('dark', dark);
-          root.dataset.theme = dark ? 'dark' : 'light';
-          root.dataset.themePreference = preference;
-          root.style.colorScheme = dark ? 'dark' : 'light';
-          var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', dark ? '#101618' : '#E5231B');
-          // Apply the persisted/system locale before first paint so the document
-          // language and title are correct for screen readers from the start.
-          var savedLocale = window.localStorage.getItem('aitask:locale');
-          var wantsZh = savedLocale === 'zh'
-            || (savedLocale !== 'en' && (navigator.language || '').toLowerCase().indexOf('zh') === 0);
-          if (wantsZh) {
-            root.lang = 'zh-CN';
-            root.dataset.locale = 'zh';
-            document.title = 'AiTask - 营销代理任务管理';
-          }
-        } catch (error) {
-          // Theme bootstrap is best-effort; the app re-applies it on mount.
-        }
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
     <meta name="description" content="Marketing agency task, project, calendar, and approval management." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />

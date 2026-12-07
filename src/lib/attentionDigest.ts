@@ -1,13 +1,15 @@
 import type { Task } from '../types';
 import type { ManageWork } from './manageWork';
 import { getTaskRisk } from './taskRisk';
-import { isTaskOverdue } from './taskReporting';
+import { isOpenWithoutDueDate, isTaskOverdue } from './taskReporting';
 
 export interface AttentionDigest {
   overdue: Task[];
   atRisk: Task[];
   /** Waiting for this person's own decision. */
   review: Task[];
+  /** Open work with no due date: it never shows as due or overdue. */
+  noDueDate: Task[];
   /** Informational: delivered and waiting on the client. */
   withClient: number;
   /** Overdue, at-risk and review items, each task counted once. */
@@ -31,7 +33,8 @@ export const buildAttentionDigest = (work: ManageWork, now = new Date(), topCoun
     seen.add(task.id);
     if (top.length < topCount) top.push(task);
   }
-  return { overdue, atRisk, review, withClient: work.counts.client, total: seen.size, top };
+  const noDueDate = work.byTab.active.filter(isOpenWithoutDueDate);
+  return { overdue, atRisk, review, noDueDate, withClient: work.counts.client, total: seen.size, top };
 };
 
 export const digestDayKey = (now: Date) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;

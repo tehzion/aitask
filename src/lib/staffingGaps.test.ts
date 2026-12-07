@@ -10,7 +10,7 @@ describe('staffing gaps', () => {
   const users = [user('mabel', 'HOD', ['Video Shooting', 'Video Editor']), user('ed', 'Staff', ['Video Editor']), user('dee', 'Staff', ['Designer'])];
 
   it('names departments with an HOD or open work but no Staff', () => {
-    const gaps = getStaffingGaps(users, [], [task('t1', { department: 'Video Shooting' }), task('t2', { department: 'Ads Management' }), task('t3', { department: 'Video Shooting', isCompleted: true, status: 'Completed' })]);
+    const gaps = getStaffingGaps(users, [], [task('t1', { department: 'Video Shooting' }), task('t2', { department: 'Ads Management' }), task('t3', { department: 'Video Shooting', isCompleted: true, status: 'Completed' }), task('t4', { department: 'Video Shooting', status: 'Cancelled' })]);
     expect(gaps.departmentsWithoutStaff).toEqual([
       { department: 'Video Shooting', hodNames: ['mabel'], openTasks: 1 },
       { department: 'Ads Management', hodNames: [], openTasks: 1 },

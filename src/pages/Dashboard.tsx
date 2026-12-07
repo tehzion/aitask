@@ -15,8 +15,13 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { Button, ChartCard, ChartEmptyState, PageHeader, SegmentedTabs } from '../components/ui';
 import ShortcutKey from '../components/ShortcutKey';
 import { cardBase, pageShell } from '../components/uiTokens';
-import { getCompaniesDashboardAction, getDefaultAccessiblePath, getVisibleProjects, getVisibleTasks, isBossKoo, isPortfolioHomeUser, canCreateTasksFromAnywhere } from '../lib/access';
+import { getCompaniesDashboardAction, getDefaultAccessiblePath, getVisibleProjects, getVisibleTasks, isBossKoo, isPortfolioHomeUser, canCreateTasksFromAnywhere, canViewServicePrices } from '../lib/access';
 import BackendFreshness from '../components/BackendFreshness';
+import ReviewHoldersPanel from '../components/ReviewHoldersPanel';
+import { getReviewHolders } from '../lib/reviewHolders';
+import ClientProfitabilityPanel from '../components/ClientProfitabilityPanel';
+import { getClientProfitability } from '../lib/clientProfitability';
+import { getBillingToday } from '../lib/monthlyRecords';
 import { cn, getRelativeDueDateString, parseOptionalDate, themeTokenColor } from '../lib/utils';
 import { useColorTheme } from '../hooks/useColorTheme';
 import type { User } from '../types';
@@ -40,9 +45,10 @@ import { useI18n } from '../components/I18nProvider';
 import { isLocalServiceDemoEnabled, LOCAL_SERVICE_DEMO_URBAN_CLIENT_ID } from '../mock/localServiceDemo';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { getContractDaysRemaining } from '../lib/dashboardData';
-import { getWorkWeekRange } from '../lib/workWeek';
+import { getDueWeekRange } from '../lib/workWeek';
 
 type BossTab = 'overview' | 'portfolio' | 'pulse' | 'workload';
+const BOSS_TAB_IDS: readonly BossTab[] = ['overview', 'portfolio', 'pulse', 'workload'];
 
 interface StatCardProps {
   title: string;
@@ -60,7 +66,7 @@ const StatCard = ({ title, value, to }: StatCardProps) => (
 const PORTFOLIO_PAGE_SIZE = 25;
 
 const Dashboard: React.FC = () => {
-  const { projects, tasks: allTasks, users, currentUser, rolePermissions, backend, setCreateTaskModalOpen, hasLocalServiceDemo, registrations, clientPlans, serviceCycles, clientProfiles } = useStore(useShallow(state => ({
+  const { projects, tasks: allTasks, users, currentUser, rolePermissions, backend, setCreateTaskModalOpen, hasLocalServiceDemo, registrations, clientPlans, serviceCycles, clientProfiles, pricingSnapshots } = useStore(useShallow(state => ({
     projects: state.projects,
     tasks: state.tasks,
     users: state.users,
@@ -73,18 +79,34 @@ const Dashboard: React.FC = () => {
     clientPlans: state.clientPlans,
     serviceCycles: state.serviceCycles,
     clientProfiles: state.clients,
+    pricingSnapshots: state.servicePricingSnapshots,
   })));
   const { locale, t } = useI18n();
   const today = useLocalToday();
-  const [bossTab, setBossTab] = useState<BossTab>('overview');
-  const [portfolioOwner, setPortfolioOwner] = useState('All');
   const [searchParams] = useSearchParams();
+  // A card can deep-link to a tab (/?tab=portfolio); an unknown value keeps Overview.
+  const requestedBossTab = searchParams.get('tab');
+  const linkedBossTab = BOSS_TAB_IDS.includes(requestedBossTab as BossTab) ? requestedBossTab as BossTab : null;
+  const [bossTab, setBossTab] = useState<BossTab>(linkedBossTab || 'overview');
+  useEffect(() => {
+    if (linkedBossTab) setBossTab(linkedBossTab);
+  }, [linkedBossTab]);
+  const [portfolioOwner, setPortfolioOwner] = useState('All');
   const portfolioSearch = searchParams.get('search') || '';
   const [portfolioPage, setPortfolioPage] = useState(1);
 
   const tasks = useMemo(
     () => getVisibleTasks(currentUser, allTasks, rolePermissions, { clients: clientProfiles, projects }),
     [allTasks, clientProfiles, currentUser, projects, rolePermissions]
+  );
+  const reviewHolders = useMemo(
+    () => (bossTab === 'pulse' ? getReviewHolders(tasks, users, rolePermissions, { users, clients: clientProfiles, projects }, today) : []),
+    [bossTab, clientProfiles, projects, rolePermissions, tasks, today, users],
+  );
+  const showProfitability = bossTab === 'pulse' && isBossKoo(currentUser) && canViewServicePrices(currentUser, rolePermissions);
+  const profitability = useMemo(
+    () => (showProfitability ? getClientProfitability(getBillingToday(today), serviceCycles, pricingSnapshots || [], tasks, clientProfiles) : []),
+    [clientProfiles, pricingSnapshots, serviceCycles, showProfitability, tasks, today],
   );
   const { resolvedTheme } = useColorTheme();
   const chartColors = useMemo(() => {
@@ -252,7 +274,7 @@ const Dashboard: React.FC = () => {
       : t('Your live workspace is ready.');
 
   const stats = useMemo(() => {
-    const weekRange = getWorkWeekRange(today);
+    const weekRange = getDueWeekRange(today);
     let pendingTasks = 0;
     let completedTasks = 0;
     let overdueTasks = 0;
@@ -741,6 +763,8 @@ const Dashboard: React.FC = () => {
             {bossTab === 'pulse' && (
               <div id="boss-panel-pulse" role="tabpanel" aria-labelledby="boss-tab-pulse" tabIndex={0} className="space-y-6">
                 <OperationsGlance tasks={activeWorkloadTasks} users={users} scope="agency" />
+                <ReviewHoldersPanel holders={reviewHolders} />
+                {showProfitability && <ClientProfitabilityPanel rows={profitability} />}
                 {analyticsSection}
               </div>
             )}

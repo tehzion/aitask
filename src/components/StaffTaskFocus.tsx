@@ -14,7 +14,12 @@ import React from 'react';
 import { AlertTriangle, CheckCircle2, Clock3, ExternalLink, RotateCcw, Send } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Task, TaskStatus } from '../types';
-import { isPendingMutationResolution, useStore } from '../store';
+import { getMentionCandidates, isPendingMutationResolution, useStore } from '../store';
+import { CommentText, MentionSuggestions } from './Mentions';
+import { CommentAudienceBadge, CommentAudiencePicker } from './CommentAudience';
+import { TeamExtensionControl } from './DeadlineExtension';
+import type { CommentAudience } from '../lib/clientMessages';
+import { WORK_FIELD_LABELS } from '../lib/taskTimeline';
 import { getStaffGuidedAction, getTaskBlockers, getUnavailableTaskDependencyCount } from '../lib/staffWorkspace';
 import { safeHttpsUrl } from '../lib/security';
 import { getRelativeDueDateString } from '../lib/utils';
@@ -85,6 +90,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
     rolePermissions: state.rolePermissions,
   })));
   const [comment, setComment] = React.useState('');
+  const [commentAudience, setCommentAudience] = React.useState<CommentAudience>('team');
   const [isSaving, setIsSaving] = React.useState(false);
   const [outputUpload, setOutputUpload] = React.useState<OutputUploadState>({ busy: false, pending: false });
   const [error, setError] = React.useState('');
@@ -111,6 +117,9 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
   const operationGeneration = React.useRef(0);
   const clearUnsaved = useUnsavedChanges(isOpen && Boolean(comment.trim() || helpReason.trim() || revisionNote.trim() || isSaving || pendingSave || outputUpload.busy || outputUpload.pending));
   const liveTask = task ? tasks.find(item => item.id === task.id) || null : null;
+  const mentionNames = React.useMemo(() => users.filter(user => user.role !== 'Client').map(user => user.name), [users]);
+  const mentionScope = useStore(useShallow(state => ({ currentUser: state.currentUser, users: state.users, clients: state.clients, projects: state.projects, rolePermissions: state.rolePermissions })));
+  const mentionCandidates = React.useMemo(() => (liveTask ? getMentionCandidates(mentionScope, liveTask) : []), [liveTask, mentionScope]);
   const revision = useRevisionAllowance(liveTask ?? { revisionCount: 0, projectId: undefined });
   useReviewCoverExpiry(liveTask?.reviewCover?.expiresAt);
 
@@ -299,8 +308,9 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
     if (pendingSave?.failed) { await performSave(pendingSave, true); return; }
     if (!comment.trim() || mutationLocked || !canComment || isSaving || pendingSave) return;
     const text = comment;
-    const localResult = addComment(liveTask.id, text);
+    const localResult = addComment(liveTask.id, text, { audience: commentAudience });
     if (!localResult.ok || !localResult.id) { setError(localResult.error || t('You do not have permission to comment on this task.')); return; }
+    setCommentAudience('team');
     await performSave({ taskId: liveTask.id, commentId: localResult.id, text });
   };
 
@@ -449,6 +459,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
             <span className={overdue ? 'font-semibold text-red-700 dark:text-red-300' : 'text-muted'}>{getRelativeDueDateString(liveTask.dueDate, liveTask.isCompleted, liveTask.status, locale)}</span>
             {liveTask.revisionCount > 0 && <span className="font-medium text-amber-700">{revision.label}{revision.allowance.over ? ` · ${t('Beyond the revisions included in this project.')}` : ''}</span>}
           </div>
+          <TeamExtensionControl task={liveTask} />
         </section>
         {liveTask.status !== 'Cancelled' && <TaskWorkflowSteps task={liveTask} label={t('Task progress')} progress={taskProgress} />}
         <TaskBriefPanel task={liveTask} canEdit={currentUser?.role === 'Project Manager' && canEdit && isTaskOpen(liveTask)} />
@@ -536,14 +547,14 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           <div className="mt-2 divide-y divide-line/60">
             {(liveTask.comments || []).map(item => {
               const author = users.find(user => user.id === item.userId);
-              return <article key={item.id} className="py-3"><div className="flex items-baseline justify-between gap-3"><p className="text-sm font-semibold text-ink">{author?.name ? <span data-i18n-skip>{author.name}</span> : t('Team member')}</p><time className="shrink-0 text-xs text-muted">{formatLocalizedDistanceToNow(new Date(item.createdAt), locale)}</time></div><p data-i18n-skip className="mt-1 whitespace-pre-wrap text-sm leading-6 text-ink">{item.text}</p>{pendingSave?.commentId === item.id && <p className="mt-1 text-xs font-medium text-muted" role="status">{t('Awaiting save confirmation')}</p>}</article>;
+              return <article key={item.id} className="py-3"><div className="flex items-baseline justify-between gap-3"><p className="text-sm font-semibold text-ink">{author?.name ? <span data-i18n-skip>{author.name}</span> : t('Team member')}</p><span className="flex shrink-0 items-center gap-2"><CommentAudienceBadge comment={item} task={liveTask} users={users} /><time className="text-xs text-muted">{formatLocalizedDistanceToNow(new Date(item.createdAt), locale)}</time></span></div><p data-i18n-skip className="mt-1 whitespace-pre-wrap text-sm leading-6 text-ink"><CommentText text={item.text} names={mentionNames} /></p>{pendingSave?.commentId === item.id && <p className="mt-1 text-xs font-medium text-muted" role="status">{t('Awaiting save confirmation')}</p>}</article>;
             })}
             {(liveTask.comments || []).length === 0 && <p className="py-2 text-sm text-muted">{t('No updates yet.')}</p>}
           </div>
           {canEdit && !canComment && <p className="mt-2 text-xs text-muted">{t('Read-only task view. You can update tasks assigned to you or created by you.')}</p>}
           {canComment ? (
             <form onSubmit={submitComment} className="mt-2 flex items-end gap-2">
-              <label className="min-w-0 flex-1"><span className="sr-only">{t('Add work update')}</span><textarea value={comment} onChange={event => setComment(event.target.value)} rows={2} placeholder={t('Add a work update…')} className={`${inputBase} resize-none px-3 py-2.5`} /></label>
+              <label className="min-w-0 flex-1"><span className="sr-only">{t('Add work update')}</span><textarea value={comment} onChange={event => setComment(event.target.value)} rows={2} placeholder={t('Add a work update…')} className={`${inputBase} resize-none px-3 py-2.5`} /><MentionSuggestions text={comment} candidates={mentionCandidates} onPick={setComment} /><CommentAudiencePicker task={liveTask} user={currentUser} audience={commentAudience} onChange={setCommentAudience} className="mt-1.5" /></label>
               <Button type="submit" aria-label={t('Send work update')} disabled={!comment.trim() || mutationLocked || isSaving || Boolean(pendingSave)} className="h-11 w-11 shrink-0 px-0"><Send className="h-4 w-4" /></Button>
             </form>
           ) : null}
@@ -585,7 +596,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
   );
 };
 
-const workFieldLabels: Record<string, string> = { title: 'Title changed', description: 'Brief changed', notes: 'Notes changed', dueDate: 'Deadline changed', startDate: 'Start date changed', assignedTo: 'Assignee changed', secondaryAssigneeId: 'Second assignee changed', department: 'Department changed', status: 'Status changed', priority: 'Priority changed', attachmentLink: 'Output link changed', requiresInternalApproval: 'Approval requirement changed', acceptedBy: 'Assignment acceptance changed', blocker: 'Help request changed' };
+const workFieldLabels = WORK_FIELD_LABELS;
 const workIntentApplied = (task: Task | undefined, intent: TaskWorkIntent, actorId?: string) => Boolean(task && (intent.kind === 'accept' ? task.workState?.acceptedBy === actorId : intent.kind === 'block' ? task.workState?.blocker?.reason === intent.reason?.trim() : !task.workState?.blocker));
 const StaffTaskFocus: React.FC<StaffTaskFocusProps> = props => {
   const account = useStore(state => state.currentUser?.id);

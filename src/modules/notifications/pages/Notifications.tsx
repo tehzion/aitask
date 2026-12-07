@@ -26,6 +26,7 @@ import type { LayoutOutletContext } from '../../../components/Layout';
 import { cardBase, inputBase, pageShell } from '../../../components/uiTokens';
 import { getVisibleTasks, isNotificationReadByUser } from '../../../lib/access';
 import { isTaskOpen } from '../../../lib/taskReporting';
+import { isAwaitingClientReview } from '../../../lib/clientPortal';
 import {
   groupNotifications,
   isActionNotification,
@@ -40,7 +41,7 @@ import { cn } from '../../../lib/utils';
 import { formatLocalizedDistanceToNow } from '../../../lib/relativeTime';
 import { useI18n } from '../../../components/I18nProvider';
 import { useStore } from '../../../store';
-import type { AppNotification, NotificationCategory, NotificationCursor } from '../../../types';
+import type { AppNotification, NotificationCategory, NotificationCursor, Task } from '../../../types';
 
 type NotificationTab = 'all' | 'unread' | 'action';
 
@@ -164,9 +165,12 @@ const Notifications: React.FC = () => {
   }, [currentUser?.id, queryKey, workspaceVersion, previewNotifications.length, refreshToken]);
 
   if (!currentUser) return null;
+  // For a client, a delivery waiting on their decision is still open work.
+  const awaitsViewer = (task: Task) => currentUser.role === 'Client' && isAwaitingClientReview(task);
+  const isOpenForViewer = (task: Task) => isTaskOpen(task) || awaitsViewer(task);
 
   const viewItems = tab === 'action' ? items.filter(isActionNotification) : items;
-  const groups = groupNotifications(openWorkOnly ? viewItems.filter(item => item.route.page === 'tasks' && item.route.entityId && taskMap.has(item.route.entityId) && isTaskOpen(taskMap.get(item.route.entityId)!)) : viewItems, currentUser);
+  const groups = groupNotifications(openWorkOnly ? viewItems.filter(item => item.route.page === 'tasks' && item.route.entityId && taskMap.has(item.route.entityId) && isOpenForViewer(taskMap.get(item.route.entityId)!)) : viewItems, currentUser);
   const sections = sectionNotificationGroups(groups);
   const displayedUnreadCount = notificationUnreadCount;
 
@@ -350,7 +354,7 @@ const Notifications: React.FC = () => {
                             <div className="flex flex-wrap items-center gap-2">
                               <h3 className={cn('text-sm text-slate-950', allRead ? 'font-medium' : 'font-semibold')}>{presentNotification(group.latest, locale).title}</h3>
                               <Badge tone="slate">{notificationCategoryLabel(group.category, locale)}</Badge>
-                              {group.latest.route.page === 'tasks' && <Badge tone="slate">{t(group.latest.route.entityId && taskMap.has(group.latest.route.entityId) ? isTaskOpen(taskMap.get(group.latest.route.entityId)!) ? 'Open work' : 'Closed work' : 'Work unavailable')}</Badge>}
+                              {group.latest.route.page === 'tasks' && <Badge tone="slate">{t(group.latest.route.entityId && taskMap.has(group.latest.route.entityId) ? awaitsViewer(taskMap.get(group.latest.route.entityId)!) ? 'Needs your review' : isTaskOpen(taskMap.get(group.latest.route.entityId)!) ? 'Open work' : 'Closed work' : 'Work unavailable')}</Badge>}
                               {group.notifications.length > 1 && <Badge tone="blue">{t('ui.updatesCount', { count: group.notifications.length })}</Badge>}
                               {group.unreadCount > 0 && <span className="text-xs font-semibold text-blue-700">{t('ui.unreadCount', { count: group.unreadCount })}</span>}
                             </div>

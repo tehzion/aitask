@@ -168,6 +168,10 @@ export interface TaskApprovalEvent {
   status: ClientApprovalStatus;
   note?: string;
   createdAt: string;
+  /** Approved by the server because the client did not reply in time. */
+  automatic?: boolean;
+  /** A PM or Boss Koo recorded the client's approval given outside the app. */
+  recordedForClient?: boolean;
 }
 
 export interface Registration {
@@ -465,6 +469,22 @@ export interface TaskBrief {
 }
 
 /** Set when an existing due date moves, so the client can see why. */
+/**
+ * The team asks the client to move a delivery date; the date only moves when
+ * the client accepts. Who asked stays internal.
+ */
+export interface TaskExtensionRequest {
+  /** The date being asked for (YYYY-MM-DD). */
+  proposedDueDate: string;
+  /** The due date when the request was made (YYYY-MM-DD). */
+  fromDueDate: string;
+  reason: string;
+  requestedBy?: string;
+  requestedAt: string;
+  status: 'pending' | 'accepted' | 'declined';
+  decidedAt?: string;
+}
+
 export interface TaskDateChange {
   /** The date it moved from (YYYY-MM-DD). */
   from: string;
@@ -510,6 +530,8 @@ export interface TaskWorkState {
   acceptedAt?: string;
   reviewRequestedBy?: string;
   reviewRequestedAt?: string;
+  /** When the assignee last handed the work in for review. Kept after approval and completion. */
+  handedInAt?: string;
   blocker?: { reason: string; openedBy: string; openedAt: string };
 }
 
@@ -525,6 +547,8 @@ export interface TaskAssignmentOverride {
   reason: string;
   createdAt: string;
 }
+
+export type TaskEffort = 'S' | 'M' | 'L';
 
 export interface Task {
   id: string;
@@ -591,6 +615,8 @@ export interface Task {
   dueDate: string; // Optional ISO Date String, blank when unset
   /** Optional ISO date the deliverable is scheduled to be posted/published. */
   postingDate?: string;
+  /** Rough size set by the PM or HOD: S (under an hour), M (about half a day), L (a day or more). */
+  effort?: TaskEffort;
   priority: Priority;
   status: TaskStatus;
   completionPercentage: number;
@@ -604,6 +630,8 @@ export interface Task {
   clientRating?: TaskClientRating;
   /** The latest move of an existing due date, with an optional reason for the client. */
   dateChange?: TaskDateChange;
+  /** The team's latest request to move the due date, answered by the client. */
+  extensionRequest?: TaskExtensionRequest;
   /** What the client asked for, written once so the team does not guess. */
   brief?: TaskBrief;
   clientApprovalStatus: ClientApprovalStatus;

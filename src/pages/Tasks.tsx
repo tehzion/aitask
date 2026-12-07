@@ -23,7 +23,9 @@ import { SkeletonTableRow, SkeletonMobileCard } from '../components/SkeletonCard
 import { safeHttpsUrl } from '../lib/security';
 import { DEPARTMENTS } from '../lib/departments';
 import { formatTaskAssigneeName, assignableTaskAssignees } from '../lib/taskWorkflowAccess';
-import { getOperationsPeriod, isTaskOpen, isTaskOverdue, type TeamWorkloadPeriod } from '../lib/taskReporting';
+import { getOperationsPeriod, isOpenWithoutDueDate, isTaskOpen, isTaskOverdue, type TeamWorkloadPeriod } from '../lib/taskReporting';
+import { isTaskCompleted } from '../lib/taskCompletion';
+import { isPortfolioReviewTask, isStaleApproval } from '../lib/pmDashboard';
 import { getClientTaskStage } from '../lib/clientPortal';
 import { getLocalizedDepartment, getLocalizedPriority, getLocalizedTaskStatus } from '../lib/localeLabels';
 import { TaskCard, TaskStatusBadges } from '../components/TaskCard';
@@ -325,8 +327,15 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
       const matchesFocus = routeFocus === 'overdue'
         ? isTaskOverdue(task, today)
         : routeFocus === 'waiting'
-          ? task.status === 'Waiting Approval' && isTaskOpen(task)
-          : true;
+          // The same union the Pending approvals card counts.
+          ? isPortfolioReviewTask(task)
+          : routeFocus === 'stale'
+            ? isStaleApproval(task, today)
+            : routeFocus === 'unassigned'
+              ? isTaskOpen(task) && !task.assignedTo
+              : routeFocus === 'nodue'
+                ? isOpenWithoutDueDate(task)
+                : true;
 
       return matchesSearch && matchesDept && matchesAssignee && matchesClient && matchesStatus && matchesPriority && matchesDateFrom && matchesDateTo && matchesProject && matchesTask && matchesRoutePeriod && matchesFocus;
     });
@@ -359,8 +368,8 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
   const activeClientProjects = activeClient
     ? visibleProjects.filter(project => normalizeClientName(project.clientName) === activeClientKey)
     : [];
-  const activeClientOpenTasks = activeClientTasks.filter(task => !task.isCompleted && task.status !== 'Completed').length;
-  const activeClientCompletedTasks = activeClientTasks.filter(task => task.isCompleted || task.status === 'Completed').length;
+  const activeClientOpenTasks = activeClientTasks.filter(isTaskOpen).length;
+  const activeClientCompletedTasks = activeClientTasks.filter(isTaskCompleted).length;
   const activeClientFallbackDetails = activeClientTasks.find(task => task.customerDetails)?.customerDetails;
   const activeClientWebsite = safeHttpsUrl(activeClientProfile?.website || activeClientTasks.find(task => task.website)?.website);
   const activeClientFacebook = safeHttpsUrl(activeClientProfile?.facebookPage || activeClientTasks.find(task => task.facebookPage)?.facebookPage);
@@ -419,6 +428,9 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
     taskIdFilter && taskIdFilter,
     routeFocus === 'overdue' && 'Overdue',
     routeFocus === 'waiting' && 'Waiting approval',
+    routeFocus === 'stale' && 'Waiting approval 7+ days',
+    routeFocus === 'unassigned' && 'Not assigned yet',
+    routeFocus === 'nodue' && 'No due date',
     periodRouteFilter && (periodRouteFilter === 'today' ? 'Today' : periodRouteFilter === 'week' ? 'This week' : 'Overall'),
   ].filter((label): label is string => Boolean(label));
 
@@ -440,7 +452,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
   const applyStageFilter = (value: TaskStageFilter) => {
     const next = new URLSearchParams(searchParams);
     next.delete('status');
-    if (routeFocus === 'waiting') next.delete('focus');
+    if (routeFocus === 'waiting' || routeFocus === 'stale') next.delete('focus');
     if (value === 'active') next.delete(TASK_LIST_SCOPE_PARAM);
     else next.set(TASK_LIST_SCOPE_PARAM, value);
     setSearchParams(next, { replace: true });
@@ -546,7 +558,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
       {routeFocus && (
         <div className="flex items-center gap-3 rounded-lg border border-accent/20 bg-accent-soft px-4 py-3 text-accent">
           <span className="min-w-0 flex-1 text-sm font-medium">
-            {t('Showing')} <strong className="font-bold">{routeFocus === 'overdue' ? t('overdue tasks') : routeFocus === 'waiting' ? t('tasks waiting for approval') : t('focused tasks')}</strong>
+            {t('Showing')} <strong className="font-bold">{routeFocus === 'overdue' ? t('overdue tasks') : routeFocus === 'waiting' ? t('tasks waiting for approval') : routeFocus === 'stale' ? t('approvals waiting 7+ days') : routeFocus === 'unassigned' ? t('tasks not assigned yet') : routeFocus === 'nodue' ? t('tasks without a due date') : t('focused tasks')}</strong>
           </span>
           <button
             type="button"

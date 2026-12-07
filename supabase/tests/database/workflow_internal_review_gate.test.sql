@@ -145,7 +145,8 @@ select is((pg_temp.patch_task('gate-review','{"internalReview":{"reviewedBy":"ga
 select is((pg_temp.patch_task('gate-review','{"notes":"Private retrospective"}')->>'ok')::boolean,true,'Staff can save private completed-review notes without reapproving output');
 select is((select data->>'status' from public.aitask_entities where workspace_id='pgtap-review-gate' and entity_id='gate-review'),'Completed','Private notes preserve the completed stage');
 select is((select data->'internalReview'->>'reviewedBy' from public.aitask_entities where workspace_id='pgtap-review-gate' and entity_id='gate-review'),'gate-hod','forged decision is ignored');
-select is((pg_temp.patch_task('gate-work','{"dueDate":"2026-10-29"}')->>'ok')::boolean,true,'scheduling edits remain permitted');
+-- Dates belong to the PM or HOD; Staff cannot move them.
+select is((pg_temp.patch_task('gate-work','{"dueDate":"2026-10-29"}')->>'ok')::boolean,false,'Staff cannot move the due date');
 select is((select data->>'status' from public.aitask_entities where workspace_id='pgtap-review-gate' and entity_id='gate-review'),'Completed','scheduling edits do not invalidate approved output');
 select is((pg_temp.patch_task('gate-publish','{"status":"In Progress"}')->>'ok')::boolean,true,'Staff starts publication work');
 select is((pg_temp.patch_task('gate-publish','{"status":"Waiting Approval","isCompleted":false}')->>'ok')::boolean,true,'publication submits after signed review');
