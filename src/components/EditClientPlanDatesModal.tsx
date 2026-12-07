@@ -1,7 +1,7 @@
 import '../lib/pageCopy';
 import SystemMessage from './SystemMessage';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import { cyclePeriodEnd, getPlanContractStartDate, nextBillingDate } from '../lib/serviceManagement';
+import { cyclePeriodEnd, getPlanContractStartDate, latestMonthEnd, nextBillingDate } from '../lib/serviceManagement';
 import React from 'react';
 import { X } from 'lucide-react';
 import ModalShell from './ModalShell';
@@ -21,12 +21,13 @@ type Props = {
 };
 
 const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose }) => {
-  const { updateDraftClientPlan, updateActivePlanDates, retryPendingSave, backend, clientPlans } = useStore(useShallow(state => ({
+  const { updateDraftClientPlan, updateActivePlanDates, retryPendingSave, backend, clientPlans, serviceCycles } = useStore(useShallow(state => ({
     updateDraftClientPlan: state.updateDraftClientPlan,
     updateActivePlanDates: state.updateActivePlanDates,
     retryPendingSave: state.retryPendingSave,
     backend: state.backend,
     clientPlans: state.clientPlans,
+    serviceCycles: state.serviceCycles,
   })));
   const { t } = useI18n();
   const titleId = React.useId();
@@ -53,6 +54,12 @@ const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose }) => {
   const transitionEnd = transitionStart && Number(billingDay) >= 1 && Number(billingDay) <= 31 ? cyclePeriodEnd(transitionStart, Number(billingDay)) : '';
   const followingStart = transitionStart && transitionEnd ? nextBillingDate(transitionStart, Number(billingDay)) : '';
   const pendingResolution = isPendingMutationResolution(backend);
+  // A draft that restarts an ended plan may start on any date; warn when its
+  // first month would overlap the company's last month.
+  const restartsEndedPlan = isDraft && Boolean(plan.supersedesPlanId)
+    && clientPlans.find(item => item.id === plan.supersedesPlanId && item.clientId === plan.clientId)?.status === 'Ended';
+  const lastMonthEnd = restartsEndedPlan ? latestMonthEnd(serviceCycles, plan.clientId) : '';
+  const overlapsLastMonth = Boolean(lastMonthEnd && startDate && startDate <= lastMonthEnd);
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -133,6 +140,7 @@ const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose }) => {
           <p>{t('First month')}: <span data-i18n-skip>{startDate} – {cyclePeriodEnd(startDate, Number(billingDay))}</span></p>
           <p>{t('Next monthly update')}: <span data-i18n-skip>{nextBillingDate(startDate, Number(billingDay))}</span></p>
         </div>}
+        {overlapsLastMonth && <p className="-mt-2 border-l-2 border-amber-500 pl-3 text-sm leading-6 text-amber-700 dark:text-amber-300" role="alert">{t('This start date is before the last month ends, so the two months will overlap. Last month ends on')} <span data-i18n-skip>{lastMonthEnd}</span>.</p>}
         {plan.status === 'Active' && Number(billingDay) !== plan.billingDay && transitionEnd && <div className="rounded-control border border-line bg-inset p-3 text-sm text-muted" role="status">
           <p>{t('Transition month')}: <span data-i18n-skip>{transitionStart} – {transitionEnd}</span></p>
           <p>{t('Following billing date')}: <span data-i18n-skip>{followingStart}</span></p>

@@ -82,6 +82,15 @@ export const cyclePeriodEnd = (periodStart: string, billingDay: number) => {
   return isoDate(next);
 };
 
+/**
+ * The last day covered by a company's months, so a restarted plan can warn
+ * when its first month would overlap one that already exists. Cancelled
+ * months are left out. Returns '' when the company has no months.
+ */
+export const latestMonthEnd = (cycles: readonly ServiceCycle[], clientId: string) => cycles
+  .filter(cycle => cycle.clientId === clientId && cycle.status !== 'Cancelled')
+  .reduce((latest, cycle) => cycle.periodEnd > latest ? cycle.periodEnd : latest, '');
+
 /** A revision changes future service scope, not the start of the contract. */
 export const getPlanContractStartDate = (plan: ClientServicePlan, plans: readonly ClientServicePlan[]) => {
   let current = plan;

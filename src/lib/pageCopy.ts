@@ -1474,6 +1474,8 @@ registerUiTranslations({
   'No monthly plan record is available for this period.': '该周期没有可用的月度方案记录。',
   'Not included': '未包含',
   'These changes apply from next month.': '这些更改将从下个月开始生效。',
+  'This start date is before the last month ends, so the two months will overlap. Last month ends on': '这个开始日期早于上个月的结束日，两个月份会重叠。上个月结束于',
+  'You can still start it, or go back and choose a later start date.': '你仍然可以开始，或返回草稿选择较晚的开始日期。',
   'Plan revision': '方案修订',
   'Plan settings apply to future months.': '方案设置适用于未来的月份。',
   'Return the scheduled plan to draft before carrying recovered edits.': '在带入恢复的编辑内容前，请先将已排期的方案返回草稿。',
