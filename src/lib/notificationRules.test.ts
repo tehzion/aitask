@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateChangeNoticeMessage, isBossMilestoneStatusMove, isLowClientRating, withoutRoutineBossNotice } from './notificationRules';
+import { dateChangeNoticeMessage, isBossMilestoneStatusMove, isLowClientRating, withoutBossOversightNotice, withoutRoutineBossNotice } from './notificationRules';
 
 const users = [
   { id: 'boss', isSuperAdmin: true },
@@ -8,9 +8,9 @@ const users = [
 ];
 
 describe('Boss milestone status moves', () => {
-  it('counts approval, completion, cancellation and sending work back', () => {
-    expect(isBossMilestoneStatusMove('Waiting Approval', 'Approved')).toBe(true);
+  it('counts completion, cancellation and sending work back', () => {
     expect(isBossMilestoneStatusMove('Approved', 'Completed')).toBe(true);
+    expect(isBossMilestoneStatusMove('Waiting Approval', 'Completed')).toBe(true);
     expect(isBossMilestoneStatusMove('In Progress', 'Cancelled')).toBe(true);
     expect(isBossMilestoneStatusMove('Waiting Approval', 'Revision')).toBe(true);
     expect(isBossMilestoneStatusMove('Completed', 'In Progress')).toBe(true);
@@ -22,6 +22,10 @@ describe('Boss milestone status moves', () => {
     expect(isBossMilestoneStatusMove('Revision', 'In Progress')).toBe(false);
     expect(isBossMilestoneStatusMove('In Progress', 'In Progress')).toBe(false);
   });
+
+  it('does not repeat approval, which is followed by completion', () => {
+    expect(isBossMilestoneStatusMove('Waiting Approval', 'Approved')).toBe(false);
+  });
 });
 
 describe('withoutRoutineBossNotice', () => {
@@ -30,7 +34,21 @@ describe('withoutRoutineBossNotice', () => {
   });
 
   it('keeps everyone for a milestone', () => {
-    expect(withoutRoutineBossNotice(['boss', 'pm'], users, 'Waiting Approval', 'Approved')).toEqual(['boss', 'pm']);
+    expect(withoutRoutineBossNotice(['boss', 'pm'], users, 'Approved', 'Completed')).toEqual(['boss', 'pm']);
+  });
+
+  it('keeps Boss Koo on an everyday move of their own task', () => {
+    expect(withoutRoutineBossNotice(['boss', 'pm'], users, 'Waiting Approval', 'Approved', ['boss'])).toEqual(['boss', 'pm']);
+  });
+});
+
+describe('withoutBossOversightNotice', () => {
+  it('drops Boss Koo from routine edits on work they are not part of', () => {
+    expect(withoutBossOversightNotice(['boss', 'pm', 'staff'], users, ['pm', 'staff', undefined])).toEqual(['pm', 'staff']);
+  });
+
+  it('keeps Boss Koo when they are on the task', () => {
+    expect(withoutBossOversightNotice(['boss', 'pm'], users, ['boss'])).toEqual(['boss', 'pm']);
   });
 });
 

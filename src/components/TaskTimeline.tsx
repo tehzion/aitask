@@ -51,7 +51,11 @@ const TaskTimeline = ({ task, users, audience, className }: TaskTimelineProps) =
       case 'internal_review':
         return <>{who(entry)} {t('passed the internal review')}</>;
       case 'client_approved':
-        return <>{who(entry)} {t('approved the delivery')}</>;
+        return entry.automatic
+          ? <span className="font-semibold text-ink">{t('Approved automatically after no reply')}</span>
+          : entry.recordedForClient
+          ? <>{who(entry)} {t(audience === 'client' ? 'recorded your approval' : 'recorded the client’s approval')}</>
+          : <>{who(entry)} {t('approved the delivery')}</>;
       case 'client_changes':
         return <>{who(entry)} {t('requested changes')} <span className="text-muted">({t('timeline.revisionRound', { count: entry.revision ?? 1 })})</span></>;
       case 'rated':

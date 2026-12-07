@@ -27,11 +27,13 @@ import DraftRecoveryNotice from './DraftRecoveryNotice';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getMentionCandidates, isPendingMutationResolution, useStore } from '../store';
 import { CommentText, MentionSuggestions } from './Mentions';
+import { CommentAudienceBadge, CommentAudiencePicker } from './CommentAudience';
+import type { CommentAudience } from '../lib/clientMessages';
 import { useShallow } from 'zustand/react/shallow';
 import { X, Send, MessageSquare, Paperclip, Clock, Calendar, CheckCircle2, XCircle, RotateCcw, History, Pencil, Trash2, Save, ChevronDown, AlertTriangle, UsersRound } from 'lucide-react';
 import { Department, Priority, Task, TaskEffort, TaskStatus } from '../types';
 import { TASK_EFFORTS, TASK_EFFORT_LABELS } from '../lib/taskEffort';
-import { canViewTask, getVisibleTasks, getTaskAccess, canReviewTaskAsClient, isBossKoo, isDepartmentScopedUser, isHodUser } from '../lib/access';
+import { canViewTask, canChangeTaskDates, getVisibleTasks, getTaskAccess, canReviewTaskAsClient, isBossKoo, isDepartmentScopedUser, isHodUser, STAFF_DATE_CHANGE_MESSAGE } from '../lib/access';
 import { safeHttpsUrl } from '../lib/security';
 import { getTodayInputDate, parseOptionalDate, cn } from '../lib/utils';
 import { assignableDepartments } from '../lib/departments';
@@ -55,6 +57,7 @@ import ReviewReplyChips from './ReviewReplyChips';
 import { assigneeLabelWithLoad } from '../lib/staffWorkload';
 import { useAssigneeWorkload } from '../hooks/useAssigneeWorkload';
 import { getRevisionAllowance } from '../lib/revisionAllowance';
+import RecordClientApproval from './RecordClientApproval';
 
 interface Props {
   isOpen: boolean;
@@ -155,6 +158,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
   const isOpen = requestedOpen || isDeletingTask;
   const { busy: isDeletionSaving, run: runDeletion } = useSaveAction(requestedTask?.id);
   const [commentText, setCommentText] = useState('');
+  const [commentAudience, setCommentAudience] = useState<CommentAudience>('team');
   const mentionUsers = useStore(state => state.users);
   const mentionNames = useMemo(() => mentionUsers.filter(user => user.role !== 'Client').map(user => user.name), [mentionUsers]);
   const pendingComment = React.useRef<{ taskId: string; id: string; text: string } | null>(null);
@@ -290,6 +294,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
   if (!taskAccess.canView) return null;
   const pendingResolution = isPendingMutationResolution(backend);
   const canEditTask = !isDeletingTask && !upgradeRequired && !pendingResolution && taskAccess.canEdit;
+  const canEditDates = canChangeTaskDates(currentUser, rolePermissions);
   const canDeleteTask = !isDeletingTask && !upgradeRequired && !pendingResolution && taskAccess.canDelete;
   const canAddComment = !isDeletingTask && !upgradeRequired && !pendingResolution && taskAccess.canComment;
   const canClientReview = !isDeletingTask && !upgradeRequired && !pendingResolution && taskAccess.canView && canReviewTaskAsClient(currentUser, task, rolePermissions);
@@ -490,12 +495,13 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
     if (!commentText.trim() || isSubmitting || !canAddComment) return;
     if (pendingComment.current) { await resolvePendingMutation('retry'); return; }
     const submittedText = commentText;
-    const localResult = addComment(task.id, submittedText);
+    const localResult = addComment(task.id, submittedText, { audience: commentAudience });
     if (!localResult.ok) {
       setMutationError(localResult.error || 'You do not have permission to comment on this task.');
       return;
     }
     if (!localResult.id) return;
+    setCommentAudience('team');
     pendingComment.current = { taskId: task.id, id: localResult.id, text: submittedText };
     if (await confirmPendingMutation('comment.add')) acknowledgeComment();
   };
@@ -948,8 +954,10 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                         type="date"
                         required
                         value={editForm.startDate}
+                        disabled={!canEditDates}
+                        aria-describedby={canEditDates ? undefined : `${task.id}-dates-locked`}
                         onChange={(e) => setEditForm({ ...editForm, startDate: e.target.value, ...(editDueSameAsStart ? { dueDate: e.target.value } : {}) })}
-                        className={cn(inputBase, 'px-2.5 py-2.5')}
+                        className={cn(inputBase, 'px-2.5 py-2.5 disabled:cursor-not-allowed disabled:opacity-70')}
                       />
                     </label>
                     <div className="block">
@@ -959,6 +967,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                           <input
                             type="checkbox"
                             checked={editDueSameAsStart}
+                            disabled={!canEditDates}
                             onChange={(e) => {
                               setEditDueSameAsStart(e.target.checked);
                               if (e.target.checked) setEditForm({ ...editForm, dueDate: editForm.startDate });
@@ -972,11 +981,13 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                         id={`${task.id}-edit-due-date`}
                         type="date"
                         value={editForm.dueDate}
-                        disabled={editDueSameAsStart}
+                        disabled={editDueSameAsStart || !canEditDates}
+                        aria-describedby={canEditDates ? undefined : `${task.id}-dates-locked`}
                         onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })}
                         className={cn(inputBase, 'px-2.5 py-2.5 disabled:cursor-not-allowed disabled:opacity-70')}
                       />
                     </div>
+                    {!canEditDates && <p id={`${task.id}-dates-locked`} className="text-xs text-muted sm:col-span-2">{t(STAFF_DATE_CHANGE_MESSAGE)}</p>}
                     {Boolean(task.dueDate && editForm.dueDate && editForm.dueDate !== task.dueDate) && (
                       <label className="block sm:col-span-2">
                         <span className={fieldLabel}>{t('Reason for the new date (the client will see it)')}</span>
@@ -1309,6 +1320,8 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                 </form>
               )}
 
+              <RecordClientApproval task={task} className="rounded-lg border border-emerald-100 bg-emerald-50/70 p-3" />
+
               {canClientReview && (
                 <div data-onboarding-target="delivery-review" className="rounded-lg border border-emerald-100 bg-emerald-50/70 p-4 space-y-3">
                   <div>
@@ -1374,7 +1387,10 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     <div className="flex-1">
                       <div className="flex items-baseline justify-between mb-1">
                         <span data-i18n-skip className="text-sm font-semibold text-slate-800">{getUserName(comment.userId)}</span>
-                        <span className="text-xs text-slate-400">{formatLocalizedDistanceToNow(new Date(comment.createdAt), locale)}</span>
+                        <span className="flex items-center gap-2">
+                          {!isClientTaskViewer && <CommentAudienceBadge comment={comment} task={task} users={users} />}
+                          <span className="text-xs text-slate-400">{formatLocalizedDistanceToNow(new Date(comment.createdAt), locale)}</span>
+                        </span>
                       </div>
                       <div data-i18n-skip className="text-sm text-slate-700 bg-white p-3 rounded-lg border border-slate-200 shadow-sm whitespace-pre-wrap">
                         <CommentText text={comment.text} names={mentionNames} />
@@ -1389,6 +1405,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
             {canAddComment ? (
               <div className="p-4 bg-white border-t border-slate-200 shrink-0">
                 <form onSubmit={handleAddComment} className="relative">
+                  {!isClientTaskViewer && <CommentAudiencePicker task={task} user={currentUser} audience={commentAudience} onChange={setCommentAudience} className="mb-2" />}
                   <textarea
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
@@ -1397,7 +1414,6 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     rows={2}
                   />
                   {!isClientTaskViewer && <MentionSuggestions text={commentText} candidates={mentionCandidates} onPick={setCommentText} />}
-                  {!isClientTaskViewer && task.visibility === 'client-visible' && <p className="mt-1.5 text-xs text-amber-700">{t('The client can read comments on this task.')}</p>}
                   <button
                     type="submit"
                     disabled={!commentText.trim() || isSubmitting}

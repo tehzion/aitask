@@ -37,8 +37,10 @@ export const recordTaskWorkTransition = (before: Task, after: Task, actorId: str
   }
   if (before.status !== after.status) {
     if (after.status === 'Waiting Approval') {
-      workState.reviewRequestedBy = actorId; workState.reviewRequestedAt = now;
+      workState.reviewRequestedBy = actorId; workState.reviewRequestedAt = now; workState.handedInAt = now;
     } else {
+      // Mirrors the server: the hand-in time outlives the review itself.
+      if (before.status === 'Waiting Approval' && !workState.handedInAt && workState.reviewRequestedAt) workState.handedInAt = workState.reviewRequestedAt;
       delete workState.reviewRequestedBy; delete workState.reviewRequestedAt;
     }
     if (after.status === 'In Progress' && after.assignedTo === actorId) {

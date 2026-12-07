@@ -51,7 +51,8 @@ for (const locale of ['en', 'zh'] as const) {
 
   for (const failure of ['network', 'permission'] as const) {
     test(`Calendar ${locale}: ${failure} failure explains recovery and preserves attempted dates`, async ({ page }, testInfo) => {
-      await seed(page, 'Staff', locale);
+      // Only a PM or HOD changes task dates.
+      await seed(page, 'HOD', locale);
       await page.goto('/calendar');
       await page.getByRole('button', { name: `${locale === 'zh' ? '编辑日期：' : 'Edit dates for'} Message audit artwork`, exact: false }).first().click();
       const dialog = page.getByRole('dialog', { name: locale === 'zh' ? '编辑任务日期' : 'Edit task dates' });

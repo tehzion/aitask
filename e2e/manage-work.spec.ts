@@ -81,6 +81,35 @@ test('a PM manages work by stage, searches, and opens a task in place', async ({
   await expect(page).toHaveURL(/\/manage/);
 });
 
+test('a PM records an approval the client gave by phone, and it leaves the client list', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await seed(page, 'pm');
+  await page.goto('/manage?tab=client');
+  const panel = page.getByRole('tabpanel');
+  await expect(panel).toContainText('With the client');
+  // Manage Co has no client account, so there is nobody to remind.
+  await expect(panel.getByRole('button', { name: 'Remind client' })).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Record client approval' }).click();
+  const form = page.getByRole('form', { name: 'Record client approval' });
+  await expect(form.getByRole('button', { name: 'Record approval' })).toBeDisabled();
+  await form.getByLabel('How did the client approve?').fill('Approved by phone');
+  await form.getByRole('button', { name: 'Record approval' }).click();
+  await expect(panel).not.toContainText('With the client');
+  const task = await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    return useStore.getState().tasks.find(item => item.id === 'm-client');
+  });
+  expect(task?.clientApprovalStatus).toBe('Approved');
+  expect(task?.approvalHistory?.at(-1)).toMatchObject({ note: 'Approved by phone', recordedForClient: true });
+});
+
+test('an HOD does not get the option to record a client approval', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await seed(page, 'hod');
+  await page.goto('/manage?tab=client');
+  await expect(page.getByRole('button', { name: 'Record client approval' })).toHaveCount(0);
+});
+
 test('the side panels show clients with their rating and the team pulse', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await seed(page, 'pm');

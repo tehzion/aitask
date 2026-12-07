@@ -7,7 +7,7 @@ import { subWeeks } from 'date-fns/subWeeks';
 import type { Department, Task, User } from '../types';
 import { getMemberDepartments, normalizeDepartment } from './departments';
 import { parseOptionalDate } from './utils';
-import { isTaskCompleted, isTaskOpen } from './taskCompletion';
+import { getTaskDeliveredAt, isTaskCompleted, isTaskOpen } from './taskCompletion';
 import { isTaskAssignee } from './taskAssignees';
 import { summarizeEffort } from './taskEffort';
 export { isTaskOpen } from './taskCompletion';
@@ -99,6 +99,18 @@ const isCancelled = (task: Task) => task.status === 'Cancelled';
 export const isTaskOverdue = (task: Task, now = new Date()) => {
   const due = parseOptionalDate(task.dueDate);
   return Boolean(isTaskOpen(task) && due && due < startOfDay(now));
+};
+
+/**
+ * Work the assignee handed in for review by its due date and that is still
+ * with the reviewer. It is past due only because the review is pending, so
+ * the assignee is not shown as late.
+ */
+export const isHandedInOnTime = (task: Task) => {
+  if (task.status !== 'Waiting Approval' && task.status !== 'Approved') return false;
+  const due = parseOptionalDate(task.dueDate);
+  const handedIn = Date.parse(task.workState?.handedInAt || task.workState?.reviewRequestedAt || '');
+  return Boolean(due) && Number.isFinite(handedIn) && handedIn < startOfDay(due!).getTime() + 24 * 60 * 60 * 1000;
 };
 
 const isInPeriod = (value: string | undefined, start: Date, end: Date) => {
@@ -388,12 +400,14 @@ export const classifyDueWork = (task: Task, now = new Date()): DueWorkOutcome =>
   if (!isTaskCompleted(task)) {
     const due = parseOptionalDate(task.dueDate);
     if (!due || due >= startOfDay(now) && due <= endOfDay(now)) return 'open';
-    return due > endOfDay(now) ? 'upcoming' : 'overdue';
+    if (due > endOfDay(now)) return 'upcoming';
+    // Handed in by its due date and waiting on the reviewer: not late.
+    return isHandedInOnTime(task) ? 'open' : 'overdue';
   }
   const due = parseOptionalDate(task.dueDate);
-  const completedAt = parseOptionalDate(task.completedAt);
-  if (!due || !completedAt) return 'untracked';
-  return completedAt <= endOfDay(due) ? 'onTime' : 'late';
+  const deliveredAt = parseOptionalDate(getTaskDeliveredAt(task));
+  if (!due || !deliveredAt) return 'untracked';
+  return deliveredAt <= endOfDay(due) ? 'onTime' : 'late';
 };
 
 /** Groups due work into Monday-to-Saturday cohorts for performance reporting. */

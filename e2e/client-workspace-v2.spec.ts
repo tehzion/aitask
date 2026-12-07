@@ -263,7 +263,7 @@ test('Client Home counts the entire review queue and Reports separate completion
     return { completion: completion.toISOString(), approval: approval.toISOString() };
   });
   await page.goto('/');
-  await expect(page.getByText('6 deliveries need your review', { exact: true })).toBeVisible();
+  await expect(page.getByText('Deliveries to review: 6', { exact: true })).toBeVisible();
   const waiting = page.getByRole('region', { name: 'Waiting on you' });
   await expect(waiting.locator('article')).toHaveCount(6);
   await waiting.locator('article').filter({ hasText: 'Review queue 0' }).getByRole('button', { name: 'Review deliverable' }).click();

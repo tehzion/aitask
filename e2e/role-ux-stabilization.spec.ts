@@ -149,7 +149,7 @@ test('Staff sees a clear approvals denial while Boss Koo keeps the Project Manag
   await signIn(page, 'Staff Demo');
   await page.goto('/approvals');
   await expect(page.getByRole('heading', { name: 'Access Denied' })).toBeVisible();
-  await expect(page.getByText('Approvals are restricted to Boss Koo')).toBeVisible();
+  await expect(page.getByText('Team members are managed by Boss Koo and Project Managers')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add Member' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Logout' }).click();

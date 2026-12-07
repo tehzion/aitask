@@ -6,6 +6,15 @@ export const isTaskCompleted = (task: Pick<Task, 'isCompleted' | 'status'>) => (
   task.status !== 'Cancelled' && (task.isCompleted || task.status === 'Completed')
 );
 
+/**
+ * When the work was delivered, for on-time measures: the assignee handing it in
+ * for review counts, not the reviewer's later approval. Work completed without
+ * a review falls back to its completion time.
+ */
+export const getTaskDeliveredAt = (task: Pick<Task, 'workState' | 'completedAt'>) => (
+  task.workState?.handedInAt || task.workState?.reviewRequestedAt || task.completedAt
+);
+
 // Keep this store-level predicate independent of reporting/date-formatting code.
 export const isTaskOpen = (task: Pick<Task, 'isCompleted' | 'status'>) => !isTaskCompleted(task) && task.status !== 'Cancelled';
 

@@ -14,8 +14,8 @@ export const clientReviewWaitingSince = (task: Task): number | undefined => {
 
 /**
  * Deliveries the client has had for at least `days` days without accepting or
- * asking for changes, oldest first. Fiverr completes such orders on its own
- * after three days; here the PM decides, so this only surfaces them.
+ * asking for changes, oldest first, so the PM can follow up. The PM records
+ * the client's approval; nothing is approved automatically.
  */
 export const getClientReviewFollowUps = (tasks: readonly Task[], now = new Date(), days = CLIENT_REVIEW_FOLLOW_UP_DAYS): Task[] => (
   tasks

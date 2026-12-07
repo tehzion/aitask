@@ -1,4 +1,6 @@
 import './pageCopy';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { formatMessage, msg } from './messages';
 import { translateUiText } from './i18n';
@@ -74,5 +76,27 @@ describe('application feedback', () => {
   ])('shows the server message %s in the current month wording', (server, english, chinese) => {
     expect(render(server, 'en')).toBe(english);
     expect(render(server, 'zh')).toBe(chinese);
+  });
+});
+
+describe('interface copy is never mistaken for a technical error', () => {
+  const sourceFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(full);
+    return /\.tsx?$/.test(entry.name) && !/\.test\./.test(entry.name) ? [full] : [];
+  });
+
+  it('shows every label written in a page as written', () => {
+    const labels = new Set<string>();
+    for (const file of sourceFiles(path.resolve(__dirname, '..'))) {
+      for (const match of fs.readFileSync(file, 'utf8').matchAll(/\bt\(\s*'((?:[^'\\]|\\.)+)'/g)) labels.add(match[1].replace(/\\'/g, "'"));
+    }
+    expect(labels.size).toBeGreaterThan(1000);
+    expect([...labels].filter(label => userFacingMessage(label) !== label)).toEqual([]);
+  });
+
+  it('keeps a date rule that says "not in the future"', () => {
+    expect(userFacingMessage('Choose a payment date that is not in the future.')).toBe('Choose a payment date that is not in the future.');
+    expect(userFacingMessage('Zi Yin is not assigned to Designer.')).toEqual(msg('errors.assigneeDepartment', { name: 'Zi Yin', department: 'Designer' }));
   });
 });

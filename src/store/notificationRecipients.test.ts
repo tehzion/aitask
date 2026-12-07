@@ -50,16 +50,31 @@ describe('task update notification recipients', () => {
     useStore.setState(initialState, true);
   });
 
-  it('tells the owning PM about an everyday move, not Boss Koo or every Project Manager', () => {
+  it('keeps starting work quiet: nobody is told when the assignee starts their own task', () => {
     useStore.getState().updateTaskStatus(task.id, 'In Progress');
+    expect(useStore.getState().notifications.filter(notification => notification.title === 'Task Status Updated')).toEqual([]);
+  });
+
+  it('tells only the assignee when someone else starts or pauses their task', () => {
+    useStore.setState({ currentUser: pmA });
+    expect(useStore.getState().updateTaskStatus(task.id, 'In Progress').ok).toBe(true);
+    const recipients = useStore.getState().notifications
+      .filter(notification => notification.title === 'Task Status Updated')
+      .map(notification => notification.targetUserId);
+    expect(recipients).toEqual([staff.id]);
+  });
+
+  it('tells the owning PM about submitted work, not Boss Koo or every Project Manager', () => {
+    useStore.setState({ tasks: [{ ...task, status: 'In Progress' }] });
+    expect(useStore.getState().updateTaskStatus(task.id, 'Waiting Approval').ok).toBe(true);
 
     const statusNotices = useStore.getState().notifications.filter(notification => notification.title === 'Task Status Updated');
     const recipients = statusNotices.map(notification => notification.targetUserId).sort();
 
-    expect(recipients).toEqual([pmA.id]);
     expect(recipients).not.toContain(pmB.id);
     expect(recipients).not.toContain(boss.id);
     expect(statusNotices.every(notification => !notification.targetRole)).toBe(true);
+    expect(useStore.getState().notifications.map(notification => notification.targetUserId)).toContain(pmA.id);
   });
 
   it('notifies only the assigned PM when a task author belongs to another portfolio', () => {
@@ -70,14 +85,13 @@ describe('task update notification recipients', () => {
     };
     useStore.setState({
       projects: [project],
-      tasks: [{ ...task, projectId: project.id, projectName: project.projectName, createdBy: pmA.id }],
+      tasks: [{ ...task, status: 'In Progress', projectId: project.id, projectName: project.projectName, createdBy: pmA.id }],
     });
 
-    expect(useStore.getState().updateTaskStatus(task.id, 'In Progress').ok).toBe(true);
-    const recipients = useStore.getState().notifications
-      .filter(notification => notification.title === 'Task Status Updated')
-      .map(notification => notification.targetUserId).sort();
-    expect(recipients).toEqual([pmB.id]);
+    expect(useStore.getState().updateTaskStatus(task.id, 'Waiting Approval').ok).toBe(true);
+    const recipients = useStore.getState().notifications.map(notification => notification.targetUserId);
+    expect(recipients).toContain(pmB.id);
+    expect(recipients).not.toContain(pmA.id);
   });
 
   it('tells Boss Koo about milestones such as sending finished work back', () => {

@@ -818,6 +818,22 @@ export const canReviewTaskAsClient = (user: User | null | undefined, task: Task,
   getClientKey(user.companyName) === getClientKey(task.clientName) &&
   isAwaitingClientReview(task)
 );
+/** Staff work to the dates their PM or HOD sets; the server refuses Staff date changes too. */
+export const canChangeTaskDates = (user: User | null | undefined, customRoles: CustomRole[] = []) => (
+  Boolean(user && user.role !== 'Client' && (user.role !== 'Staff' || user.isSuperAdmin || isHodUser(user, customRoles)))
+);
+export const STAFF_DATE_CHANGE_MESSAGE = 'Only a Project Manager or HOD can change task dates.';
+/**
+ * Clients may approve outside the app (a call, a message). The PM who manages
+ * the work, or Boss Koo, records that approval for them; the server only lets
+ * a Project Manager or Boss Koo set it, and only on work they can edit.
+ */
+export const canRecordClientApproval = (user: User | null | undefined, task: Task, customRoles: CustomRole[] = [], scope: VisibilityScope = {}) => (
+  Boolean(user && (user.role === 'Project Manager' || user.isSuperAdmin))
+  && Boolean((task.clientName || '').trim())
+  && isAwaitingClientReview(task)
+  && canEditTask(user, task, customRoles, scope)
+);
 export const canCommentOnTask = (user: User | null | undefined, task: Task, customRoles: CustomRole[] = [], scope: VisibilityScope = {}) => (
   canEditTask(user, task, customRoles, scope) ||
   (

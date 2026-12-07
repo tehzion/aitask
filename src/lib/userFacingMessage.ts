@@ -72,8 +72,11 @@ export const userFacingMessage = (value: unknown): string | MessageDescriptor =>
   if (renamed) return renamed;
   if (/^Complete every required predecessor before/.test(text)) return 'Complete the earlier workflow steps first.';
   if (/^Workflow details are unavailable\./.test(text)) return 'Workflow details are unavailable. Refresh this task and try again.';
-  const departmentMismatch = text.replace(/^FORBIDDEN:\s*/i, '').match(/^(.+?) is not (?:in the|assigned to) (.+?)(?: department)?\.$/i);
-  if (departmentMismatch) return msg('errors.assigneeDepartment', { name: departmentMismatch[1], department: departmentMismatch[2] });
+  // Only "<name> is not in the <department> department." or "<name> is not
+  // assigned to <department>." from the server; ordinary copy such as "a date
+  // that is not in the future" must pass through unchanged.
+  const departmentMismatch = text.replace(/^FORBIDDEN:\s*/i, '').match(/^(.+?) is not (?:in the (.+?) department|assigned to (.+?))\.$/i);
+  if (departmentMismatch) return msg('errors.assigneeDepartment', { name: departmentMismatch[1], department: departmentMismatch[2] || departmentMismatch[3] });
   if (/^Choose active internal Staff with a login\.$/i.test(text)) return msg('errors.hodAssigneeEligibility');
   if (/^You can only delegate tasks you own\.$/i.test(text)) return msg('errors.hodTaskOwnership');
   if (/^FORBIDDEN:/i.test(text)) return msg('errors.permissionDenied');

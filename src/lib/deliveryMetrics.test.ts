@@ -18,6 +18,14 @@ describe('delivery metrics', () => {
     expect(metrics).toMatchObject({ completed: 3, withDueDate: 2, onTime: 1 });
     expect(onTimeRate(metrics)).toBe(50);
   });
+  it('counts work handed in for review by its due date as on time, whenever it was approved', () => {
+    const metrics = computeDeliveryMetrics([
+      done('handed-in-on-time', { completedAt: '2026-11-14T09:00:00', workState: { handedInAt: '2026-11-10T18:00:00' } }),
+      done('handed-in-late', { completedAt: '2026-11-14T09:00:00', workState: { handedInAt: '2026-11-11T10:00:00' } }),
+    ], now);
+    expect(metrics).toMatchObject({ withDueDate: 2, onTime: 1 });
+    expect(onTimeStreak([done('approved-later', { completedAt: '2026-11-14T09:00:00', workState: { handedInAt: '2026-11-09T18:00:00' } })], now)).toBe(1);
+  });
   it('ignores unfinished, cancelled and out-of-period work', () => {
     const metrics = computeDeliveryMetrics([
       done('open', { status: 'In Progress', isCompleted: false }),
