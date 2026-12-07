@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import type { ClientServicePlan, Deliverable, ServiceItem, Task } from '../types';
-import { applyPricingSnapshot, calculatePlanTotalMinor, clampBillingDate, cyclePeriodEnd, getCycleServiceProgress, makeCycleRecords, makePricingSnapshot, isRevisionStartBoundary, nextBillingDate, nextRevisionBoundary, resolveRevisionStart, resolveDeliverableStatus, SHORT_VIDEO_WORKFLOW_TEMPLATE, snapshotWorkflow, stripServiceItemPrices } from './serviceManagement';
+import type { ClientServicePlan, Deliverable, ServiceCycle, ServiceItem, Task } from '../types';
+import { applyPricingSnapshot, calculatePlanTotalMinor, clampBillingDate, cyclePeriodEnd, getCycleServiceProgress, latestMonthEnd, makeCycleRecords, makePricingSnapshot, isRevisionStartBoundary, nextBillingDate, nextRevisionBoundary, resolveRevisionStart, resolveDeliverableStatus, SHORT_VIDEO_WORKFLOW_TEMPLATE, snapshotWorkflow, stripServiceItemPrices } from './serviceManagement';
 
 const items: ServiceItem[] = [{ id: 'item-1', name: 'Video', platforms: ['TikTok'], unit: 'video', quantity: 3, unitPriceMinor: 12500 }];
 
 describe('service management calculations', () => {
+  it('finds the last day covered by a company\'s months, leaving out cancelled ones', () => {
+    const month = (clientId: string, periodEnd: string, status: ServiceCycle['status']) => ({ clientId, periodEnd, status }) as ServiceCycle;
+    const cycles = [
+      month('CL-35', '2026-10-29', 'Published'),
+      month('CL-35', '2026-11-29', 'Completed'),
+      month('CL-35', '2026-12-29', 'Cancelled'),
+      month('CL-other', '2027-01-14', 'Published'),
+    ];
+    expect(latestMonthEnd(cycles, 'CL-35')).toBe('2026-11-29');
+    expect(latestMonthEnd(cycles, 'CL-none')).toBe('');
+  });
   it('clamps billing days for short and leap-year months', () => {
     expect(clampBillingDate(2026, 1, 31)).toBe('2026-02-28');
     expect(clampBillingDate(2028, 1, 31)).toBe('2028-02-29');

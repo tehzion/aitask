@@ -6,7 +6,7 @@ import type { ClientServicePlan, ServiceItem } from '../types';
 import { mergeDraft, type DraftConflict } from '../lib/draftMerge';
 import { readRecoveredDraft, writeRecoveredDraft, removeRecoveredDraft } from '../lib/draftRecovery';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import { calculatePlanTotalMinor, formatMoney, getPlanContractStartDate, isRevisionStartBoundary, nextBillingDate, nextRevisionBoundary, resolveRevisionStart, snapshotWorkflow } from '../lib/serviceManagement';
+import { calculatePlanTotalMinor, formatMoney, getPlanContractStartDate, isRevisionStartBoundary, latestMonthEnd, nextBillingDate, nextRevisionBoundary, resolveRevisionStart, snapshotWorkflow } from '../lib/serviceManagement';
 import { getBillingToday, validateRevisionItems } from '../lib/monthlyRecords';
 import { shouldUseSecureSupabase } from '../lib/supabaseClient';
 import { captureWorkspaceSession, isWorkspaceSessionCurrent } from '../lib/workspaceSession';
@@ -72,6 +72,10 @@ const DraftServicePlanEditor = ({ plan, source }: { plan: ClientServicePlan; sou
   const startHelpId = React.useId();
   const startValue = startIsRevision && !isRevisionStartBoundary(source, draft.startDate, getBillingToday()) ? firstBoundary : draft.startDate;
   const contractStartDate = getPlanContractStartDate(plan, store.clientPlans);
+  // Restarting an ended plan may start on any date, but a start inside the last
+  // month makes the two months overlap. Say so before the month is created.
+  const lastMonthEnd = startIsReactivation ? latestMonthEnd(store.serviceCycles, plan.clientId) : '';
+  const overlapsLastMonth = (date: string) => Boolean(lastMonthEnd && date && date <= lastMonthEnd);
   const dateLabel = (value: string) => formatLocalizedDate(parseOptionalDate(value)!, locale);
   const addService = () => {
     const id = `SI-${crypto.randomUUID()}`;
@@ -304,6 +308,7 @@ const DraftServicePlanEditor = ({ plan, source }: { plan: ClientServicePlan; sou
     </form>}
     {review && !scheduled && <section aria-label={t('Review next month’s plan')} className="border-t border-line p-5">
       <h3 className="font-semibold text-ink">{t('Review changes')} · {dateLabel(review.date)}</h3><p className="mt-2 text-sm text-muted">{t('These changes apply from next month.')}</p>
+      {overlapsLastMonth(review.date) && <p className="mt-3 border-l-2 border-amber-500 pl-3 text-sm leading-6 text-amber-700 dark:text-amber-300" role="alert">{t('This start date is before the last month ends, so the two months will overlap. Last month ends on')} <span data-i18n-skip>{dateLabel(lastMonthEnd)}</span>. {t('You can still start it, or go back and choose a later start date.')}</p>}
       <div className="mt-4 divide-y divide-line">{[...new Set([...source.serviceItems.map(item => item.id), ...draft.serviceItems.map(item => item.id)])].map(id => { const before = source.serviceItems.find(item => item.id === id); const after = draft.serviceItems.find(item => item.id === id); return <div key={id} className="py-4"><p data-i18n-skip className="text-sm font-semibold text-ink">{after?.name || before?.name}</p><div className="mt-2 grid gap-3 sm:grid-cols-2"><div><p className="text-xs text-muted">{t('Current plan')}</p><p data-i18n-skip className="mt-1 text-sm text-ink">{itemSummary(before)}</p></div><div><p className="text-xs text-muted">{t('Next month’s plan')}</p><p data-i18n-skip className="mt-1 text-sm text-ink">{itemSummary(after)}</p></div></div></div>; })}</div>
       {canSeePrices && <p className="mt-3 text-sm font-semibold text-ink">{t('Monthly total')}: {formatMoney(currentTotals.total, 'MYR', locale)} → {formatMoney(totals.total, 'MYR', locale)}</p>}
       <div className="mt-5 flex flex-wrap gap-2"><Button disabled={busy || blocked || hasPending} onClick={schedule}>{t(busy ? 'Saving…' : source.status === 'Ended' ? 'Start next month' : 'Schedule for')} {!busy && dateLabel(review.date)}</Button><Button variant="secondary" disabled={busy} onClick={() => setReview(null)}>{t('Back to draft')}</Button></div>
