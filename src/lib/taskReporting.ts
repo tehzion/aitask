@@ -10,7 +10,7 @@ import { parseOptionalDate } from './utils';
 import { getTaskDeliveredAt, isTaskCompleted, isTaskOpen } from './taskCompletion';
 import { isTaskAssignee } from './taskAssignees';
 import { summarizeEffort } from './taskEffort';
-export { isTaskOpen } from './taskCompletion';
+export { isTaskInRevision, isTaskOpen } from './taskCompletion';
 import { getDueWeekRange, getWorkWeekRange } from './workWeek';
 import { formatLocalizedDate, formatLocalizedMonth, type AppLocale } from './i18n';
 

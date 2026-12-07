@@ -18,6 +18,17 @@ export const getTaskDeliveredAt = (task: Pick<Task, 'workState' | 'completedAt'>
 // Keep this store-level predicate independent of reporting/date-formatting code.
 export const isTaskOpen = (task: Pick<Task, 'isCompleted' | 'status'>) => !isTaskCompleted(task) && task.status !== 'Cancelled';
 
+/**
+ * Work being reworked after a revision request. `revisionCount` keeps the
+ * number of rounds forever, so a task that was revised once and then
+ * resubmitted, approved or sent to the client is no longer in revision.
+ */
+export const isTaskInRevision = (task: Pick<Task, 'isCompleted' | 'status' | 'revisionCount'>) => (
+  isTaskOpen(task)
+  && (task.status === 'Revision'
+    || ((Number(task.revisionCount) || 0) > 0 && (task.status === 'In Progress' || task.status === 'Pending')))
+);
+
 export const resolveTaskCompletedAt = (
   task: CompletionState,
   nextIsCompleted: boolean,
