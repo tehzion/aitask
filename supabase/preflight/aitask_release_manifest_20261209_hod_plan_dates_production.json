@@ -5,7 +5,7 @@
   "immutable": false,
   "capturedAt": "2026-12-09T03:30:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: 20261209120000_early_next_month_plans is not yet applied in production. Production records 189 migrations, through 20261209110000 (20261209100000 and 20261209110000 applied 2026-12-09).",
+  "status": "APPLIED 2026-12-09: production records 20261209100000, 20261209110000 and 20261209120000. Repository and production migration versions match (190/190).",
   "validatedMigrationTail": [
     "20261028150000_hod_patch_empty_defaults",
     "20261028160000_optional_task_output",
@@ -71,16 +71,14 @@
     "20261209110000_staff_task_dates",
     "20261209120000_early_next_month_plans"
   ],
-  "pendingProductionMigrations": [
-    "20261209120000_early_next_month_plans"
-  ],
+  "pendingProductionMigrations": [],
   "productionVerification": {
     "historyAligned": true,
-    "historyThrough": "20261209110000_staff_task_dates",
-    "latestAppliedMigration": "20261209110000_staff_task_dates",
-    "historyCount": 189,
+    "historyThrough": "20261209120000_early_next_month_plans",
+    "latestAppliedMigration": "20261209120000_early_next_month_plans",
+    "historyCount": 190,
     "productionOnlyMigrations": [],
-    "checks": "Applied with the repository versions. Before applying, the live aitask_generate_approval_wait_reminders matched the repository copy (md5 of prosrc cf784c0f46f29831fb36209e160aaa43). Afterwards aitask_update_client_plan_dates exists, authenticated may execute it and anon may not, and the Staff date guard trigger aitask_01_guard_staff_task_dates is gone. Passed the full pgTAP suite with both migrations on a local stack before rollout; the PR database CI job passed.",
-    "beforeHistoryCount": 189
+    "checks": "Applied with the repository versions. Before applying, the live aitask_generate_approval_wait_reminders matched the repository copy (md5 of prosrc cf784c0f46f29831fb36209e160aaa43). Afterwards aitask_update_client_plan_dates exists, authenticated may execute it and anon may not, and the Staff date guard trigger aitask_01_guard_staff_task_dates is gone. Passed the full pgTAP suite with both migrations on a local stack before rollout; the PR database CI job passed. 20261209120000: before applying, the live aitask_generate_due_service_cycles (md5 2e0f5faaf9a16c6c1a173e62f7f3d754) and aitask_guard_published_cycle_pricing (md5 f7938a8cc3d28d6843e41f80d29ee4a7) matched the repository, and the only two scheduled next-month plans started on their plan's next billing date, so nothing was shortened on apply. Afterwards both functions carry the early-start rules (job md5 0143a62df453b275317a901e32c68e3b). early_next_month_plans.test.sql (12 tests) and the PR database CI job passed.",
+    "beforeHistoryCount": 187
   }
 }
