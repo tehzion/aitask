@@ -198,9 +198,9 @@ export const notificationRouteToPath = (route: unknown): string => {
     settings: '/settings',
   };
   const base = basePaths[parsedRoute.page] || '/';
-  return parsedRoute.page === 'tasks' && parsedRoute.entityId
-    ? `${base}?taskId=${encodeURIComponent(parsedRoute.entityId)}`
-    : base;
+  if (parsedRoute.page === 'tasks' && parsedRoute.entityId) return `${base}?taskId=${encodeURIComponent(parsedRoute.entityId)}`;
+  if (parsedRoute.page === 'clients' && parsedRoute.entityId) return `${base}/${encodeURIComponent(parsedRoute.entityId)}`;
+  return base;
 };
 
 const parseComment = (value: unknown): TaskComment | null => {

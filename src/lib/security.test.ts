@@ -58,6 +58,7 @@ describe('notification routes', () => {
   });
 
   it('encodes task identifiers when creating a destination', () => {
+    expect(notificationRouteToPath({ page: 'clients', entityId: 'C-1/../admin' })).toBe('/clients/C-1%2F..%2Fadmin');
     expect(notificationRouteToPath({ page: 'tasks', entityId: 'T-1&admin=true' }))
       .toBe('/tasks?taskId=T-1%26admin%3Dtrue');
   });

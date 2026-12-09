@@ -3501,7 +3501,7 @@ export const useStore = create<StoreState>()(
         const movedTask = { ...task, dueDate: nextDueDate, dateChange: nextDateChange(task, nextDueDate, reason, actor.id, new Date().toISOString()) };
         // A Staff member's date move is announced like an edit in the task editor.
         const staffNotices: AppNotification[] = [];
-        if (actor.role === 'Staff' && !isHodUser(actor, state.rolePermissions) && (task.dueDate || '') !== (nextDueDate || '')
+        if (actor.role === 'Staff' && !actor.isSuperAdmin && !isHodUser(actor, state.rolePermissions) && (task.dueDate || '') !== (nextDueDate || '')
           && shouldSendDateNotice(taskId, actor.id)) {
           const recipients = withoutBossOversightNotice([...new Set([
             ...resolveTaskUpdateRecipientIds(state.users, movedTask, state.clients, state.projects, state.rolePermissions),
@@ -5441,7 +5441,11 @@ export const useStore = create<StoreState>()(
         const checked = applyActivePlanDates(planId, data, { dryRun: true });
         if (!checked.ok) return checked;
         if (!shouldUseSecureSupabase()) return applyActivePlanDates(planId, data);
-        const result = await updateSecureClientPlanDates(planId, data);
+        // Leaving out the contract end keeps the current one, as the local path does.
+        const result = await updateSecureClientPlanDates(planId, {
+          ...data,
+          contractEndDate: 'contractEndDate' in data ? data.contractEndDate : plan.contractEndDate,
+        });
         if (!result.ok) return result;
         await get().pullBackendNow({ force: true, silent: true });
         return { ok: true };
