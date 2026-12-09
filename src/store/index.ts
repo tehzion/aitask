@@ -3497,10 +3497,30 @@ export const useStore = create<StoreState>()(
         queueActionFeedback(state.currentUser!.id, `task:${taskId}:dates`, msg('feedback.datesSaved'), saved => saved.tasks.some(item => item.id === taskId && (item.dueDate || '') === (nextDueDate || '')));
 
         result = { ok: true };
+        const actor = state.currentUser!;
+        const movedTask = { ...task, dueDate: nextDueDate, dateChange: nextDateChange(task, nextDueDate, reason, actor.id, new Date().toISOString()) };
+        // A Staff member's date move is announced like an edit in the task editor.
+        const staffNotices: AppNotification[] = [];
+        if (actor.role === 'Staff' && !isHodUser(actor, state.rolePermissions) && (task.dueDate || '') !== (nextDueDate || '')
+          && shouldSendDateNotice(taskId, actor.id)) {
+          const recipients = withoutBossOversightNotice([...new Set([
+            ...resolveTaskUpdateRecipientIds(state.users, movedTask, state.clients, state.projects, state.rolePermissions),
+            ...getTaskAssigneeIds(movedTask),
+          ].filter((id): id is string => Boolean(id)))], state.users, taskInvolvedIds(movedTask, state.projects));
+          staffNotices.push(...taskUpdateNotifications(recipients, {
+            title: 'Task Dates Updated',
+            message: dateChangeNoticeMessage(task.title, actor.name, movedTask.dateChange?.reason),
+            route: { page: 'tasks', entityId: taskId },
+            iconType: 'status',
+            category: 'deadline',
+            importance: 'action',
+          }, actor.id));
+        }
         return {
           tasks: state.tasks.map(t =>
-            t.id === taskId ? recordTaskWorkTransition(t, { ...t, dueDate: nextDueDate, dateChange: nextDateChange(t, nextDueDate, reason, state.currentUser!.id, new Date().toISOString()), extensionRequest: withoutStaleExtension(t, nextDueDate), dueReminderSent: false, updatedAt: new Date().toISOString() }, state.currentUser!.id) : t
+            t.id === taskId ? recordTaskWorkTransition(t, { ...t, dueDate: nextDueDate, dateChange: movedTask.dateChange, extensionRequest: withoutStaleExtension(t, nextDueDate), dueReminderSent: false, updatedAt: new Date().toISOString() }, actor.id) : t
           ),
+          ...(staffNotices.length ? { notifications: [...staffNotices, ...state.notifications] } : {}),
         };
         });
         return result;

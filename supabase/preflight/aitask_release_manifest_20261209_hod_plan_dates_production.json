@@ -67,10 +67,12 @@
     "20261206120000_deadline_extension_requests",
     "20261206130000_faster_workflow_task_context",
     "20261207100000_staff_dates_hand_in_and_approval_reminders",
-    "20261209100000_hod_plan_dates"
+    "20261209100000_hod_plan_dates",
+    "20261209110000_staff_task_dates"
   ],
   "pendingProductionMigrations": [
-    "20261209100000_hod_plan_dates"
+    "20261209100000_hod_plan_dates",
+    "20261209110000_staff_task_dates"
   ],
   "productionVerification": {
     "historyAligned": true,

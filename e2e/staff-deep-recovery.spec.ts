@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const id = 'staff-deep-task';
 const title = 'Staff deep recovery task';
-// Only a PM or HOD changes task dates, so the calendar date tests run as the PM who created the task.
+// The calendar date tests run as the PM who created the task; Staff are covered separately.
 const seed = async (page: Page, route = '/calendar', actor: 'staff' | 'pm' = 'staff') => {
   await page.goto('/login');
   // Let the app finish its startup load so seeded state is not overwritten.
@@ -43,10 +43,10 @@ const hold = async (page: Page) => page.evaluate(async () => {
 });
 const finish = (page: Page, ok = true) => page.evaluate(saved => (window as unknown as { finishDeepSave: (ok: boolean) => void }).finishDeepSave(saved), ok);
 
-test('Staff see their schedule in the calendar but are not offered a date editor', async ({ page }) => {
+test('Staff can open the date editor for their task in the calendar', async ({ page }) => {
   await seed(page);
-  await expect(page.getByText(title).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: `Edit dates for ${title}`, exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: `Edit dates for ${title}`, exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit task dates' })).toBeVisible();
 });
 
 for (const mobile of [false, true]) {

@@ -18,7 +18,7 @@ const task: Task = {
 
 const current = () => useStore.getState().tasks[0];
 
-describe('only a PM or HOD changes task dates', () => {
+describe('every team role changes task dates', () => {
   const seed = (user: User) => useStore.setState({
     ...initialState,
     currentUser: user,
@@ -33,13 +33,14 @@ describe('only a PM or HOD changes task dates', () => {
   beforeEach(() => seed(staff));
   afterEach(() => useStore.setState(initialState, true));
 
-  it('refuses Staff moving the due or start date, but still saves their other edits', () => {
-    expect(useStore.getState().updateTaskDueDate(task.id, '2026-12-20')).toEqual({ ok: false, error: 'Only a Project Manager or HOD can change task dates.' });
-    expect(useStore.getState().updateTask(task.id, { dueDate: '2026-12-20' }).ok).toBe(false);
-    expect(useStore.getState().updateTask(task.id, { startDate: '2026-12-02' }).ok).toBe(false);
-    expect(current()).toMatchObject({ startDate: '2026-12-01', dueDate: '2026-12-10' });
-    expect(useStore.getState().updateTask(task.id, { startDate: '2026-12-01', dueDate: '2026-12-10', notes: 'Draft shared' }).ok).toBe(true);
-    expect(current().notes).toBe('Draft shared');
+  it('lets Staff move the due and start date, and tells the PM', () => {
+    expect(useStore.getState().updateTaskDueDate(task.id, '2026-12-20')).toEqual({ ok: true });
+    expect(current().dueDate).toBe('2026-12-20');
+    const notices = useStore.getState().notifications.filter(notice => notice.title === 'Task Dates Updated');
+    expect(notices.map(notice => notice.targetUserId)).toContain(pm.id);
+    expect(notices.map(notice => notice.targetUserId)).not.toContain(staff.id);
+    expect(useStore.getState().updateTask(task.id, { startDate: '2026-12-02' }).ok).toBe(true);
+    expect(current()).toMatchObject({ startDate: '2026-12-02', dueDate: '2026-12-20' });
   });
 
   it('lets the HOD and the PM move the dates', () => {
