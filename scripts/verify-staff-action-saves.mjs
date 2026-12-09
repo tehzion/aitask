@@ -82,13 +82,10 @@ try {
   await login('staff');
   await save('Staff full edit', useStore.getState().updateTask('task', { title: 'Updated artwork', notes: 'Ready soon' }), 'task.update');
   await login('staff');
-  // Only a PM or HOD changes task dates: the app refuses, and so does the server if the app is bypassed.
-  assert.equal(useStore.getState().updateTaskDueDate('task', '2026-10-29').ok, false, 'Staff cannot change a due date in the app');
-  useStore.setState(state => ({ tasks: state.tasks.map(item => (item.id === 'task' ? { ...item, dueDate: '2026-10-29' } : item)) }));
-  const forcedDate = await secure.saveSecureWorkspace(snapshot(), 'task.update', undefined, { actorMemberId: 'staff', excludeSuperAdminEntities: true });
-  assert.equal(forcedDate.ok, false, 'the server refuses a Staff due date change');
+  // Staff may move their task's dates (9 Dec 2026), and the server accepts it.
+  await save('Staff due date', useStore.getState().updateTaskDueDate('task', '2026-10-29'), 'task.update');
   await login('staff');
-  assert.equal(useStore.getState().tasks.find(item => item.id === 'task').dueDate, '2026-10-30');
+  assert.equal(useStore.getState().tasks.find(item => item.id === 'task').dueDate, '2026-10-29');
   await login('staff');
   await save('Staff comment', useStore.getState().addComment('task', 'Progress update'), 'comment.add');
   await login('staff');

@@ -2145,6 +2145,28 @@ export const decideSecureDeadlineExtension = async (taskId: string, accept: bool
   }
 };
 
+export const updateSecureClientPlanDates = async (
+  planId: string,
+  dates: { startDate: string; billingDay: number; contractEndDate?: string },
+): Promise<{ ok: boolean; error?: string }> => {
+  const failure = "We couldn't save the plan dates. Please try again.";
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, error: 'Reconnect before changing the plan dates.' };
+  const invoke = bindSessionRequest(() => withSyncTimeout(supabase.rpc('aitask_update_client_plan_dates', {
+    p_workspace_id: SECURE_WORKSPACE_ID,
+    p_plan_id: planId,
+    p_start_date: dates.startDate,
+    p_billing_day: dates.billingDay,
+    p_contract_end_date: dates.contractEndDate || '',
+  })));
+  try {
+    let result = await invoke();
+    if (isAuthError(result.error) && await refreshSecureSession()) result = await invoke();
+    return result.error ? { ok: false, error: userFacingText(result.error, failure) } : { ok: true };
+  } catch {
+    return { ok: false, error: failure };
+  }
+};
+
 export const completeSecurePasswordSetup = async (): Promise<MutationResult<CommandResponse>> => {
   const id = commandId();
   const invoke = bindSessionRequest(() => withSyncTimeout(supabase.rpc('aitask_complete_password_setup', {

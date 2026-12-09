@@ -475,6 +475,14 @@ export const canManageTaskTemplates = (user: User | null | undefined, customRole
 export const canManageClientPlans = (user: User | null | undefined, customRoles: CustomRole[] = []) => hasPermission(user, 'manageClientPlans', customRoles);
 export const canManageServiceCycles = (user: User | null | undefined, customRoles: CustomRole[] = []) => hasPermission(user, 'manageServiceCycles', customRoles);
 /**
+ * Plan dates (start date, billing day, contract end) are corrected by the PM,
+ * or by an HOD for a company they work on. The server checks the company.
+ */
+export const canEditClientPlanDates = (user: User | null | undefined, customRoles: CustomRole[] = []) => (
+  canManageClientPlans(user, customRoles) || (Boolean(user) && user!.role !== 'Client' && isHodUser(user, customRoles))
+);
+export const PLAN_DATES_ROLE_MESSAGE = 'Only a Project Manager or HOD can change plan dates.';
+/**
  * Who may change an activity's text. Managers (for example the PM) may edit any
  * entry in their scope; an author may edit their own unless they are plain Staff,
  * whom the database restricts to adding files on their own entries.
@@ -818,11 +826,16 @@ export const canReviewTaskAsClient = (user: User | null | undefined, task: Task,
   getClientKey(user.companyName) === getClientKey(task.clientName) &&
   isAwaitingClientReview(task)
 );
-/** Staff work to the dates their PM or HOD sets; the server refuses Staff date changes too. */
-export const canChangeTaskDates = (user: User | null | undefined, customRoles: CustomRole[] = []) => (
-  Boolean(user && user.role !== 'Client' && (user.role !== 'Staff' || user.isSuperAdmin || isHodUser(user, customRoles)))
+/**
+ * Every internal role may move a task's start and due date on work they can
+ * edit (client feedback, 9 Dec 2026). A Staff member's change is announced to
+ * the people accountable for the task.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export const canChangeTaskDates = (user: User | null | undefined, _customRoles: CustomRole[] = []) => (
+  Boolean(user && user.role !== 'Client')
 );
-export const STAFF_DATE_CHANGE_MESSAGE = 'Only a Project Manager or HOD can change task dates.';
+export const STAFF_DATE_CHANGE_MESSAGE = 'Only the team can change task dates.';
 /**
  * Clients may approve outside the app (a call, a message). The PM who manages
  * the work, or Boss Koo, records that approval for them; the server only lets

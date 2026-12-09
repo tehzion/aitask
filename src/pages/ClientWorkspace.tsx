@@ -67,6 +67,7 @@ import {
   canEditCycleComment,
   canLinkTaskDelivery,
   canManageClientPlans,
+  canEditClientPlanDates,
   canManageServiceCycles,
   canOpenServiceClient,
   canViewServicePrices,
@@ -209,6 +210,7 @@ const OperationsClientWorkspace = () => {
     store.currentUser,
     store.rolePermissions,
   );
+  const canEditPlanDates = canEditClientPlanDates(store.currentUser, store.rolePermissions);
   const canAddManualTask = canCreateManualTasks(store.currentUser, store.rolePermissions);
   const canManageCycles = canManageServiceCycles(
     store.currentUser,
@@ -477,9 +479,10 @@ const OperationsClientWorkspace = () => {
   };
   const detailsPlan = store.clientPlans.find(item => item.id === detailsPlanId && item.clientId === client.id);
   const editDetails = async () => {
-    if (!activePlan || !canManagePlans) return;
+    if (!activePlan) return;
+    if (activePlan.status === 'Ended' && canEditPlanDates) { setPlanDatesId(activePlan.id); return; }
+    if (!canManagePlans) return;
     if (activePlan.status === 'Draft') { setDetailsPlanId(activePlan.id); return; }
-    if (activePlan.status === 'Ended') { setPlanDatesId(activePlan.id); return; }
     const result = store.createClientPlanRevision(activePlan.id);
     if (await saveAndCommit(result, 'client_plan.manage')) setDetailsPlanId(result.planId || null);
   };
@@ -670,7 +673,7 @@ const OperationsClientWorkspace = () => {
           </Surface>
             {!isClient && <div className="space-y-5"><ClientContactDetails client={client} /><ClientSpecialNotes client={client} /></div>}
           </div>
-          {activePlan && <MonthlyPlanSchedule plan={activePlan} cycles={cycles} deliverables={store.deliverables} today={today} canManagePlans={canManagePlans} canManageCycles={!isClient && canManageCycles} busy={serviceSaving} onSetCycleStatus={(id, status) => void setMonthStatus(id, status)} onEditDetails={activePlan.status !== 'Ended' || datesInSchedule ? () => void editDetails() : undefined} upcomingPlan={scheduledRevision} onCreateNextPlan={() => void createRevision()} onViewNextPlan={viewNextPlan} onViewCycle={id => selectMonth(id)} onViewHistory={() => selectMonth(null)} />}
+          {activePlan && <MonthlyPlanSchedule plan={activePlan} cycles={cycles} deliverables={store.deliverables} today={today} canManagePlans={canManagePlans} canEditPlanDates={canEditPlanDates} canManageCycles={!isClient && canManageCycles} busy={serviceSaving} onSetCycleStatus={(id, status) => void setMonthStatus(id, status)} onEditDetails={activePlan.status !== 'Ended' || datesInSchedule ? () => void editDetails() : undefined} upcomingPlan={scheduledRevision} onCreateNextPlan={() => void createRevision()} onViewNextPlan={viewNextPlan} onViewCycle={id => selectMonth(id)} onViewHistory={() => selectMonth(null)} />}
           {(selectedCycle ? [selectedCycle] : []).map((cycle) => {
             const cycleDeliverables = deliverables.filter(
               (item) => item.cycleId === cycle.id,
@@ -982,7 +985,7 @@ const OperationsClientWorkspace = () => {
                 {activePlan && !selectedCycle && activePlan.status === "Draft" && canManagePlans && (
                   <Button variant="secondary" onClick={() => setPlanDatesId(activePlan.id)}>{t('Edit plan dates')}</Button>
                 )}
-                {canManagePlans && historicalDatePlan && (
+                {canEditPlanDates && historicalDatePlan && (
                   <Button variant="secondary" onClick={() => setPlanDatesId(historicalDatePlan.id)}>{t('Edit plan dates')}</Button>
                 )}
               </div>
@@ -1039,7 +1042,7 @@ const OperationsClientWorkspace = () => {
                 </div>
               </div>
             )}
-            {canManagePlans && activeOrPausedPlan && !historicalDatePlan && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4"><p className="text-sm text-muted">{t('Plan settings apply to future months.')}</p><Button variant="secondary" onClick={() => setPlanDatesId(activeOrPausedPlan.id)}>{t('Edit plan dates')}</Button></div>}
+            {canEditPlanDates && activeOrPausedPlan && !historicalDatePlan && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4"><p className="text-sm text-muted">{t('Plan settings apply to future months.')}</p><Button variant="secondary" onClick={() => setPlanDatesId(activeOrPausedPlan.id)}>{t('Edit plan dates')}</Button></div>}
             {canManagePlans && activeOrPausedPlan?.status === "Active" && (
               <div className="flex flex-wrap justify-end gap-2 border-t p-4">
                 {!scheduledRevision && (
@@ -1091,7 +1094,7 @@ const OperationsClientWorkspace = () => {
 
       {tab === "activity" && (
         <div id={`${CLIENT_WORKSPACE_TABS_ID}-panel-activity`} role="tabpanel" aria-labelledby={`${CLIENT_WORKSPACE_TABS_ID}-tab-activity`} tabIndex={0} className="scroll-mt-36 space-y-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
-          {canManagePlans && !isClient && <PlanDateActivityLog key={`${client.id}:${store.currentUser?.id}`} clientId={client.id} plans={plans} mode={store.backend.mode} workspaceVersion={store.backend.workspaceVersion} />}
+          {canEditPlanDates && !isClient && <PlanDateActivityLog key={`${client.id}:${store.currentUser?.id}`} clientId={client.id} plans={plans} mode={store.backend.mode} workspaceVersion={store.backend.workspaceVersion} />}
           {!isClient && <div className="flex justify-end"><Button disabled={!activityCycle || !canAddActivityForCycle} onClick={() => { if (!pendingActivity.current) setActivityFeedback(null); if (!activityCycleId || (!comment.trim() && !file && !pendingActivity.current)) setActivityCycleId(selectedCycle?.id || null); setActivitySheetOpen(true); }}><MessageSquareText className="h-4 w-4" />{t("Add activity")}</Button></div>}
           <section className={cn(cardBase, "divide-y divide-line/70")}>
             {comments.map((item) => (
@@ -1160,7 +1163,7 @@ const OperationsClientWorkspace = () => {
       )}
 
       {planModalOpen && <CreateClientPlanModal client={client} onClose={() => setPlanModalOpen(false)} />}
-      {canManagePlans && planToEditDates && <EditClientPlanDatesModal plan={planToEditDates} onClose={() => setPlanDatesId(null)} />}
+      {canEditPlanDates && planToEditDates && (canManagePlans || planToEditDates.status !== 'Draft') && <EditClientPlanDatesModal plan={planToEditDates} onClose={() => setPlanDatesId(null)} />}
 
         <SideSheet
         isOpen={activitySheetOpen && !isClient}

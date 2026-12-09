@@ -40,12 +40,12 @@ insert into public.aitask_entities(workspace_id,entity_type,entity_id,data) valu
 ('pgtap-handed-in','task','due-working',pg_temp.task('due-working',0,'Revision')),
 ('pgtap-handed-in','task','due-waiting',pg_temp.task('due-waiting',0,'Waiting Approval'));
 
--- 1. Staff cannot move dates; the HOD and PM can.
+-- 1. Staff, the HOD and the PM can move dates (Staff again since 9 Dec 2026).
 select pg_temp.act_as('00000000-0000-0000-0000-000000008401');
-select throws_ok($$update public.aitask_entities set data = jsonb_set(data,'{dueDate}','"2027-01-20"') where workspace_id='pgtap-handed-in' and entity_id='work'$$,
-  '23514', 'Only a Project Manager or HOD can change task dates.', 'Staff cannot move a due date');
-select throws_ok($$update public.aitask_entities set data = jsonb_set(data,'{startDate}','"2026-12-02"') where workspace_id='pgtap-handed-in' and entity_id='work'$$,
-  '23514', 'Only a Project Manager or HOD can change task dates.', 'Staff cannot move a start date');
+select lives_ok($$update public.aitask_entities set data = jsonb_set(data,'{dueDate}','"2027-01-20"') where workspace_id='pgtap-handed-in' and entity_id='work'$$,
+  'Staff can move a due date');
+select lives_ok($$update public.aitask_entities set data = jsonb_set(data,'{startDate}','"2026-12-02"') where workspace_id='pgtap-handed-in' and entity_id='work'$$,
+  'Staff can move a start date');
 
 -- 2. Handing in records the hand-in time.
 update public.aitask_entities set data = jsonb_set(data,'{status}','"Waiting Approval"') where workspace_id='pgtap-handed-in' and entity_id in ('work','hod-lane');

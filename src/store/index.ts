@@ -88,6 +88,8 @@ import {
   canRecordClientApproval,
   canReviewTaskAsClient,
   canManageClientPlans,
+  canEditClientPlanDates,
+  PLAN_DATES_ROLE_MESSAGE,
   canManageServiceCatalog,
   canManageServiceCycles,
   canEditCycleComment,
@@ -123,6 +125,7 @@ import {
   findUnsavedRows,
   isWorkspaceConflict,
   decideSecureDeadlineExtension,
+  updateSecureClientPlanDates,
   loadSecureBackendCapabilities,
   loadSecureWorkspace,
   loadSecureWorkspaceRevision,
@@ -180,6 +183,8 @@ import {
   makePricingSnapshot,
   nextBillingDate,
   isRevisionStartBoundary,
+  isEarlyRevisionStart,
+  earliestRevisionStart,
   resolveRevisionStart,
   resolveDeliverableStatus,
   canSetDeliverableStatus,
@@ -452,6 +457,8 @@ export interface StoreState {
   returnClientPlanRevisionToDraft: (planId: string, expectedVersion?: number) => { ok: boolean; error?: string };
   updateDraftClientPlan: (planId: string, data: Partial<Pick<ClientServicePlan, 'name' | 'serviceItems' | 'discountType' | 'discountValue' | 'taxRateBps' | 'startDate' | 'billingDay' | 'contractEndDate'>>) => { ok: boolean; error?: string };
   updateActivePlanDates: (planId: string, data: Partial<Pick<ClientServicePlan, 'startDate' | 'billingDay' | 'contractEndDate'>>) => { ok: boolean; error?: string };
+  /** Date-only change for a running, paused or ended plan, open to an HOD; the server applies it and tells the company's PMs. */
+  changeClientPlanDates: (planId: string, data: { startDate: string; billingDay: number; contractEndDate?: string }) => Promise<{ ok: boolean; error?: string }>;
   activateClientPlan: (planId: string) => { ok: boolean; cycleId?: string; error?: string };
   generateDueLocalServiceCycles: () => void;
   setClientPlanStatus: (planId: string, status: ClientServicePlan['status']) => { ok: boolean; error?: string };
@@ -1368,6 +1375,40 @@ export const useStore = create<StoreState>()(
         });
         // Per-task "Saving…/Saved" notes (role UX); outside the update so no store writes nest.
         markTasksChanged(changedTasks, savedBefore);
+      };
+      // Checks and applies a running, paused or ended plan's date change locally.
+      // Callers decide who may make it.
+      const applyActivePlanDates = (
+        planId: string,
+        data: Partial<Pick<ClientServicePlan, 'startDate' | 'billingDay' | 'contractEndDate'>>,
+        options: { dryRun?: boolean } = {},
+      ): { ok: boolean; error?: string } => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        const plan = state.clientPlans.find(item => item.id === planId);
+        if (!plan) return { ok: false, error: 'Plan not found.' };
+        if (!isServiceClientInScope(state, plan.clientId)) return { ok: false, error: serviceClientScopeError };
+        if (plan.status === 'Draft') return { ok: false, error: 'Edit the dates on the draft plan.' };
+        if (data.startDate !== undefined && !isValidIsoDate(data.startDate)) return { ok: false, error: 'Choose a valid service start date.' };
+        if (data.billingDay !== undefined && (!Number.isInteger(data.billingDay) || data.billingDay < 1 || data.billingDay > 31)) {
+          return { ok: false, error: 'Billing day must be a whole number from 1 to 31.' };
+        }
+        if (data.contractEndDate && !isValidIsoDate(data.contractEndDate)) return { ok: false, error: 'Choose a valid contract end date.' };
+        const startDate = data.startDate ?? plan.startDate;
+        const billingDay = data.billingDay ?? plan.billingDay;
+        const contractEndDate = data.contractEndDate === undefined ? plan.contractEndDate : data.contractEndDate || undefined;
+        const next = { ...plan, startDate, billingDay, contractEndDate, updatedAt: new Date().toISOString() };
+        if (contractEndDate && contractEndDate < getPlanContractStartDate(next, state.clientPlans)) {
+          return { ok: false, error: 'Contract end date cannot be before the start date.' };
+        }
+        if (startDate === plan.startDate && billingDay === plan.billingDay && contractEndDate === plan.contractEndDate) return { ok: true };
+        if (options.dryRun) return { ok: true };
+        set(current => ({
+          clientPlans: current.clientPlans.map(item => item.id === planId
+            ? recordLocalPlanDateActivity(state, plan, next)
+            : item),
+        }));
+        return { ok: true };
       };
       return ({
       currentUser: null,
@@ -3458,10 +3499,30 @@ export const useStore = create<StoreState>()(
         queueActionFeedback(state.currentUser!.id, `task:${taskId}:dates`, msg('feedback.datesSaved'), saved => saved.tasks.some(item => item.id === taskId && (item.dueDate || '') === (nextDueDate || '')));
 
         result = { ok: true };
+        const actor = state.currentUser!;
+        const movedTask = { ...task, dueDate: nextDueDate, dateChange: nextDateChange(task, nextDueDate, reason, actor.id, new Date().toISOString()) };
+        // A Staff member's date move is announced like an edit in the task editor.
+        const staffNotices: AppNotification[] = [];
+        if (actor.role === 'Staff' && !actor.isSuperAdmin && !isHodUser(actor, state.rolePermissions) && (task.dueDate || '') !== (nextDueDate || '')
+          && shouldSendDateNotice(taskId, actor.id)) {
+          const recipients = withoutBossOversightNotice([...new Set([
+            ...resolveTaskUpdateRecipientIds(state.users, movedTask, state.clients, state.projects, state.rolePermissions),
+            ...getTaskAssigneeIds(movedTask),
+          ].filter((id): id is string => Boolean(id)))], state.users, taskInvolvedIds(movedTask, state.projects));
+          staffNotices.push(...taskUpdateNotifications(recipients, {
+            title: 'Task Dates Updated',
+            message: dateChangeNoticeMessage(task.title, actor.name, movedTask.dateChange?.reason),
+            route: { page: 'tasks', entityId: taskId },
+            iconType: 'status',
+            category: 'deadline',
+            importance: 'action',
+          }, actor.id));
+        }
         return {
           tasks: state.tasks.map(t =>
-            t.id === taskId ? recordTaskWorkTransition(t, { ...t, dueDate: nextDueDate, dateChange: nextDateChange(t, nextDueDate, reason, state.currentUser!.id, new Date().toISOString()), extensionRequest: withoutStaleExtension(t, nextDueDate), dueReminderSent: false, updatedAt: new Date().toISOString() }, state.currentUser!.id) : t
+            t.id === taskId ? recordTaskWorkTransition(t, { ...t, dueDate: nextDueDate, dateChange: movedTask.dateChange, extensionRequest: withoutStaleExtension(t, nextDueDate), dueReminderSent: false, updatedAt: new Date().toISOString() }, actor.id) : t
           ),
+          ...(staffNotices.length ? { notifications: [...staffNotices, ...state.notifications] } : {}),
         };
         });
         return result;
@@ -5273,7 +5334,7 @@ export const useStore = create<StoreState>()(
         if (!source || source.status !== 'Active') return { ok: false, error: 'Resume the active plan before scheduling a revision.' };
         // The chosen start date counts only while it is still a valid boundary; a
         // date that has passed rolls forward to the next one (see resolveRevisionStart).
-        const next = resolveRevisionStart(source, plan.startDate, getBillingToday());
+        const next = resolveRevisionStart(source, plan.startDate, getBillingToday(), earliestRevisionStart(source, state.serviceCycles, getBillingToday()));
         if (next !== effectiveDate) return { ok: false, error: 'The billing date changed. Refresh and review the next cycle before scheduling.' };
         const error = validateRevisionItems(plan.serviceItems);
         if (error) return { ok: false, error };
@@ -5319,7 +5380,8 @@ export const useStore = create<StoreState>()(
           : plan.startDate;
         if (plan.supersedesPlanId && nextStartDate !== plan.startDate) {
           const revisionSource = state.clientPlans.find(item => item.id === plan.supersedesPlanId && item.clientId === plan.clientId);
-          if (revisionSource?.status === 'Active' && !isRevisionStartBoundary(revisionSource, nextStartDate, getBillingToday())) {
+          if (revisionSource?.status === 'Active' && !isRevisionStartBoundary(revisionSource, nextStartDate, getBillingToday())
+            && !isEarlyRevisionStart(revisionSource, nextStartDate, getBillingToday(), earliestRevisionStart(revisionSource, state.serviceCycles, getBillingToday()))) {
             return { ok: false, error: 'Start date must be one of this plan’s billing dates, within the next 12 months.' };
           }
           if (revisionSource?.status === 'Ended') {
@@ -5367,30 +5429,28 @@ export const useStore = create<StoreState>()(
 
       updateActivePlanDates: (planId, data) => {
         const state = get();
-        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
         if (!canManageClientPlans(state.currentUser, state.rolePermissions)) return { ok: false, error: 'You cannot edit client plans.' };
+        return applyActivePlanDates(planId, data);
+      },
+
+      changeClientPlanDates: async (planId, data) => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        if (!canEditClientPlanDates(state.currentUser, state.rolePermissions)) return { ok: false, error: PLAN_DATES_ROLE_MESSAGE };
         const plan = state.clientPlans.find(item => item.id === planId);
         if (!plan) return { ok: false, error: 'Plan not found.' };
-        if (!isServiceClientInScope(state, plan.clientId)) return { ok: false, error: serviceClientScopeError };
         if (plan.status === 'Draft') return { ok: false, error: 'Edit the dates on the draft plan.' };
-        if (data.startDate !== undefined && !isValidIsoDate(data.startDate)) return { ok: false, error: 'Choose a valid service start date.' };
-        if (data.billingDay !== undefined && (!Number.isInteger(data.billingDay) || data.billingDay < 1 || data.billingDay > 31)) {
-          return { ok: false, error: 'Billing day must be a whole number from 1 to 31.' };
-        }
-        if (data.contractEndDate && !isValidIsoDate(data.contractEndDate)) return { ok: false, error: 'Choose a valid contract end date.' };
-        const startDate = data.startDate ?? plan.startDate;
-        const billingDay = data.billingDay ?? plan.billingDay;
-        const contractEndDate = data.contractEndDate === undefined ? plan.contractEndDate : data.contractEndDate || undefined;
-        const next = { ...plan, startDate, billingDay, contractEndDate, updatedAt: new Date().toISOString() };
-        if (contractEndDate && contractEndDate < getPlanContractStartDate(next, state.clientPlans)) {
-          return { ok: false, error: 'Contract end date cannot be before the start date.' };
-        }
-        if (startDate === plan.startDate && billingDay === plan.billingDay && contractEndDate === plan.contractEndDate) return { ok: true };
-        set(current => ({
-          clientPlans: current.clientPlans.map(item => item.id === planId
-            ? recordLocalPlanDateActivity(state, plan, next)
-            : item),
-        }));
+        // Check the dates locally first, without keeping the change.
+        const checked = applyActivePlanDates(planId, data, { dryRun: true });
+        if (!checked.ok) return checked;
+        if (!shouldUseSecureSupabase()) return applyActivePlanDates(planId, data);
+        // Leaving out the contract end keeps the current one, as the local path does.
+        const result = await updateSecureClientPlanDates(planId, {
+          ...data,
+          contractEndDate: 'contractEndDate' in data ? data.contractEndDate : plan.contractEndDate,
+        });
+        if (!result.ok) return result;
+        await get().pullBackendNow({ force: true, silent: true });
         return { ok: true };
       },
 
@@ -5442,6 +5502,8 @@ export const useStore = create<StoreState>()(
         const today = getBillingToday();
         const now = new Date().toISOString();
         const plans = [...state.clientPlans];
+        // A next-month plan that starts early ends the running month the day before.
+        let existingCycles = state.serviceCycles;
         const cycles: ServiceCycle[] = [];
         const deliverables: Deliverable[] = [];
         const prices: ServicePricingSnapshot[] = [];
@@ -5450,6 +5512,19 @@ export const useStore = create<StoreState>()(
           let plan = source;
           let start = plan.nextCycleStart || plan.startDate;
           if (!isValidIsoDate(start)) continue;
+          const earliest = earliestRevisionStart(plan, existingCycles, today);
+          const early = plans.filter(item => item.status === 'Draft' && item.revisionScheduleStatus === 'scheduled' && item.supersedesPlanId === plan.id
+            && item.effectiveFromCycleStart && item.effectiveFromCycleStart <= today && isEarlyRevisionStart(plan, item.effectiveFromCycleStart, today, earliest))
+            .sort((a, b) => b.revision - a.revision)[0];
+          if (early) {
+            const earlyStart = early.effectiveFromCycleStart!;
+            const end = new Date(`${earlyStart}T00:00:00.000Z`); end.setUTCDate(end.getUTCDate() - 1);
+            const periodEnd = end.toISOString().slice(0, 10);
+            existingCycles = existingCycles.map(cycle => (cycle.planId === plan.id && cycle.periodStart < earlyStart && cycle.periodEnd >= earlyStart
+              ? { ...cycle, periodEnd, updatedAt: now } : cycle));
+            start = earlyStart;
+            changed = true;
+          }
           while (start <= today) {
             // A new month starts only from a next-month plan someone wrote and
             // scheduled; prices and scope may change, and some clients stop.
@@ -5463,7 +5538,7 @@ export const useStore = create<StoreState>()(
             plan = { ...revision, status: 'Active', updatedAt: now };
             if (!Number.isInteger(plan.billingDay) || plan.billingDay < 1 || plan.billingDay > 31) break;
             // Match the database uniqueness rule: one cycle per client and start date.
-            if (![...state.serviceCycles, ...cycles].some(cycle => cycle.clientId === plan.clientId && cycle.periodStart === start)) {
+            if (![...existingCycles, ...cycles].some(cycle => cycle.clientId === plan.clientId && cycle.periodStart === start)) {
               const records = makeCycleRecords(plan, start, nowId, now);
               const price = makePricingSnapshot({
                 id: nowId('PRICE'), clientId: plan.clientId, parentType: 'service_cycle', parentId: records.cycle.id,
@@ -5482,7 +5557,7 @@ export const useStore = create<StoreState>()(
         if (!changed) return;
         set({
           clientPlans: plans,
-          serviceCycles: [...state.serviceCycles, ...cycles],
+          serviceCycles: [...existingCycles, ...cycles],
           deliverables: [...state.deliverables, ...deliverables],
           servicePricingSnapshots: [...state.servicePricingSnapshots, ...prices],
         });

@@ -690,6 +690,7 @@ const zhCopyAdditions: Record<string, string> = {
   'Member Removed': '成员已移除',
   'Task Status Updated': '任务状态已更新',
   'Task Dates Updated': '任务日期已更新',
+  'Plan Dates Updated': '方案日期已更新',
   'Task Instructions Updated': '任务说明已更新',
   'HODs can edit task execution details, but not project, company, service, or department ownership.': '部门主管可以编辑任务执行详情，但不能更改项目、公司、服务或部门归属。',
   'Task Ready for Approval': '任务已可审批',
