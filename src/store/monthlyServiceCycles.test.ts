@@ -308,3 +308,25 @@ describe('PM scope-only plan changes', () => {
     expect(useStore.getState().clientPlans).toBe(before);
   });
 });
+
+describe('next month’s plan starting early', () => {
+  it('ends the running month the day before and opens the new month on the chosen date', () => {
+    setDay(2026, 11, 13);
+    const id = createPlan('2026-11-13', 13);
+    useStore.getState().activateClientPlan(id);
+    const running = useStore.getState().serviceCycles[0];
+    expect(running).toMatchObject({ periodStart: '2026-11-13', periodEnd: '2026-12-12' });
+    setDay(2026, 12, 9);
+    const revision = useStore.getState().createClientPlanRevision(id);
+    expect(revision.ok).toBe(true);
+    // Before the running month's first day is refused; any day after it is allowed.
+    expect(useStore.getState().updateDraftClientPlan(revision.planId!, { startDate: '2026-11-13' }).ok).toBe(false);
+    expect(useStore.getState().updateDraftClientPlan(revision.planId!, { startDate: '2026-12-01', billingDay: 1 }).ok).toBe(true);
+    expect(useStore.getState().scheduleClientPlanRevision(revision.planId!, '2026-12-01').ok).toBe(true);
+    useStore.getState().generateDueLocalServiceCycles();
+    const cycles = useStore.getState().serviceCycles;
+    expect(cycles.find(cycle => cycle.id === running.id)).toMatchObject({ periodStart: '2026-11-13', periodEnd: '2026-11-30', serviceItems: running.serviceItems });
+    expect(cycles.find(cycle => cycle.planId === revision.planId)).toMatchObject({ periodStart: '2026-12-01', periodEnd: '2026-12-31' });
+    expect(useStore.getState().clientPlans.find(plan => plan.id === revision.planId)).toMatchObject({ status: 'Active', nextCycleStart: '2027-01-01' });
+  });
+});

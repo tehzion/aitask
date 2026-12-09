@@ -183,6 +183,8 @@ import {
   makePricingSnapshot,
   nextBillingDate,
   isRevisionStartBoundary,
+  isEarlyRevisionStart,
+  earliestRevisionStart,
   resolveRevisionStart,
   resolveDeliverableStatus,
   canSetDeliverableStatus,
@@ -5332,7 +5334,7 @@ export const useStore = create<StoreState>()(
         if (!source || source.status !== 'Active') return { ok: false, error: 'Resume the active plan before scheduling a revision.' };
         // The chosen start date counts only while it is still a valid boundary; a
         // date that has passed rolls forward to the next one (see resolveRevisionStart).
-        const next = resolveRevisionStart(source, plan.startDate, getBillingToday());
+        const next = resolveRevisionStart(source, plan.startDate, getBillingToday(), earliestRevisionStart(source, state.serviceCycles, getBillingToday()));
         if (next !== effectiveDate) return { ok: false, error: 'The billing date changed. Refresh and review the next cycle before scheduling.' };
         const error = validateRevisionItems(plan.serviceItems);
         if (error) return { ok: false, error };
@@ -5378,7 +5380,8 @@ export const useStore = create<StoreState>()(
           : plan.startDate;
         if (plan.supersedesPlanId && nextStartDate !== plan.startDate) {
           const revisionSource = state.clientPlans.find(item => item.id === plan.supersedesPlanId && item.clientId === plan.clientId);
-          if (revisionSource?.status === 'Active' && !isRevisionStartBoundary(revisionSource, nextStartDate, getBillingToday())) {
+          if (revisionSource?.status === 'Active' && !isRevisionStartBoundary(revisionSource, nextStartDate, getBillingToday())
+            && !isEarlyRevisionStart(revisionSource, nextStartDate, getBillingToday(), earliestRevisionStart(revisionSource, state.serviceCycles, getBillingToday()))) {
             return { ok: false, error: 'Start date must be one of this plan’s billing dates, within the next 12 months.' };
           }
           if (revisionSource?.status === 'Ended') {
@@ -5499,6 +5502,8 @@ export const useStore = create<StoreState>()(
         const today = getBillingToday();
         const now = new Date().toISOString();
         const plans = [...state.clientPlans];
+        // A next-month plan that starts early ends the running month the day before.
+        let existingCycles = state.serviceCycles;
         const cycles: ServiceCycle[] = [];
         const deliverables: Deliverable[] = [];
         const prices: ServicePricingSnapshot[] = [];
@@ -5507,6 +5512,19 @@ export const useStore = create<StoreState>()(
           let plan = source;
           let start = plan.nextCycleStart || plan.startDate;
           if (!isValidIsoDate(start)) continue;
+          const earliest = earliestRevisionStart(plan, existingCycles, today);
+          const early = plans.filter(item => item.status === 'Draft' && item.revisionScheduleStatus === 'scheduled' && item.supersedesPlanId === plan.id
+            && item.effectiveFromCycleStart && item.effectiveFromCycleStart <= today && isEarlyRevisionStart(plan, item.effectiveFromCycleStart, today, earliest))
+            .sort((a, b) => b.revision - a.revision)[0];
+          if (early) {
+            const earlyStart = early.effectiveFromCycleStart!;
+            const end = new Date(`${earlyStart}T00:00:00.000Z`); end.setUTCDate(end.getUTCDate() - 1);
+            const periodEnd = end.toISOString().slice(0, 10);
+            existingCycles = existingCycles.map(cycle => (cycle.planId === plan.id && cycle.periodStart < earlyStart && cycle.periodEnd >= earlyStart
+              ? { ...cycle, periodEnd, updatedAt: now } : cycle));
+            start = earlyStart;
+            changed = true;
+          }
           while (start <= today) {
             // A new month starts only from a next-month plan someone wrote and
             // scheduled; prices and scope may change, and some clients stop.
@@ -5520,7 +5538,7 @@ export const useStore = create<StoreState>()(
             plan = { ...revision, status: 'Active', updatedAt: now };
             if (!Number.isInteger(plan.billingDay) || plan.billingDay < 1 || plan.billingDay > 31) break;
             // Match the database uniqueness rule: one cycle per client and start date.
-            if (![...state.serviceCycles, ...cycles].some(cycle => cycle.clientId === plan.clientId && cycle.periodStart === start)) {
+            if (![...existingCycles, ...cycles].some(cycle => cycle.clientId === plan.clientId && cycle.periodStart === start)) {
               const records = makeCycleRecords(plan, start, nowId, now);
               const price = makePricingSnapshot({
                 id: nowId('PRICE'), clientId: plan.clientId, parentType: 'service_cycle', parentId: records.cycle.id,
@@ -5539,7 +5557,7 @@ export const useStore = create<StoreState>()(
         if (!changed) return;
         set({
           clientPlans: plans,
-          serviceCycles: [...state.serviceCycles, ...cycles],
+          serviceCycles: [...existingCycles, ...cycles],
           deliverables: [...state.deliverables, ...deliverables],
           servicePricingSnapshots: [...state.servicePricingSnapshots, ...prices],
         });

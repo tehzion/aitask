@@ -71,9 +71,39 @@ export const isRevisionStartBoundary = (source: Pick<ClientServicePlan, 'nextCyc
  * is a valid, later boundary, otherwise the next boundary. A saved date that has
  * already passed therefore rolls forward instead of going stale.
  */
-export const resolveRevisionStart = (source: Pick<ClientServicePlan, 'nextCycleStart' | 'billingDay'>, requested: string | undefined, today: string) => {
+export const resolveRevisionStart = (source: Pick<ClientServicePlan, 'nextCycleStart' | 'billingDay'>, requested: string | undefined, today: string, earliest = '') => {
   const first = nextRevisionBoundary(source, today);
+  if (requested && isEarlyRevisionStart(source, requested, today, earliest)) return requested;
   return requested && requested > first && isRevisionStartBoundary(source, requested, today) ? requested : first;
+};
+
+/**
+ * The earliest date a next-month plan may start, when it starts early: the day
+ * after the running month began. The running month then ends the day before
+ * the chosen date (client feedback, 9 Dec 2026). '' when the plan has no month
+ * running up to its next billing date, so only billing dates are offered.
+ */
+export const earliestRevisionStart = (
+  source: Pick<ClientServicePlan, 'id' | 'nextCycleStart' | 'billingDay'>,
+  cycles: readonly Pick<ServiceCycle, 'planId' | 'status' | 'periodStart' | 'periodEnd'>[],
+  today: string,
+) => {
+  const first = nextRevisionBoundary(source, today);
+  const running = cycles
+    .filter(cycle => cycle.planId === source.id && cycle.status !== 'Cancelled' && cycle.periodStart < first && cycle.periodEnd >= addDays(first, -1))
+    .sort((a, b) => b.periodStart.localeCompare(a.periodStart))[0];
+  return running ? addDays(running.periodStart, 1) : '';
+};
+
+/** True when `date` starts a next-month plan early, inside the running month. */
+export const isEarlyRevisionStart = (source: Pick<ClientServicePlan, 'nextCycleStart' | 'billingDay'>, date: string, today: string, earliest: string) => (
+  Boolean(earliest) && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= earliest && date < nextRevisionBoundary(source, today)
+);
+
+const addDays = (value: string, days: number) => {
+  const date = utcDate(value);
+  date.setUTCDate(date.getUTCDate() + days);
+  return isoDate(date);
 };
 
 export const cyclePeriodEnd = (periodStart: string, billingDay: number) => {

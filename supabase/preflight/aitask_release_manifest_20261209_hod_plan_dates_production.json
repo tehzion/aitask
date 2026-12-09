@@ -5,7 +5,7 @@
   "immutable": false,
   "capturedAt": "2026-12-09T03:30:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "APPLIED 2026-12-09: production records 20261209100000 and 20261209110000. Repository and production migration versions match (189/189).",
+  "status": "PENDING: 20261209120000_early_next_month_plans is not yet applied in production. Production records 189 migrations, through 20261209110000 (20261209100000 and 20261209110000 applied 2026-12-09).",
   "validatedMigrationTail": [
     "20261028150000_hod_patch_empty_defaults",
     "20261028160000_optional_task_output",
@@ -68,9 +68,12 @@
     "20261206130000_faster_workflow_task_context",
     "20261207100000_staff_dates_hand_in_and_approval_reminders",
     "20261209100000_hod_plan_dates",
-    "20261209110000_staff_task_dates"
+    "20261209110000_staff_task_dates",
+    "20261209120000_early_next_month_plans"
   ],
-  "pendingProductionMigrations": [],
+  "pendingProductionMigrations": [
+    "20261209120000_early_next_month_plans"
+  ],
   "productionVerification": {
     "historyAligned": true,
     "historyThrough": "20261209110000_staff_task_dates",
@@ -78,6 +81,6 @@
     "historyCount": 189,
     "productionOnlyMigrations": [],
     "checks": "Applied with the repository versions. Before applying, the live aitask_generate_approval_wait_reminders matched the repository copy (md5 of prosrc cf784c0f46f29831fb36209e160aaa43). Afterwards aitask_update_client_plan_dates exists, authenticated may execute it and anon may not, and the Staff date guard trigger aitask_01_guard_staff_task_dates is gone. Passed the full pgTAP suite with both migrations on a local stack before rollout; the PR database CI job passed.",
-    "beforeHistoryCount": 187
+    "beforeHistoryCount": 189
   }
 }
