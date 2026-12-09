@@ -475,6 +475,14 @@ export const canManageTaskTemplates = (user: User | null | undefined, customRole
 export const canManageClientPlans = (user: User | null | undefined, customRoles: CustomRole[] = []) => hasPermission(user, 'manageClientPlans', customRoles);
 export const canManageServiceCycles = (user: User | null | undefined, customRoles: CustomRole[] = []) => hasPermission(user, 'manageServiceCycles', customRoles);
 /**
+ * Plan dates (start date, billing day, contract end) are corrected by the PM,
+ * or by an HOD for a company they work on. The server checks the company.
+ */
+export const canEditClientPlanDates = (user: User | null | undefined, customRoles: CustomRole[] = []) => (
+  canManageClientPlans(user, customRoles) || (Boolean(user) && user!.role !== 'Client' && isHodUser(user, customRoles))
+);
+export const PLAN_DATES_ROLE_MESSAGE = 'Only a Project Manager or HOD can change plan dates.';
+/**
  * Who may change an activity's text. Managers (for example the PM) may edit any
  * entry in their scope; an author may edit their own unless they are plain Staff,
  * whom the database restricts to adding files on their own entries.

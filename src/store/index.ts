@@ -88,6 +88,8 @@ import {
   canRecordClientApproval,
   canReviewTaskAsClient,
   canManageClientPlans,
+  canEditClientPlanDates,
+  PLAN_DATES_ROLE_MESSAGE,
   canManageServiceCatalog,
   canManageServiceCycles,
   canEditCycleComment,
@@ -123,6 +125,7 @@ import {
   findUnsavedRows,
   isWorkspaceConflict,
   decideSecureDeadlineExtension,
+  updateSecureClientPlanDates,
   loadSecureBackendCapabilities,
   loadSecureWorkspace,
   loadSecureWorkspaceRevision,
@@ -452,6 +455,8 @@ export interface StoreState {
   returnClientPlanRevisionToDraft: (planId: string, expectedVersion?: number) => { ok: boolean; error?: string };
   updateDraftClientPlan: (planId: string, data: Partial<Pick<ClientServicePlan, 'name' | 'serviceItems' | 'discountType' | 'discountValue' | 'taxRateBps' | 'startDate' | 'billingDay' | 'contractEndDate'>>) => { ok: boolean; error?: string };
   updateActivePlanDates: (planId: string, data: Partial<Pick<ClientServicePlan, 'startDate' | 'billingDay' | 'contractEndDate'>>) => { ok: boolean; error?: string };
+  /** Date-only change for a running, paused or ended plan, open to an HOD; the server applies it and tells the company's PMs. */
+  changeClientPlanDates: (planId: string, data: { startDate: string; billingDay: number; contractEndDate?: string }) => Promise<{ ok: boolean; error?: string }>;
   activateClientPlan: (planId: string) => { ok: boolean; cycleId?: string; error?: string };
   generateDueLocalServiceCycles: () => void;
   setClientPlanStatus: (planId: string, status: ClientServicePlan['status']) => { ok: boolean; error?: string };
@@ -1368,6 +1373,40 @@ export const useStore = create<StoreState>()(
         });
         // Per-task "Saving…/Saved" notes (role UX); outside the update so no store writes nest.
         markTasksChanged(changedTasks, savedBefore);
+      };
+      // Checks and applies a running, paused or ended plan's date change locally.
+      // Callers decide who may make it.
+      const applyActivePlanDates = (
+        planId: string,
+        data: Partial<Pick<ClientServicePlan, 'startDate' | 'billingDay' | 'contractEndDate'>>,
+        options: { dryRun?: boolean } = {},
+      ): { ok: boolean; error?: string } => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        const plan = state.clientPlans.find(item => item.id === planId);
+        if (!plan) return { ok: false, error: 'Plan not found.' };
+        if (!isServiceClientInScope(state, plan.clientId)) return { ok: false, error: serviceClientScopeError };
+        if (plan.status === 'Draft') return { ok: false, error: 'Edit the dates on the draft plan.' };
+        if (data.startDate !== undefined && !isValidIsoDate(data.startDate)) return { ok: false, error: 'Choose a valid service start date.' };
+        if (data.billingDay !== undefined && (!Number.isInteger(data.billingDay) || data.billingDay < 1 || data.billingDay > 31)) {
+          return { ok: false, error: 'Billing day must be a whole number from 1 to 31.' };
+        }
+        if (data.contractEndDate && !isValidIsoDate(data.contractEndDate)) return { ok: false, error: 'Choose a valid contract end date.' };
+        const startDate = data.startDate ?? plan.startDate;
+        const billingDay = data.billingDay ?? plan.billingDay;
+        const contractEndDate = data.contractEndDate === undefined ? plan.contractEndDate : data.contractEndDate || undefined;
+        const next = { ...plan, startDate, billingDay, contractEndDate, updatedAt: new Date().toISOString() };
+        if (contractEndDate && contractEndDate < getPlanContractStartDate(next, state.clientPlans)) {
+          return { ok: false, error: 'Contract end date cannot be before the start date.' };
+        }
+        if (startDate === plan.startDate && billingDay === plan.billingDay && contractEndDate === plan.contractEndDate) return { ok: true };
+        if (options.dryRun) return { ok: true };
+        set(current => ({
+          clientPlans: current.clientPlans.map(item => item.id === planId
+            ? recordLocalPlanDateActivity(state, plan, next)
+            : item),
+        }));
+        return { ok: true };
       };
       return ({
       currentUser: null,
@@ -5367,30 +5406,24 @@ export const useStore = create<StoreState>()(
 
       updateActivePlanDates: (planId, data) => {
         const state = get();
-        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
         if (!canManageClientPlans(state.currentUser, state.rolePermissions)) return { ok: false, error: 'You cannot edit client plans.' };
+        return applyActivePlanDates(planId, data);
+      },
+
+      changeClientPlanDates: async (planId, data) => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        if (!canEditClientPlanDates(state.currentUser, state.rolePermissions)) return { ok: false, error: PLAN_DATES_ROLE_MESSAGE };
         const plan = state.clientPlans.find(item => item.id === planId);
         if (!plan) return { ok: false, error: 'Plan not found.' };
-        if (!isServiceClientInScope(state, plan.clientId)) return { ok: false, error: serviceClientScopeError };
         if (plan.status === 'Draft') return { ok: false, error: 'Edit the dates on the draft plan.' };
-        if (data.startDate !== undefined && !isValidIsoDate(data.startDate)) return { ok: false, error: 'Choose a valid service start date.' };
-        if (data.billingDay !== undefined && (!Number.isInteger(data.billingDay) || data.billingDay < 1 || data.billingDay > 31)) {
-          return { ok: false, error: 'Billing day must be a whole number from 1 to 31.' };
-        }
-        if (data.contractEndDate && !isValidIsoDate(data.contractEndDate)) return { ok: false, error: 'Choose a valid contract end date.' };
-        const startDate = data.startDate ?? plan.startDate;
-        const billingDay = data.billingDay ?? plan.billingDay;
-        const contractEndDate = data.contractEndDate === undefined ? plan.contractEndDate : data.contractEndDate || undefined;
-        const next = { ...plan, startDate, billingDay, contractEndDate, updatedAt: new Date().toISOString() };
-        if (contractEndDate && contractEndDate < getPlanContractStartDate(next, state.clientPlans)) {
-          return { ok: false, error: 'Contract end date cannot be before the start date.' };
-        }
-        if (startDate === plan.startDate && billingDay === plan.billingDay && contractEndDate === plan.contractEndDate) return { ok: true };
-        set(current => ({
-          clientPlans: current.clientPlans.map(item => item.id === planId
-            ? recordLocalPlanDateActivity(state, plan, next)
-            : item),
-        }));
+        // Check the dates locally first, without keeping the change.
+        const checked = applyActivePlanDates(planId, data, { dryRun: true });
+        if (!checked.ok) return checked;
+        if (!shouldUseSecureSupabase()) return applyActivePlanDates(planId, data);
+        const result = await updateSecureClientPlanDates(planId, data);
+        if (!result.ok) return result;
+        await get().pullBackendNow({ force: true, silent: true });
         return { ok: true };
       },
 

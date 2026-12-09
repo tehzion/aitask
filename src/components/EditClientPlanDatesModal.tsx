@@ -14,6 +14,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useI18n } from './I18nProvider';
 import type { ClientServicePlan } from '../types';
 import { captureWorkspaceSession, isWorkspaceSessionCurrent } from '../lib/workspaceSession';
+import { canManageClientPlans } from '../lib/access';
 
 type Props = {
   plan: ClientServicePlan;
@@ -21,9 +22,11 @@ type Props = {
 };
 
 const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose }) => {
-  const { updateDraftClientPlan, updateActivePlanDates, retryPendingSave, backend, clientPlans, serviceCycles } = useStore(useShallow(state => ({
+  const { updateDraftClientPlan, updateActivePlanDates, changeClientPlanDates, managesPlans, retryPendingSave, backend, clientPlans, serviceCycles } = useStore(useShallow(state => ({
     updateDraftClientPlan: state.updateDraftClientPlan,
     updateActivePlanDates: state.updateActivePlanDates,
+    changeClientPlanDates: state.changeClientPlanDates,
+    managesPlans: canManageClientPlans(state.currentUser, state.rolePermissions),
     retryPendingSave: state.retryPendingSave,
     backend: state.backend,
     clientPlans: state.clientPlans,
@@ -72,6 +75,23 @@ const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose }) => {
     }
     if (contractEndDate && contractStartDate && contractEndDate < contractStartDate) {
       setError(t('Contract end date cannot be before the start date.'));
+      return;
+    }
+    if (!isDraft && !managesPlans) {
+      // An HOD changes only the dates; the server applies them and tells the PM.
+      setSaving(true);
+      try {
+        const changed = await changeClientPlanDates(plan.id, { startDate, billingDay: day, contractEndDate });
+        if (!mounted.current || currentPlanId.current !== plan.id) return;
+        if (!changed.ok) {
+          setError(t(changed.error || 'Unable to update the plan dates.'));
+          return;
+        }
+        useToastStore.getState().addToast({ id: 'errors.planDatesUpdated', values: { name: plan.clientName } }, 'success');
+        onClose();
+      } finally {
+        if (mounted.current && currentPlanId.current === plan.id) setSaving(false);
+      }
       return;
     }
     const result = isDraft
