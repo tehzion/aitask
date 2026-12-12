@@ -46,6 +46,29 @@ export const BACKEND_UPGRADE_REQUIRED_MESSAGE = enMessages['errors.workspaceUpgr
 export const BACKEND_RETRY_REQUIRED_MESSAGE = enMessages['errors.workspaceRetry'];
 const SYNC_REQUEST_TIMEOUT_MS = 20_000;
 const WORKSPACE_PAGE_SIZE = 500;
+/** A full reload still happens this often, to catch anything the change list cannot show. */
+const ENTITY_FULL_RELOAD_MS = 15 * 60 * 1000;
+/** Re-read a little before the last load, so a save still in flight then is not missed. */
+const ENTITY_CHANGE_OVERLAP_MS = 60 * 1000;
+const ENTITY_CHANGE_FETCH_CHUNK = 100;
+const WORKFLOW_CONTEXT_TYPES = new Set(['task', 'approval', 'comment', 'deliverable']);
+type WorkflowContextResponse = { data: { ok?: boolean; tasks?: Partial<Task>[] } | null; error: unknown };
+/**
+ * The last workspace rows this session read, so a reload can re-read only the
+ * records changed since (aitask_entity_changes). Team members only: client
+ * accounts read a projected portal and always reload in full.
+ */
+let entityCache: {
+  authUserId: string;
+  generation: number;
+  rows: EntityRow[];
+  asOf: string;
+  fullAt: number;
+  workflowContext?: WorkflowContextResponse;
+} | null = null;
+export const clearWorkspaceEntityCache = () => { entityCache = null; };
+onWorkspaceSessionInvalidated(clearWorkspaceEntityCache);
+
 // Equality filters let PostgreSQL use the (workspace_id, entity_type, entity_id)
 // index before running the scoped RLS checks. A broad `<> notification` scan
 // evaluates expensive portfolio checks across the entire workspace and can hit
@@ -1979,12 +2002,79 @@ const loadSecureWorkspaceInternal = async (authUser: User, options: WorkspaceLoa
     }));
     return groups.flatMap((rows, index) => rows.filter(row => row.entity_type === WORKSPACE_ENTITY_TYPES[index]));
   };
-  const [members, entities, revision, notificationFeed] = await Promise.all([
+  // Re-read only the records changed since the last load when that is safe;
+  // the server says "full" when a change may alter who can see what.
+  const readChanges = async (since: string | null) => {
+    try {
+      const { data, error } = await withSyncTimeout(supabase.rpc('aitask_entity_changes', { p_workspace_id: SECURE_WORKSPACE_ID, p_since: since }));
+      if (error || !data || typeof data !== 'object' || typeof (data as { asOf?: unknown }).asOf !== 'string') return null;
+      return data as { asOf: string; full?: boolean; changes?: { type?: unknown; id?: unknown }[] };
+    } catch {
+      return null;
+    }
+  };
+  const loadChangedEntities = async (cache: NonNullable<typeof entityCache>) => {
+    const since = new Date(Date.parse(cache.asOf) - ENTITY_CHANGE_OVERLAP_MS).toISOString();
+    const result = await readChanges(since);
+    assertWorkspaceSession(sessionToken);
+    if (!result || result.full || !Array.isArray(result.changes)) return null;
+    const knownTypes = new Set<string>(WORKSPACE_ENTITY_TYPES);
+    const changed = result.changes
+      .filter((item): item is { type: string; id: string } => typeof item?.type === 'string' && typeof item.id === 'string' && knownTypes.has(item.type));
+    const keyOf = (type: string, id: string) => `${type}\u0000${id}`;
+    const changedKeys = new Set(changed.map(item => keyOf(item.type, item.id)));
+    const fetched = new Map<string, EntityRow>();
+    const ids = [...new Set(changed.map(item => item.id))];
+    for (let index = 0; index < ids.length; index += ENTITY_CHANGE_FETCH_CHUNK) {
+      const chunk = ids.slice(index, index + ENTITY_CHANGE_FETCH_CHUNK);
+      const rows = await loadPages<EntityRow>(() => supabase.from('aitask_entities')
+        .select('workspace_id,entity_type,entity_id,parent_id,data,version,updated_at')
+        .eq('workspace_id', SECURE_WORKSPACE_ID)
+        .in('entity_id', chunk)
+        .order('entity_id'));
+      rows.forEach(row => { if (changedKeys.has(keyOf(row.entity_type, row.entity_id))) fetched.set(keyOf(row.entity_type, row.entity_id), row); });
+    }
+    // A changed record that did not come back was deleted, or is no longer visible.
+    const typeOrder = new Map<string, number>(WORKSPACE_ENTITY_TYPES.map((type, index) => [type, index]));
+    const rows = [...cache.rows.filter(row => !changedKeys.has(keyOf(row.entity_type, row.entity_id))), ...fetched.values()]
+      // Same order as a full load: by record type, then id.
+      .sort((left, right) => (typeOrder.get(left.entity_type)! - typeOrder.get(right.entity_type)!)
+        || (left.entity_id < right.entity_id ? -1 : left.entity_id > right.entity_id ? 1 : 0));
+    return { rows, asOf: result.asOf, changedTypes: new Set(changed.map(item => item.type)) };
+  };
+  // A full load counts from the workspace's last update, read before any rows:
+  // every later change is newer than that.
+  const loadAllEntities = async () => {
+    const rows = await loadEntities();
+    const asOf = Number.isFinite(Date.parse(revisionBefore.updatedAt)) ? revisionBefore.updatedAt : undefined;
+    return { rows, asOf, changedTypes: null as Set<string> | null };
+  };
+  const cached = entityCache
+    && authUser.role !== 'Client'
+    && entityCache.authUserId === authUser.id
+    && entityCache.generation === captured.generation
+    && Date.now() - entityCache.fullAt < ENTITY_FULL_RELOAD_MS
+    ? entityCache : null;
+  const loadWorkspaceEntities = async () => {
+    if (cached) {
+      try {
+        const changes = await loadChangedEntities(cached);
+        if (changes) return changes;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') throw error;
+        // Any trouble reading the changes falls back to a full reload.
+      }
+    }
+    return loadAllEntities();
+  };
+  const [members, entityLoad, revision, notificationFeed] = await Promise.all([
     loadPages<MemberRow>(() => supabase.from('aitask_members').select('*').eq('workspace_id', SECURE_WORKSPACE_ID).order('id')),
-    loadEntities(),
+    loadWorkspaceEntities(),
     loadSecureWorkspaceRevision(),
     loadSecureNotificationPage({ limit: 50 }),
   ]);
+  const entities = entityLoad.rows;
+  const usedChanges = entityLoad.changedTypes !== null;
   assertWorkspaceSession(sessionToken);
   const memberRows = members;
   const entityRows = entities;
@@ -2070,8 +2160,19 @@ const loadSecureWorkspaceInternal = async (authUser: User, options: WorkspaceLoa
     servicePricingSnapshots: dataFor<ServicePricingSnapshot>('service_pricing_snapshot'),
   };
   const state = parseWorkspaceSnapshot(raw);
+  let workflowContext: WorkflowContextResponse | undefined = usedChanges ? cached?.workflowContext : undefined;
   if (currentUser.role !== 'Client' && state.tasks.length > 0) {
-    const query = bindSessionRequest(() => withSyncTimeout(supabase.rpc('aitask_get_workflow_task_context', { p_workspace_id: SECURE_WORKSPACE_ID })));
+    // The task context is reused while no task, approval, comment or delivery changed.
+    const reuseContext = usedChanges && cached?.workflowContext
+      && ![...(entityLoad.changedTypes || [])].some(type => WORKFLOW_CONTEXT_TYPES.has(type));
+    const liveQuery = bindSessionRequest(() => withSyncTimeout(supabase.rpc('aitask_get_workflow_task_context', { p_workspace_id: SECURE_WORKSPACE_ID })));
+    const query = reuseContext
+      ? () => Promise.resolve(cached!.workflowContext!)
+      : async () => {
+        const response = await liveQuery() as WorkflowContextResponse;
+        if (!response.error && response.data?.ok === true) workflowContext = response;
+        return response;
+      };
     const { loadWorkflowContext } = await import('./workflowContext');
     assertWorkspaceSession(sessionToken);
     const tasks = await loadWorkflowContext(state.tasks, query, BACKEND_UPGRADE_REQUIRED_MESSAGE, currentUser.id);
@@ -2092,6 +2193,18 @@ const loadSecureWorkspaceInternal = async (authUser: User, options: WorkspaceLoa
     const attempt = options.consistencyAttempt || 0;
     if (attempt >= 2) throw new Error('Workspace changed during loading. Please retry.');
     return loadSecureWorkspaceInternal(authUser, { ...options, consistencyAttempt: attempt + 1 });
+  }
+  if (currentUser.role !== 'Client' && entityLoad.asOf && isWorkspaceSessionCurrent(captured)) {
+    entityCache = {
+      authUserId: authUser.id,
+      generation: captured.generation,
+      rows: entityRows,
+      asOf: entityLoad.asOf,
+      fullAt: usedChanges && cached ? cached.fullAt : Date.now(),
+      workflowContext,
+    };
+  } else {
+    entityCache = null;
   }
   // A refresh superseded by a local edit must not replace the command
   // baseline either. Keep original row versions so concurrent remote edits
