@@ -3,9 +3,9 @@
   "manifestKind": "aitask-release-candidate",
   "supersedes": "aitask_release_manifest_20261209_hod_plan_dates_production.json",
   "immutable": false,
-  "capturedAt": "2026-12-12T08:30:00Z",
+  "capturedAt": "2026-12-12T10:30:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: 20261212100000_edit_plan_history_months is not yet applied in production.",
+  "status": "APPLIED 2026-12-12: production records 20261212100000. Repository and production migration versions match (191/191).",
   "validatedMigrationTail": [
     "20261028160000_optional_task_output",
     "20261029120000_pm_company_handover",
@@ -71,16 +71,14 @@
     "20261209120000_early_next_month_plans",
     "20261212100000_edit_plan_history_months"
   ],
-  "pendingProductionMigrations": [
-    "20261212100000_edit_plan_history_months"
-  ],
+  "pendingProductionMigrations": [],
   "productionVerification": {
     "historyAligned": true,
-    "historyThrough": "20261209120000_early_next_month_plans",
-    "latestAppliedMigration": "20261209120000_early_next_month_plans",
-    "historyCount": 190,
+    "historyThrough": "20261212100000_edit_plan_history_months",
+    "latestAppliedMigration": "20261212100000_edit_plan_history_months",
+    "historyCount": 191,
     "productionOnlyMigrations": [],
-    "checks": "Not yet applied. Production history runs through 20261209120000_early_next_month_plans (190 entries).",
+    "checks": "Applied with the repository version. Before applying, the live aitask_guard_published_cycle_pricing and aitask_guard_scoped_staff_service_write matched the repository copies they redefine. Afterwards aitask_update_service_month_dates (md5 4bed6f620c40e061eba0af7617f4d54c) and aitask_remove_service_month (md5 acf31f5f17b4ededfbec46a29aee2c5a) exist, authenticated may execute them and anon may not; the guards carry the month-edit rules (md5 da93b79b83b06c188014cc758dfba679 and abf857f17dabb2cf6447a6e4eac2dd6d). edit_plan_history_months.test.sql (19 tests) and the PR database CI job passed.",
     "beforeHistoryCount": 190
   }
 }
