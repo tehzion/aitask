@@ -2167,6 +2167,32 @@ export const updateSecureClientPlanDates = async (
   }
 };
 
+const callMonthRpc = async (name: string, args: Record<string, string | null>, failure: string, offline: string): Promise<{ ok: boolean; error?: string }> => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, error: offline };
+  const invoke = bindSessionRequest(() => withSyncTimeout(supabase.rpc(name, { p_workspace_id: SECURE_WORKSPACE_ID, ...args })));
+  try {
+    let result = await invoke();
+    if (isAuthError(result.error) && await refreshSecureSession()) result = await invoke();
+    return result.error ? { ok: false, error: userFacingText(result.error, failure) } : { ok: true };
+  } catch {
+    return { ok: false, error: failure };
+  }
+};
+
+export const updateSecureServiceMonthDates = (cycleId: string, periodStart: string, periodEnd: string) => callMonthRpc(
+  'aitask_update_service_month_dates',
+  { p_cycle_id: cycleId, p_period_start: periodStart, p_period_end: periodEnd },
+  "We couldn't save the month's dates. Please try again.",
+  'Reconnect before changing the month.',
+);
+
+export const removeSecureServiceMonth = (cycleId: string, moveToCycleId?: string) => callMonthRpc(
+  'aitask_remove_service_month',
+  { p_cycle_id: cycleId, p_move_to_cycle_id: moveToCycleId || null },
+  "We couldn't remove the month. Please try again.",
+  'Reconnect before changing the month.',
+);
+
 export const completeSecurePasswordSetup = async (): Promise<MutationResult<CommandResponse>> => {
   const id = commandId();
   const invoke = bindSessionRequest(() => withSyncTimeout(supabase.rpc('aitask_complete_password_setup', {

@@ -89,6 +89,8 @@ import {
   canReviewTaskAsClient,
   canManageClientPlans,
   canEditClientPlanDates,
+  canEditPlanMonths,
+  PLAN_MONTHS_ROLE_MESSAGE,
   PLAN_DATES_ROLE_MESSAGE,
   canManageServiceCatalog,
   canManageServiceCycles,
@@ -126,6 +128,8 @@ import {
   isWorkspaceConflict,
   decideSecureDeadlineExtension,
   updateSecureClientPlanDates,
+  updateSecureServiceMonthDates,
+  removeSecureServiceMonth,
   loadSecureBackendCapabilities,
   loadSecureWorkspace,
   loadSecureWorkspaceRevision,
@@ -177,6 +181,7 @@ import { CLIENT_REMINDER_COOLDOWN_MS, CLIENT_REMINDER_TITLE, lastClientReminderA
 import { isWorkflowTask, prepareWorkflowTasks, workflowTransitionError } from '../lib/workflowReview';
 import { enrichNotificationMetadata } from '../modules/notifications/services/notificationCenter';
 import {
+  addDays,
   addDaysClamped,
   applyPricingSnapshot,
   makeCycleRecords,
@@ -459,6 +464,10 @@ export interface StoreState {
   updateActivePlanDates: (planId: string, data: Partial<Pick<ClientServicePlan, 'startDate' | 'billingDay' | 'contractEndDate'>>) => { ok: boolean; error?: string };
   /** Date-only change for a running, paused or ended plan, open to an HOD; the server applies it and tells the company's PMs. */
   changeClientPlanDates: (planId: string, data: { startDate: string; billingDay: number; contractEndDate?: string }) => Promise<{ ok: boolean; error?: string }>;
+  /** Corrects a Plan History month's start and end dates; its price stays. */
+  updateServiceMonthDates: (cycleId: string, periodStart: string, periodEnd: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Hides a month from Plan History, moving its deliveries, tasks and comments to the month kept. */
+  removeServiceMonth: (cycleId: string, moveToCycleId?: string) => Promise<{ ok: boolean; error?: string }>;
   activateClientPlan: (planId: string) => { ok: boolean; cycleId?: string; error?: string };
   generateDueLocalServiceCycles: () => void;
   setClientPlanStatus: (planId: string, status: ClientServicePlan['status']) => { ok: boolean; error?: string };
@@ -887,6 +896,53 @@ export const isServiceClientInScope = (state: Pick<StoreState, 'currentUser' | '
 };
 
 const serviceClientScopeError = 'This company is outside your portfolio.';
+/** A plan and its revisions (linked by supersedesPlanId) form one line of months. */
+const planLineage = (plans: ClientServicePlan[], planId: string) => {
+  const ids = new Set([planId]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const plan of plans) {
+      const linked = ids.has(plan.id) || Boolean(plan.supersedesPlanId && ids.has(plan.supersedesPlanId));
+      if (!linked) continue;
+      for (const id of [plan.id, plan.supersedesPlanId]) if (id && !ids.has(id)) { ids.add(id); grew = true; }
+    }
+  }
+  return ids;
+};
+
+/** After a month changes, the running plan continues the day after its last month. */
+const realignNextMonth = <T extends { clientPlans: ClientServicePlan[]; serviceCycles: ServiceCycle[] }>(state: T, planId: string): T => {
+  const lineage = planLineage(state.clientPlans, planId);
+  const last = state.serviceCycles
+    .filter(item => lineage.has(item.planId) && item.status !== 'Cancelled')
+    .reduce((latest, item) => item.periodEnd > latest ? item.periodEnd : latest, '');
+  if (!last) return state;
+  const next = addDays(last, 1);
+  return {
+    ...state,
+    clientPlans: state.clientPlans.map(plan => lineage.has(plan.id) && plan.status === 'Active' && plan.nextCycleStart !== next ? { ...plan, nextCycleStart: next } : plan),
+  };
+};
+
+const checkServiceMonthDates = (
+  state: Pick<StoreState, 'serviceCycles' | 'clientPlans' | 'currentUser' | 'clients' | 'tasks' | 'projects' | 'rolePermissions'>,
+  cycleId: string, periodStart: string, periodEnd: string,
+): { ok: true; cycle: ServiceCycle } | { ok: false; error: string } => {
+  const cycle = state.serviceCycles.find(item => item.id === cycleId);
+  if (!cycle) return { ok: false, error: 'Cycle not found.' };
+  if (!isServiceClientInScope(state, cycle.clientId)) return { ok: false, error: serviceClientScopeError };
+  if (cycle.status === 'Cancelled') return { ok: false, error: 'This month has been removed.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(periodStart) || !/^\d{4}-\d{2}-\d{2}$/.test(periodEnd)) return { ok: false, error: 'Choose a valid start and end date for this month.' };
+  if (periodEnd < periodStart) return { ok: false, error: 'The month cannot end before it starts.' };
+  if (addDays(periodStart, 366) < periodEnd) return { ok: false, error: 'A month can cover at most one year.' };
+  const lineage = planLineage(state.clientPlans, cycle.planId);
+  const overlaps = state.serviceCycles.some(item => item.id !== cycleId && lineage.has(item.planId) && item.status !== 'Cancelled'
+    && item.periodStart <= periodEnd && item.periodEnd >= periodStart);
+  if (overlaps) return { ok: false, error: 'These dates overlap another month of this plan. Change or remove that month first.' };
+  return { ok: true, cycle };
+};
+
 const allowedServiceCycleTransitions: Record<ServiceCycleStatus, readonly ServiceCycleStatus[]> = {
   Draft: ['Published', 'Cancelled'],
   Published: ['Completed', 'Cancelled'],
@@ -5451,6 +5507,63 @@ export const useStore = create<StoreState>()(
         });
         if (!result.ok) return result;
         await get().pullBackendNow({ force: true, silent: true });
+        return { ok: true };
+      },
+
+      updateServiceMonthDates: async (cycleId, periodStart, periodEnd) => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        if (!canEditPlanMonths(state.currentUser, state.rolePermissions)) return { ok: false, error: PLAN_MONTHS_ROLE_MESSAGE };
+        const checked = checkServiceMonthDates(state, cycleId, periodStart, periodEnd);
+        if (!checked.ok) return checked;
+        if (shouldUseSecureSupabase()) {
+          const result = await updateSecureServiceMonthDates(cycleId, periodStart, periodEnd);
+          if (!result.ok) return result;
+          await get().pullBackendNow({ force: true, silent: true });
+          return { ok: true };
+        }
+        const now = new Date().toISOString();
+        set(current => realignNextMonth({
+          ...current,
+          serviceCycles: current.serviceCycles.map(item => item.id === cycleId ? { ...item, periodStart, periodEnd, updatedAt: now } : item),
+        }, checked.cycle.planId));
+        return { ok: true };
+      },
+
+      removeServiceMonth: async (cycleId, moveToCycleId) => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        if (!canEditPlanMonths(state.currentUser, state.rolePermissions)) return { ok: false, error: PLAN_MONTHS_ROLE_MESSAGE };
+        const cycle = state.serviceCycles.find(item => item.id === cycleId);
+        if (!cycle) return { ok: false, error: 'Cycle not found.' };
+        if (!isServiceClientInScope(state, cycle.clientId)) return { ok: false, error: serviceClientScopeError };
+        if (cycle.status === 'Cancelled') return { ok: false, error: 'This month has been removed.' };
+        if (state.serviceCyclePayments.some(payment => payment.cycleId === cycleId && !payment.voidedAt)) {
+          return { ok: false, error: 'This month has a payment recorded. Void the payment before removing the month.' };
+        }
+        const lineage = planLineage(state.clientPlans, cycle.planId);
+        const target = moveToCycleId ? state.serviceCycles.find(item => item.id === moveToCycleId) : undefined;
+        if (moveToCycleId && (!target || target.id === cycleId || !lineage.has(target.planId) || target.status === 'Cancelled' || target.status === 'Completed')) {
+          return { ok: false, error: 'Choose an open month of this plan to keep.' };
+        }
+        const hasWork = state.deliverables.some(item => item.cycleId === cycleId)
+          || state.cycleComments.some(item => item.cycleId === cycleId)
+          || state.tasks.some(item => item.serviceCycleId === cycleId);
+        if (!target && hasWork) return { ok: false, error: "Choose the month that keeps this month's deliveries and tasks." };
+        if (shouldUseSecureSupabase()) {
+          const result = await removeSecureServiceMonth(cycleId, target?.id);
+          if (!result.ok) return result;
+          await get().pullBackendNow({ force: true, silent: true });
+          return { ok: true };
+        }
+        const now = new Date().toISOString();
+        set(current => realignNextMonth({
+          ...current,
+          serviceCycles: current.serviceCycles.map(item => item.id === cycleId ? { ...item, status: 'Cancelled' as const, updatedAt: now } : item),
+          deliverables: target ? current.deliverables.map(item => item.cycleId === cycleId ? { ...item, cycleId: target.id, updatedAt: now } : item) : current.deliverables,
+          cycleComments: target ? current.cycleComments.map(item => item.cycleId === cycleId ? { ...item, cycleId: target.id, updatedAt: now } : item) : current.cycleComments,
+          tasks: target ? current.tasks.map(item => item.serviceCycleId === cycleId ? { ...item, serviceCycleId: target.id, updatedAt: now } : item) : current.tasks,
+        }, cycle.planId));
         return { ok: true };
       },
 

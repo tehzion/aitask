@@ -482,6 +482,11 @@ export const canEditClientPlanDates = (user: User | null | undefined, customRole
   canManageClientPlans(user, customRoles) || (Boolean(user) && user!.role !== 'Client' && isHodUser(user, customRoles))
 );
 export const PLAN_DATES_ROLE_MESSAGE = 'Only a Project Manager or HOD can change plan dates.';
+/** Months in Plan History (dates, removal) are corrected by the same people as plan dates. */
+export const canEditPlanMonths = (user: User | null | undefined, customRoles: CustomRole[] = []) => (
+  canEditClientPlanDates(user, customRoles) || (Boolean(user) && user!.role !== 'Client' && canManageServiceCycles(user, customRoles))
+);
+export const PLAN_MONTHS_ROLE_MESSAGE = 'Only a Project Manager or HOD can change months in Plan History.';
 /**
  * Who may change an activity's text. Managers (for example the PM) may edit any
  * entry in their scope; an author may edit their own unless they are plain Staff,

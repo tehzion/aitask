@@ -12,7 +12,7 @@ import { getTodayInputDate, parseOptionalDate } from '../lib/utils';
 import { cycleStatusLabel } from '../lib/serviceStatusLabels';
 import { Button, StatusChip } from './ui';
 
-const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManagePlans = false, canEditPlanDates = false, canManageCycles = false, busy = false, upcomingPlan, onEditDetails, onCreateNextPlan, onViewNextPlan, onViewCycle, onViewHistory, onSetCycleStatus }: {
+const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManagePlans = false, canEditPlanDates = false, canManageCycles = false, busy = false, upcomingPlan, onEditDetails, onCreateNextPlan, onViewNextPlan, onViewCycle, onViewHistory, onSetCycleStatus, onEditMonth }: {
   plan: ClientServicePlan;
   cycles: ServiceCycle[];
   deliverables?: Deliverable[];
@@ -29,6 +29,8 @@ const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManage
   onViewNextPlan?: () => void;
   onViewCycle?: (cycleId: string) => void;
   onViewHistory?: () => void;
+  /** Opens the editor for a month's dates or its removal. */
+  onEditMonth?: (cycleId: string) => void;
 }) => {
   const { t, locale } = useI18n();
   const { hash } = useLocation();
@@ -112,7 +114,7 @@ const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManage
       <h3 className="text-sm font-semibold text-ink">{t('Plan History')}</h3>
       <table className="mt-3 w-full min-w-[520px] text-left text-sm">
         <thead className="text-xs text-muted"><tr><th className="pb-2 font-medium">{t('Month')}</th><th className="pb-2 font-medium">{t('Period')}</th><th className="pb-2 font-medium">{t('Status')}</th><th className="pb-2 font-medium">{t('Payment')}</th><th className="pb-2 text-right font-medium">{t('Action')}</th></tr></thead>
-        <tbody className="divide-y divide-line/70">{history.map(item => <tr key={item.id} id={`payment-${item.id}`} className="scroll-mt-24"><td className="py-3 font-medium text-ink">{dateLabel(item.periodStart)}</td><td className="py-3 text-muted">{dateLabel(item.periodStart)} – {dateLabel(item.periodEnd)}</td><td className="py-3">{monthStatus(item)}</td><td className="py-3"><CyclePaymentControl cycle={item} /></td><td className="py-3 text-right"><Button variant="secondary" className="min-h-9 px-3 py-1.5" onClick={() => onViewCycle?.(item.id)}>{t('View')}</Button></td></tr>)}</tbody>
+        <tbody className="divide-y divide-line/70">{history.map(item => <tr key={item.id} id={`payment-${item.id}`} className="scroll-mt-24"><td className="py-3 font-medium text-ink">{dateLabel(item.periodStart)}</td><td className="py-3 text-muted">{dateLabel(item.periodStart)} – {dateLabel(item.periodEnd)}</td><td className="py-3">{monthStatus(item)}</td><td className="py-3"><CyclePaymentControl cycle={item} /></td><td className="py-3 text-right"><div className="flex justify-end gap-2">{onEditMonth && <Button variant="secondary" className="min-h-9 px-3 py-1.5" aria-label={`${t('Edit month')}: ${dateLabel(item.periodStart)}`} onClick={() => onEditMonth(item.id)}>{t('Edit')}</Button>}<Button variant="secondary" className="min-h-9 px-3 py-1.5" onClick={() => onViewCycle?.(item.id)}>{t('View')}</Button></div></td></tr>)}</tbody>
       </table>
     </div>}
   </section>;
