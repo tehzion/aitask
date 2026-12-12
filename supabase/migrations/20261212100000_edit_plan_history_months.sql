@@ -86,6 +86,116 @@ $$;
 
 revoke all on function private.aitask_guard_published_cycle_pricing() from public, anon, authenticated;
 
+-- An HOD counts as Staff in the Staff service-write guard, which lets Staff
+-- change only a month's status and a delivery's progress. The Plan History
+-- month commands below check the caller themselves and set aitask.month_edit
+-- while they write. Redefines the guard from 20260923130000_task_guard_fixes.sql.
+create or replace function private.aitask_guard_scoped_staff_service_write()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_workspace_id text := coalesce(new.workspace_id, old.workspace_id);
+  v_entity_type text := coalesce(new.entity_type, old.entity_type);
+  v_actor_id text := private.aitask_member_id(v_workspace_id);
+  v_expected_cycle_status text;
+  v_cycle_id text;
+  v_client_id text;
+begin
+  if v_entity_type not in ('service_cycle', 'deliverable', 'cycle_comment') then
+    return coalesce(new, old);
+  end if;
+  -- Plan History month commands check the caller themselves (PM or HOD).
+  if current_setting('aitask.month_edit', true) = 'allowed' then
+    return coalesce(new, old);
+  end if;
+  if private.aitask_member_role(v_workspace_id) is distinct from 'Staff'
+    or private.aitask_has_permission(v_workspace_id, 'manageServiceCycles') then
+    return coalesce(new, old);
+  end if;
+
+  if v_entity_type = 'service_cycle' then
+    if tg_op <> 'UPDATE'
+      or (old.data - array['status', 'publishedAt', 'updatedAt']::text[])
+        is distinct from (new.data - array['status', 'publishedAt', 'updatedAt']::text[]) then
+      raise check_violation using message = 'Staff cannot administer service cycles.';
+    end if;
+
+    select case
+      when count(*) > 0 and bool_and(deliverable.data ->> 'status' = 'Delivered') then 'Completed'
+      when old.data ->> 'status' = 'Completed' then 'Published'
+      else null
+    end into v_expected_cycle_status
+    from public.aitask_entities deliverable
+    where deliverable.workspace_id = v_workspace_id
+      and deliverable.entity_type = 'deliverable'
+      and deliverable.cycle_id = old.entity_id;
+    if v_expected_cycle_status is null or new.data ->> 'status' <> v_expected_cycle_status then
+      raise check_violation using message = 'Staff cannot publish or manually change service cycles.';
+    end if;
+    return new;
+  end if;
+
+  if v_entity_type = 'deliverable' then
+    if tg_op <> 'UPDATE'
+      or (
+        not private.aitask_has_permission(v_workspace_id, 'editTasks')
+        and (old.data - array['status', 'deliveredAt', 'updatedAt']::text[])
+          is distinct from (new.data - array['status', 'deliveredAt', 'updatedAt']::text[])
+      )
+      or (
+        private.aitask_has_permission(v_workspace_id, 'editTasks')
+        and (old.data - array['status', 'taskIds', 'deliveredAt', 'updatedAt']::text[])
+          is distinct from (new.data - array['status', 'taskIds', 'deliveredAt', 'updatedAt']::text[])
+      )
+      or new.data ->> 'status' not in ('Planned', 'In Progress', 'Ready', 'Delivered') then
+      raise check_violation using message = 'Staff may update deliverable execution fields only.';
+    end if;
+    return new;
+  end if;
+
+  if v_entity_type = 'cycle_comment' then
+    v_cycle_id := coalesce(new.data ->> 'cycleId', old.data ->> 'cycleId');
+    v_client_id := coalesce(new.data ->> 'clientId', old.data ->> 'clientId');
+    if not exists (
+      select 1
+      from public.aitask_entities cycle
+      where cycle.workspace_id = v_workspace_id
+        and cycle.entity_type = 'service_cycle'
+        and cycle.entity_id = v_cycle_id
+        and cycle.client_id = v_client_id
+    ) then
+      raise check_violation using message = 'Cycle comment scope is invalid.';
+    end if;
+
+    if tg_op = 'INSERT' then
+      if new.data ->> 'userId' <> v_actor_id
+        or btrim(coalesce(new.data ->> 'text', '')) = ''
+        or length(new.data ->> 'text') > 10000
+        or new.data ->> 'visibility' not in ('internal', 'client-visible') then
+        raise check_violation using message = 'Staff comments must be valid and owned by the signed-in member.';
+      end if;
+      return new;
+    elsif tg_op = 'UPDATE' then
+      if old.data ->> 'userId' <> v_actor_id
+        or new.data ->> 'userId' <> v_actor_id
+        or (old.data - array['attachments', 'updatedAt']::text[])
+          is distinct from (new.data - array['attachments', 'updatedAt']::text[])
+        or jsonb_typeof(coalesce(new.data -> 'attachments', '[]'::jsonb)) <> 'array' then
+        raise check_violation using message = 'Staff may update attachments on their own cycle comments only.';
+      end if;
+      return new;
+    end if;
+  end if;
+
+  raise check_violation using message = 'Staff cannot create or delete service-management records.';
+end;
+$$;
+
+revoke all on function private.aitask_guard_scoped_staff_service_write() from public, anon, authenticated;
+
 -- A plan and its revisions (linked by supersedesPlanId) form one line of months.
 create or replace function private.aitask_plan_lineage(p_workspace_id text, p_plan_id text)
 returns text[]
@@ -232,6 +342,7 @@ begin
   end if;
 
   perform set_config('aitask.command_type', 'service_cycle.month_edit', true);
+  perform set_config('aitask.month_edit', 'allowed', true);
   perform set_config('aitask.edit_month_dates', p_cycle_id, true);
   update public.aitask_entities
   set data = data || jsonb_build_object('periodStart', p_period_start, 'periodEnd', p_period_end, 'updatedAt', v_now)
@@ -239,6 +350,7 @@ begin
   perform set_config('aitask.edit_month_dates', '', true);
 
   perform private.aitask_realign_next_month(p_workspace_id, v_old ->> 'planId');
+  perform set_config('aitask.month_edit', '', true);
   perform set_config('aitask.command_type', coalesce(v_command, ''), true);
 
   update public.aitask_workspaces set version = version + 1, updated_at = now() where id = p_workspace_id;
@@ -308,6 +420,7 @@ begin
   end if;
 
   perform set_config('aitask.command_type', 'service_cycle.month_edit', true);
+  perform set_config('aitask.month_edit', 'allowed', true);
 
   if v_target_id is not null then
     update public.aitask_entities
@@ -327,6 +440,7 @@ begin
   where workspace_id = p_workspace_id and entity_type = 'service_cycle' and entity_id = p_cycle_id;
 
   perform private.aitask_realign_next_month(p_workspace_id, v_old ->> 'planId');
+  perform set_config('aitask.month_edit', '', true);
   perform set_config('aitask.command_type', coalesce(v_command, ''), true);
 
   update public.aitask_workspaces set version = version + 1, updated_at = now() where id = p_workspace_id;
