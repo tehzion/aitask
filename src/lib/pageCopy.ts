@@ -1649,6 +1649,8 @@ registerUiTranslations({
   'Name corrected from "{from}" to "{to}". Reason: {reason}': '名称已从「{from}」更正为「{to}」。原因：{reason}',
   'Cancel month': '取消此月',
   'Edit month': '编辑月份',
+  'Edit month dates': '编辑月份日期',
+  'Edit this month’s dates': '编辑本月日期',
   'Edit': '编辑',
   'Month starts': '月份开始日期',
   'Month ends': '月份结束日期',

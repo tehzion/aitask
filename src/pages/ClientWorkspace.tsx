@@ -27,6 +27,7 @@ import {
   Plus,
   RefreshCw,
   Send,
+  CalendarClock,
   StopCircle,
   X,
 } from "lucide-react";
@@ -731,6 +732,12 @@ const OperationsClientWorkspace = () => {
                     >
                       {t(cycleStatusLabel(cycle.status))}
                     </Badge>
+                    {canEditMonths && cycle.status !== "Cancelled" && (
+                      <Button variant="secondary" onClick={() => setEditMonthId(cycle.id)}>
+                        <CalendarClock className="h-4 w-4" />
+                        {t("Edit month dates")}
+                      </Button>
+                    )}
                     {canManageCycles && cycle.status === "Draft" && (
                       <Button
                         onClick={() =>
@@ -1185,7 +1192,7 @@ const OperationsClientWorkspace = () => {
 
       {planModalOpen && <CreateClientPlanModal client={client} onClose={() => setPlanModalOpen(false)} />}
       {canEditMonths && monthToEdit && <EditPlanMonthModal cycle={monthToEdit} otherMonths={monthToEditPeers} onClose={() => setEditMonthId(null)} />}
-      {canEditPlanDates && planToEditDates && (canManagePlans || planToEditDates.status !== 'Draft') && <EditClientPlanDatesModal plan={planToEditDates} onClose={() => setPlanDatesId(null)} />}
+      {canEditPlanDates && planToEditDates && (canManagePlans || planToEditDates.status !== 'Draft') && <EditClientPlanDatesModal plan={planToEditDates} onClose={() => setPlanDatesId(null)} onEditMonth={canEditMonths ? id => { setPlanDatesId(null); setEditMonthId(id); } : undefined} />}
 
         <SideSheet
         isOpen={activitySheetOpen && !isClient}

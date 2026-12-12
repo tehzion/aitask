@@ -104,11 +104,11 @@ const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManage
     <dl className="mt-4 grid gap-4 sm:grid-cols-3">
       <div><dt className="text-xs text-muted">{t('Monthly billing day')}</dt><dd className="mt-1 text-sm font-medium text-ink">{t('Day')} {plan.billingDay}</dd></div>
       <div><dt className="text-xs text-muted">{t('Current month')}</dt><dd className="mt-1 text-sm font-medium text-ink">{cycle
-        ? `${dateLabel(cycle.periodStart)} – ${dateLabel(cycle.periodEnd)}` : t('No month in progress today')}</dd></div>
+        ? `${dateLabel(cycle.periodStart)} – ${dateLabel(cycle.periodEnd)}` : t('No month in progress today')}{onEditMonth && cycle && <button type="button" className="ml-2 text-xs font-medium text-accent underline-offset-2 hover:underline" aria-label={`${t('Edit month')}: ${dateLabel(cycle.periodStart)}`} onClick={() => onEditMonth(cycle.id)}>{t('Edit')}</button>}</dd></div>
       <div><dt className="text-xs text-muted">{t(plan.status === 'Paused' || plan.status === 'Ended' ? 'Monthly update status' : nextLabel)}</dt><dd className="mt-1 text-sm font-medium text-ink">{plan.status === 'Paused' ? t('Paused') : plan.status === 'Ended' ? t('Ended') : dateLabel(nextDate)}</dd></div>
     </dl>
     {!cycle && plan.status === 'Active' && <p className="mt-3 flex items-start gap-2 rounded-control bg-inset px-3 py-2 text-sm leading-6 text-muted"><CalendarClock aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-accent" />{t('This month has ended. Write and schedule next month’s plan to continue from')} {dateLabel(nextDate)}.</p>}
-    {previousCycle && <p className="mt-3 text-sm text-muted">{t('Previous monthly plan')}: <span data-i18n-skip>{dateLabel(previousCycle.periodStart)} – {dateLabel(previousCycle.periodEnd)}</span> · {t('Ended')}</p>}
+    {previousCycle && <p className="mt-3 text-sm text-muted">{t('Previous monthly plan')}: <span data-i18n-skip>{dateLabel(previousCycle.periodStart)} – {dateLabel(previousCycle.periodEnd)}</span> · {t('Ended')}{onEditMonth && previousCycle && <button type="button" className="ml-2 text-xs font-medium text-accent underline-offset-2 hover:underline" aria-label={`${t('Edit month')}: ${dateLabel(previousCycle.periodStart)}`} onClick={() => onEditMonth(previousCycle.id)}>{t('Edit')}</button>}</p>}
     {plan.billingDay > 28 && <p className="mt-3 text-xs leading-5 text-muted">{t('Shorter months use their last day, then return to your billing day the following month.')}</p>}
     {history.length > 0 && <div className="mt-5 overflow-x-auto border-t border-line pt-4">
       <h3 className="text-sm font-semibold text-ink">{t('Plan History')}</h3>
