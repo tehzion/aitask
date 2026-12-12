@@ -100,7 +100,7 @@ export const isEarlyRevisionStart = (source: Pick<ClientServicePlan, 'nextCycleS
   Boolean(earliest) && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= earliest && date < nextRevisionBoundary(source, today)
 );
 
-const addDays = (value: string, days: number) => {
+export const addDays = (value: string, days: number) => {
   const date = utcDate(value);
   date.setUTCDate(date.getUTCDate() + days);
   return isoDate(date);
