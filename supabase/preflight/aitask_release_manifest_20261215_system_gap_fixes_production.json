@@ -5,7 +5,7 @@
   "immutable": false,
   "capturedAt": "2026-12-15T02:00:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: 20261215100000_error_reports_and_notification_cleanup is not yet applied in production. Production records through 20261214140000_plan_delete_unschedules_drafts (197 entries).",
+  "status": "APPLIED 2026-12-15: production records 20261215100000_error_reports_and_notification_cleanup. Repository and production migration history aligned (198 entries).",
   "validatedMigrationTail": [
     "20261102130000_hod_assignee_output_files",
     "20261102140000_addon_save_entity_types",
@@ -75,16 +75,14 @@
     "20261214140000_plan_delete_unschedules_drafts",
     "20261215100000_error_reports_and_notification_cleanup"
   ],
-  "pendingProductionMigrations": [
-    "20261215100000_error_reports_and_notification_cleanup"
-  ],
+  "pendingProductionMigrations": [],
   "productionVerification": {
-    "historyAligned": false,
-    "historyThrough": "20261214140000_plan_delete_unschedules_drafts",
-    "latestAppliedMigration": "20261214140000_plan_delete_unschedules_drafts",
-    "historyCount": 197,
+    "historyAligned": true,
+    "historyThrough": "20261215100000_error_reports_and_notification_cleanup",
+    "latestAppliedMigration": "20261215100000_error_reports_and_notification_cleanup",
+    "historyCount": 198,
     "productionOnlyMigrations": [],
-    "checks": "Not yet applied. Covered by error_reports_and_notification_cleanup.test.sql. Production dry run (rolled back): the 60-day notification cleanup would remove 531 of 2,180 notifications with no guard refusing.",
+    "checks": "aitask-notification-cleanup (41 19 * * *) and aitask-client-error-cleanup (47 19 * * *) scheduled and active; anon cannot report errors; members can report but cannot read private.aitask_client_errors or run the cleanup. CI database suite passed (error_reports_and_notification_cleanup.test.sql). Production dry run before applying: 531 of 2,180 notifications older than 60 days, no guard refusing.",
     "beforeHistoryCount": 191
   }
 }
