@@ -45,6 +45,9 @@ begin
 end;
 $$;
 
+-- The member rows above were recorded in the history; start from a clean one.
+select pg_temp.clear_history();
+
 select pg_temp.act_as('00000000-0000-0000-0000-000000009302');
 set local role authenticated;
 select throws_ok($$select public.aitask_entity_changes('pgtap-entity-changes', now())$$, '42501', null, 'a client account cannot list changes');
