@@ -36,6 +36,12 @@ insert into public.aitask_entities(workspace_id, entity_type, entity_id, parent_
   ('pgtap-plan-months', 'deliverable', 'dec-delivery', 'month-dec',
     '{"id":"dec-delivery","clientId":"months-co","clientName":"Months Co","planId":"months-plan","cycleId":"month-dec","serviceItemId":"i1","sequence":1,"title":"Reel 1","status":"In Progress","taskIds":[],"attachments":[]}');
 
+-- These checks use fixed 2026 dates. The 7-day edit window has its own test
+-- (plan_history_edit_window.test.sql), so it is switched off here; the
+-- transaction is rolled back at the end.
+create or replace function private.aitask_require_month_edit_window(p_workspace_id text, p_month jsonb)
+returns void language plpgsql as $fn$ begin end; $fn$;
+
 create function pg_temp.act_as(p_user uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
          set_config('request.jwt.claim.sub', p_user::text, true),
