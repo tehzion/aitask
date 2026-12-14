@@ -111,6 +111,19 @@ describe('deleting a plan', () => {
     expect(result.value!.deliverables).toEqual(withRevision.deliverables);
   });
 
+  it('deletes only next month’s plan; the running plan and its months stay', () => {
+    const withNext = state({ clientPlans: [
+      plan({ status: 'Active' }),
+      plan({ id: 'next', status: 'Draft', supersedesPlanId: 'plan', revision: 2 }),
+    ] });
+    const scope = planDeletionScope(withNext, 'next');
+    expect([...scope.plans]).toEqual(['next']);
+    expect(scope).toMatchObject({ months: 0, deliveries: 0, paid: false });
+    const result = deleteClientPlan(withNext, 'next');
+    expect(result.value!.clientPlans.map(item => [item.id, item.status])).toEqual([['plan', 'Active']]);
+    expect(result.value!.serviceCycles).toEqual(withNext.serviceCycles);
+  });
+
   it('removes the plan with its months and deliveries', () => {
     const result = deleteClientPlan(state(), 'plan');
     expect(result.value!.clientPlans).toEqual([]);

@@ -1161,6 +1161,12 @@ const OperationsClientWorkspace = () => {
           {canManagePlans && scheduledRevision && revisionSource && !detailsPlan && (
             <DraftServicePlanEditor key={`${store.currentUser?.authUserId || store.currentUser?.id}:${scheduledRevision.id}`} plan={scheduledRevision} source={revisionSource} />
           )}
+          {canEditPlans && scheduledRevision && activePlan?.id !== scheduledRevision.id && !detailsPlan && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-line px-4 py-3">
+              <p className="text-sm text-muted">{t("Delete next month's plan if it is no longer needed. This month's plan keeps running.")}</p>
+              <Button variant="danger" onClick={() => setDeletePlanId(scheduledRevision.id)}><Trash2 className="h-4 w-4" />{t("Delete next month's plan")}</Button>
+            </div>
+          )}
         </div>
       )}
 
