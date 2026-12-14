@@ -22,6 +22,8 @@ values
 -- They belong to two plans so their dates can be moved without overlapping.
 create temporary table ew_dates as
 select (now() at time zone 'Asia/Kuala_Lumpur')::date as today;
+-- The checks below read the dates while acting as a signed-in member.
+grant select on ew_dates to authenticated;
 
 insert into public.aitask_entities(workspace_id, entity_type, entity_id, parent_id, data)
 select 'pgtap-edit-window', t.entity_type, t.entity_id, t.parent_id, t.data from ew_dates d, lateral (values
