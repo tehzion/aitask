@@ -7,7 +7,7 @@ insert into auth.users(id, aud, role, email, raw_app_meta_data, raw_user_meta_da
   ('00000000-0000-0000-0000-000000009701', 'authenticated', 'authenticated', 'err-staff@aitask.local', '{}', '{}'),
   ('00000000-0000-0000-0000-000000009702', 'authenticated', 'authenticated', 'err-outsider@aitask.local', '{}', '{}');
 insert into public.aitask_members(id, workspace_id, auth_user_id, name, email, role, department, departments, client_name)
-values ('err-staff', 'pgtap-errors', '00000000-0000-0000-0000-000000009701', 'Staff', 'err-staff@aitask.local', 'Staff', 'Creative', '{}', null);
+values ('err-staff', 'pgtap-errors', '00000000-0000-0000-0000-000000009701', 'Owner PM', 'err-staff@aitask.local', 'Project Manager', 'Management', '{}', null);
 
 create function pg_temp.act_as(p_user uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -37,7 +37,7 @@ reset role;
 select is((select count(*)::integer from private.aitask_client_errors where workspace_id = 'pgtap-errors'), 1,
   'a repeat is counted, not stored again');
 select is((select occurrences from private.aitask_client_errors where workspace_id = 'pgtap-errors'), 2, 'and counted twice');
-select is((select route || ' ' || member_role from private.aitask_client_errors where workspace_id = 'pgtap-errors'), '/clients/c1 Staff',
+select is((select route || ' ' || member_role from private.aitask_client_errors where workspace_id = 'pgtap-errors'), '/clients/c1 Project Manager',
   'the page is stored without its query or anchor, with the reporter''s role');
 
 select pg_temp.act_as('00000000-0000-0000-0000-000000009702');
