@@ -409,7 +409,7 @@ begin
         where old_item ->> 'id' = delivery.data ->> 'serviceItemId'
           and (old_item ->> 'quantity')::integer is distinct from (
             select (item ->> 'quantity')::integer from jsonb_array_elements(p_items) item
-            where item ->> 'id' = old_item ->> 'id'))
+            where item ->> 'id' = old_item ->> 'id')
       )
       and coalesce((delivery.data ->> 'sequence')::integer, 1) > coalesce((
         select (item ->> 'quantity')::integer from jsonb_array_elements(p_items) item
