@@ -30,6 +30,7 @@ const EditPlanMonthModal: React.FC<Props> = ({ cycle, otherMonths, onClose }) =>
     removeServiceMonth: state.removeServiceMonth,
     hasPayment: state.serviceCyclePayments.some(payment => payment.cycleId === cycle.id && !payment.voidedAt),
     workCount: state.deliverables.filter(item => item.cycleId === cycle.id).length
+      + state.cycleComments.filter(item => item.cycleId === cycle.id).length
       + state.tasks.filter(item => item.serviceCycleId === cycle.id).length,
   })));
   const [periodStart, setPeriodStart] = React.useState(cycle.periodStart);

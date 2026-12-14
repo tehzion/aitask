@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(11);
 
 -- Reload only what changed (12 Dec 2026).
 insert into public.aitask_workspaces(id, name) values ('pgtap-entity-changes', 'Entity changes');
@@ -82,6 +82,14 @@ select pg_temp.clear_history();
 update public.aitask_entities set data = jsonb_set(data, '{name}', '"Renamed"') where workspace_id = 'pgtap-entity-changes' and entity_id = 'change-project';
 set local role authenticated;
 select is(pg_temp.changes() -> 'full', 'true'::jsonb, 'a project change needs a full reload');
+reset role;
+select pg_temp.clear_history();
+
+-- Notifications are not in the change list, so they do not count toward the 300-change limit.
+insert into public.aitask_entities(workspace_id, entity_type, entity_id, target_user_id, data)
+select 'pgtap-entity-changes', 'notification', 'change-note-' || g, 'ec-pm', '{}'::jsonb from generate_series(1, 301) g;
+set local role authenticated;
+select is(pg_temp.changes() -> 'full', 'false'::jsonb, 'many notifications do not force a full reload');
 reset role;
 
 select * from finish();

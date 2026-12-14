@@ -39,7 +39,7 @@ afterEach(() => { useStore.setState(initial, true); vi.useRealTimers(); });
 
 describe('Plan History months', () => {
   it('locks a past month for an HOD 7 days after it ends; a PM can still edit it', async () => {
-    const { november } = twoMonths();
+    const { november, december } = twoMonths();
     useStore.setState({ currentUser: hod, users: [pm, staff, hod] });
     setDay(2026, 12, 7);
     expect(await useStore.getState().updateServiceMonthDates(november.id, '2026-11-02', '2026-11-30')).toEqual({ ok: true });
@@ -48,6 +48,9 @@ describe('Plan History months', () => {
     const locked = { ok: false, error: expect.stringContaining('more than 7 days ago') };
     expect(await useStore.getState().updateServiceMonthDates(november.id, '2026-11-03', '2026-11-30')).toMatchObject(locked);
     expect(await useStore.getState().removeServiceMonth(november.id)).toMatchObject(locked);
+    // Nor can December's work move into the locked November.
+    expect(await useStore.getState().removeServiceMonth(december.id, november.id)).toMatchObject(locked);
+    expect(useStore.getState().serviceCycles.find(item => item.id === december.id)?.status).not.toBe('Cancelled');
     expect(useStore.getState().serviceCycles.find(item => item.id === november.id)?.periodStart).toBe('2026-11-02');
 
     setDay(2027, 3, 1);

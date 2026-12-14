@@ -5563,6 +5563,9 @@ export const useStore = create<StoreState>()(
         if (moveToCycleId && (!target || target.id === cycleId || !lineage.has(target.planId) || target.status === 'Cancelled' || target.status === 'Completed')) {
           return { ok: false, error: 'Choose an open month of this plan to keep.' };
         }
+        if (target && isMonthEditLocked(target, getBillingToday(), canEditPastMonths(state.currentUser, state.rolePermissions))) {
+          return { ok: false, error: MONTH_EDIT_LOCKED_MESSAGE };
+        }
         const hasWork = state.deliverables.some(item => item.cycleId === cycleId)
           || state.cycleComments.some(item => item.cycleId === cycleId)
           || state.tasks.some(item => item.serviceCycleId === cycleId);
@@ -5685,7 +5688,7 @@ export const useStore = create<StoreState>()(
           return { ok: false, error: 'This client already has a running plan.' };
         }
         const periodStart = plan.status === 'Paused' ? nextBillingDate(getBillingToday(), plan.billingDay) : plan.startDate;
-        const existing = state.serviceCycles.find(cycle => cycle.planId === plan.id && cycle.periodStart === periodStart);
+        const existing = state.serviceCycles.find(cycle => cycle.planId === plan.id && cycle.periodStart === periodStart && cycle.status !== 'Cancelled');
         const records = existing ? null : makeCycleRecords(plan, periodStart, nowId);
         const now = new Date().toISOString();
         const cyclePricing = records ? makePricingSnapshot({
@@ -5751,8 +5754,8 @@ export const useStore = create<StoreState>()(
             plans[plans.findIndex(item => item.id === plan.id)] = { ...plan, status: 'Ended', updatedAt: now };
             plan = { ...revision, status: 'Active', updatedAt: now };
             if (!Number.isInteger(plan.billingDay) || plan.billingDay < 1 || plan.billingDay > 31) break;
-            // Match the database uniqueness rule: one cycle per client and start date.
-            if (![...existingCycles, ...cycles].some(cycle => cycle.clientId === plan.clientId && cycle.periodStart === start)) {
+            // Match the database uniqueness rule: one open month per client and start date.
+            if (![...existingCycles, ...cycles].some(cycle => cycle.clientId === plan.clientId && cycle.periodStart === start && cycle.status !== 'Cancelled')) {
               const records = makeCycleRecords(plan, start, nowId, now);
               const price = makePricingSnapshot({
                 id: nowId('PRICE'), clientId: plan.clientId, parentType: 'service_cycle', parentId: records.cycle.id,

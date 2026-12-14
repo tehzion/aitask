@@ -11,6 +11,7 @@ import { cn } from '../lib/utils';
 import { useI18n } from './I18nProvider';
 import ConfirmDialog from './ConfirmDialog';
 import { useCatalogEditor } from '../hooks/useCatalogEditor';
+import CommaListInput from './CommaListInput';
 
 const blankItem = (): ServiceItem => ({
   id: crypto.randomUUID(), name: '', platforms: [], unit: 'item', quantity: 1, unitPriceMinor: 0,
@@ -109,7 +110,7 @@ const ServicePackageManager = () => {
             {draft.serviceItems.map(item => (
               <div key={item.id} className="grid gap-3 rounded-panel border border-line bg-inset/55 p-3 md:grid-cols-12">
                 <input aria-label={t('Service name')} placeholder={t('Service name')} data-i18n-skip className={cn(inputBase, 'px-3 py-2 md:col-span-3')} value={item.name} onChange={e => updateItem(item.id, { name: e.target.value })} />
-                <input aria-label={t('Platforms')} placeholder={t('Platforms, comma separated')} data-i18n-skip className={cn(inputBase, 'px-3 py-2 md:col-span-3')} value={item.platforms.join(', ')} onChange={e => updateItem(item.id, { platforms: e.target.value.split(',').map(v => v.trim()).filter(Boolean) })} />
+                <CommaListInput aria-label={t('Platforms')} placeholder={t('Platforms, comma separated')} data-i18n-skip className={cn(inputBase, 'px-3 py-2 md:col-span-3')} values={item.platforms} onValuesChange={platforms => updateItem(item.id, { platforms })} />
                 <input aria-label={t('Unit')} placeholder={t('Unit')} data-i18n-skip className={cn(inputBase, 'px-3 py-2 md:col-span-2')} value={item.unit} onChange={e => updateItem(item.id, { unit: e.target.value })} />
                 <input aria-label={t('Quantity')} className={cn(inputBase, 'px-3 py-2 md:col-span-1')} type="number" min="1" value={item.quantity} onChange={e => updateItem(item.id, { quantity: Number(e.target.value) })} />
                 <input aria-label={t('Unit price')} className={cn(inputBase, 'px-3 py-2 md:col-span-2')} type="number" min="0" step="0.01" value={item.unitPriceMinor / 100} onChange={e => updateItem(item.id, { unitPriceMinor: Math.round(Number(e.target.value) * 100) })} />

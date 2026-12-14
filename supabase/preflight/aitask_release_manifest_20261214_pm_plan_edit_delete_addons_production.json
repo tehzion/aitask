@@ -1,11 +1,11 @@
 {
-  "manifestVersion": "2026-12-14.2",
+  "manifestVersion": "2026-12-14.3",
   "manifestKind": "aitask-release-candidate",
   "supersedes": "aitask_release_manifest_20261212b_faster_reloads_production.json",
   "immutable": false,
   "capturedAt": "2026-12-14T07:10:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "APPLIED 2026-12-14: production records 20261212110000, 20261212120000, 20261214100000 and 20261214120000. Repository and production migration versions match (195/195).",
+  "status": "PENDING: 20261214130000_release_review_fixes is not yet applied in production. Production records 20261212110000, 20261212120000, 20261214100000 and 20261214120000 (195 entries).",
   "validatedMigrationTail": [
     "20261102130000_hod_assignee_output_files",
     "20261102140000_addon_save_entity_types",
@@ -70,9 +70,12 @@
     "20261212110000_workspace_entity_changes",
     "20261212120000_fast_visible_entities",
     "20261214100000_pm_plan_edit_delete_addons",
-    "20261214120000_plan_history_edit_window"
+    "20261214120000_plan_history_edit_window",
+    "20261214130000_release_review_fixes"
   ],
-  "pendingProductionMigrations": [],
+  "pendingProductionMigrations": [
+    "20261214130000_release_review_fixes"
+  ],
   "productionVerification": {
     "historyAligned": true,
     "historyThrough": "20261214120000_plan_history_edit_window",

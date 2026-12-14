@@ -12,6 +12,7 @@ import { useI18n } from './I18nProvider';
 import ConfirmDialog from './ConfirmDialog';
 import { getLocalizedDepartment } from '../lib/localeLabels';
 import { useCatalogEditor } from '../hooks/useCatalogEditor';
+import CommaListInput from './CommaListInput';
 
 const stepKinds: { value: WorkflowStepKind; label: string }[] = [
   { value: 'work', label: 'Work' },
@@ -98,7 +99,7 @@ const WorkflowTemplateManager = () => {
           <div><p className="calm-eyebrow">{t('Workflow editor')}</p><h3 className="mt-1 text-lg font-semibold text-ink">{t(editingId ? 'Edit task workflow' : 'Create task workflow')}</h3></div>
           <div className="grid gap-4 md:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">{t('Template name')}<input data-i18n-skip className={cn(inputBase, 'mt-1 px-3 py-2.5')} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
-            <label className="text-sm font-medium text-slate-700">{t('Service types')}<input data-i18n-skip className={cn(inputBase, 'mt-1 px-3 py-2.5')} placeholder={t('Short Video, Video')} value={draft.serviceTypes.join(', ')} onChange={event => setDraft({ ...draft, serviceTypes: event.target.value.split(',').map(value => value.trim()).filter(Boolean) })} /></label>
+            <label className="text-sm font-medium text-slate-700">{t('Service types')}<CommaListInput data-i18n-skip className={cn(inputBase, 'mt-1 px-3 py-2.5')} placeholder={t('Short Video, Video')} values={draft.serviceTypes} onValuesChange={serviceTypes => setDraft({ ...draft, serviceTypes })} /></label>
           </div>
           <label className="block text-sm font-medium text-slate-700">{t('Description')}<textarea data-i18n-skip className={cn(inputBase, 'mt-1 min-h-20 px-3 py-2.5')} value={draft.description || ''} onChange={event => setDraft({ ...draft, description: event.target.value })} /></label>
           <label className="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={draft.isActive} onChange={event => setDraft({ ...draft, isActive: event.target.checked })} />{t('Available for new plans')}</label>

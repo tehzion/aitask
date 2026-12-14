@@ -5,6 +5,7 @@ import { snapshotWorkflow } from '../lib/serviceManagement';
 import type { ServiceItem } from '../types';
 import { useI18n } from './I18nProvider';
 import { inputBase } from './uiTokens';
+import CommaListInput from './CommaListInput';
 
 /** Name, platforms, unit, quantity, price and task workflow of one service. */
 const ServiceItemFields: React.FC<{
@@ -21,7 +22,7 @@ const ServiceItemFields: React.FC<{
         <input required maxLength={160} data-i18n-skip disabled={disabled} className={field} value={item.name} onChange={event => onChange({ name: event.target.value })} />
       </label>
       <label className="block text-sm font-medium text-ink">{t('Platforms')}
-        <input data-i18n-skip disabled={disabled} className={field} value={item.platforms.join(', ')} onChange={event => onChange({ platforms: event.target.value.split(',').map(value => value.trim()).filter(Boolean) })} />
+        <CommaListInput data-i18n-skip disabled={disabled} className={field} values={item.platforms} onValuesChange={platforms => onChange({ platforms })} />
         <span className="mt-1 block text-xs font-normal text-muted">{t('Separate platforms with commas.')}</span>
       </label>
       <label className="block text-sm font-medium text-ink">{t('Unit')}

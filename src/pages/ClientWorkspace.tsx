@@ -336,7 +336,7 @@ const OperationsClientWorkspace = () => {
       }
     }
     return cycles
-      .filter(cycle => cycle.id !== monthToEdit.id && line.has(cycle.planId) && cycle.status !== 'Cancelled')
+      .filter(cycle => cycle.id !== monthToEdit.id && line.has(cycle.planId) && cycle.status !== 'Cancelled' && !isMonthLocked(cycle))
       .sort((left, right) => right.periodStart.localeCompare(left.periodStart));
   })();
   const displayPlan = selectedCycle ? {
