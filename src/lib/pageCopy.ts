@@ -1675,7 +1675,7 @@ registerUiTranslations({
   'Tasks kept on the task board': '保留在任务看板上的任务',
   'The change applies from the next month. Earlier months keep their price.': '更改从下个月开始生效。之前的月份保留原价格。',
   'The change applies from this month': '更改从本月开始生效',
-  'The plan, its earlier revisions and next month’s plan are hidden from the app and kept in the change history. This cannot be undone here.': '此方案、其之前的修订版本及下个月的方案将从应用中隐藏，并保留在变更记录中。此操作无法在此撤销。',
+  'Only this plan, and next month’s plan made from it, are hidden from the app and kept in the change history. Earlier versions of the plan keep their months. This cannot be undone here.': '仅此方案及由其生成的下个月方案将从应用中隐藏，并保留在变更记录中。此方案的较早版本保留其月份。此操作无法在此撤销。',
   'This month has a payment recorded, so it keeps its price. The change starts next month.': '本月已有付款记录，因此保留原价格。更改从下个月开始生效。',
   'This plan has a payment recorded. Void its payments before deleting the plan.': '此方案已有付款记录。删除方案前请先作废其付款。',
   'Type the plan name to confirm': '输入方案名称以确认',

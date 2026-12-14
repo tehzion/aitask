@@ -96,13 +96,34 @@ describe('month add-ons', () => {
 });
 
 describe('deleting a plan', () => {
-  it('removes the plan line, months and deliveries', () => {
-    const withRevision = state({ clientPlans: [plan({ status: 'Ended' }), plan({ id: 'rev', status: 'Active', supersedesPlanId: 'plan', revision: 2 })] });
-    expect(planDeletionScope(withRevision, 'rev')).toMatchObject({ months: 2, deliveries: 2, paid: false });
+  it('removes only the chosen plan and its unstarted next-month plan; earlier versions stay', () => {
+    const withRevision = state({ clientPlans: [
+      plan({ status: 'Ended' }),
+      plan({ id: 'rev', status: 'Active', supersedesPlanId: 'plan', revision: 2 }),
+      plan({ id: 'next', status: 'Draft', supersedesPlanId: 'rev', revision: 3 }),
+    ] });
+    const scope = planDeletionScope(withRevision, 'rev');
+    expect([...scope.plans].sort()).toEqual(['next', 'rev']);
+    expect(scope).toMatchObject({ months: 0, deliveries: 0, paid: false });
     const result = deleteClientPlan(withRevision, 'rev');
+    expect(result.value!.clientPlans.map(item => item.id)).toEqual(['plan']);
+    expect(result.value!.serviceCycles).toEqual(withRevision.serviceCycles);
+    expect(result.value!.deliverables).toEqual(withRevision.deliverables);
+  });
+
+  it('removes the plan with its months and deliveries', () => {
+    const result = deleteClientPlan(state(), 'plan');
     expect(result.value!.clientPlans).toEqual([]);
     expect(result.value!.serviceCycles).toEqual([]);
     expect(result.value!.deliverables).toEqual([]);
+  });
+
+  it('is not blocked by a payment on an earlier version', () => {
+    const withRevision = state({
+      clientPlans: [plan({ status: 'Ended' }), plan({ id: 'rev', status: 'Active', supersedesPlanId: 'plan', revision: 2 })],
+      serviceCyclePayments: [{ id: 'pay', cycleId: 'nov', clientId: 'co', amountMinor: 100, paymentDate: '2026-11-02', createdBy: 'pm', createdAt: now }],
+    });
+    expect(deleteClientPlan(withRevision, 'rev').ok).toBe(true);
   });
 
   it('is refused while a payment is recorded', () => {

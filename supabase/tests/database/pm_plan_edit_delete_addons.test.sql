@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(28);
 
 -- PMs edit a running plan, add add-ons, and delete plans (14 Dec 2026).
 insert into public.aitask_workspaces(id, name) values ('pgtap-plan-edit', 'Plan edit');
@@ -30,10 +30,18 @@ insert into public.aitask_entities(workspace_id, entity_type, entity_id, parent_
 select 'pgtap-plan-edit', t.entity_type, t.entity_id, t.parent_id, t.data from pe_dates d, lateral (values
   ('client', 'edit-co', null::text, '{"id":"edit-co","clientName":"Edit Co","createdBy":"pe-pm"}'::jsonb),
   ('project', 'edit-project', 'edit-co', '{"id":"edit-project","name":"Content","clientId":"edit-co","clientName":"Edit Co","createdBy":"pe-pm","projectManagerIds":["pe-pm"]}'::jsonb),
-  ('client_plan', 'edit-plan', 'edit-co', jsonb_build_object('id','edit-plan','clientId','edit-co','clientName','Edit Co','name','RM3000 package','status','Active',
+  ('client_plan', 'edit-plan', 'edit-co', jsonb_build_object('id','edit-plan','clientId','edit-co','clientName','Edit Co','name','RM3000 package','status','Active','supersedesPlanId','edit-plan-old',
     'startDate', d.last_start, 'billingDay', 1, 'nextCycleStart', d.this_end + 1, 'revision', 1, 'currency', 'MYR',
     'serviceItems', '[{"id":"reel","name":"Reel","unit":"video","quantity":2,"unitPriceMinor":50000,"platforms":["IG"]}]'::jsonb,
     'discountType','none','discountValue',0,'taxRateBps',0)),
+  -- An earlier version of the plan, with one closed month.
+  ('client_plan', 'edit-plan-old', 'edit-co', jsonb_build_object('id','edit-plan-old','clientId','edit-co','clientName','Edit Co','name','RM2000 package','status','Ended',
+    'startDate', d.last_start - 31, 'billingDay', 1, 'revision', 1, 'currency', 'MYR',
+    'serviceItems', '[{"id":"reel","name":"Reel","unit":"video","quantity":1,"unitPriceMinor":50000,"platforms":["IG"]}]'::jsonb,
+    'discountType','none','discountValue',0,'taxRateBps',0)),
+  ('service_cycle', 'month-old', 'edit-plan-old', jsonb_build_object('id','month-old','clientId','edit-co','clientName','Edit Co','planId','edit-plan-old','planRevision',1,
+    'periodStart', d.last_start - 31, 'periodEnd', d.last_start - 1, 'status','Completed','publishedAt','2026-01-01T00:00:00Z','currency','MYR',
+    'serviceItems','[{"id":"reel","name":"Reel","unit":"video","quantity":1,"unitPriceMinor":50000,"platforms":["IG"]}]'::jsonb,'discountType','none','discountValue',0,'taxRateBps',0)),
   ('service_cycle', 'month-last', 'edit-plan', jsonb_build_object('id','month-last','clientId','edit-co','clientName','Edit Co','planId','edit-plan','planRevision',1,
     'periodStart', d.last_start, 'periodEnd', d.last_end, 'status','Completed','publishedAt','2026-01-01T00:00:00Z','currency','MYR','pricingSnapshotId','price-last',
     'serviceItems','[{"id":"reel","name":"Reel","unit":"video","quantity":2,"unitPriceMinor":50000,"platforms":["IG"]}]'::jsonb,'discountType','none','discountValue',0,'taxRateBps',0)),
@@ -134,14 +142,30 @@ reset role;
 update public.aitask_entities set data = data || '{"voidedAt":"2026-12-03T00:00:00Z","voidedBy":"pe-pm","voidReason":"test"}'
 where workspace_id = 'pgtap-plan-edit' and entity_id = 'pay-last';
 
--- After voiding, the plan is deleted and hidden from reads.
+-- A payment on an earlier version does not block deleting this plan, and a
+-- next-month plan copied from it that has not started goes with it.
+insert into public.aitask_entities(workspace_id, entity_type, entity_id, data) values
+  ('pgtap-plan-edit', 'service_cycle_payment', 'pay-old', '{"id":"pay-old","cycleId":"month-old","clientId":"edit-co","amountMinor":1000,"paymentDate":"2026-10-02","createdBy":"pe-pm","createdAt":"2026-10-02T00:00:00Z"}');
+insert into public.aitask_entities(workspace_id, entity_type, entity_id, parent_id, data)
+select 'pgtap-plan-edit', 'client_plan', 'edit-plan-next', 'edit-co', jsonb_build_object('id','edit-plan-next','clientId','edit-co','clientName','Edit Co','name','Next package','status','Draft',
+  'supersedesPlanId','edit-plan','startDate', d.this_end + 1, 'billingDay', 1, 'revision', 2, 'currency', 'MYR',
+  'serviceItems', '[{"id":"reel","name":"Reel","unit":"video","quantity":1,"unitPriceMinor":50000,"platforms":["IG"]}]'::jsonb,
+  'discountType','none','discountValue',0,'taxRateBps',0)
+from pe_dates d;
+
+-- After voiding, only this plan is deleted and hidden from reads.
 select pg_temp.act_as('00000000-0000-0000-0000-000000009401');
 set local role authenticated;
 select lives_ok($$select public.aitask_delete_client_plan('pgtap-plan-edit', 'edit-plan')$$, 'a PM deletes the plan');
 select is((select count(*)::integer from public.aitask_entities where workspace_id = 'pgtap-plan-edit'
-  and entity_type in ('client_plan', 'service_cycle', 'deliverable', 'service_pricing_snapshot')), 0, 'the plan''s records are hidden');
+  and entity_id in ('edit-plan', 'edit-plan-next', 'month-last', 'month-this', 'reel-1', 'reel-2', 'price-this', 'price-last')), 0,
+  'the plan, its months, deliveries and next month''s plan are hidden');
+select is((select string_agg(entity_id, ', ' order by entity_id) from public.aitask_entities where workspace_id = 'pgtap-plan-edit'
+  and entity_type in ('client_plan', 'service_cycle')), 'edit-plan-old, month-old', 'the earlier version keeps its plan and month');
 reset role;
 select is(pg_temp.row_data('edit-plan') ->> 'status', 'Ended', 'the deleted plan has ended and stays in the records');
+select ok(pg_temp.row_data('edit-plan-next') ? 'planDeletedAt', 'next month''s plan is marked deleted');
+select ok(not (pg_temp.row_data('edit-plan-old') ? 'planDeletedAt') and not (pg_temp.row_data('month-old') ? 'planDeletedAt'), 'the earlier version is not marked deleted');
 
 select * from finish();
 rollback;

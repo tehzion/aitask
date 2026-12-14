@@ -12,6 +12,10 @@
 -- 3. Workspace changes: notifications do not count toward the 300-change
 --    limit, as they are not in the change list. Redefines
 --    aitask_entity_changes (20261212110000) with that count.
+-- 4. Deleting a plan deletes only that plan, and any next-month plan copied
+--    from it that has not started, with their months. Earlier versions of the
+--    plan keep their months, and a payment on them does not block the delete.
+--    Redefines aitask_delete_client_plan (20261214100000) with that scope.
 
 -- 1.
 drop index if exists public.aitask_service_cycle_period_uidx;
@@ -164,3 +168,92 @@ $$;
 
 revoke all on function public.aitask_entity_changes(text, timestamptz) from public, anon;
 grant execute on function public.aitask_entity_changes(text, timestamptz) to authenticated;
+
+-- 4.
+create or replace function public.aitask_delete_client_plan(p_workspace_id text, p_plan_id text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_plan public.aitask_entities%rowtype;
+  v_member_id text;
+  v_lineage text[];
+  v_cycles text[];
+  v_mark jsonb;
+  v_command text := current_setting('aitask.command_type', true);
+begin
+  select * into v_plan from public.aitask_entities
+  where workspace_id = p_workspace_id and entity_type = 'client_plan' and entity_id = p_plan_id
+  for update;
+  if v_plan.entity_id is null or v_plan.data ? 'planDeletedAt' then
+    raise check_violation using message = 'Plan not found.';
+  end if;
+  v_member_id := private.aitask_require_plan_editor(p_workspace_id, v_plan.client_id);
+  perform pg_advisory_xact_lock(hashtextextended(p_workspace_id || ':service-client:' || v_plan.client_id, 0));
+
+  -- Only this plan, and any next-month plan copied from it that has not
+  -- started (a draft). Earlier versions keep their months.
+  with recursive scope(plan_id) as (
+    select p_plan_id
+    union
+    select plan.entity_id
+    from public.aitask_entities plan
+    join scope on plan.data ->> 'supersedesPlanId' = scope.plan_id
+    where plan.workspace_id = p_workspace_id
+      and plan.entity_type = 'client_plan'
+      and plan.client_id = v_plan.client_id
+      and plan.data ->> 'status' = 'Draft'
+      and not (plan.data ? 'planDeletedAt')
+  )
+  select coalesce(array_agg(plan_id), array[]::text[]) into v_lineage from scope;
+  select coalesce(array_agg(cycle.entity_id), array[]::text[]) into v_cycles
+  from public.aitask_entities cycle
+  where cycle.workspace_id = p_workspace_id and cycle.entity_type = 'service_cycle'
+    and cycle.data ->> 'planId' = any(v_lineage);
+
+  if exists (
+    select 1 from public.aitask_entities payment
+    where payment.workspace_id = p_workspace_id
+      and payment.entity_type = 'service_cycle_payment'
+      and payment.data ->> 'cycleId' = any(v_cycles)
+      and coalesce(payment.data ->> 'voidedAt', '') = ''
+  ) then
+    raise check_violation using message = 'This plan has a payment recorded. Void its payments before deleting the plan.';
+  end if;
+
+  v_mark := jsonb_build_object('planDeletedAt',
+    to_char(clock_timestamp() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), 'planDeletedBy', v_member_id);
+  perform set_config('aitask.command_type', 'client_plan.delete', true);
+  perform set_config('aitask.month_edit', 'allowed', true);
+  perform set_config('aitask.delete_plan', 'allowed', true);
+
+  -- Months stop (Cancelled) and are hidden with their deliveries and comments.
+  update public.aitask_entities
+  set data = data || v_mark || case when coalesce(data ->> 'status', 'Draft') <> 'Cancelled'
+    then jsonb_build_object('status', 'Cancelled') else '{}'::jsonb end
+  where workspace_id = p_workspace_id and entity_type = 'service_cycle' and entity_id = any(v_cycles);
+  update public.aitask_entities
+  set data = data || v_mark
+  where workspace_id = p_workspace_id and entity_type in ('deliverable', 'cycle_comment') and cycle_id = any(v_cycles);
+  update public.aitask_entities
+  set data = data || v_mark
+  where workspace_id = p_workspace_id and entity_type = 'service_pricing_snapshot'
+    and (data ->> 'parentId' = any(v_cycles) or data ->> 'parentId' = any(v_lineage));
+  -- Plans end, so no further month starts from them.
+  update public.aitask_entities
+  set data = data || v_mark || case when data ->> 'status' in ('Active', 'Paused')
+    then jsonb_build_object('status', 'Ended') else '{}'::jsonb end
+  where workspace_id = p_workspace_id and entity_type = 'client_plan' and entity_id = any(v_lineage);
+
+  perform set_config('aitask.delete_plan', '', true);
+  perform set_config('aitask.month_edit', '', true);
+  perform set_config('aitask.command_type', coalesce(v_command, ''), true);
+  update public.aitask_workspaces set version = version + 1, updated_at = now() where id = p_workspace_id;
+  return jsonb_build_object('ok', true, 'plans', cardinality(v_lineage), 'months', cardinality(v_cycles));
+end;
+$$;
+
+revoke all on function public.aitask_delete_client_plan(text, text) from public, anon;
+grant execute on function public.aitask_delete_client_plan(text, text) to authenticated;

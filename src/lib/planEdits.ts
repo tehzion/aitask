@@ -204,14 +204,16 @@ export const removeMonthAddon = <S extends PlanEditState>(state: S, cycleId: str
   return setMonthServices(state, cycleId, items, cycle, now);
 };
 
-/** The plans linked to this one as revisions, before or after it. */
-export const planLine = (plans: readonly ClientServicePlan[], planId: string) => {
+/**
+ * The plans deleted with this one: the plan itself, and any next-month plan
+ * copied from it that has not started (a draft). Earlier versions stay.
+ */
+export const planDeletionPlans = (plans: readonly ClientServicePlan[], planId: string) => {
   const ids = new Set([planId]);
   for (let grew = true; grew;) {
     grew = false;
     for (const plan of plans) {
-      if (!ids.has(plan.id) && plan.supersedesPlanId && ids.has(plan.supersedesPlanId)) { ids.add(plan.id); grew = true; }
-      if (ids.has(plan.id) && plan.supersedesPlanId && !ids.has(plan.supersedesPlanId)) { ids.add(plan.supersedesPlanId); grew = true; }
+      if (!ids.has(plan.id) && plan.status === 'Draft' && plan.supersedesPlanId && ids.has(plan.supersedesPlanId)) { ids.add(plan.id); grew = true; }
     }
   }
   return ids;
@@ -219,7 +221,7 @@ export const planLine = (plans: readonly ClientServicePlan[], planId: string) =>
 
 /** What deleting a plan takes with it, and whether it may be deleted. */
 export const planDeletionScope = (state: PlanEditState, planId: string) => {
-  const plans = planLine(state.clientPlans, planId);
+  const plans = planDeletionPlans(state.clientPlans, planId);
   const cycleIds = new Set(state.serviceCycles.filter(cycle => plans.has(cycle.planId)).map(cycle => cycle.id));
   return {
     plans,
@@ -231,7 +233,7 @@ export const planDeletionScope = (state: PlanEditState, planId: string) => {
   };
 };
 
-/** Removes a plan, its revisions, months, deliveries and month comments from the local workspace. */
+/** Removes a plan, its unstarted next-month plan, their months, deliveries and month comments from the local workspace. */
 export const deleteClientPlan = <S extends PlanEditState>(state: S, planId: string): Result<S> => {
   if (!state.clientPlans.some(plan => plan.id === planId)) return fail('Plan not found.');
   const scope = planDeletionScope(state, planId);

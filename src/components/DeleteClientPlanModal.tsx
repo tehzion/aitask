@@ -12,7 +12,7 @@ import { useI18n } from './I18nProvider';
 import { planDeletionScope } from '../lib/planEdits';
 import type { ClientServicePlan } from '../types';
 
-/** Deletes a plan, with its revisions, months and deliveries; refused when a payment is recorded. */
+/** Deletes one plan (and its unstarted next-month plan), with its months and deliveries; refused when one of its months has a payment. */
 const DeleteClientPlanModal: React.FC<{ plan: ClientServicePlan; onClose: () => void; onDeleted?: () => void }> = ({ plan, onClose, onDeleted }) => {
   const { t } = useI18n();
   const titleId = React.useId();
@@ -64,7 +64,7 @@ const DeleteClientPlanModal: React.FC<{ plan: ClientServicePlan; onClose: () => 
               <li>{t('Deliveries removed')}: {scope.deliveries}</li>
               {scope.tasks > 0 && <li>{t('Tasks kept on the task board')}: {scope.tasks}</li>}
             </ul>
-            <p className="text-sm leading-6 text-muted">{t('The plan, its earlier revisions and next month’s plan are hidden from the app and kept in the change history. This cannot be undone here.')}</p>
+            <p className="text-sm leading-6 text-muted">{t('Only this plan, and next month’s plan made from it, are hidden from the app and kept in the change history. Earlier versions of the plan keep their months. This cannot be undone here.')}</p>
             <label className="block text-sm font-medium text-ink">{t('Type the plan name to confirm')}
               <input data-i18n-skip autoComplete="off" disabled={saving} className={`${inputBase} mt-1.5`} value={typed} onChange={event => setTyped(event.target.value)} />
             </label>
