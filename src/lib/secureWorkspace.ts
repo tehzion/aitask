@@ -10,6 +10,7 @@ import type {
   ServicePackage,
   ServiceCyclePayment,
   ServiceCycle,
+  ServiceItem,
   Deliverable,
   CycleComment,
   ServiceWorkflowTemplate,
@@ -2280,13 +2281,15 @@ export const updateSecureClientPlanDates = async (
   }
 };
 
-const callMonthRpc = async (name: string, args: Record<string, string | null>, failure: string, offline: string): Promise<{ ok: boolean; error?: string }> => {
+const callMonthRpc = async (name: string, args: Record<string, unknown>, failure: string, offline: string): Promise<{ ok: boolean; error?: string; data?: Record<string, unknown> }> => {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, error: offline };
   const invoke = bindSessionRequest(() => withSyncTimeout(supabase.rpc(name, { p_workspace_id: SECURE_WORKSPACE_ID, ...args })));
   try {
     let result = await invoke();
     if (isAuthError(result.error) && await refreshSecureSession()) result = await invoke();
-    return result.error ? { ok: false, error: userFacingText(result.error, failure) } : { ok: true };
+    if (result.error) return { ok: false, error: userFacingText(result.error, failure) };
+    const data = result.data && typeof result.data === 'object' && !Array.isArray(result.data) ? result.data as Record<string, unknown> : undefined;
+    return { ok: true, data };
   } catch {
     return { ok: false, error: failure };
   }
@@ -2304,6 +2307,35 @@ export const removeSecureServiceMonth = (cycleId: string, moveToCycleId?: string
   { p_cycle_id: cycleId, p_move_to_cycle_id: moveToCycleId || null },
   "We couldn't remove the month. Please try again.",
   'Reconnect before changing the month.',
+);
+
+/** Edits a running plan; this month takes the change unless a payment is recorded for it. */
+export const editSecureRunningPlan = (planId: string, data: { name: string; serviceItems: ServiceItem[]; discountType: string; discountValue: number; taxRateBps: number }) => callMonthRpc(
+  'aitask_edit_running_plan',
+  { p_plan_id: planId, p_name: data.name, p_service_items: data.serviceItems, p_discount_type: data.discountType, p_discount_value: data.discountValue, p_tax_rate_bps: data.taxRateBps },
+  "We couldn't save the plan. Please try again.",
+  'Reconnect before changing the plan.',
+);
+
+export const deleteSecureClientPlan = (planId: string) => callMonthRpc(
+  'aitask_delete_client_plan',
+  { p_plan_id: planId },
+  "We couldn't delete the plan. Please try again.",
+  'Reconnect before deleting the plan.',
+);
+
+export const addSecureMonthAddon = (cycleId: string, item: ServiceItem) => callMonthRpc(
+  'aitask_add_month_addon',
+  { p_cycle_id: cycleId, p_item: item },
+  "We couldn't add the add-on. Please try again.",
+  'Reconnect before adding an add-on.',
+);
+
+export const removeSecureMonthAddon = (cycleId: string, itemId: string) => callMonthRpc(
+  'aitask_remove_month_addon',
+  { p_cycle_id: cycleId, p_item_id: itemId },
+  "We couldn't remove the add-on. Please try again.",
+  'Reconnect before removing an add-on.',
 );
 
 export const completeSecurePasswordSetup = async (): Promise<MutationResult<CommandResponse>> => {

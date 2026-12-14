@@ -91,6 +91,8 @@ import {
   canEditClientPlanDates,
   canEditPlanMonths,
   PLAN_MONTHS_ROLE_MESSAGE,
+  canEditClientPlans,
+  PLAN_EDIT_ROLE_MESSAGE,
   PLAN_DATES_ROLE_MESSAGE,
   canManageServiceCatalog,
   canManageServiceCycles,
@@ -115,6 +117,7 @@ import {
 import { parseWorkspaceSnapshot, safeAvatarSource, safeHttpsUrl } from '../lib/security';
 import { getTodayInputDate } from '../lib/utils';
 import { getBillingToday, migrateLegacyPlanSchedules, validateRevisionItems } from '../lib/monthlyRecords';
+import { addMonthAddon as addMonthAddonState, deleteClientPlan as deleteClientPlanState, editRunningPlan as editRunningPlanState, removeMonthAddon as removeMonthAddonState, type RunningPlanEdit, type RunningPlanEditOutcome } from '../lib/planEdits';
 import { createAccessRefreshCoordinator } from '../lib/accessRefresh';
 import {
   BACKEND_UPGRADE_REQUIRED_MESSAGE,
@@ -129,6 +132,10 @@ import {
   decideSecureDeadlineExtension,
   updateSecureClientPlanDates,
   updateSecureServiceMonthDates,
+  editSecureRunningPlan,
+  deleteSecureClientPlan,
+  addSecureMonthAddon,
+  removeSecureMonthAddon,
   removeSecureServiceMonth,
   loadSecureBackendCapabilities,
   loadSecureWorkspace,
@@ -468,6 +475,13 @@ export interface StoreState {
   updateServiceMonthDates: (cycleId: string, periodStart: string, periodEnd: string) => Promise<{ ok: boolean; error?: string }>;
   /** Hides a month from Plan History, moving its deliveries, tasks and comments to the month kept. */
   removeServiceMonth: (cycleId: string, moveToCycleId?: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Edits a running plan's services and price from this month (PM). */
+  editRunningPlan: (planId: string, edit: RunningPlanEdit) => Promise<{ ok: boolean; error?: string; outcome?: RunningPlanEditOutcome }>;
+  /** Deletes a plan with its revisions and months, unless a payment is recorded (PM). */
+  deleteClientPlan: (planId: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Adds a one-off add-on to one month (PM). */
+  addMonthAddon: (cycleId: string, item: ServiceItem) => Promise<{ ok: boolean; error?: string }>;
+  removeMonthAddon: (cycleId: string, itemId: string) => Promise<{ ok: boolean; error?: string }>;
   activateClientPlan: (planId: string) => { ok: boolean; cycleId?: string; error?: string };
   generateDueLocalServiceCycles: () => void;
   setClientPlanStatus: (planId: string, status: ClientServicePlan['status']) => { ok: boolean; error?: string };
@@ -5564,6 +5578,90 @@ export const useStore = create<StoreState>()(
           cycleComments: target ? current.cycleComments.map(item => item.cycleId === cycleId ? { ...item, cycleId: target.id, updatedAt: now } : item) : current.cycleComments,
           tasks: target ? current.tasks.map(item => item.serviceCycleId === cycleId ? { ...item, serviceCycleId: target.id, updatedAt: now } : item) : current.tasks,
         }, cycle.planId));
+        return { ok: true };
+      },
+
+      editRunningPlan: async (planId, edit) => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        if (!canEditClientPlans(state.currentUser, state.rolePermissions)) return { ok: false, error: PLAN_EDIT_ROLE_MESSAGE };
+        const plan = state.clientPlans.find(item => item.id === planId);
+        if (!plan) return { ok: false, error: 'Plan not found.' };
+        if (!isServiceClientInScope(state, plan.clientId)) return { ok: false, error: serviceClientScopeError };
+        const now = new Date().toISOString();
+        const checked = editRunningPlanState(state, planId, edit, getBillingToday(), now);
+        if (!checked.ok) return checked;
+        if (shouldUseSecureSupabase()) {
+          const result = await editSecureRunningPlan(planId, edit);
+          if (!result.ok) return result;
+          await get().pullBackendNow({ force: true, silent: true });
+          const month = result.data?.month;
+          const nextPlan = result.data?.nextPlan;
+          return { ok: true, outcome: {
+            month: month === 'updated' || month === 'paid' ? month : 'none',
+            monthId: typeof result.data?.monthId === 'string' ? result.data.monthId : undefined,
+            nextPlan: nextPlan === 'updated' || nextPlan === 'kept' ? nextPlan : 'none',
+          } };
+        }
+        set(checked.value.state);
+        return { ok: true, outcome: checked.value.outcome };
+      },
+
+      deleteClientPlan: async (planId) => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        if (!canEditClientPlans(state.currentUser, state.rolePermissions)) return { ok: false, error: PLAN_EDIT_ROLE_MESSAGE };
+        const plan = state.clientPlans.find(item => item.id === planId);
+        if (!plan) return { ok: false, error: 'Plan not found.' };
+        if (!isServiceClientInScope(state, plan.clientId)) return { ok: false, error: serviceClientScopeError };
+        const checked = deleteClientPlanState(state, planId);
+        if (!checked.ok) return checked;
+        if (shouldUseSecureSupabase()) {
+          const result = await deleteSecureClientPlan(planId);
+          if (!result.ok) return result;
+          await get().pullBackendNow({ force: true, silent: true });
+          return { ok: true };
+        }
+        set(checked.value);
+        return { ok: true };
+      },
+
+      addMonthAddon: async (cycleId, item) => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        if (!canEditClientPlans(state.currentUser, state.rolePermissions)) return { ok: false, error: PLAN_EDIT_ROLE_MESSAGE };
+        const cycle = state.serviceCycles.find(value => value.id === cycleId);
+        if (!cycle) return { ok: false, error: 'Month not found.' };
+        if (!isServiceClientInScope(state, cycle.clientId)) return { ok: false, error: serviceClientScopeError };
+        const addon = { ...item, id: item.id || `ADDON-${crypto.randomUUID().replace(/-/g, '')}`, oneOff: true };
+        const checked = addMonthAddonState(state, cycleId, addon, new Date().toISOString());
+        if (!checked.ok) return checked;
+        if (shouldUseSecureSupabase()) {
+          const result = await addSecureMonthAddon(cycleId, addon);
+          if (!result.ok) return result;
+          await get().pullBackendNow({ force: true, silent: true });
+          return { ok: true };
+        }
+        set(checked.value);
+        return { ok: true };
+      },
+
+      removeMonthAddon: async (cycleId, itemId) => {
+        const state = get();
+        if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+        if (!canEditClientPlans(state.currentUser, state.rolePermissions)) return { ok: false, error: PLAN_EDIT_ROLE_MESSAGE };
+        const cycle = state.serviceCycles.find(value => value.id === cycleId);
+        if (!cycle) return { ok: false, error: 'Month not found.' };
+        if (!isServiceClientInScope(state, cycle.clientId)) return { ok: false, error: serviceClientScopeError };
+        const checked = removeMonthAddonState(state, cycleId, itemId, new Date().toISOString());
+        if (!checked.ok) return checked;
+        if (shouldUseSecureSupabase()) {
+          const result = await removeSecureMonthAddon(cycleId, itemId);
+          if (!result.ok) return result;
+          await get().pullBackendNow({ force: true, silent: true });
+          return { ok: true };
+        }
+        set(checked.value);
         return { ok: true };
       },
 
