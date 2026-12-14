@@ -73,6 +73,7 @@ import {
   canEditClientPlanDates,
   canEditPlanMonths,
   canEditClientPlans,
+  canEditPastMonths,
   canManageServiceCycles,
   canOpenServiceClient,
   canViewServicePrices,
@@ -310,10 +311,10 @@ const OperationsClientWorkspace = () => {
   const planToEditDates = plans.find(plan => plan.id === planDatesId);
   const planToEdit = plans.find(plan => plan.id === editPlanId && plan.status === 'Active');
   const planToDelete = plans.find(plan => plan.id === deletePlanId);
-  // A month that ended more than 7 days ago is locked for everyone but a super admin.
-  const isMonthLocked = (cycle: ServiceCycle) => isMonthEditLocked(cycle, getTodayInputDate(today), store.currentUser);
-  const addonCycle = cycles.find(cycle => cycle.id === addonCycleId && (cycle.status === 'Draft' || cycle.status === 'Published') && !isMonthLocked(cycle));
-  const monthOpenForAddons = Boolean(selectedCycle && (selectedCycle.status === 'Draft' || selectedCycle.status === 'Published') && !isMonthLocked(selectedCycle));
+  // A month that ended more than 7 days ago is locked, except for a Project Manager or super admin.
+  const isMonthLocked = (cycle: ServiceCycle) => isMonthEditLocked(cycle, getTodayInputDate(today), canEditPastMonths(store.currentUser, store.rolePermissions));
+  const addonCycle = cycles.find(cycle => cycle.id === addonCycleId && (cycle.status === 'Draft' || cycle.status === 'Published'));
+  const monthOpenForAddons = Boolean(selectedCycle && (selectedCycle.status === 'Draft' || selectedCycle.status === 'Published'));
   const removeAddon = async (item: ServiceItem) => {
     if (!selectedCycle || serviceSaving) return;
     if (!window.confirm(t('Remove this add-on and its deliveries from the month?'))) return;
@@ -762,7 +763,7 @@ const OperationsClientWorkspace = () => {
                       </Button>
                     )}
                     {canEditMonths && cycle.status !== "Cancelled" && isMonthLocked(cycle) && (
-                      <span className="text-xs text-muted">{t("Locked: ended more than 7 days ago. Only a super admin can change it.")}</span>
+                      <span className="text-xs text-muted">{t("Locked: ended more than 7 days ago. Only a Project Manager can change it.")}</span>
                     )}
                     {canManageCycles && cycle.status === "Draft" && (
                       <Button

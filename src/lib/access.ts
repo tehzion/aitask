@@ -491,6 +491,10 @@ export const PLAN_MONTHS_ROLE_MESSAGE = 'Only a Project Manager or HOD can chang
 export const canEditClientPlans = (user: User | null | undefined, customRoles: CustomRole[] = []) => (
   Boolean(user) && user!.role !== 'Client' && canManageClientPlans(user, customRoles) && canViewServicePrices(user, customRoles)
 );
+/** Project Managers and super admins can change a past month after its 7-day edit window. */
+export const canEditPastMonths = (user: User | null | undefined, customRoles: CustomRole[] = []) => (
+  Boolean(user?.isSuperAdmin) || canEditClientPlans(user, customRoles)
+);
 export const PLAN_EDIT_ROLE_MESSAGE = 'Only a Project Manager can change plans and add-ons.';
 /**
  * Who may change an activity's text. Managers (for example the PM) may edit any

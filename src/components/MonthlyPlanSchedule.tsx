@@ -31,7 +31,7 @@ const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManage
   onViewHistory?: () => void;
   /** Opens the editor for a month's dates or its removal. */
   onEditMonth?: (cycleId: string) => void;
-  /** A month that ended more than 7 days ago can no longer be edited. */
+  /** A month that ended more than 7 days ago is locked for anyone but a Project Manager or super admin. */
   isMonthLocked?: (cycle: ServiceCycle) => boolean;
 }) => {
   const { t, locale } = useI18n();
@@ -117,7 +117,7 @@ const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManage
       <table className="mt-3 w-full min-w-[520px] text-left text-sm">
         <thead className="text-xs text-muted"><tr><th className="pb-2 font-medium">{t('Month')}</th><th className="pb-2 font-medium">{t('Period')}</th><th className="pb-2 font-medium">{t('Status')}</th><th className="pb-2 font-medium">{t('Payment')}</th><th className="pb-2 text-right font-medium">{t('Action')}</th></tr></thead>
         <tbody className="divide-y divide-line/70">{history.map(item => <tr key={item.id} id={`payment-${item.id}`} className="scroll-mt-24"><td className="py-3 font-medium text-ink">{dateLabel(item.periodStart)}</td><td className="py-3 text-muted">{dateLabel(item.periodStart)} – {dateLabel(item.periodEnd)}</td><td className="py-3">{monthStatus(item)}</td><td className="py-3"><CyclePaymentControl cycle={item} /></td><td className="py-3 text-right"><div className="flex justify-end gap-2">{onEditMonth && (isMonthLocked?.(item)
-            ? <span className="self-center text-xs text-muted" title={t('Ended more than 7 days ago. Only a super admin can change it.')}>{t('Locked')}</span>
+            ? <span className="self-center text-xs text-muted" title={t('Ended more than 7 days ago. Only a Project Manager can change it.')}>{t('Locked')}</span>
             : <Button variant="secondary" className="min-h-9 px-3 py-1.5" aria-label={`${t('Edit month')}: ${dateLabel(item.periodStart)}`} onClick={() => onEditMonth(item.id)}>{t('Edit')}</Button>)}<Button variant="secondary" className="min-h-9 px-3 py-1.5" onClick={() => onViewCycle?.(item.id)}>{t('View')}</Button></div></td></tr>)}</tbody>
       </table>
     </div>}

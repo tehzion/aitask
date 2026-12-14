@@ -1,24 +1,24 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(10);
 
--- A past month can be edited until 7 days after it ends; then only a super
--- admin can change it (14 Dec 2026).
+-- A past month can be edited until 7 days after it ends; after that an HOD
+-- is refused, while a Project Manager can still change it (14 Dec 2026).
 insert into public.aitask_workspaces(id, name) values ('pgtap-edit-window', 'Edit window');
 
 insert into auth.users(id, aud, role, email, raw_app_meta_data, raw_user_meta_data)
 select id, 'authenticated', 'authenticated', email, '{}', '{}'
 from (values
   ('00000000-0000-0000-0000-000000009501'::uuid, 'ew-pm@aitask.local'),
-  ('00000000-0000-0000-0000-000000009502', 'ew-admin@aitask.local')
+  ('00000000-0000-0000-0000-000000009502', 'ew-hod@aitask.local')
 ) as accounts(id, email);
 
-insert into public.aitask_members(id, workspace_id, auth_user_id, name, email, role, department, departments, client_name, is_super_admin)
+insert into public.aitask_members(id, workspace_id, auth_user_id, name, email, role, department, departments, client_name)
 values
-  ('ew-pm', 'pgtap-edit-window', '00000000-0000-0000-0000-000000009501', 'Owner PM', 'ew-pm@aitask.local', 'Project Manager', 'Management', '{}', null, false),
-  ('ew-admin', 'pgtap-edit-window', '00000000-0000-0000-0000-000000009502', 'Super admin', 'ew-admin@aitask.local', 'Admin', 'Management', '{}', null, true);
+  ('ew-pm', 'pgtap-edit-window', '00000000-0000-0000-0000-000000009501', 'Owner PM', 'ew-pm@aitask.local', 'Project Manager', 'Management', '{}', null),
+  ('ew-hod', 'pgtap-edit-window', '00000000-0000-0000-0000-000000009502', 'Video HOD', 'ew-hod@aitask.local', 'HOD', 'Video Editor', array['Video Editor'], null);
 
--- month-old ended 8 days ago (locked); month-recent ended 7 days ago (last day to edit).
+-- month-old ended 8 days ago (locked for an HOD); month-recent ended 7 days ago (last day).
 -- They belong to two plans so their dates can be moved without overlapping.
 create temporary table ew_dates as
 select (now() at time zone 'Asia/Kuala_Lumpur')::date as today;
@@ -27,6 +27,7 @@ insert into public.aitask_entities(workspace_id, entity_type, entity_id, parent_
 select 'pgtap-edit-window', t.entity_type, t.entity_id, t.parent_id, t.data from ew_dates d, lateral (values
   ('client', 'window-co', null::text, '{"id":"window-co","clientName":"Window Co","createdBy":"ew-pm"}'::jsonb),
   ('project', 'window-project', 'window-co', '{"id":"window-project","name":"Content","clientId":"window-co","clientName":"Window Co","createdBy":"ew-pm","projectManagerIds":["ew-pm"]}'::jsonb),
+  ('task', 'hod-task', 'window-project', '{"id":"hod-task","title":"Edit reel","clientId":"window-co","clientName":"Window Co","projectId":"window-project","assignedTo":"ew-hod","createdBy":"ew-pm","department":"Video Editor","status":"In Progress","priority":"Medium","serviceType":"Video","isCompleted":false,"visibility":"internal"}'::jsonb),
   ('client_plan', 'plan-old', 'window-co', jsonb_build_object('id','plan-old','clientId','window-co','clientName','Window Co','name','Old plan','status','Ended',
     'startDate', d.today - 38, 'billingDay', 1, 'revision', 1, 'currency', 'MYR',
     'serviceItems', '[{"id":"reel","name":"Reel","unit":"video","quantity":1,"unitPriceMinor":50000,"platforms":[]}]'::jsonb,
@@ -54,36 +55,36 @@ create function pg_temp.row_data(p_id text) returns jsonb language sql as $$
   select data from public.aitask_entities where workspace_id = 'pgtap-edit-window' and entity_id = p_id;
 $$;
 
--- The PM cannot change a month that ended more than 7 days ago.
-select pg_temp.act_as('00000000-0000-0000-0000-000000009501');
+-- The HOD cannot change a month that ended more than 7 days ago.
+select pg_temp.act_as('00000000-0000-0000-0000-000000009502');
 set local role authenticated;
 select throws_ok(format($$select public.aitask_update_service_month_dates('pgtap-edit-window', 'month-old', %L, %L)$$,
     (select today - 37 from ew_dates), (select today - 8 from ew_dates)),
-  '23514', 'This month ended more than 7 days ago and is locked. Ask a super admin to change it.', 'a locked month keeps its dates');
+  '23514', 'This month ended more than 7 days ago and is locked. Ask a Project Manager to change it.', 'an HOD cannot change a locked month''s dates');
 select throws_ok($$select public.aitask_remove_service_month('pgtap-edit-window', 'month-old')$$,
-  '23514', 'This month ended more than 7 days ago and is locked. Ask a super admin to change it.', 'a locked month cannot be removed');
-select throws_ok($$select public.aitask_add_month_addon('pgtap-edit-window', 'month-old', '{"name":"Extra","unit":"post","quantity":1,"unitPriceMinor":100}')$$,
-  '23514', 'This month ended more than 7 days ago and is locked. Ask a super admin to change it.', 'a locked month takes no add-on');
-select throws_ok($$select public.aitask_remove_month_addon('pgtap-edit-window', 'month-old', 'any-addon')$$,
-  '23514', 'This month ended more than 7 days ago and is locked. Ask a super admin to change it.', 'a locked month keeps its add-ons');
+  '23514', 'This month ended more than 7 days ago and is locked. Ask a Project Manager to change it.', 'an HOD cannot remove a locked month');
 
--- On the 7th day after it ends, the month can still be changed.
-select lives_ok($$select public.aitask_add_month_addon('pgtap-edit-window', 'month-recent', '{"id":"late","name":"Extra","unit":"post","quantity":1,"unitPriceMinor":100}')$$,
-  'a month that ended 7 days ago takes an add-on');
+-- On the 7th day after it ends, the HOD can still change it.
 select lives_ok(format($$select public.aitask_update_service_month_dates('pgtap-edit-window', 'month-recent', %L, %L)$$,
     (select today - 36 from ew_dates), (select today - 7 from ew_dates)),
-  'a month that ended 7 days ago can have its dates changed');
+  'an HOD changes a month that ended 7 days ago');
 reset role;
 select is(pg_temp.row_data('month-recent') ->> 'periodStart', (select (today - 36)::text from ew_dates), 'the month takes its new start date');
+select is(pg_temp.row_data('month-old') ->> 'periodStart', (select (today - 38)::text from ew_dates), 'the locked month keeps its dates');
 
--- A super admin can still correct a locked month.
-select pg_temp.act_as('00000000-0000-0000-0000-000000009502');
+-- The Project Manager can still edit a past month after the 7 days.
+select pg_temp.act_as('00000000-0000-0000-0000-000000009501');
 set local role authenticated;
 select lives_ok(format($$select public.aitask_update_service_month_dates('pgtap-edit-window', 'month-old', %L, %L)$$,
     (select today - 37 from ew_dates), (select today - 8 from ew_dates)),
-  'a super admin changes a locked month''s dates');
+  'the PM changes an old month''s dates');
+select lives_ok($$select public.aitask_add_month_addon('pgtap-edit-window', 'month-old', '{"id":"late","name":"Extra","unit":"post","quantity":1,"unitPriceMinor":100}')$$,
+  'the PM adds an add-on to an old month');
+select lives_ok($$select public.aitask_remove_month_addon('pgtap-edit-window', 'month-old', 'late')$$,
+  'the PM removes it again');
 reset role;
-select is(pg_temp.row_data('month-old') ->> 'periodStart', (select (today - 37)::text from ew_dates), 'the locked month takes the super admin''s correction');
+select is(pg_temp.row_data('month-old') ->> 'periodStart', (select (today - 37)::text from ew_dates), 'the old month takes the PM''s correction');
+select is(jsonb_array_length(pg_temp.row_data('month-old') -> 'serviceItems'), 1, 'the old month is back to its own services');
 
 select * from finish();
 rollback;

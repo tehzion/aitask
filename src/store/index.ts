@@ -92,6 +92,7 @@ import {
   canEditPlanMonths,
   PLAN_MONTHS_ROLE_MESSAGE,
   canEditClientPlans,
+  canEditPastMonths,
   PLAN_EDIT_ROLE_MESSAGE,
   PLAN_DATES_ROLE_MESSAGE,
   canManageServiceCatalog,
@@ -5530,7 +5531,7 @@ export const useStore = create<StoreState>()(
         if (!canEditPlanMonths(state.currentUser, state.rolePermissions)) return { ok: false, error: PLAN_MONTHS_ROLE_MESSAGE };
         const checked = checkServiceMonthDates(state, cycleId, periodStart, periodEnd);
         if (!checked.ok) return checked;
-        if (isMonthEditLocked(checked.cycle, getBillingToday(), state.currentUser)) return { ok: false, error: MONTH_EDIT_LOCKED_MESSAGE };
+        if (isMonthEditLocked(checked.cycle, getBillingToday(), canEditPastMonths(state.currentUser, state.rolePermissions))) return { ok: false, error: MONTH_EDIT_LOCKED_MESSAGE };
         if (shouldUseSecureSupabase()) {
           const result = await updateSecureServiceMonthDates(cycleId, periodStart, periodEnd);
           if (!result.ok) return result;
@@ -5553,7 +5554,7 @@ export const useStore = create<StoreState>()(
         if (!cycle) return { ok: false, error: 'Cycle not found.' };
         if (!isServiceClientInScope(state, cycle.clientId)) return { ok: false, error: serviceClientScopeError };
         if (cycle.status === 'Cancelled') return { ok: false, error: 'This month has been removed.' };
-        if (isMonthEditLocked(cycle, getBillingToday(), state.currentUser)) return { ok: false, error: MONTH_EDIT_LOCKED_MESSAGE };
+        if (isMonthEditLocked(cycle, getBillingToday(), canEditPastMonths(state.currentUser, state.rolePermissions))) return { ok: false, error: MONTH_EDIT_LOCKED_MESSAGE };
         if (state.serviceCyclePayments.some(payment => payment.cycleId === cycleId && !payment.voidedAt)) {
           return { ok: false, error: 'This month has a payment recorded. Void the payment before removing the month.' };
         }
@@ -5635,7 +5636,6 @@ export const useStore = create<StoreState>()(
         const cycle = state.serviceCycles.find(value => value.id === cycleId);
         if (!cycle) return { ok: false, error: 'Month not found.' };
         if (!isServiceClientInScope(state, cycle.clientId)) return { ok: false, error: serviceClientScopeError };
-        if (isMonthEditLocked(cycle, getBillingToday(), state.currentUser)) return { ok: false, error: MONTH_EDIT_LOCKED_MESSAGE };
         const addon = { ...item, id: item.id || `ADDON-${crypto.randomUUID().replace(/-/g, '')}`, oneOff: true };
         const checked = addMonthAddonState(state, cycleId, addon, new Date().toISOString());
         if (!checked.ok) return checked;
@@ -5656,7 +5656,6 @@ export const useStore = create<StoreState>()(
         const cycle = state.serviceCycles.find(value => value.id === cycleId);
         if (!cycle) return { ok: false, error: 'Month not found.' };
         if (!isServiceClientInScope(state, cycle.clientId)) return { ok: false, error: serviceClientScopeError };
-        if (isMonthEditLocked(cycle, getBillingToday(), state.currentUser)) return { ok: false, error: MONTH_EDIT_LOCKED_MESSAGE };
         const checked = removeMonthAddonState(state, cycleId, itemId, new Date().toISOString());
         if (!checked.ok) return checked;
         if (shouldUseSecureSupabase()) {

@@ -10,8 +10,18 @@ describe('Plan History edit window', () => {
     expect(isMonthEditLocked({ periodEnd: '2026-11-30' }, '2026-12-08')).toBe(true);
   });
 
-  it('lets a super admin change a locked month, and never locks a month without an end date', () => {
-    expect(isMonthEditLocked({ periodEnd: '2026-01-31' }, '2026-12-08', { isSuperAdmin: true })).toBe(false);
+  it('lets a Project Manager or super admin change a locked month, and never locks a month without an end date', () => {
+    expect(isMonthEditLocked({ periodEnd: '2026-01-31' }, '2026-12-08', true)).toBe(false);
     expect(isMonthEditLocked({ periodEnd: '' }, '2026-12-08')).toBe(false);
+  });
+});
+
+describe('who can edit past months', () => {
+  it('is a Project Manager or super admin, not an HOD or Staff', async () => {
+    const { canEditPastMonths } = await import('./access');
+    expect(canEditPastMonths({ id: 'p', name: 'PM', role: 'Project Manager', department: 'Management', departments: ['Management'] })).toBe(true);
+    expect(canEditPastMonths({ id: 'a', name: 'Boss', role: 'Staff', department: 'Management', departments: ['Management'], isSuperAdmin: true })).toBe(true);
+    expect(canEditPastMonths({ id: 'h', name: 'HOD', role: 'HOD', department: 'Video Editor', departments: ['Video Editor'] })).toBe(false);
+    expect(canEditPastMonths({ id: 's', name: 'Staff', role: 'Staff', department: 'Video Editor', departments: ['Video Editor'] })).toBe(false);
   });
 });

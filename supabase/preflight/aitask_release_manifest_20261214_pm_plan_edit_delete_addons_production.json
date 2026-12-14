@@ -84,7 +84,7 @@
     "latestAppliedMigration": "20261212100000_edit_plan_history_months",
     "historyCount": 191,
     "productionOnlyMigrations": [],
-    "checks": "Not yet applied. Production history runs through 20261212100000_edit_plan_history_months (191 entries). 20261214100000 adds Project Manager plan editing (from the current month), plan deletion (refused while a payment is recorded; rows are hidden, not erased) and one-month add-ons; covered by supabase/tests/database/pm_plan_edit_delete_addons.test.sql. 20261214120000 locks a past month (its dates, removal and add-ons) 7 days after it ends, except for a super admin; covered by supabase/tests/database/plan_history_edit_window.test.sql.",
+    "checks": "Not yet applied. Production history runs through 20261212100000_edit_plan_history_months (191 entries). 20261214100000 adds Project Manager plan editing (from the current month), plan deletion (refused while a payment is recorded; rows are hidden, not erased) and one-month add-ons; covered by supabase/tests/database/pm_plan_edit_delete_addons.test.sql. 20261214120000 stops an HOD changing or removing a past month 7 days after it ends; Project Managers and super admins can still edit past months; covered by supabase/tests/database/plan_history_edit_window.test.sql.",
     "beforeHistoryCount": 191
   }
 }

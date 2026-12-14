@@ -43,13 +43,14 @@ export const migrateLegacyPlanSchedules = (plans: ClientServicePlan[]) => plans.
 ));
 
 /**
- * A past month in Plan History stays editable (its dates, removing it, its
- * add-ons) until 7 days after it ends, then only a super admin can change it.
- * The server applies the same rule in
+ * A past month in Plan History stays editable (its dates, removing it) until
+ * 7 days after it ends. After that only a Project Manager or a super admin
+ * can change it (canEditPastMonths in access.ts), so HODs are locked out. The server
+ * applies the same rule in
  * supabase/migrations/20261214120000_plan_history_edit_window.sql.
  */
 export const MONTH_EDIT_WINDOW_DAYS = 7;
-export const MONTH_EDIT_LOCKED_MESSAGE = 'This month ended more than 7 days ago and is locked. Ask a super admin to change it.';
+export const MONTH_EDIT_LOCKED_MESSAGE = 'This month ended more than 7 days ago and is locked. Ask a Project Manager to change it.';
 
 /** The last day the month can still be edited, as YYYY-MM-DD. */
 export const monthEditDeadline = (periodEnd: string) => {
@@ -63,9 +64,9 @@ export const monthEditDeadline = (periodEnd: string) => {
 export const isMonthEditLocked = (
   cycle: Pick<ServiceCycle, 'periodEnd'>,
   today: string,
-  user?: { isSuperAdmin?: boolean } | null,
+  canEditPastMonths = false,
 ) => {
-  if (user?.isSuperAdmin) return false;
+  if (canEditPastMonths) return false;
   const deadline = monthEditDeadline(cycle.periodEnd);
   return Boolean(deadline && today > deadline);
 };
