@@ -23,6 +23,7 @@ import { useToastStore } from '../store/useToastStore';
 import { getMobileNavigation } from '../lib/navigation';
 import { useHodWaitingCounts } from '../hooks/useHodWaitingCounts';
 import OnboardingExperience from './OnboardingExperience';
+import { useIdleSignOut } from '../hooks/useIdleSignOut';
 
 const CreateTaskModal = React.lazy(() => import('./CreateTaskModal'));
 const KeyboardShortcutsDialog = React.lazy(() => import('./KeyboardShortcutsDialog'));
@@ -56,6 +57,7 @@ const Layout: React.FC = () => {
   const [syncActionError, setSyncActionError] = useState('');
   const actorId = useStore(state => state.currentUser?.id);
   useEffect(() => { setSyncActionError(''); }, [actorId]);
+  useIdleSignOut(Boolean(actorId));
   const resolveSync = async (retry: boolean) => {
     setSyncActionError('');
     const result = await runSync(async () => {
