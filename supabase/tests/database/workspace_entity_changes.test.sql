@@ -87,7 +87,7 @@ select pg_temp.clear_history();
 
 -- Notifications are not in the change list, so they do not count toward the 300-change limit.
 insert into public.aitask_entities(workspace_id, entity_type, entity_id, target_user_id, data)
-select 'pgtap-entity-changes', 'notification', 'change-note-' || g, 'ec-pm', '{}'::jsonb from generate_series(1, 301) g;
+select 'pgtap-entity-changes', 'notification', 'change-note-' || g, 'ec-pm', jsonb_build_object('id', 'change-note-' || g, 'targetUserId', 'ec-pm', 'message', 'Note', 'read', false) from generate_series(1, 301) g;
 set local role authenticated;
 select is(pg_temp.changes() -> 'full', 'false'::jsonb, 'many notifications do not force a full reload');
 reset role;
