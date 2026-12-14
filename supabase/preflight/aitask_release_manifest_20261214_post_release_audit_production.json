@@ -5,7 +5,7 @@
   "immutable": false,
   "capturedAt": "2026-12-14T14:30:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: 20261214140000_plan_delete_unschedules_drafts is not yet applied in production. Production records through 20261214130000_release_review_fixes (196 entries).",
+  "status": "APPLIED 2026-12-14: production records 20261214140000_plan_delete_unschedules_drafts. Repository and production migration history aligned (197 entries).",
   "validatedMigrationTail": [
     "20261102130000_hod_assignee_output_files",
     "20261102140000_addon_save_entity_types",
@@ -74,16 +74,14 @@
     "20261214130000_release_review_fixes",
     "20261214140000_plan_delete_unschedules_drafts"
   ],
-  "pendingProductionMigrations": [
-    "20261214140000_plan_delete_unschedules_drafts"
-  ],
+  "pendingProductionMigrations": [],
   "productionVerification": {
-    "historyAligned": false,
-    "historyThrough": "20261214130000_release_review_fixes",
-    "latestAppliedMigration": "20261214130000_release_review_fixes",
-    "historyCount": 196,
+    "historyAligned": true,
+    "historyThrough": "20261214140000_plan_delete_unschedules_drafts",
+    "latestAppliedMigration": "20261214140000_plan_delete_unschedules_drafts",
+    "historyCount": 197,
     "productionOnlyMigrations": [],
-    "checks": "Not yet applied. Production history runs through 20261214130000_release_review_fixes (196 entries). Covered by plan_delete_scheduled_draft.test.sql.",
+    "checks": "aitask_delete_client_plan unschedules deleted scheduled drafts; anon cannot execute it; aitask_tutorial_feedback_auth_user_id_idx present. CI database suite passed (plan_delete_scheduled_draft.test.sql).",
     "beforeHistoryCount": 191
   }
 }
