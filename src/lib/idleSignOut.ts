@@ -34,15 +34,14 @@ export const markIdleSignOutNotice = () => {
   try { window.sessionStorage.setItem(NOTICE_KEY, '1'); } catch { /* storage unavailable */ }
 };
 
-/** The sign-in page shows the notice once. */
-export const consumeIdleSignOutNotice = () => {
-  try {
-    const shown = window.sessionStorage.getItem(NOTICE_KEY) === '1';
-    window.sessionStorage.removeItem(NOTICE_KEY);
-    return shown;
-  } catch {
-    return false;
-  }
+/** Whether the sign-in page should explain an idle sign-out. Reading does not clear it. */
+export const hasIdleSignOutNotice = () => {
+  try { return window.sessionStorage.getItem(NOTICE_KEY) === '1'; } catch { return false; }
+};
+
+/** The sign-in page clears the notice once shown, so it appears only once. */
+export const clearIdleSignOutNotice = () => {
+  try { window.sessionStorage.removeItem(NOTICE_KEY); } catch { /* storage unavailable */ }
 };
 
 export const resetIdleSignOutForTests = () => { lastRecorded = 0; };

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { IDLE_SIGN_OUT_MS, consumeIdleSignOutNotice, isIdleExpired, markIdleSignOutNotice, readLastActivity, recordActivity, resetIdleSignOutForTests } from './idleSignOut';
+import { IDLE_SIGN_OUT_MS, clearIdleSignOutNotice, hasIdleSignOutNotice, isIdleExpired, markIdleSignOutNotice, readLastActivity, recordActivity, resetIdleSignOutForTests } from './idleSignOut';
 
 const memoryStorage = () => {
   const values = new Map<string, string>();
@@ -30,10 +30,12 @@ describe('signing out after a long time without activity', () => {
     expect(readLastActivity()).toBe(1_061_000);
   });
 
-  it('shows the sign-in notice once', () => {
-    expect(consumeIdleSignOutNotice()).toBe(false);
+  it('keeps the sign-in notice until the page clears it', () => {
+    expect(hasIdleSignOutNotice()).toBe(false);
     markIdleSignOutNotice();
-    expect(consumeIdleSignOutNotice()).toBe(true);
-    expect(consumeIdleSignOutNotice()).toBe(false);
+    expect(hasIdleSignOutNotice()).toBe(true);
+    expect(hasIdleSignOutNotice()).toBe(true);
+    clearIdleSignOutNotice();
+    expect(hasIdleSignOutNotice()).toBe(false);
   });
 });
