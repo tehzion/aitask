@@ -262,6 +262,8 @@ export interface ServiceItem {
   unitPriceMinor: number;
   description?: string;
   workflow?: ServiceWorkflowSnapshot;
+  /** A one-off add-on on a single month; plans never carry one. */
+  oneOff?: boolean;
 }
 
 export interface ServicePackage {

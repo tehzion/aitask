@@ -27,7 +27,9 @@ import {
   Plus,
   RefreshCw,
   Send,
+  CalendarClock,
   StopCircle,
+  Trash2,
   X,
 } from "lucide-react";
 import { Link, Navigate, useParams, useSearchParams, useLocation } from "react-router-dom";
@@ -37,6 +39,7 @@ import type {
   CommentVisibility,
   DeliverableStatus,
   ServiceCycle,
+  ServiceItem,
 } from "../types";
 import {
   Badge,
@@ -68,6 +71,9 @@ import {
   canLinkTaskDelivery,
   canManageClientPlans,
   canEditClientPlanDates,
+  canEditPlanMonths,
+  canEditClientPlans,
+  canEditPastMonths,
   canManageServiceCycles,
   canOpenServiceClient,
   canViewServicePrices,
@@ -95,11 +101,15 @@ import SideSheet from "../components/SideSheet";
 import ClientServiceWorkspace from "../components/ClientServiceWorkspace";
 import CreateClientPlanModal from "../components/CreateClientPlanModal";
 import EditClientPlanDatesModal from "../components/EditClientPlanDatesModal";
+import EditPlanMonthModal from "../components/EditPlanMonthModal";
+import EditRunningPlanModal from "../components/EditRunningPlanModal";
+import DeleteClientPlanModal from "../components/DeleteClientPlanModal";
+import AddMonthAddonModal from "../components/AddMonthAddonModal";
 import PlanDateActivityLog from "../components/PlanDateActivityLog";
 import { useBillingToday } from "../hooks/useBillingToday";
 import { resolveMonthlyRecord } from "../lib/monthlyRecords";
 import MonthlyRecordPicker from "../components/MonthlyRecordPicker";
-import { monthlyRecordLabel } from "../lib/monthlyRecords";
+import { isMonthEditLocked, monthlyRecordLabel } from "../lib/monthlyRecords";
 import RevisionRecoveryNotice from "../components/RevisionRecoveryNotice";
 import ConfirmDialog from "../components/ConfirmDialog";
 import MonthlyPlanSchedule from "../components/MonthlyPlanSchedule";
@@ -145,6 +155,10 @@ const OperationsClientWorkspace = () => {
   const [activityCycleId, setActivityCycleId] = React.useState<string | null>(null);
   const [planModalOpen, setPlanModalOpen] = React.useState(false);
   const [planDatesId, setPlanDatesId] = React.useState<string | null>(null);
+  const [editMonthId, setEditMonthId] = React.useState<string | null>(null);
+  const [editPlanId, setEditPlanId] = React.useState<string | null>(null);
+  const [deletePlanId, setDeletePlanId] = React.useState<string | null>(null);
+  const [addonCycleId, setAddonCycleId] = React.useState<string | null>(null);
   const [planSavePending, setPlanSavePending] = React.useState(false);
   const [comment, setComment] = React.useState("");
   const [visibility, setVisibility] =
@@ -197,7 +211,7 @@ const OperationsClientWorkspace = () => {
   const planConfirmationTitleId = React.useId();
   React.useEffect(() => {
     setPlanAction(null); setPlanSavePending(false); setCarrySavePending(false); setMessage(''); setDownloadingFileId(null);
-    setPlanDatesId(null);
+    setPlanDatesId(null); setEditMonthId(null);
   }, [clientId, store.currentUser?.id]);
   useUnsavedChanges(serviceSaving);
 
@@ -211,6 +225,8 @@ const OperationsClientWorkspace = () => {
     store.rolePermissions,
   );
   const canEditPlanDates = canEditClientPlanDates(store.currentUser, store.rolePermissions);
+  const canEditMonths = store.currentUser?.role !== 'Client' && canEditPlanMonths(store.currentUser, store.rolePermissions);
+  const canEditPlans = canEditClientPlans(store.currentUser, store.rolePermissions);
   const canAddManualTask = canCreateManualTasks(store.currentUser, store.rolePermissions);
   const canManageCycles = canManageServiceCycles(
     store.currentUser,
@@ -293,6 +309,36 @@ const OperationsClientWorkspace = () => {
     : undefined;
   const datesInSchedule = activePlan?.status === 'Ended' && !historicalDatePlan;
   const planToEditDates = plans.find(plan => plan.id === planDatesId);
+  const planToEdit = plans.find(plan => plan.id === editPlanId && plan.status === 'Active');
+  const planToDelete = plans.find(plan => plan.id === deletePlanId);
+  // A month that ended more than 7 days ago is locked, except for a Project Manager or super admin.
+  const isMonthLocked = (cycle: ServiceCycle) => isMonthEditLocked(cycle, getTodayInputDate(today), canEditPastMonths(store.currentUser, store.rolePermissions));
+  const addonCycle = cycles.find(cycle => cycle.id === addonCycleId && (cycle.status === 'Draft' || cycle.status === 'Published'));
+  const monthOpenForAddons = Boolean(selectedCycle && (selectedCycle.status === 'Draft' || selectedCycle.status === 'Published'));
+  const removeAddon = async (item: ServiceItem) => {
+    if (!selectedCycle || serviceSaving) return;
+    if (!window.confirm(t('Remove this add-on and its deliveries from the month?'))) return;
+    const result = await runServiceAction(() => store.removeMonthAddon(selectedCycle.id, item.id));
+    if (!result) return;
+    setMessage(result.ok ? t('Add-on removed.') : result.error || 'Unable to save this change.', result.ok ? 'success' : 'error');
+  };
+  const monthToEdit = editMonthId ? cycles.find(cycle => cycle.id === editMonthId && cycle.status !== 'Cancelled' && !isMonthLocked(cycle)) : undefined;
+  // Months of the same plan line (the plan and its revisions) can keep a removed month's work.
+  const monthToEditPeers = ((): ServiceCycle[] => {
+    if (!monthToEdit) return [];
+    const line = new Set([monthToEdit.planId]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const plan of plans) {
+        if ((line.has(plan.id) || (plan.supersedesPlanId && line.has(plan.supersedesPlanId)))) {
+          for (const id of [plan.id, plan.supersedesPlanId]) if (id && !line.has(id)) { line.add(id); grew = true; }
+        }
+      }
+    }
+    return cycles
+      .filter(cycle => cycle.id !== monthToEdit.id && line.has(cycle.planId) && cycle.status !== 'Cancelled' && !isMonthLocked(cycle))
+      .sort((left, right) => right.periodStart.localeCompare(left.periodStart));
+  })();
   const displayPlan = selectedCycle ? {
     ...(capturedPlan || activePlan), id: selectedCycle.planId, name: capturedPlan?.name || `${t('Plan revision')} ${selectedCycle.planRevision}`,
     revision: selectedCycle.planRevision, serviceItems: selectedCycle.serviceItems,
@@ -673,7 +719,7 @@ const OperationsClientWorkspace = () => {
           </Surface>
             {!isClient && <div className="space-y-5"><ClientContactDetails client={client} /><ClientSpecialNotes client={client} /></div>}
           </div>
-          {activePlan && <MonthlyPlanSchedule plan={activePlan} cycles={cycles} deliverables={store.deliverables} today={today} canManagePlans={canManagePlans} canEditPlanDates={canEditPlanDates} canManageCycles={!isClient && canManageCycles} busy={serviceSaving} onSetCycleStatus={(id, status) => void setMonthStatus(id, status)} onEditDetails={activePlan.status !== 'Ended' || datesInSchedule ? () => void editDetails() : undefined} upcomingPlan={scheduledRevision} onCreateNextPlan={() => void createRevision()} onViewNextPlan={viewNextPlan} onViewCycle={id => selectMonth(id)} onViewHistory={() => selectMonth(null)} />}
+          {activePlan && <MonthlyPlanSchedule plan={activePlan} cycles={cycles} deliverables={store.deliverables} today={today} canManagePlans={canManagePlans} canEditPlanDates={canEditPlanDates} canManageCycles={!isClient && canManageCycles} busy={serviceSaving} onSetCycleStatus={(id, status) => void setMonthStatus(id, status)} onEditDetails={activePlan.status !== 'Ended' || datesInSchedule ? () => void editDetails() : undefined} upcomingPlan={scheduledRevision} onCreateNextPlan={() => void createRevision()} onViewNextPlan={viewNextPlan} onViewCycle={id => selectMonth(id)} onViewHistory={() => selectMonth(null)} onEditMonth={canEditMonths ? setEditMonthId : undefined} isMonthLocked={isMonthLocked} />}
           {(selectedCycle ? [selectedCycle] : []).map((cycle) => {
             const cycleDeliverables = deliverables.filter(
               (item) => item.cycleId === cycle.id,
@@ -710,6 +756,15 @@ const OperationsClientWorkspace = () => {
                     >
                       {t(cycleStatusLabel(cycle.status))}
                     </Badge>
+                    {canEditMonths && cycle.status !== "Cancelled" && !isMonthLocked(cycle) && (
+                      <Button variant="secondary" onClick={() => setEditMonthId(cycle.id)}>
+                        <CalendarClock className="h-4 w-4" />
+                        {t("Edit month dates")}
+                      </Button>
+                    )}
+                    {canEditMonths && cycle.status !== "Cancelled" && isMonthLocked(cycle) && (
+                      <span className="text-xs text-muted">{t("Locked: ended more than 7 days ago. Only a Project Manager can change it.")}</span>
+                    )}
                     {canManageCycles && cycle.status === "Draft" && (
                       <Button
                         onClick={() =>
@@ -990,6 +1045,12 @@ const OperationsClientWorkspace = () => {
                 )}
               </div>
             </div>
+            {canEditPlans && selectedCycle && monthOpenForAddons && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
+                <p className="text-sm text-muted">{t("Need something extra this month only? Add it as an add-on.")}</p>
+                <Button variant="secondary" onClick={() => setAddonCycleId(selectedCycle.id)}><Plus className="h-4 w-4" />{t("Add add-on")}</Button>
+              </div>
+            )}
             {displayPlan ? (
               <div className="divide-y divide-line/70">
                 {displayPlan.serviceItems.map((item) => (
@@ -998,8 +1059,10 @@ const OperationsClientWorkspace = () => {
                     className="grid gap-2 px-5 py-4 md:grid-cols-[1fr_180px_150px] md:items-center"
                   >
                     <div>
-                      <p className="font-semibold text-ink">
-                        {item.name}
+                      <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+                        <span data-i18n-skip>{item.name}</span>
+                        {item.oneOff && <Badge tone="amber">{t("Add-on")}</Badge>}
+                        {item.oneOff && canEditPlans && monthOpenForAddons && <button type="button" disabled={serviceSaving} onClick={() => void removeAddon(item)} className="text-xs font-medium text-accent underline disabled:opacity-50">{t("Remove")}</button>}
                       </p>
                       <p className="mt-1 text-sm text-muted">
                         <span data-i18n-skip>{item.platforms.join(", ") || t("No platform")}</span> ·{" "}
@@ -1043,6 +1106,15 @@ const OperationsClientWorkspace = () => {
               </div>
             )}
             {canEditPlanDates && activeOrPausedPlan && !historicalDatePlan && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4"><p className="text-sm text-muted">{t('Plan settings apply to future months.')}</p><Button variant="secondary" onClick={() => setPlanDatesId(activeOrPausedPlan.id)}>{t('Edit plan dates')}</Button></div>}
+            {canEditPlans && activePlan && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t p-4">
+                <p className="text-sm text-muted">{t(activePlan.status === "Active" ? "Edit the plan's services and price from this month, or delete the plan." : "Delete this plan if it was created by mistake.")}</p>
+                <div className="flex flex-wrap gap-2">
+                  {activePlan.status === "Active" && <Button variant="secondary" onClick={() => setEditPlanId(activePlan.id)}><Pencil className="h-4 w-4" />{t("Edit plan")}</Button>}
+                  <Button variant="danger" onClick={() => setDeletePlanId(activePlan.id)}><Trash2 className="h-4 w-4" />{t("Delete plan")}</Button>
+                </div>
+              </div>
+            )}
             {canManagePlans && activeOrPausedPlan?.status === "Active" && (
               <div className="flex flex-wrap justify-end gap-2 border-t p-4">
                 {!scheduledRevision && (
@@ -1163,7 +1235,11 @@ const OperationsClientWorkspace = () => {
       )}
 
       {planModalOpen && <CreateClientPlanModal client={client} onClose={() => setPlanModalOpen(false)} />}
-      {canEditPlanDates && planToEditDates && (canManagePlans || planToEditDates.status !== 'Draft') && <EditClientPlanDatesModal plan={planToEditDates} onClose={() => setPlanDatesId(null)} />}
+      {canEditMonths && monthToEdit && <EditPlanMonthModal cycle={monthToEdit} otherMonths={monthToEditPeers} onClose={() => setEditMonthId(null)} />}
+      {canEditPlans && planToEdit && <EditRunningPlanModal plan={planToEdit} onClose={() => setEditPlanId(null)} />}
+      {canEditPlans && planToDelete && <DeleteClientPlanModal plan={planToDelete} onClose={() => setDeletePlanId(null)} onDeleted={() => selectMonth(null)} />}
+      {canEditPlans && addonCycle && <AddMonthAddonModal cycle={addonCycle} onClose={() => setAddonCycleId(null)} />}
+      {canEditPlanDates && planToEditDates && (canManagePlans || planToEditDates.status !== 'Draft') && <EditClientPlanDatesModal plan={planToEditDates} onClose={() => setPlanDatesId(null)} onEditMonth={canEditMonths ? id => { setPlanDatesId(null); setEditMonthId(id); } : undefined} />}
 
         <SideSheet
         isOpen={activitySheetOpen && !isClient}

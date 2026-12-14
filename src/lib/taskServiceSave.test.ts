@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 const { rpc, from } = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
 vi.mock('./supabaseClient', () => ({ supabase: { rpc, from, auth: { refreshSession: vi.fn() } } }));
-import { buildOperations, discardSecureWorkspaceCommand, loadSecureWorkspace, saveSecureWorkspace } from './secureWorkspace';
+import { buildOperations, clearWorkspaceEntityCache, discardSecureWorkspaceCommand, loadSecureWorkspace, saveSecureWorkspace } from './secureWorkspace';
 
 const stamp = '2026-10-01T00:00:00.000Z';
 const member = { id: 'staff', workspace_id: 'aitask-main', auth_user_id: 'auth-staff', name: 'Staff', role: 'Staff', department: 'Designer', departments: ['Designer'], permissions: {}, version: 1, updated_at: stamp };
@@ -11,6 +11,8 @@ const task = { id: 'task', clientName: 'Company', title: 'Work', serviceType: 'D
 const row = (entity_type: string, data: Record<string, unknown>, version = 1) => ({ workspace_id: 'aitask-main', entity_type, entity_id: data.id, parent_id: entity_type === 'deliverable' ? 'cycle' : undefined, data, version, updated_at: stamp });
 
 async function load(remoteDelivery = { ...delivery, status: 'In Progress' }) {
+  // Each case starts from a full load; reloading only changes is covered elsewhere.
+  clearWorkspaceEntityCache();
   rpc.mockReset();
   from.mockReset();
   from.mockImplementation((table: string) => {

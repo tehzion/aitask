@@ -20,6 +20,7 @@ import { cardBase, inputBase } from './uiTokens';
 import BackendFreshness from './BackendFreshness';
 import SystemMessage from './SystemMessage';
 import { planSaveSnapshot, sameSavedValue, PLAN_SUBMISSION_MISSING } from '../lib/saveConfirmation';
+import CommaListInput from './CommaListInput';
 
 type Draft = ReturnType<typeof revisionDraftOf>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -289,7 +290,7 @@ const DraftServicePlanEditor = ({ plan, source }: { plan: ClientServicePlan; sou
           <div className="mb-4 flex items-center justify-between gap-3"><p className="text-sm font-semibold text-ink">{t('Service item')} {index + 1}</p><Button variant="secondary" onClick={() => update({ serviceItems: draft.serviceItems.filter(value => value.id !== item.id) })} aria-label={`${t('Remove service')}: ${item.name || index + 1}`}>{t('Remove')}</Button></div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <label className="text-sm font-medium text-ink">{t('Service name')}<input id={`${formId}-service-name-${item.id}`} required maxLength={160} data-i18n-skip className={fieldClass} value={item.name} onChange={event => updateItem(item.id, { name: event.target.value })} /></label>
-            <label className="text-sm font-medium text-ink">{t('Platforms')}<input data-i18n-skip className={fieldClass} value={item.platforms.join(', ')} onChange={event => updateItem(item.id, { platforms: event.target.value.split(',').map(value => value.trim()).filter(Boolean) })} /><span className="mt-1 block text-xs font-normal text-muted">{t('Separate platforms with commas.')}</span></label>
+            <label className="text-sm font-medium text-ink">{t('Platforms')}<CommaListInput data-i18n-skip className={fieldClass} values={item.platforms} onValuesChange={platforms => updateItem(item.id, { platforms })} /><span className="mt-1 block text-xs font-normal text-muted">{t('Separate platforms with commas.')}</span></label>
             <label className="text-sm font-medium text-ink">{t('Unit')}<input required maxLength={80} data-i18n-skip className={fieldClass} value={item.unit} onChange={event => updateItem(item.id, { unit: event.target.value })} /></label>
             <label className="text-sm font-medium text-ink">{t('Quantity')}<input id={`${formId}-quantity-${index}`} required type="number" min={1} max={400} step={1} inputMode="numeric" className={fieldClass} value={item.quantity || ''} onChange={event => updateItem(item.id, { quantity: Number(event.target.value) })} /></label>
             {canSeePrices && <label className="text-sm font-medium text-ink">{t('Unit price (MYR)')}<input required type="number" min="0" step="0.01" inputMode="decimal" className={fieldClass} value={item.unitPriceMinor / 100} onChange={event => updateItem(item.id, { unitPriceMinor: Math.round(Number(event.target.value) * 100) })} /></label>}

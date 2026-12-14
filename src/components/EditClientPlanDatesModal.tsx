@@ -15,13 +15,16 @@ import { useI18n } from './I18nProvider';
 import type { ClientServicePlan } from '../types';
 import { captureWorkspaceSession, isWorkspaceSessionCurrent } from '../lib/workspaceSession';
 import { canManageClientPlans } from '../lib/access';
+import { getCurrentPlanCycle } from '../lib/dashboardData';
 
 type Props = {
   plan: ClientServicePlan;
   onClose: () => void;
+  /** Opens a month's own date editor; the plan's dates leave existing months as they are. */
+  onEditMonth?: (cycleId: string) => void;
 };
 
-const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose }) => {
+const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose, onEditMonth }) => {
   const { updateDraftClientPlan, updateActivePlanDates, changeClientPlanDates, managesPlans, retryPendingSave, backend, clientPlans, serviceCycles } = useStore(useShallow(state => ({
     updateDraftClientPlan: state.updateDraftClientPlan,
     updateActivePlanDates: state.updateActivePlanDates,
@@ -57,6 +60,7 @@ const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose }) => {
   const transitionEnd = transitionStart && Number(billingDay) >= 1 && Number(billingDay) <= 31 ? cyclePeriodEnd(transitionStart, Number(billingDay)) : '';
   const followingStart = transitionStart && transitionEnd ? nextBillingDate(transitionStart, Number(billingDay)) : '';
   const pendingResolution = isPendingMutationResolution(backend);
+  const currentMonth = getCurrentPlanCycle(plan, serviceCycles, new Date(), { includeDraft: true });
   // A draft that restarts an ended plan may start on any date; warn when its
   // first month would overlap the company's last month.
   const restartsEndedPlan = isDraft && Boolean(plan.supersedesPlanId)
@@ -143,7 +147,7 @@ const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose }) => {
             onChange={event => setStartDate(event.target.value)}
           />
         </label>
-        {!isDraft && <p className="-mt-2 text-xs leading-5 text-muted">{t('Existing month dates stay the same.')}</p>}
+        {!isDraft && <p className="-mt-2 text-xs leading-5 text-muted">{t('Existing month dates stay the same.')}{onEditMonth && currentMonth && <> <button type="button" disabled={saving} className="font-medium text-accent underline-offset-2 hover:underline" onClick={() => { if (!dirty || window.confirm(t('Discard unsaved changes?'))) onEditMonth(currentMonth.id); }}>{t('Edit this month’s dates')}</button></>}</p>}
         <label className="block text-sm font-medium text-ink">{t('Monthly billing day')}
           <input
             type="number"

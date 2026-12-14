@@ -208,6 +208,7 @@ select is(
   array[
     'PM service records stay in portfolio',
     'cycle payments require financial access',
+    'deleted plans stay hidden',
     'internal price readers can read cycle payments',
     'members can delete authorized entities',
     'members can insert authorized entities',
