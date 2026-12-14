@@ -1,11 +1,11 @@
 {
-  "manifestVersion": "2026-12-14.1",
+  "manifestVersion": "2026-12-14.2",
   "manifestKind": "aitask-release-candidate",
   "supersedes": "aitask_release_manifest_20261212b_faster_reloads_production.json",
   "immutable": false,
   "capturedAt": "2026-12-14T10:00:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: 20261212110000_workspace_entity_changes, 20261212120000_fast_visible_entities, 20261214100000_pm_plan_edit_delete_addons are not yet applied in production.",
+  "status": "PENDING: 20261212110000_workspace_entity_changes, 20261212120000_fast_visible_entities, 20261214100000_pm_plan_edit_delete_addons, 20261214120000_plan_history_edit_window are not yet applied in production.",
   "validatedMigrationTail": [
     "20261102130000_hod_assignee_output_files",
     "20261102140000_addon_save_entity_types",
@@ -69,12 +69,14 @@
     "20261212100000_edit_plan_history_months",
     "20261212110000_workspace_entity_changes",
     "20261212120000_fast_visible_entities",
-    "20261214100000_pm_plan_edit_delete_addons"
+    "20261214100000_pm_plan_edit_delete_addons",
+    "20261214120000_plan_history_edit_window"
   ],
   "pendingProductionMigrations": [
     "20261212110000_workspace_entity_changes",
     "20261212120000_fast_visible_entities",
-    "20261214100000_pm_plan_edit_delete_addons"
+    "20261214100000_pm_plan_edit_delete_addons",
+    "20261214120000_plan_history_edit_window"
   ],
   "productionVerification": {
     "historyAligned": true,
@@ -82,7 +84,7 @@
     "latestAppliedMigration": "20261212100000_edit_plan_history_months",
     "historyCount": 191,
     "productionOnlyMigrations": [],
-    "checks": "Not yet applied. Production history runs through 20261212100000_edit_plan_history_months (191 entries). 20261214100000 adds Project Manager plan editing (from the current month), plan deletion (refused while a payment is recorded; rows are hidden, not erased) and one-month add-ons; covered by supabase/tests/database/pm_plan_edit_delete_addons.test.sql.",
+    "checks": "Not yet applied. Production history runs through 20261212100000_edit_plan_history_months (191 entries). 20261214100000 adds Project Manager plan editing (from the current month), plan deletion (refused while a payment is recorded; rows are hidden, not erased) and one-month add-ons; covered by supabase/tests/database/pm_plan_edit_delete_addons.test.sql. 20261214120000 locks a past month (its dates, removal and add-ons) 7 days after it ends, except for a super admin; covered by supabase/tests/database/plan_history_edit_window.test.sql.",
     "beforeHistoryCount": 191
   }
 }

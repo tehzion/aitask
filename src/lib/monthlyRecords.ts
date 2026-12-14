@@ -41,3 +41,31 @@ export const migrateLegacyPlanSchedules = (plans: ClientServicePlan[]) => plans.
   plan.status === 'Draft' && plan.supersedesPlanId && plan.effectiveFromCycleStart && !plan.revisionScheduleStatus
     ? { ...plan, revisionScheduleStatus: 'scheduled' as const } : plan
 ));
+
+/**
+ * A past month in Plan History stays editable (its dates, removing it, its
+ * add-ons) until 7 days after it ends, then only a super admin can change it.
+ * The server applies the same rule in
+ * supabase/migrations/20261214120000_plan_history_edit_window.sql.
+ */
+export const MONTH_EDIT_WINDOW_DAYS = 7;
+export const MONTH_EDIT_LOCKED_MESSAGE = 'This month ended more than 7 days ago and is locked. Ask a super admin to change it.';
+
+/** The last day the month can still be edited, as YYYY-MM-DD. */
+export const monthEditDeadline = (periodEnd: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(periodEnd)) return undefined;
+  const date = new Date(`${periodEnd}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return undefined;
+  date.setUTCDate(date.getUTCDate() + MONTH_EDIT_WINDOW_DAYS);
+  return date.toISOString().slice(0, 10);
+};
+
+export const isMonthEditLocked = (
+  cycle: Pick<ServiceCycle, 'periodEnd'>,
+  today: string,
+  user?: { isSuperAdmin?: boolean } | null,
+) => {
+  if (user?.isSuperAdmin) return false;
+  const deadline = monthEditDeadline(cycle.periodEnd);
+  return Boolean(deadline && today > deadline);
+};

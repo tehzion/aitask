@@ -37,6 +37,24 @@ beforeEach(() => {
 afterEach(() => { useStore.setState(initial, true); vi.useRealTimers(); });
 
 describe('Plan History months', () => {
+  it('locks a past month 7 days after it ends, except for a super admin', async () => {
+    const { november } = twoMonths();
+    const addon = { id: 'late-addon', name: 'Extra reel', platforms: [], unit: 'video', quantity: 1, unitPriceMinor: 10000 };
+    setDay(2026, 12, 7);
+    expect(await useStore.getState().addMonthAddon(november.id, addon)).toEqual({ ok: true });
+    expect(await useStore.getState().removeMonthAddon(november.id, 'late-addon')).toEqual({ ok: true });
+
+    setDay(2026, 12, 8);
+    const locked = { ok: false, error: expect.stringContaining('more than 7 days ago') };
+    expect(await useStore.getState().updateServiceMonthDates(november.id, '2026-11-02', '2026-11-30')).toMatchObject(locked);
+    expect(await useStore.getState().removeServiceMonth(november.id)).toMatchObject(locked);
+    expect(await useStore.getState().addMonthAddon(november.id, addon)).toMatchObject(locked);
+    expect(useStore.getState().serviceCycles.find(item => item.id === november.id)?.periodStart).toBe('2026-11-01');
+
+    useStore.setState({ currentUser: { ...pm, isSuperAdmin: true } });
+    expect(await useStore.getState().updateServiceMonthDates(november.id, '2026-11-02', '2026-11-30')).toEqual({ ok: true });
+  });
+
   it('removes a month, moving its deliveries to the month kept, then stretches the kept month', async () => {
     const { november, december, revisionId } = twoMonths();
     const decemberDeliveries = useStore.getState().deliverables.filter(item => item.cycleId === december.id).map(item => item.id);

@@ -108,7 +108,7 @@ import PlanDateActivityLog from "../components/PlanDateActivityLog";
 import { useBillingToday } from "../hooks/useBillingToday";
 import { resolveMonthlyRecord } from "../lib/monthlyRecords";
 import MonthlyRecordPicker from "../components/MonthlyRecordPicker";
-import { monthlyRecordLabel } from "../lib/monthlyRecords";
+import { isMonthEditLocked, monthlyRecordLabel } from "../lib/monthlyRecords";
 import RevisionRecoveryNotice from "../components/RevisionRecoveryNotice";
 import ConfirmDialog from "../components/ConfirmDialog";
 import MonthlyPlanSchedule from "../components/MonthlyPlanSchedule";
@@ -310,8 +310,10 @@ const OperationsClientWorkspace = () => {
   const planToEditDates = plans.find(plan => plan.id === planDatesId);
   const planToEdit = plans.find(plan => plan.id === editPlanId && plan.status === 'Active');
   const planToDelete = plans.find(plan => plan.id === deletePlanId);
-  const addonCycle = cycles.find(cycle => cycle.id === addonCycleId && (cycle.status === 'Draft' || cycle.status === 'Published'));
-  const monthOpenForAddons = Boolean(selectedCycle && (selectedCycle.status === 'Draft' || selectedCycle.status === 'Published'));
+  // A month that ended more than 7 days ago is locked for everyone but a super admin.
+  const isMonthLocked = (cycle: ServiceCycle) => isMonthEditLocked(cycle, getTodayInputDate(today), store.currentUser);
+  const addonCycle = cycles.find(cycle => cycle.id === addonCycleId && (cycle.status === 'Draft' || cycle.status === 'Published') && !isMonthLocked(cycle));
+  const monthOpenForAddons = Boolean(selectedCycle && (selectedCycle.status === 'Draft' || selectedCycle.status === 'Published') && !isMonthLocked(selectedCycle));
   const removeAddon = async (item: ServiceItem) => {
     if (!selectedCycle || serviceSaving) return;
     if (!window.confirm(t('Remove this add-on and its deliveries from the month?'))) return;
@@ -319,7 +321,7 @@ const OperationsClientWorkspace = () => {
     if (!result) return;
     setMessage(result.ok ? t('Add-on removed.') : result.error || 'Unable to save this change.', result.ok ? 'success' : 'error');
   };
-  const monthToEdit = editMonthId ? cycles.find(cycle => cycle.id === editMonthId && cycle.status !== 'Cancelled') : undefined;
+  const monthToEdit = editMonthId ? cycles.find(cycle => cycle.id === editMonthId && cycle.status !== 'Cancelled' && !isMonthLocked(cycle)) : undefined;
   // Months of the same plan line (the plan and its revisions) can keep a removed month's work.
   const monthToEditPeers = ((): ServiceCycle[] => {
     if (!monthToEdit) return [];
@@ -716,7 +718,7 @@ const OperationsClientWorkspace = () => {
           </Surface>
             {!isClient && <div className="space-y-5"><ClientContactDetails client={client} /><ClientSpecialNotes client={client} /></div>}
           </div>
-          {activePlan && <MonthlyPlanSchedule plan={activePlan} cycles={cycles} deliverables={store.deliverables} today={today} canManagePlans={canManagePlans} canEditPlanDates={canEditPlanDates} canManageCycles={!isClient && canManageCycles} busy={serviceSaving} onSetCycleStatus={(id, status) => void setMonthStatus(id, status)} onEditDetails={activePlan.status !== 'Ended' || datesInSchedule ? () => void editDetails() : undefined} upcomingPlan={scheduledRevision} onCreateNextPlan={() => void createRevision()} onViewNextPlan={viewNextPlan} onViewCycle={id => selectMonth(id)} onViewHistory={() => selectMonth(null)} onEditMonth={canEditMonths ? setEditMonthId : undefined} />}
+          {activePlan && <MonthlyPlanSchedule plan={activePlan} cycles={cycles} deliverables={store.deliverables} today={today} canManagePlans={canManagePlans} canEditPlanDates={canEditPlanDates} canManageCycles={!isClient && canManageCycles} busy={serviceSaving} onSetCycleStatus={(id, status) => void setMonthStatus(id, status)} onEditDetails={activePlan.status !== 'Ended' || datesInSchedule ? () => void editDetails() : undefined} upcomingPlan={scheduledRevision} onCreateNextPlan={() => void createRevision()} onViewNextPlan={viewNextPlan} onViewCycle={id => selectMonth(id)} onViewHistory={() => selectMonth(null)} onEditMonth={canEditMonths ? setEditMonthId : undefined} isMonthLocked={isMonthLocked} />}
           {(selectedCycle ? [selectedCycle] : []).map((cycle) => {
             const cycleDeliverables = deliverables.filter(
               (item) => item.cycleId === cycle.id,
@@ -753,11 +755,14 @@ const OperationsClientWorkspace = () => {
                     >
                       {t(cycleStatusLabel(cycle.status))}
                     </Badge>
-                    {canEditMonths && cycle.status !== "Cancelled" && (
+                    {canEditMonths && cycle.status !== "Cancelled" && !isMonthLocked(cycle) && (
                       <Button variant="secondary" onClick={() => setEditMonthId(cycle.id)}>
                         <CalendarClock className="h-4 w-4" />
                         {t("Edit month dates")}
                       </Button>
+                    )}
+                    {canEditMonths && cycle.status !== "Cancelled" && isMonthLocked(cycle) && (
+                      <span className="text-xs text-muted">{t("Locked: ended more than 7 days ago. Only a super admin can change it.")}</span>
                     )}
                     {canManageCycles && cycle.status === "Draft" && (
                       <Button
