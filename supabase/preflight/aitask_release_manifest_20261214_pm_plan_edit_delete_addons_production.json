@@ -3,9 +3,9 @@
   "manifestKind": "aitask-release-candidate",
   "supersedes": "aitask_release_manifest_20261212b_faster_reloads_production.json",
   "immutable": false,
-  "capturedAt": "2026-12-14T07:10:00Z",
+  "capturedAt": "2026-12-14T13:45:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: 20261214130000_release_review_fixes is not yet applied in production. Production records 20261212110000, 20261212120000, 20261214100000 and 20261214120000 (195 entries).",
+  "status": "APPLIED 2026-12-14: production records 20261212110000, 20261212120000, 20261214100000, 20261214120000 and 20261214130000. Repository and production migration versions match (196/196).",
   "validatedMigrationTail": [
     "20261102130000_hod_assignee_output_files",
     "20261102140000_addon_save_entity_types",
@@ -73,16 +73,14 @@
     "20261214120000_plan_history_edit_window",
     "20261214130000_release_review_fixes"
   ],
-  "pendingProductionMigrations": [
-    "20261214130000_release_review_fixes"
-  ],
+  "pendingProductionMigrations": [],
   "productionVerification": {
     "historyAligned": true,
-    "historyThrough": "20261214120000_plan_history_edit_window",
-    "latestAppliedMigration": "20261214120000_plan_history_edit_window",
-    "historyCount": 195,
+    "historyThrough": "20261214130000_release_review_fixes",
+    "latestAppliedMigration": "20261214130000_release_review_fixes",
+    "historyCount": 196,
     "productionOnlyMigrations": [],
-    "checks": "Applied with the repository versions, in order. Before 20261212120000 and after all four, every member's visible tasks, projects and companies (private.aitask_rls_visible_entities, 9 members, 1,412 rows) had the same fingerprint (d160bd135df877204684685c44c74162), so visibility did not change. 20261214100000: the workflow guard carries the edit_month_pricing exception, the \"deleted plans stay hidden\" policy exists, and no rows are hidden. Before 20261214120000 the live aitask_lock_month_for_edit matched the repository copy it redefines (md5 066db2695970cd4d221662f8710caa86). Covered by pm_plan_edit_delete_addons.test.sql, plan_history_edit_window.test.sql, workspace_entity_changes.test.sql and rls_read_speedup.test.sql.",
+    "checks": "Applied with the repository versions, in order. Before 20261212120000 and after all four, every member's visible tasks, projects and companies (private.aitask_rls_visible_entities, 9 members, 1,412 rows) had the same fingerprint (d160bd135df877204684685c44c74162), so visibility did not change. 20261214100000: the workflow guard carries the edit_month_pricing exception, the \"deleted plans stay hidden\" policy exists, and no rows are hidden. Before 20261214120000 the live aitask_lock_month_for_edit matched the repository copy it redefines (md5 066db2695970cd4d221662f8710caa86). Covered by pm_plan_edit_delete_addons.test.sql, plan_history_edit_window.test.sql, workspace_entity_changes.test.sql and rls_read_speedup.test.sql. 20261214130000: before applying, the live aitask_remove_service_month (879bef265a4176a4a11a2bd7fa4746cf), aitask_entity_changes (2d3047f467fd2794e5d38925e1dd4236) and aitask_delete_client_plan (6b0b499dad46ada952b2754f39fb4d6e) matched the repository copies it redefines; afterwards aitask_service_cycle_period_uidx covers only months that are not Cancelled and not plan-deleted.",
     "beforeHistoryCount": 191
   }
 }
