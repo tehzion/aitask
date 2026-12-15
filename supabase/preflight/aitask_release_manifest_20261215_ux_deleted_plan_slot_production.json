@@ -5,7 +5,7 @@
   "immutable": false,
   "capturedAt": "2026-12-15T13:00:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: production needs 20261215130000_deleted_next_month_plan_frees_slot (198 entries recorded; 199 after apply).",
+  "status": "APPLIED 2026-12-15: production records 20261215130000_deleted_next_month_plan_frees_slot. Repository and production migration history aligned (199 entries).",
   "validatedMigrationTail": [
     "20261102140000_addon_save_entity_types",
     "20261102150000_task_assigned_at_format",
@@ -75,16 +75,14 @@
     "20261215100000_error_reports_and_notification_cleanup",
     "20261215130000_deleted_next_month_plan_frees_slot"
   ],
-  "pendingProductionMigrations": [
-    "20261215130000_deleted_next_month_plan_frees_slot"
-  ],
+  "pendingProductionMigrations": [],
   "productionVerification": {
-    "historyAligned": false,
-    "historyThrough": "20261215100000_error_reports_and_notification_cleanup",
-    "latestAppliedMigration": "20261215100000_error_reports_and_notification_cleanup",
-    "historyCount": 198,
+    "historyAligned": true,
+    "historyThrough": "20261215130000_deleted_next_month_plan_frees_slot",
+    "latestAppliedMigration": "20261215130000_deleted_next_month_plan_frees_slot",
+    "historyCount": 199,
     "productionOnlyMigrations": [],
-    "checks": "aitask-notification-cleanup (41 19 * * *) and aitask-client-error-cleanup (47 19 * * *) scheduled and active; anon cannot report errors; members can report but cannot read private.aitask_client_errors or run the cleanup. CI database suite passed (error_reports_and_notification_cleanup.test.sql). Production dry run before applying: 531 of 2,180 notifications older than 60 days, no guard refusing.",
-    "beforeHistoryCount": 191
+    "checks": "Unique index aitask_pending_plan_revision_source_uidx now excludes rows with planDeletedAt; private.aitask_guard_pending_plan_revision updated to skip deleted next-month plans; trigger still attached; authenticated cannot execute the guard. CI database suite passed (deleted_next_month_plan.test.sql).",
+    "beforeHistoryCount": 198
   }
 }
