@@ -1,3 +1,4 @@
+import { reportClientError } from '../lib/errorReporting';
 import React from 'react';
 import { isChunkLoadError, recoverFromChunkLoadError } from '../lib/chunkRecovery';
 import { useI18n } from './I18nProvider';
@@ -29,7 +30,7 @@ class ErrorBoundaryImpl extends React.Component<LocalizedErrorBoundaryProps, Err
     };
   }
 
-  componentDidCatch(error: unknown) {
+  componentDidCatch(error: unknown, info?: { componentStack?: string | null }) {
     const message = error instanceof Error ? error.message : String(error);
     // A newer deploy removed the chunk this tab is trying to load. Reload once
     // into the new bundle instead of stranding the user on the error screen.
@@ -39,6 +40,10 @@ class ErrorBoundaryImpl extends React.Component<LocalizedErrorBoundaryProps, Err
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('aitask:uncaught-render-error', { detail: String(error) }));
     }
+    const reported = error instanceof Error && info?.componentStack
+      ? Object.assign(new Error(error.message), { name: error.name, stack: `${error.stack || ''}\n--- component stack ---${info.componentStack}` })
+      : error;
+    reportClientError('render', reported);
   }
 
   render() {

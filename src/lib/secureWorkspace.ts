@@ -40,7 +40,8 @@ import { enMessages, msg } from './messages';
 import { userFacingText } from './userFacingMessage';
 import { useToastStore } from '../store/useToastStore';
 
-export const SECURE_WORKSPACE_ID = 'aitask-main';
+import { SECURE_WORKSPACE_ID } from './secureWorkspaceIds';
+export { SECURE_WORKSPACE_ID };
 export const SECURE_SYNC_PROTOCOL_VERSION = 1;
 export const SECURE_BACKEND_SCHEMA_VERSION = 4;
 export const BACKEND_UPGRADE_REQUIRED_MESSAGE = enMessages['errors.workspaceUpgrade'];

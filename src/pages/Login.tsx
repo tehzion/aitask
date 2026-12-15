@@ -15,6 +15,7 @@ import { useColorTheme } from '../hooks/useColorTheme';
 import { isLocalServiceDemoEnabled } from '../mock/localServiceDemo';
 import { LanguageSwitcher, useI18n } from '../components/I18nProvider';
 import { clearSignedOutOnPurpose } from '../lib/signOutIntent';
+import { clearIdleSignOutNotice, hasIdleSignOutNotice } from '../lib/idleSignOut';
 
 /** Max failed attempts before a short lockout is applied */
 const MAX_ATTEMPTS = 5;
@@ -66,6 +67,8 @@ const Login: React.FC = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [idleSignedOut] = useState(hasIdleSignOutNotice);
+  React.useEffect(() => { if (idleSignedOut) clearIdleSignOutNotice(); }, [idleSignedOut]);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const attemptsRef = useRef(0);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
@@ -356,6 +359,7 @@ const Login: React.FC = () => {
                       {t('Forgot password?')}
                     </button>
                   )}
+                  {idleSignedOut && !loginError && <p className="mt-2 text-sm text-muted" role="status">{t('You were signed out after 8 hours without activity. Sign in to continue where you left off.')}</p>}
                   {loginError && <p className="mt-2 text-sm text-red-600" role="alert" aria-live="polite"><SystemMessage message={loginError} /></p>}
                 </div>
 

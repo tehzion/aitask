@@ -8,12 +8,14 @@ import ErrorBoundary from './components/ErrorBoundary'
 import { I18nProvider } from './components/I18nProvider'
 import { registerPwaUpdates } from './lib/pwaUpdates'
 import { registerChunkRecovery } from './lib/chunkRecovery'
+import { registerErrorReporting } from './lib/errorReporting'
 import { initializeTheme } from './lib/theme'
 import './index.css'
 
 registerPerformanceDiagnostics()
 initializeTheme()
 registerChunkRecovery()
+registerErrorReporting()
 registerPwaUpdates()
 
 createRoot(document.getElementById('root')!).render(
