@@ -120,14 +120,16 @@ describe('monthly service cycle rollover', () => {
   });
 
 
-  it('starts a revision on a later billing date the person chose, and not before it', () => {
+  it('starts a revision on the later date the person chose, and not before it', () => {
     const id = createPlan();
     useStore.getState().activateClientPlan(id);
     const revision = useStore.getState().createClientPlanRevision(id).planId!;
     const draft = () => useStore.getState().clientPlans.find(item => item.id === revision)!;
-    // Not one of the plan's billing dates, or too far ahead.
-    expect(useStore.getState().updateDraftClientPlan(revision, { startDate: '2026-12-15' })).toMatchObject({ ok: false, error: expect.stringContaining('billing dates') });
-    expect(useStore.getState().updateDraftClientPlan(revision, { startDate: '2027-12-09' }).ok).toBe(false);
+    // Only a date before the running month began is refused. Any later date is
+    // allowed, between billing dates or years ahead.
+    expect(useStore.getState().updateDraftClientPlan(revision, { startDate: '2026-09-05' })).toMatchObject({ ok: false, error: expect.stringContaining('too early') });
+    expect(useStore.getState().updateDraftClientPlan(revision, { startDate: '2026-12-15' }).ok).toBe(true);
+    expect(useStore.getState().updateDraftClientPlan(revision, { startDate: '2029-12-09' }).ok).toBe(true);
     expect(useStore.getState().updateDraftClientPlan(revision, { startDate: '2026-12-09', name: 'Later scope' }).ok).toBe(true);
     // The saved choice, not the first boundary, is what can now be scheduled.
     expect(useStore.getState().scheduleClientPlanRevision(revision, '2026-10-09').ok).toBe(false);
@@ -144,6 +146,17 @@ describe('monthly service cycle rollover', () => {
     expect(draft().status).toBe('Active');
     // The months before the chosen start were skipped on purpose.
     expect(useStore.getState().serviceCycles.map(item => item.periodStart)).toEqual(['2026-09-09', '2026-12-09']);
+  });
+
+  it('starts a plan between billing dates with a short first month, then runs monthly', () => {
+    const id = createPlan();
+    useStore.getState().activateClientPlan(id);
+    const next = scheduleNext(id, { startDate: '2026-12-15' });
+    setDay(2026, 12, 15); useStore.getState().generateDueLocalServiceCycles();
+    expect(useStore.getState().clientPlans.find(item => item.id === next)?.status).toBe('Active');
+    const first = useStore.getState().serviceCycles.find(item => item.planId === next)!;
+    expect(first).toMatchObject({ periodStart: '2026-12-15', periodEnd: '2027-01-08' });
+    expect(useStore.getState().clientPlans.find(item => item.id === next)?.nextCycleStart).toBe('2027-01-09');
   });
 
   it.each(['Draft', 'Paused', 'Ended'] as const)('does not renew a %s plan', status => {
