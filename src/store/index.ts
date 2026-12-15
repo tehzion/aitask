@@ -195,7 +195,7 @@ import {
   makeCycleRecords,
   makePricingSnapshot,
   nextBillingDate,
-  isRevisionStartBoundary,
+  isLaterRevisionStart,
   isEarlyRevisionStart,
   earliestRevisionStart,
   resolveRevisionStart,
@@ -5451,13 +5451,11 @@ export const useStore = create<StoreState>()(
           : plan.startDate;
         if (plan.supersedesPlanId && nextStartDate !== plan.startDate) {
           const revisionSource = state.clientPlans.find(item => item.id === plan.supersedesPlanId && item.clientId === plan.clientId);
-          if (revisionSource?.status === 'Active' && !isRevisionStartBoundary(revisionSource, nextStartDate, getBillingToday())
+          // Any date from the day after the running month began is allowed, with
+          // no upper limit. Only dates before that would overlap earlier months.
+          if (revisionSource?.status === 'Active' && !isLaterRevisionStart(revisionSource, nextStartDate, getBillingToday())
             && !isEarlyRevisionStart(revisionSource, nextStartDate, getBillingToday(), earliestRevisionStart(revisionSource, state.serviceCycles, getBillingToday()))) {
-            return { ok: false, error: 'Start date must be one of this plan’s billing dates, within the next 12 months.' };
-          }
-          if (revisionSource?.status === 'Ended') {
-            const limit = new Date(`${getBillingToday()}T00:00:00`); limit.setMonth(limit.getMonth() + 12);
-            if (new Date(`${nextStartDate}T00:00:00`) > limit) return { ok: false, error: 'Start date must be within the next 12 months.' };
+            return { ok: false, error: 'Start date is too early. Pick a date inside the current month or later.' };
           }
         }
         const nextBillingDay = data.billingDay !== undefined

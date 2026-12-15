@@ -6,7 +6,7 @@ import type { ClientServicePlan, ServiceItem } from '../types';
 import { mergeDraft, type DraftConflict } from '../lib/draftMerge';
 import { readRecoveredDraft, writeRecoveredDraft, removeRecoveredDraft } from '../lib/draftRecovery';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import { calculatePlanTotalMinor, earliestRevisionStart, formatMoney, getPlanContractStartDate, isEarlyRevisionStart, isRevisionStartBoundary, latestMonthEnd, nextBillingDate, nextRevisionBoundary, resolveRevisionStart, snapshotWorkflow } from '../lib/serviceManagement';
+import { addDays, calculatePlanTotalMinor, cyclePeriodEnd, earliestRevisionStart, formatMoney, getPlanContractStartDate, isEarlyRevisionStart, isLaterRevisionStart, latestMonthEnd, nextBillingDate, nextRevisionBoundary, resolveRevisionStart, snapshotWorkflow } from '../lib/serviceManagement';
 import { getBillingToday, validateRevisionItems } from '../lib/monthlyRecords';
 import { shouldUseSecureSupabase } from '../lib/supabaseClient';
 import { captureWorkspaceSession, isWorkspaceSessionCurrent } from '../lib/workspaceSession';
@@ -69,12 +69,14 @@ const DraftServicePlanEditor = ({ plan, source }: { plan: ClientServicePlan; sou
   // An ended plan is reactivated on whatever start date the draft carries, so that date is free to choose.
   const startLocked = false;
   const startIsReactivation = Boolean(plan.supersedesPlanId) && source.status === 'Ended';
-  const latestReactivation = (() => { const d = parseOptionalDate(getBillingToday()) || new Date(); d.setMonth(d.getMonth() + 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
   const startIsRevision = Boolean(plan.supersedesPlanId) && source.status === 'Active';
   const firstBoundary = nextRevisionBoundary(source, getBillingToday());
   const startHelpId = React.useId();
   const startIsEarly = startIsRevision && isEarlyRevisionStart(source, draft.startDate, getBillingToday(), earliestStart);
-  const startValue = startIsRevision && !startIsEarly && !isRevisionStartBoundary(source, draft.startDate, getBillingToday()) ? firstBoundary : draft.startDate;
+  const startValue = startIsRevision && !startIsEarly && !isLaterRevisionStart(source, draft.startDate, getBillingToday()) ? firstBoundary : draft.startDate;
+  // A later start between billing days makes the first month a short one.
+  const shortFirstMonthEnd = startIsRevision && !startIsEarly && Number.isInteger(draft.billingDay) && draft.billingDay >= 1 && draft.billingDay <= 31 && nextBillingDate(addDays(startValue, -1), draft.billingDay) !== startValue
+    ? cyclePeriodEnd(startValue, draft.billingDay) : '';
   const runningMonthEnd = (() => { const d = parseOptionalDate(startValue); if (!d) return ''; d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
   const contractStartDate = getPlanContractStartDate(plan, store.clientPlans);
   // Restarting an ended plan may start on any date, but a start inside the last
@@ -278,7 +280,7 @@ const DraftServicePlanEditor = ({ plan, source }: { plan: ClientServicePlan; sou
         <legend className="sr-only">{t('Next month’s plan')}</legend>
         <div className="grid gap-4 border-b border-line p-5 md:grid-cols-2">
           <label className="text-sm font-medium text-ink">{t('Plan name')}<input required maxLength={160} data-i18n-skip className={fieldClass} value={draft.name} onChange={event => update({ name: event.target.value })} /></label>
-          <label className="text-sm font-medium text-ink">{t('Start date')}<input required type="date" disabled={startLocked} min={startIsRevision ? earliestStart || firstBoundary : undefined} max={startIsReactivation ? latestReactivation : undefined} aria-describedby={startIsRevision ? startHelpId : undefined} className={fieldClass} value={startValue} onChange={event => update({ startDate: event.target.value })} />{startIsRevision && <span id={startHelpId} className="mt-1 block text-xs font-normal text-muted">{earliestStart ? t('ui.pickBillingDateOrEarly', { early: dateLabel(earliestStart), date: dateLabel(firstBoundary) }) : t('ui.pickBillingDate', { date: dateLabel(firstBoundary) })}{startIsEarly && runningMonthEnd && <> {t('ui.runningMonthEndsEarly', { date: dateLabel(runningMonthEnd) })}</>}</span>}</label>
+          <label className="text-sm font-medium text-ink">{t('Start date')}<input required type="date" disabled={startLocked} min={startIsRevision ? earliestStart || firstBoundary : undefined} aria-describedby={startIsRevision ? startHelpId : undefined} className={fieldClass} value={startValue} onChange={event => update({ startDate: event.target.value })} />{startIsRevision && <span id={startHelpId} className="mt-1 block text-xs font-normal text-muted">{t('ui.pickStartFrom', { date: dateLabel(earliestStart || firstBoundary) })}{startIsEarly && runningMonthEnd && <> {t('ui.runningMonthEndsEarly', { date: dateLabel(runningMonthEnd) })}</>}{shortFirstMonthEnd && <> {t('ui.shortFirstMonth', { date: dateLabel(shortFirstMonthEnd) })}</>}</span>}</label>
           <label className="text-sm font-medium text-ink">{t('Monthly billing day')}<input required type="number" min={1} max={31} step={1} className={fieldClass} value={draft.billingDay} onChange={event => update({ billingDay: Number(event.target.value) })} /></label>
           <label className="text-sm font-medium text-ink">{t('Contract end date (reminder only)')}<input type="date" min={contractStartDate} aria-describedby={contractHelpId} className={fieldClass} value={draft.contractEndDate} onChange={event => update({ contractEndDate: event.target.value })} /><span id={contractHelpId} className="mt-1 block text-xs font-normal leading-5 text-muted">{t('This is a reminder for the original contract, not a stop date for the monthly plan.')}</span></label>
         </div>

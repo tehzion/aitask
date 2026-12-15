@@ -38,14 +38,21 @@ describe('DraftServicePlanEditor', () => {
   };
   const startInput = (html: string) => html.match(/Start date<input[^>]*>/)?.[0] ?? '';
 
-  it('lets a revision of an active plan start on a later billing date', () => {
+  it('lets a revision of an active plan start on any later date', () => {
     const html = renderEditor({ ...draft, startDate: '2026-12-16' } as ClientServicePlan, source);
     const input = startInput(html);
     expect(input).not.toMatch(/\sdisabled=""/);
     expect(input).toContain('min="2026-11-16"');
     expect(input).toContain('value="2026-12-16"');
     expect(html).toMatch(/Proposed start[^<]*16 Dec 2026/);
-    expect(html).toContain('Pick one of this plan’s billing dates, from 16 Nov 2026, up to 12 months ahead.');
+    expect(html).toContain('Pick any date from 16 Nov 2026.');
+    expect(input).not.toMatch(/max="/);
+  });
+
+  it('explains the short first month when the start falls between billing dates', () => {
+    const html = renderEditor({ ...draft, startDate: '2026-12-20' } as ClientServicePlan, source);
+    expect(startInput(html)).toContain('value="2026-12-20"');
+    expect(html).toContain('The first month runs to 15 Jan 2027, then monthly from the billing day.');
   });
 
   it('shows the next boundary in the field when the saved date has passed', () => {
@@ -55,6 +62,6 @@ describe('DraftServicePlanEditor', () => {
   it('lets the start date be chosen when the plan being revised has ended', () => {
     const input = startInput(renderEditor(draft, { ...source, status: 'Ended' } as ClientServicePlan));
     expect(input).not.toMatch(/\sdisabled=""/);
-    expect(input).toMatch(/max="/);
+    expect(input).not.toMatch(/max="/);
   });
 });

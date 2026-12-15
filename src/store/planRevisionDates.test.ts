@@ -72,11 +72,10 @@ describe('start date of a draft that restarts an ended plan', () => {
     expect(useStore.getState().serviceCycles.some(cycle => cycle.planId === revisionId && cycle.periodStart === '2026-12-15')).toBe(true);
   });
 
-  it('refuses a start date more than a year away without changing the draft', () => {
+  it('accepts a start date more than a year away', () => {
     const { originalId, revisionId } = createRevision();
     useStore.setState(state => ({ clientPlans: state.clientPlans.map(plan => plan.id === originalId ? { ...plan, status: 'Ended' } : plan) }));
-    const before = useStore.getState().clientPlans.find(plan => plan.id === revisionId)?.startDate;
-    expect(useStore.getState().updateDraftClientPlan(revisionId, { startDate: '2099-01-01' }).ok).toBe(false);
-    expect(useStore.getState().clientPlans.find(plan => plan.id === revisionId)?.startDate).toBe(before);
+    expect(useStore.getState().updateDraftClientPlan(revisionId, { startDate: '2099-01-01' }).ok).toBe(true);
+    expect(useStore.getState().clientPlans.find(plan => plan.id === revisionId)?.startDate).toBe('2099-01-01');
   });
 });

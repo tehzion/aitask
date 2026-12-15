@@ -70,7 +70,7 @@ for (const locale of ['en', 'zh']) test(`revision saves an inherited contract re
   expect(await page.evaluate(async id => (await import('/src/store/index.ts')).useStore.getState().clientPlans.find(plan => plan.id === id)?.contractEndDate, seeded.revisionId)).toBe('2026-10-03');
 });
 
-test('a revision can start early in the running month, or on a later billing date of the plan', async ({ page }) => {
+test('a revision can start early in the running month, or on any later date', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-10-15T04:00:00Z') });
   await page.goto('/login');
   await page.waitForFunction(() => Boolean(document.querySelector('form input, main')));
@@ -108,18 +108,19 @@ test('a revision can start early in the running month, or on a later billing dat
   await expect(start).toHaveValue('2026-11-09');
   // Any day after the running month began is allowed too; that month then ends early.
   await expect(start).toHaveAttribute('min', '2026-10-10');
-  await expect(editor).toContainText('Pick any date from 10 Oct 2026, or one of this plan’s billing dates from 9 Nov 2026, up to 12 months ahead.');
+  await expect(editor).toContainText('Pick any date from 10 Oct 2026.');
   await start.fill('2026-10-20');
   await expect(editor).toContainText('The running month will end on 19 Oct 2026.');
   await editor.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(editor.getByText('Draft saved. Review the changes before scheduling.', { exact: true })).toBeVisible();
   expect((await stored()).startDate).toBe('2026-10-20');
 
-  // A day that is not one of the plan's billing dates is refused and nothing is saved.
-  await start.fill('2026-12-15');
+  // A day between billing dates, far ahead, is allowed; the first month is then short.
+  await start.fill('2028-02-15');
+  await expect(editor).toContainText('The first month runs to 8 Mar 2028, then monthly from the billing day.');
   await editor.getByRole('button', { name: 'Save draft', exact: true }).click();
-  await expect(editor.getByText('Start date must be one of this plan’s billing dates, within the next 12 months.')).toBeVisible();
-  expect((await stored()).startDate).not.toBe('2026-12-15');
+  await expect(editor.getByText('Draft saved. Review the changes before scheduling.', { exact: true })).toBeVisible();
+  expect((await stored()).startDate).toBe('2028-02-15');
 
   // A later billing date is saved, shown as the proposed start, and survives a reload.
   await start.fill('2026-12-09');
