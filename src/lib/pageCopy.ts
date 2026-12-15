@@ -2089,4 +2089,13 @@ registerUiTranslations({
   'Client health': '客户健康状况',
   'Open issues by client, as of now.': '各客户目前的待处理问题。',
   'No open issues.': '没有待处理的问题。',
+  'Crash reports': '崩溃报告',
+  "Errors that appeared on members' screens. Repeats of the same error on the same page within a day are counted once. Kept for 90 days.": '成员屏幕上出现的错误。同一页面一天内重复出现的同一错误只记录一次。保留 90 天。',
+  'Crash reports are only recorded for secure hosted accounts.': '仅安全托管账户会记录崩溃报告。',
+  'Crash reports could not be loaded. Please try again.': '无法加载崩溃报告。请重试。',
+  'The crash report could not be dismissed. Please try again.': '无法关闭该崩溃报告。请重试。',
+  'No crash reports.': '没有崩溃报告。',
+  'Dismiss': '关闭',
+  'Unknown member': '未知成员',
+  'Technical details': '技术详情',
 });

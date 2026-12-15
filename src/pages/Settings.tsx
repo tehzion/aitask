@@ -5,6 +5,7 @@ import type { UiFeedback } from '../lib/actionFeedback';
 import SystemMessage from '../components/SystemMessage';
 import { useSaveAction } from '../hooks/useSaveAction';
 import DiagnosticsPanel from '../components/DiagnosticsPanel';
+import CrashReportsPanel from '../components/CrashReportsPanel';
 import UploadRecoveryPanel from '../components/UploadRecoveryPanel';
 import { clearWorkspaceSession } from '../store';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
@@ -543,6 +544,7 @@ const Settings: React.FC = () => {
       <UploadRecoveryPanel />
       {/* Diagnostics are a support tool for the workspace administrator only. */}
       {isSuperAdmin && <DiagnosticsPanel />}
+      {isSuperAdmin && <CrashReportsPanel />}
       <PageHeader
         title={mustResetPassword ? t('Account Setup') : t('Settings')}
         description={mustResetPassword ? t('Set your own password to unlock the workspace.') : scopeDescription}
