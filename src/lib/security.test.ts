@@ -61,6 +61,9 @@ describe('notification routes', () => {
     expect(notificationRouteToPath({ page: 'clients', entityId: 'C-1/../admin' })).toBe('/clients/C-1%2F..%2Fadmin');
     expect(notificationRouteToPath({ page: 'tasks', entityId: 'T-1&admin=true' }))
       .toBe('/tasks?taskId=T-1%26admin%3Dtrue');
+    expect(notificationRouteToPath({ page: 'settings', entityId: 'crash-reports' })).toBe('/settings#crash-reports');
+    expect(notificationRouteToPath({ page: 'settings', entityId: 'a b#c' })).toBe('/settings#a%20b%23c');
+    expect(notificationRouteToPath({ page: 'settings' })).toBe('/settings');
   });
 
   it('drops a notification with a compromised destination', () => {

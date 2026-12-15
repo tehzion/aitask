@@ -1,0 +1,94 @@
+name: Nightly Database Backup
+
+# The Supabase project is on the free plan, which keeps no restorable backups.
+# This job dumps the production database every night, encrypts it, and keeps
+# it as a workflow artifact for 14 days. See docs/DATABASE_BACKUP.md.
+#
+# It does nothing until both repository secrets exist:
+#   SUPABASE_BACKUP_DB_URL     session pooler connection string (port 5432)
+#   SUPABASE_BACKUP_PASSPHRASE at least 32 characters, kept somewhere safe
+#
+# This repository is public, so the dump is encrypted before it is uploaded and
+# nothing from the database is printed to the log.
+
+on:
+  schedule:
+    - cron: '30 18 * * *' # 02:30 Malaysia time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DB_URL: ${{ secrets.SUPABASE_BACKUP_DB_URL }}
+      PASSPHRASE: ${{ secrets.SUPABASE_BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$PASSPHRASE" ]; then
+            echo "::notice::Backup skipped: add SUPABASE_BACKUP_DB_URL and SUPABASE_BACKUP_PASSPHRASE to the repository secrets to turn it on."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${#PASSPHRASE}" -lt 32 ]; then
+            echo "::error::SUPABASE_BACKUP_PASSPHRASE must be at least 32 characters."
+            exit 1
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - name: Dump the database
+        if: steps.config.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/backup"
+          # pg_dump 17 matches the production server (Postgres 17).
+          docker run --rm --user "$(id -u):$(id -g)" --network host -e DB_URL -v "$RUNNER_TEMP/backup:/backup" postgres:17 \
+            bash -c 'pg_dump "$DB_URL" --format=custom --no-owner --no-privileges \
+              --schema=public --schema=private --schema=auth --schema=storage \
+              --file=/backup/aitask.dump' > /dev/null
+          # A dump that cannot be listed is not a backup.
+          docker run --rm --user "$(id -u):$(id -g)" -v "$RUNNER_TEMP/backup:/backup" postgres:17 \
+            pg_restore --list /backup/aitask.dump > "$RUNNER_TEMP/backup/contents.txt"
+          tables=$(grep -c ' TABLE DATA ' "$RUNNER_TEMP/backup/contents.txt" || true)
+          if [ "$tables" -lt 10 ]; then
+            echo "::error::The dump holds only $tables tables of data."
+            exit 1
+          fi
+          echo "Dump holds data for $tables tables ($(du -h "$RUNNER_TEMP/backup/aitask.dump" | cut -f1))."
+
+      - name: Encrypt
+        if: steps.config.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          stamp=$(date -u +%Y%m%dT%H%MZ)
+          printf '%s' "$PASSPHRASE" | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 --s2k-count 65011712 \
+            --output "$RUNNER_TEMP/aitask-$stamp.dump.gpg" "$RUNNER_TEMP/backup/aitask.dump"
+          shred -u "$RUNNER_TEMP/backup/aitask.dump" "$RUNNER_TEMP/backup/contents.txt"
+          echo "BACKUP_FILE=$RUNNER_TEMP/aitask-$stamp.dump.gpg" >> "$GITHUB_ENV"
+          echo "BACKUP_NAME=aitask-db-$stamp" >> "$GITHUB_ENV"
+
+      - name: Keep for 14 days
+        if: steps.config.outputs.enabled == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ env.BACKUP_NAME }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
