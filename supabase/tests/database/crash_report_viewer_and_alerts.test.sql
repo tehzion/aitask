@@ -48,8 +48,8 @@ select is((select count(*)::integer from public.aitask_list_client_errors('pgtap
 select is((select message from public.aitask_list_client_errors('pgtap-crash-view') limit 1), 'Cannot read x', 'newest first');
 select is((select member_name || ' ' || occurrences from public.aitask_list_client_errors('pgtap-crash-view') limit 1), 'Plain PM 3',
   'with the member''s name and how often');
-select is((select count(*)::integer from public.aitask_list_client_errors('pgtap-other-workspace')), 0,
-  'another workspace lists nothing');
+select throws_ok($$select * from public.aitask_list_client_errors('pgtap-other-workspace')$$, '42501',
+  'Only super admins can view crash reports.', 'a super admin of one workspace cannot list another''s');
 reset role;
 
 -- The daily alert: one notification per super admin, only for new reports.
