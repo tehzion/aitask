@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, CircleHelp, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { isClientLinkMember } from '../lib/clientLinkMember';
 import { useStore } from '../store';
 import { useI18n } from './I18nProvider';
 import {
@@ -89,7 +90,8 @@ const OnboardingExperience: React.FC = () => {
     }
     if (previousUserId.current === currentUser.id) return;
     previousUserId.current = currentUser.id;
-    if (shouldAutoOpenOnboarding(currentUser.id)) {
+    // A client who opened a private link came to review work; Help still has the tour.
+    if (!isClientLinkMember({ id: currentUser.id }) && shouldAutoOpenOnboarding(currentUser.id)) {
       setStepIndex(0);
       setMode('welcome');
     }

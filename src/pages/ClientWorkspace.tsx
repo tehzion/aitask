@@ -97,6 +97,7 @@ import {
 import DraftServicePlanEditor from "../components/DraftServicePlanEditor";
 import ClientSpecialNotes from "../components/ClientSpecialNotes";
 import ClientContactDetails from "../components/ClientContactDetails";
+import ClientLinkPanel from "../components/ClientLinkPanel";
 import SideSheet from "../components/SideSheet";
 import ClientServiceWorkspace from "../components/ClientServiceWorkspace";
 import CreateClientPlanModal from "../components/CreateClientPlanModal";
@@ -717,7 +718,7 @@ const OperationsClientWorkspace = () => {
               draft={!isClient && allCycles.some(item => item.status === 'Draft' && parseOptionalDate(item.periodStart) && parseOptionalDate(item.periodEnd) && parseOptionalDate(item.periodStart)! <= today && today <= parseOptionalDate(item.periodEnd)!)} />
             {!isClient && <div id="delivery-review" className="scroll-mt-36"><React.Suspense fallback={null}><DeliveryReviewPanel clientId={client.id} includeOpenTasks /></React.Suspense></div>}
           </Surface>
-            {!isClient && <div className="space-y-5"><ClientContactDetails client={client} /><ClientSpecialNotes client={client} /></div>}
+            {!isClient && <div className="space-y-5"><ClientContactDetails client={client} /><ClientLinkPanel client={client} /><ClientSpecialNotes client={client} /></div>}
           </div>
           {activePlan && <MonthlyPlanSchedule plan={activePlan} cycles={cycles} deliverables={store.deliverables} today={today} canManagePlans={canManagePlans} canEditPlanDates={canEditPlanDates} canManageCycles={!isClient && canManageCycles} busy={serviceSaving} onSetCycleStatus={(id, status) => void setMonthStatus(id, status)} onEditDetails={activePlan.status !== 'Ended' || datesInSchedule ? () => void editDetails() : undefined} upcomingPlan={scheduledRevision} onCreateNextPlan={() => void createRevision()} onViewNextPlan={viewNextPlan} onViewCycle={id => selectMonth(id)} onViewHistory={() => selectMonth(null)} onEditMonth={canEditMonths ? setEditMonthId : undefined} isMonthLocked={isMonthLocked} />}
           {(selectedCycle ? [selectedCycle] : []).map((cycle) => {

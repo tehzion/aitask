@@ -8,6 +8,7 @@ import { Outlet, NavLink, Link, useLocation, useNavigate } from 'react-router-do
 import { useShallow } from 'zustand/react/shallow';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
+import { isClientLinkMember } from '../lib/clientLinkMember';
 import { clearWorkspaceSession, isPendingMutationResolution, useStore } from '../store';
 import { useNotificationReadActions } from '../modules/notifications/hooks/useNotificationReadActions';
 import { canAccessPath, getUnreadNotifications, canCreateTasksFromAnywhere } from '../lib/access';
@@ -57,7 +58,8 @@ const Layout: React.FC = () => {
   const [syncActionError, setSyncActionError] = useState('');
   const actorId = useStore(state => state.currentUser?.id);
   useEffect(() => { setSyncActionError(''); }, [actorId]);
-  useIdleSignOut(Boolean(actorId));
+  // A client link has its own end date and cannot be reopened with a password.
+  useIdleSignOut(Boolean(actorId) && !isClientLinkMember({ id: actorId }));
   const resolveSync = async (retry: boolean) => {
     setSyncActionError('');
     const result = await runSync(async () => {
@@ -452,7 +454,7 @@ const Layout: React.FC = () => {
       )}
       {currentUser && !backend.isLoading && (
         <React.Suspense fallback={null}>
-          <ReleaseNotice currentUser={currentUser} isReady />
+          <ReleaseNotice currentUser={isClientLinkMember(currentUser) ? null : currentUser} isReady />
         </React.Suspense>
       )}
       <React.Suspense fallback={null}>
