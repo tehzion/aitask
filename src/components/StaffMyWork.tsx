@@ -106,6 +106,7 @@ const StaffMyWork: React.FC = () => {
     () => buildStaffWorkQueue(tasks, today, {
       isActionable: task => isStaffGuidedActionEnabled(task, taskStatuses, currentUser, rolePermissions, { users, clients, projects }, { tasks: allTasks, cycles: serviceCycles, deliverables }),
       isBlocked,
+      actorId: currentUser?.id,
       // An HOD's own hand-out decisions are action items, not "up next".
       needsAction: task => isHod && Boolean(currentUser) && task.assignedTo === currentUser?.id && isAwaitingHodAssignment(task),
     }),
@@ -113,6 +114,8 @@ const StaffMyWork: React.FC = () => {
   );
   const focusTask = getStaffFocusTask(queue, isBlocked);
   const focusRevisionLabel = useRevisionAllowance(focusTask ?? { revisionCount: 0, projectId: undefined }).label;
+  // Nothing is left to do while every waiting task waits for a colleague's help.
+  const onlyWaitingForHelp = queue.waiting.length > 0 && queue.waiting.every(task => task.workState?.blocker?.openedBy === currentUser?.id);
   const waitingOnEarlierSteps = [...queue.needs_action, ...queue.up_next].filter(isBlocked).length;
   // Finished work never opens by default; Done stays one tab away as history.
   const defaultBucket = queue.needs_action.length > 0 ? 'needs_action' : queue.up_next.length > 0 ? 'up_next' : queue.waiting.length > 0 ? 'waiting' : 'needs_action';
@@ -211,7 +214,7 @@ const StaffMyWork: React.FC = () => {
         <section aria-labelledby="staff-focus-title" className="calm-raised p-5 sm:p-6">
           <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-end">
             <div className="min-w-0">
-              <p className="calm-eyebrow">{t('Needs attention')}</p>
+              <p className="calm-eyebrow">{t(focusTask.workState?.blocker ? 'Help requested' : 'Do this next')}</p>
               <h2 data-i18n-skip id="staff-focus-title" className="mt-2 text-balance text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{focusTask.title}</h2>
               <MetaLine className="mt-2"><span data-i18n-skip>{focusTask.clientName}{focusTask.projectName ? ` · ${focusTask.projectName}` : ''}</span> · {t('Assigned')}: <span data-i18n-skip>{users.find(member => member.id === focusTask.assignedTo)?.name || t('Unassigned')}</span></MetaLine>
               <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -220,6 +223,7 @@ const StaffMyWork: React.FC = () => {
                 <span className="calm-meta">{t('Priority')}: {t(focusTask.priority)}</span>
                 {isBlocked(focusTask) && <StatusChip tone="slate">{t('Waits on an earlier step')}</StatusChip>}
               </div>
+              {focusTask.workState?.blocker?.reason && <p data-i18n-skip className="mt-3 max-w-[60ch] whitespace-pre-wrap text-sm leading-6 text-ink">{focusTask.workState.blocker.reason}</p>}
               {focusTask.status === 'In Progress' && (
                 <div className="mt-5 max-w-md">
                   <div className="flex items-center justify-between text-xs font-medium text-muted"><span>{t('Task progress')}</span><span className="calm-number text-ink">{getTaskProgress(focusTask, users)}%</span></div>
@@ -233,10 +237,10 @@ const StaffMyWork: React.FC = () => {
       ) : (
         <Surface variant="raised" className="p-6 sm:p-8">
           {queue.waiting.length > 0 || waitingOnEarlierSteps > 0 ? <Clock3 aria-hidden="true" className="h-9 w-9 text-accent" /> : <CheckCircle2 aria-hidden="true" className="h-9 w-9 text-accent" />}
-          <h2 className="mt-4 text-xl font-semibold text-ink">{waitingOnEarlierSteps > 0 ? t('Nothing can start yet') : queue.waiting.length > 0 ? t('Waiting for review') : isHod && scope === 'department' ? t('Your department queue is clear') : t('Your assigned queue is clear')}</h2>
+          <h2 className="mt-4 text-xl font-semibold text-ink">{waitingOnEarlierSteps > 0 ? t('Nothing can start yet') : onlyWaitingForHelp ? t('Waiting for help') : queue.waiting.length > 0 ? t('Waiting for review') : isHod && scope === 'department' ? t('Your department queue is clear') : t('Your assigned queue is clear')}</h2>
           <p className="mt-1 max-w-[52ch] text-sm leading-6 text-muted">{waitingOnEarlierSteps > 0
             ? t(waitingOnEarlierSteps === 1 ? '{count} task is waiting on an earlier step. It moves here when that step is done.' : '{count} tasks are waiting on earlier steps. They move here when those steps are done.', { count: waitingOnEarlierSteps })
-            : queue.waiting.length > 0 ? <>{queue.waiting.length} {t('Waiting review')}</> : isHod ? t('New department work will appear here. Finished tasks stay under Done.') : t('New assignments will appear here. Finished tasks stay under Done.')}</p>
+            : onlyWaitingForHelp ? t('Your help request was sent. The task returns to Needs action when the blocker is cleared.') : queue.waiting.length > 0 ? <>{queue.waiting.length} {t('Waiting review')}</> : isHod ? t('New department work will appear here. Finished tasks stay under Done.') : t('New assignments will appear here. Finished tasks stay under Done.')}</p>
         </Surface>
       )}
 

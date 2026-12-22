@@ -2,14 +2,12 @@ import React from 'react';
 import { DeliveryProgress } from './DeliveryProgress';
 import ClientDeliveryFocus from './ClientDeliveryFocus';
 import { canReviewTaskAsClient } from '../lib/access';
-import { getCycleServiceProgress, isDeliverableWorkDone } from '../lib/serviceManagement';
+import { useClientMonthProgress } from '../hooks/useClientMonthProgress';
 import { useLocalToday } from '../hooks/useLocalToday';
-import { getCurrentPlanCycle, isAwaitingPublication } from '../lib/dashboardData';
 import { ArrowRight, CalendarDays, CheckCircle2, Clock3, FileCheck2, MessageSquareText, TimerReset } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Task, WorkspaceMember } from '../types';
 import {
-  getClientServicePlan,
   getClientDeliveryStage,
   getClientDeliveryStageLabel,
   getClientFocusTask,
@@ -52,18 +50,8 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
   const currentUser = useStore(state => state.currentUser);
   const rolePermissions = useStore(state => state.rolePermissions);
   const [reviewTaskId, setReviewTaskId] = React.useState<string | null>(null);
-  const clients = useStore(state => state.clients);
-  const clientPlans = useStore(state => state.clientPlans);
-  const serviceCycles = useStore(state => state.serviceCycles);
-  const deliverables = useStore(state => state.deliverables);
-  const clientKey = currentUser?.companyName?.trim().toLowerCase();
-  const client = clients.find(item => item.clientName.trim().toLowerCase() === clientKey);
-  const activePlan = getClientServicePlan(clientPlans, client?.id);
-  const currentCycle = activePlan ? getCurrentPlanCycle(activePlan, serviceCycles, today) : undefined;
-  const cycleDeliverables = currentCycle ? deliverables.filter(item => item.cycleId === currentCycle.id) : [];
-  const deliveredCount = cycleDeliverables.filter(isDeliverableWorkDone).length;
-  // This month at a glance: completed vs planned per service (Ready counts as completed).
-  const serviceProgress = currentCycle?.serviceItems?.length ? getCycleServiceProgress(currentCycle, deliverables).filter(item => item.included > 0) : [];
+  const month = useClientMonthProgress(today);
+  const { client, activePlan } = month;
   const groups = groupClientDeliveries(tasks, today);
   const focusTask = getClientFocusTask(tasks, today);
   const focusStage = focusTask ? getClientDeliveryStage(focusTask) : null;
@@ -139,11 +127,11 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
 
         <Surface className="p-6">
           <p className="calm-eyebrow">{t('clientPortal.deliveryProgress')}</p>
-          <DeliveryProgress published={Boolean(currentCycle)} total={cycleDeliverables.length} delivered={deliveredCount} draft={isAwaitingPublication(client, activePlan, serviceCycles, today)} />
-          {serviceProgress.length > 1 && <div className="mt-5 border-t border-line pt-4">
+          <DeliveryProgress published={Boolean(month.currentCycle)} total={month.total} delivered={month.done} draft={month.awaitingPublication} />
+          {month.byService.length > 1 && <div className="mt-5 border-t border-line pt-4">
             <h3 className="text-xs font-semibold text-muted">{t('This month by service')}</h3>
             <ul className="mt-2 space-y-1.5 text-sm">
-              {serviceProgress.map(item => <li key={item.serviceItemId} className="flex items-center justify-between gap-3">
+              {month.byService.map(item => <li key={item.serviceItemId} className="flex items-center justify-between gap-3">
                 <span data-i18n-skip className="min-w-0 truncate text-ink">{item.name}</span>
                 <span className="calm-number shrink-0 font-semibold text-ink"><span aria-hidden="true">{item.completed}/{item.included}</span><span className="sr-only">{t('ui.completedOfIncluded', { completed: item.completed, included: item.included })}</span></span>
               </li>)}

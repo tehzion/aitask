@@ -2,14 +2,15 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import '../lib/pageCopy';
 import type { ReadyDelivery } from '../lib/readyToDeliver';
+import MarkDelivered from './MarkDelivered';
 import { useI18n } from './I18nProvider';
 import { Surface } from './ui';
 
 /**
  * Finished deliverables the PM still has to hand to the client, oldest first.
- * Each row opens the company, where the delivery is sent.
+ * It can be marked delivered here; the title opens the company for the details.
  */
-const ReadyToDeliverPanel: React.FC<{ items: ReadyDelivery[]; limit?: number }> = ({ items, limit = 6 }) => {
+const ReadyToDeliverPanel: React.FC<{ items: ReadyDelivery[]; canDeliver: boolean; limit?: number }> = ({ items, canDeliver, limit = 6 }) => {
   const { t } = useI18n();
   if (items.length === 0) return null;
   return (
@@ -18,13 +19,13 @@ const ReadyToDeliverPanel: React.FC<{ items: ReadyDelivery[]; limit?: number }> 
         <h2 id="ready-to-deliver-title" className="text-sm font-semibold text-ink">{t('Ready to deliver')}</h2>
         <span className="text-xs text-muted">{t('ui.readyToDeliverCount', { count: items.length })}</span>
       </div>
-      <p className="mt-0.5 text-xs text-muted">{t('The work is finished. Send it to the client from the company page.')}</p>
+      <p className="mt-0.5 text-xs text-muted">{t('Finished work. Mark it delivered once the client has it.')}</p>
       <ul className="mt-3 divide-y divide-line/60">
         {items.slice(0, limit).map(({ deliverable, waitingDays }) => (
-          <li key={deliverable.id}>
+          <li key={deliverable.id} className="flex flex-wrap items-center gap-x-3 sm:flex-nowrap">
             <Link
               to={`/clients/${encodeURIComponent(deliverable.clientId)}`}
-              className="flex min-h-11 items-center justify-between gap-3 rounded-control py-1 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"
+              className="flex min-h-11 min-w-0 flex-1 basis-48 items-center justify-between gap-3 rounded-control py-1 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"
             >
               <span className="min-w-0">
                 <span data-i18n-skip className="block truncate font-medium text-ink">{deliverable.title}</span>
@@ -34,6 +35,7 @@ const ReadyToDeliverPanel: React.FC<{ items: ReadyDelivery[]; limit?: number }> 
                 {waitingDays === 0 ? t('Ready today') : t('ui.readyForDays', { count: waitingDays })}
               </span>
             </Link>
+            {canDeliver && <MarkDelivered deliverableId={deliverable.id} title={deliverable.title || deliverable.clientName} />}
           </li>
         ))}
       </ul>

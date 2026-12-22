@@ -1,33 +1,15 @@
 import { assertWorkspaceSession, captureWorkspaceSession, isWorkspaceSessionCurrent } from './workspaceSession';
 import type { AttachmentRef } from '../types';
 import { shouldUseSecureSupabase, supabase } from './supabaseClient';
-import { getLocalServiceDemoFile } from '../mock/localServiceDemo';
+import { getLocalServiceDemoFile, getLocalServiceDemoFileUrl } from '../mock/localServiceDemo';
 import { userFacingText } from './userFacingMessage';
+import { getServiceFileMimeType, SERVICE_FILE_TYPE_ERROR } from './serviceFileTypes';
+
+export * from './serviceFileTypes';
 
 export const SERVICE_FILES_BUCKET = 'client-service-files';
 export const SERVICE_FILE_MAX_BYTES = 100 * 1024 * 1024;
-export const SERVICE_FILE_ACCEPT = '.pdf,image/jpeg,image/png,image/webp,image/gif';
-export const SERVICE_FILE_TYPE_ERROR = 'Only PDF or image files are allowed.';
 export const SERVICE_FILE_UPLOAD_UNAVAILABLE_ERROR = "File uploads aren't available in this workspace.";
-export const SERVICE_FILE_ALLOWED_MIME_TYPES = [
-  'application/pdf',
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-] as const;
-
-type ServiceFileMimeType = typeof SERVICE_FILE_ALLOWED_MIME_TYPES[number];
-
-const serviceFileMimeTypes = new Set<string>(SERVICE_FILE_ALLOWED_MIME_TYPES);
-const serviceFileMimeByExtension: Record<string, ServiceFileMimeType> = {
-  '.pdf': 'application/pdf',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-  '.gif': 'image/gif',
-};
 
 const PENDING_SERVICE_FILES_KEY = 'aitask:pending-service-files:v2';
 const DURABLE_FILE_PREFIX = 'aitask:pending-service-file:v3:';
@@ -181,17 +163,6 @@ export const reconcilePendingServiceFiles = (actorId: string, canonical: unknown
   Array.from(pendingServiceFiles.entries()).forEach(([key, attachment]) => {
     if (attachment.uploadedBy === actorId && referenced.has(key)) forgetPendingServiceFile(attachment);
   });
-};
-
-export const getServiceFileMimeType = (file: Pick<File, 'name' | 'type'>): ServiceFileMimeType | null => {
-  const mimeType = file.type.trim().toLowerCase().split(';', 1)[0] || '';
-  if (serviceFileMimeTypes.has(mimeType)) return mimeType as ServiceFileMimeType;
-
-  const extension = file.name.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] || '';
-  if ((!mimeType || mimeType === 'application/octet-stream') && serviceFileMimeByExtension[extension]) {
-    return serviceFileMimeByExtension[extension];
-  }
-  return null;
 };
 
 const safeName = (value: string) => value.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(-160) || 'file';
@@ -364,21 +335,54 @@ export const refreshPendingServiceFiles = async (actorId: string) => {
   return error ? { ok: false as const, ...summary, error } : { ok: true as const, ...summary, error: undefined };
 };
 
+/** Reads the whole file, from the app's own sample data when there is no file storage. */
+const readServiceFile = async (attachment: AttachmentRef): Promise<{ blob?: Blob; error?: unknown; unavailable?: boolean }> => {
+  if (!shouldUseSecureSupabase()) {
+    const sampleUrl = getLocalServiceDemoFileUrl(attachment);
+    if (sampleUrl) return { blob: await fetch(sampleUrl).then(response => response.blob()) };
+    const localDemoFile = getLocalServiceDemoFile(attachment);
+    return localDemoFile ? { blob: new Blob([localDemoFile.content], { type: localDemoFile.mimeType }) } : { unavailable: true };
+  }
+  const { data, error } = await supabase.storage.from(attachment.bucket).download(attachment.path);
+  return { blob: data || undefined, error };
+};
+
+const VIDEO_LINK_SECONDS = 60 * 60;
+
+/**
+ * An address the app can show the file from. Images and PDFs are read first and
+ * shown from memory. A video plays from a private link that expires, so a long
+ * one starts at once instead of after the whole file has arrived.
+ */
+export const openServiceFilePreview = async (attachment: AttachmentRef): Promise<{ ok: true; url: string; release: () => void } | { ok: false; error: string }> => {
+  const failed = 'The file could not be opened.';
+  const token = captureWorkspaceSession();
+  const mimeType = getServiceFileMimeType({ name: attachment.fileName, type: attachment.mimeType || '' });
+  if (!mimeType) return { ok: false, error: failed };
+  try {
+    if (mimeType.startsWith('video/') && shouldUseSecureSupabase()) {
+      const { data, error } = await supabase.storage.from(attachment.bucket).createSignedUrl(attachment.path, VIDEO_LINK_SECONDS);
+      assertWorkspaceSession(token);
+      return error || !data?.signedUrl ? { ok: false, error: userFacingText(error, failed) } : { ok: true, url: data.signedUrl, release: () => undefined };
+    }
+    const { blob, error } = await readServiceFile(attachment);
+    assertWorkspaceSession(token);
+    if (error || !blob) return { ok: false, error: userFacingText(error, failed) };
+    // Only the accepted type is used, never one the stored file claims for itself.
+    const url = URL.createObjectURL(new Blob([blob], { type: mimeType }));
+    return { ok: true, url, release: () => URL.revokeObjectURL(url) };
+  } catch (error) { return { ok: false, error: userFacingText(error, failed) }; }
+};
+
 export const downloadServiceFile = async (attachment: AttachmentRef, options: { isCurrent?: () => boolean } = {}) => {
   const token = captureWorkspaceSession();
   try {
-    if (!shouldUseSecureSupabase()) {
-      const localDemoFile = getLocalServiceDemoFile(attachment);
-      if (!localDemoFile) return { ok: false as const, error: "File downloads aren't available in this workspace." };
-      if (options.isCurrent && !options.isCurrent()) return { ok: false as const, error: 'The download was cancelled because the workspace changed.' };
-      triggerBrowserDownload(new Blob([localDemoFile.content], { type: localDemoFile.mimeType }), attachment.fileName);
-      return { ok: true as const };
-    }
-    const { data, error } = await supabase.storage.from(attachment.bucket).download(attachment.path);
+    const { blob, error, unavailable } = await readServiceFile(attachment);
+    if (unavailable) return { ok: false as const, error: "File downloads aren't available in this workspace." };
     assertWorkspaceSession(token);
-    if (error || !data) return { ok: false as const, error: userFacingText(error, 'The file could not be downloaded.') };
+    if (error || !blob) return { ok: false as const, error: userFacingText(error, 'The file could not be downloaded.') };
     if (options.isCurrent && !options.isCurrent()) return { ok: false as const, error: 'The download was cancelled because the workspace changed.' };
-    triggerBrowserDownload(data, attachment.fileName);
+    triggerBrowserDownload(blob, attachment.fileName);
     return { ok: true as const };
   } catch (error) {
     return {
