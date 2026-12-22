@@ -48,7 +48,7 @@ const HodStaffWorkload = ({ userId, mode, tasks, users, roles, today }: { userId
 
   const rows = mode === 'local' ? localRows : remote?.key === requestKey ? remote.rows : undefined;
   return <section aria-labelledby="hod-all-staff-title">
-    <h2 id="hod-all-staff-title" className="text-xl font-semibold tracking-[-0.025em] text-ink">{t('Staff workload across departments')}</h2>
+    <h2 id="hod-all-staff-title" className="text-xl font-semibold tracking-tight text-ink">{t('Staff workload across departments')}</h2>
     <p className="mt-1 text-sm text-muted">{t('Workload totals across all departments. Task details remain limited to your access.')} {mode === 'supabase' && t('Updates about once a minute.')}</p>
     <Surface className="mt-4 divide-y divide-line/70 overflow-hidden">
       {rows === undefined ? <p role="status" className="px-5 py-6 text-sm text-muted">{t('Loading staff workload…')}</p>

@@ -25,7 +25,7 @@ const AccessDenied: React.FC<AccessDeniedProps> = ({ message }) => {
       <p className="mt-2 max-w-md text-sm leading-6 text-slate-500">{message ? t(message) : t('shell.accessDenied')}</p>
       <Link
         to={fallbackPath}
-        className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+        className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
       >
         {t('shell.goWorkspace')} <ArrowRight className="h-4 w-4" />
       </Link>

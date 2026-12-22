@@ -83,7 +83,7 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
     <article key={task.id} className="group grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Link data-i18n-skip to={taskPath(task)} className="truncate text-sm font-semibold text-ink transition-colors duration-160 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
+          <Link data-i18n-skip to={taskPath(task)} className="block min-h-6 truncate text-sm font-semibold leading-6 text-ink transition-colors duration-160 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
             {getClientTaskTitle(task)}
           </Link>
           <StatusChip tone={stageTone(task)}>{getLocalizedDeliveryStage(getClientDeliveryStageLabel(task), locale)}</StatusChip>
@@ -109,7 +109,7 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
                 {focusStage === 'needs_review' ? <FileCheck2 className="h-4 w-4" /> : focusStage === 'timing_changed' ? <TimerReset className="h-4 w-4" /> : <CalendarDays className="h-4 w-4" />}
                 <p className="calm-eyebrow text-current">{focusStage === 'needs_review' ? t('clientPortal.needsReview') : focusStage === 'timing_changed' ? t('clientPortal.timingChanged') : t('clientPortal.nextDelivery')}</p>
               </div>
-              <h2 id="client-focus-title" data-i18n-skip className="mt-4 max-w-[22ch] text-pretty text-2xl font-semibold tracking-[-0.035em] text-ink sm:text-3xl">{getClientTaskTitle(focusTask)}</h2>
+              <h2 id="client-focus-title" data-i18n-skip className="mt-4 max-w-[22ch] text-pretty text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{getClientTaskTitle(focusTask)}</h2>
               <p className="mt-3 max-w-[62ch] text-pretty text-sm leading-6 text-muted">
                 {focusTask.description ? <span data-i18n-skip>{focusTask.description}</span> : t(focusStage === 'needs_review' ? 'clientPortal.deliveryReadyDescription' : 'clientPortal.agencyPreparing')}
               </p>
@@ -124,14 +124,14 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
                   <p className="mt-1">{latestTeamComment?.text ? <span data-i18n-skip>{latestTeamComment.text}</span> : <>{t('clientPortal.currentExpectedDate')} {expectedDate(focusTask, locale, t('clientPortal.dateToBeConfirmed'))}. {contactName()} {t('clientPortal.contactForTiming')}</>}</p>
                 </div>
               )}
-              <Link to={taskPath(focusTask)} className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-accent px-5 text-sm font-semibold text-white transition duration-160 hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 active:translate-y-px dark:text-[rgb(var(--calm-accent-ink))]">
+              <Link to={taskPath(focusTask)} className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-brand px-5 text-sm font-semibold text-white transition duration-160 hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 active:translate-y-px dark:text-[rgb(var(--calm-accent-ink))]">
                 {focusStage === 'needs_review' ? t('delivery.review') : t('delivery.view')}<ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           ) : (
             <div className="relative py-5">
               <CheckCircle2 className="h-8 w-8 text-emerald-600" />
-              <h2 id="client-focus-title" className="mt-4 text-2xl font-semibold tracking-[-0.03em] text-ink">{t('clientPortal.youAreCaughtUp')}</h2>
+              <h2 id="client-focus-title" className="mt-4 text-2xl font-semibold tracking-tight text-ink">{t('clientPortal.youAreCaughtUp')}</h2>
               <p className="mt-2 max-w-xl text-sm leading-6 text-muted">{t('clientPortal.newDeliveriesNotice')}</p>
             </div>
           )}

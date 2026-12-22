@@ -222,9 +222,9 @@ const Login: React.FC = () => {
       <div className="auth-layout px-4 py-16 sm:px-6 lg:px-10">
         <aside className="auth-brand-panel" aria-label={t('Marketing agency workspace')}>
           <div className="flex items-center gap-3">
-            <div data-i18n-skip className="flex h-12 w-12 items-center justify-center rounded-control bg-accent text-base font-bold text-white shadow-lg shadow-accent/15">AT</div>
+            <div data-i18n-skip className="flex h-12 w-12 items-center justify-center rounded-control bg-brand text-base font-bold text-white shadow-lg shadow-brand/15">AT</div>
             <div>
-              <div data-i18n-skip className="text-2xl font-semibold tracking-[-0.05em] text-slate-950">AiTask</div>
+              <div data-i18n-skip className="text-2xl font-semibold tracking-tight text-slate-950">AiTask</div>
               <p className="mt-0.5 text-sm text-slate-600">{t('Marketing agency workspace')}</p>
             </div>
           </div>
@@ -241,7 +241,7 @@ const Login: React.FC = () => {
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="auth-inline-brand flex justify-center">
           <div className="flex items-center gap-3">
-            <div data-i18n-skip className="flex h-14 w-14 items-center justify-center rounded-lg bg-accent text-xl font-bold text-white shadow-sm">
+            <div data-i18n-skip className="flex h-14 w-14 items-center justify-center rounded-lg bg-brand text-xl font-bold text-white shadow-sm">
               AT
             </div>
             <div>
@@ -513,7 +513,7 @@ const Login: React.FC = () => {
             </>
           )}
         </div>
-      <p className="mt-4 text-center font-mono text-[11px] text-slate-400">
+      <p className="mt-4 text-center font-mono text-xs text-slate-400">
           {APP_BUILD_LABEL}
         </p>
       </div>

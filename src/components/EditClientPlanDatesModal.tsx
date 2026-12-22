@@ -131,7 +131,7 @@ const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose, onEditMonth 
       <header className="flex items-start justify-between gap-4 border-b border-line px-5 pb-5 pt-6 sm:px-6">
         <div>
           <p className="calm-eyebrow">{t('Service plan')}</p>
-          <h2 id={titleId} className="mt-1 text-xl font-semibold tracking-[-0.03em] text-ink">{t('Edit plan dates')}</h2>
+          <h2 id={titleId} className="mt-1 text-xl font-semibold tracking-tight text-ink">{t('Edit plan dates')}</h2>
           <p className="mt-1 text-sm text-muted" data-i18n-skip>{plan.name}</p>
         </div>
         <button type="button" aria-label={t('Close')} onClick={requestClose} disabled={saving} className="flex h-11 w-11 items-center justify-center rounded-control text-muted hover:bg-inset hover:text-ink disabled:cursor-wait disabled:opacity-50"><X className="h-5 w-5" /></button>

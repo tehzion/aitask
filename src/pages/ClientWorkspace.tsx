@@ -854,7 +854,7 @@ const OperationsClientWorkspace = () => {
                                   >
                                     <span
                                       className={cn(
-                                        "absolute -left-[2.1rem] flex h-6 w-6 items-center justify-center rounded-full border bg-surface text-[11px] font-semibold",
+                                        "absolute -left-[2.1rem] flex h-6 w-6 items-center justify-center rounded-full border bg-surface text-xs font-semibold",
                                         task.isCompleted
                                           ? "border-[rgb(var(--calm-success)/.55)] bg-[rgb(var(--calm-success-soft))] text-[rgb(var(--calm-success))]"
                                           : waiting

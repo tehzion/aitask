@@ -71,7 +71,7 @@ const WorkflowTemplateManager = () => {
         </div>
         <Button variant="secondary" onClick={() => edit()} disabled={saving || hasPending}><Workflow className="h-4 w-4" />{t('New workflow')}</Button>
       </div>
-      <div className="grid lg:grid-cols-[280px_1fr]">
+      <div className="grid lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)]">
         <div className="border-b border-line bg-inset/60 p-3 lg:border-b-0 lg:border-r lg:border-line">
           <p className="calm-eyebrow px-2 pb-2 pt-1">{t('Workflow library')}</p>
           <div className="space-y-2">
@@ -95,7 +95,7 @@ const WorkflowTemplateManager = () => {
             ))}
           </div>
         </div>
-        <div className="space-y-6 p-5 sm:p-6">
+        <div className="min-w-0 space-y-6 p-5 sm:p-6">
           <div><p className="calm-eyebrow">{t('Workflow editor')}</p><h3 className="mt-1 text-lg font-semibold text-ink">{t(editingId ? 'Edit task workflow' : 'Create task workflow')}</h3></div>
           <div className="grid gap-4 md:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">{t('Template name')}<input data-i18n-skip className={cn(inputBase, 'mt-1 px-3 py-2.5')} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
@@ -106,8 +106,8 @@ const WorkflowTemplateManager = () => {
           <div className="space-y-3">
             {draft.steps.map((step, index) => (
               <div key={step.id} className="rounded-panel border border-line bg-inset/55 p-3">
-                <div className="grid gap-3 lg:grid-cols-[44px_1fr_180px_160px_110px_auto] lg:items-center">
-                  <span className="calm-number mx-auto flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface text-sm font-semibold text-accent">{index + 1}</span>
+                <div className="grid gap-3 sm:grid-cols-2 min-[1600px]:grid-cols-[44px_minmax(0,1fr)_180px_160px_110px_auto] min-[1600px]:items-center">
+                  <span className="calm-number flex min-[1600px]:mx-auto h-8 w-8 items-center justify-center rounded-full border border-line bg-surface text-sm font-semibold text-accent">{index + 1}</span>
                   <input aria-label={t('workflow.stepTitle', { step: index + 1 })} data-i18n-skip className={cn(inputBase, 'px-3 py-2')} placeholder={t('Step title')} value={step.title} onChange={event => updateStep(step.id, { title: event.target.value })} />
                   <select aria-label={t('Step department')} className={cn(inputBase, 'px-3 py-2')} value={step.department} onChange={event => updateStep(step.id, { department: event.target.value as ServiceWorkflowStep['department'] })}>{STAFF_DEPARTMENTS.map(department => <option key={department} value={department}>{getLocalizedDepartment(department, locale)}</option>)}</select>
                   <select aria-label={t('Step kind')} className={cn(inputBase, 'px-3 py-2')} value={step.kind} onChange={event => updateStep(step.id, { kind: event.target.value as WorkflowStepKind })}>{stepKinds.map(kind => <option key={kind.value} value={kind.value}>{t(kind.label)}</option>)}</select>
@@ -118,7 +118,7 @@ const WorkflowTemplateManager = () => {
                     <button aria-label={t('Remove step')} disabled={draft.steps.length === 1} onClick={() => setDraft(current => ({ ...current, steps: current.steps.filter(item => item.id !== step.id).map((item, itemIndex) => ({ ...item, order: itemIndex + 1 })) }))} className="rounded-md p-2 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 className="h-4 w-4" /></button>
                   </div>
                 </div>
-                <div className="mt-3 grid gap-3 pl-0 lg:grid-cols-[1fr_auto_auto] lg:pl-11">
+                <div className="mt-3 grid gap-3 pl-0 sm:grid-cols-[minmax(0,1fr)_auto_auto] min-[1600px]:pl-11">
                   <input aria-label={t('Step description')} data-i18n-skip className={cn(inputBase, 'px-3 py-2')} placeholder={t('Optional instructions')} value={step.description || ''} onChange={event => updateStep(step.id, { description: event.target.value })} />
                   <label className="flex items-center gap-2 text-xs font-medium text-slate-600"><input type="checkbox" checked={step.clientVisible} onChange={event => updateStep(step.id, { clientVisible: event.target.checked })} />{t('Client-visible')}</label>
                   <label className="flex items-center gap-2 text-xs font-medium text-slate-600"><input type="checkbox" checked={step.required} onChange={event => updateStep(step.id, { required: event.target.checked })} />{t('Required')}</label>

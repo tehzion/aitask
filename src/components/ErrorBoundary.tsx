@@ -63,7 +63,7 @@ class ErrorBoundaryImpl extends React.Component<LocalizedErrorBoundaryProps, Err
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-6 inline-flex min-h-10 items-center justify-center rounded-control bg-accent px-4 text-sm font-semibold text-white transition-colors hover:bg-accent/90"
+            className="mt-6 inline-flex min-h-10 items-center justify-center rounded-control bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand/90"
           >
             {this.props.t('Reload AiTask')}
           </button>

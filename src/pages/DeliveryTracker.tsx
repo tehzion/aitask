@@ -289,7 +289,7 @@ const DeliveryTracker: React.FC = () => {
               )}
             </div>
             <div className="flex flex-wrap gap-2" aria-label={t('Filter tracker status')}>
-              {STATUS_FILTERS.map(filter => <button key={filter.id} type="button" aria-pressed={statusFilter === filter.id} onClick={() => setStatusFilter(filter.id)} className={cn('min-h-10 rounded-full border px-3 text-xs font-semibold transition-colors duration-160 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40', statusFilter === filter.id ? 'border-ink bg-ink text-canvas' : 'border-line bg-surface text-muted hover:text-ink')}>{t(filter.label)}</button>)}
+              {STATUS_FILTERS.map(filter => <button key={filter.id} type="button" aria-pressed={statusFilter === filter.id} onClick={() => setStatusFilter(filter.id)} className={cn('min-h-10 rounded-full border px-3 text-sm font-semibold transition-colors duration-160 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40', statusFilter === filter.id ? 'border-ink bg-ink text-canvas' : 'border-line bg-surface text-muted hover:text-ink')}>{t(filter.label)}</button>)}
             </div>
           </div>
         </div>
@@ -306,17 +306,17 @@ const DeliveryTracker: React.FC = () => {
                   </div>
                   <div>
                     <div className="flex flex-wrap gap-1.5"><StatusChip tone={summary.overdue ? 'red' : 'blue'}>{summary.open} {t('open')}</StatusChip>{summary.overdue > 0 && <StatusChip tone="red">{summary.overdue} {t('overdue')}</StatusChip>}{summary.notStarted > 0 && <StatusChip tone="amber">{summary.notStarted} {t(summary.notStarted === 1 ? 'deliverable not started' : 'deliverables not started')}</StatusChip>}<StatusChip tone="emerald">{summary.completed} {t('completed')}</StatusChip></div>
-                    <p className="mt-2 text-xs text-muted">{summary.inProgress} {t('in progress')} · {summary.review} {t('in review')}</p>
+                    <p className="mt-2 text-sm text-muted">{summary.inProgress} {t('in progress')} · {summary.review} {t('in review')}</p>
                   </div>
                   <div>
                     <ProgressBar value={summary.progress} label={t('Work progress')} />
-                    <p className="mt-2 text-xs text-muted">{summary.included > 0
+                    <p className="mt-2 text-sm text-muted">{summary.included > 0
                       ? <>{summary.delivered}/{summary.included} {t('deliverables completed')}{summary.completed > 0 && <> · {summary.completed} {t('tasks done')}</>}</>
                       : <>{summary.completed}/{summary.open + summary.completed} {t('tasks completed')}</>}</p>
                   </div>
                   <div className="min-w-0">
                     <p className="inline-flex items-center gap-1.5 text-sm font-medium text-ink"><CalendarDays className="h-4 w-4 text-accent" />{readableDate(summary.nextDeadline, locale, t)}</p>
-                    <p className="mt-2 truncate text-xs text-muted"><UsersRound className="mr-1 inline h-3.5 w-3.5" />{team.length ? team.join(', ') : t('No team in this period')}</p>
+                    <p className="mt-2 truncate text-sm text-muted"><UsersRound className="mr-1 inline h-3.5 w-3.5" />{team.length ? team.join(', ') : t('No team in this period')}</p>
                   </div>
                   <Button variant="secondary" aria-expanded={expanded} onClick={() => toggleExpanded(deliverySummaryKey(summary))} className="w-full xl:w-auto">{expanded ? t('Hide work') : t('View work')}{expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</Button>
                 </div>
