@@ -9,7 +9,7 @@ import { getTaskOutputAttachments, getTaskReviewInputLinks } from '../lib/taskOu
 import { captureWorkspaceSession, isWorkspaceSessionCurrent, onWorkspaceSessionInvalidated } from '../lib/workspaceSession';
 import { parseFileMarks } from '../lib/fileMarks';
 import { getClientVisibleComments } from '../lib/clientPortal';
-import { getServiceFilePreviewKind, SERVICE_FILE_ACCEPT } from '../lib/serviceFiles';
+import { getServiceFilePreviewKind, SERVICE_FILE_ACCEPT } from '../lib/serviceFileTypes';
 import { safeHttpsUrl } from '../lib/security';
 import { useI18n } from './I18nProvider';
 import { getTaskAccess, isBossKoo } from '../lib/access';

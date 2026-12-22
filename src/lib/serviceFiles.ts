@@ -3,37 +3,13 @@ import type { AttachmentRef } from '../types';
 import { shouldUseSecureSupabase, supabase } from './supabaseClient';
 import { getLocalServiceDemoFile, getLocalServiceDemoFileUrl } from '../mock/localServiceDemo';
 import { userFacingText } from './userFacingMessage';
+import { getServiceFileMimeType, SERVICE_FILE_TYPE_ERROR } from './serviceFileTypes';
+
+export * from './serviceFileTypes';
 
 export const SERVICE_FILES_BUCKET = 'client-service-files';
 export const SERVICE_FILE_MAX_BYTES = 100 * 1024 * 1024;
-export const SERVICE_FILE_ACCEPT = '.pdf,image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime';
-export const SERVICE_FILE_TYPE_ERROR = 'Only PDF, image, or video (MP4, WebM, MOV) files are allowed.';
 export const SERVICE_FILE_UPLOAD_UNAVAILABLE_ERROR = "File uploads aren't available in this workspace.";
-export const SERVICE_FILE_ALLOWED_MIME_TYPES = [
-  'application/pdf',
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-  'video/mp4',
-  'video/webm',
-  'video/quicktime',
-] as const;
-
-type ServiceFileMimeType = typeof SERVICE_FILE_ALLOWED_MIME_TYPES[number];
-
-const serviceFileMimeTypes = new Set<string>(SERVICE_FILE_ALLOWED_MIME_TYPES);
-const serviceFileMimeByExtension: Record<string, ServiceFileMimeType> = {
-  '.pdf': 'application/pdf',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-  '.gif': 'image/gif',
-  '.mp4': 'video/mp4',
-  '.webm': 'video/webm',
-  '.mov': 'video/quicktime',
-};
 
 const PENDING_SERVICE_FILES_KEY = 'aitask:pending-service-files:v2';
 const DURABLE_FILE_PREFIX = 'aitask:pending-service-file:v3:';
@@ -187,17 +163,6 @@ export const reconcilePendingServiceFiles = (actorId: string, canonical: unknown
   Array.from(pendingServiceFiles.entries()).forEach(([key, attachment]) => {
     if (attachment.uploadedBy === actorId && referenced.has(key)) forgetPendingServiceFile(attachment);
   });
-};
-
-export const getServiceFileMimeType = (file: Pick<File, 'name' | 'type'>): ServiceFileMimeType | null => {
-  const mimeType = file.type.trim().toLowerCase().split(';', 1)[0] || '';
-  if (serviceFileMimeTypes.has(mimeType)) return mimeType as ServiceFileMimeType;
-
-  const extension = file.name.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] || '';
-  if ((!mimeType || mimeType === 'application/octet-stream') && serviceFileMimeByExtension[extension]) {
-    return serviceFileMimeByExtension[extension];
-  }
-  return null;
 };
 
 const safeName = (value: string) => value.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(-160) || 'file';
@@ -380,15 +345,6 @@ const readServiceFile = async (attachment: AttachmentRef): Promise<{ blob?: Blob
   }
   const { data, error } = await supabase.storage.from(attachment.bucket).download(attachment.path);
   return { blob: data || undefined, error };
-};
-
-export type ServiceFilePreviewKind = 'image' | 'video' | 'pdf';
-
-/** How a file can be shown in the app; undefined means it can only be downloaded. */
-export const getServiceFilePreviewKind = (attachment: Pick<AttachmentRef, 'fileName' | 'mimeType'>): ServiceFilePreviewKind | undefined => {
-  const mimeType = getServiceFileMimeType({ name: attachment.fileName, type: attachment.mimeType || '' });
-  if (!mimeType) return undefined;
-  return mimeType === 'application/pdf' ? 'pdf' : mimeType.startsWith('video/') ? 'video' : 'image';
 };
 
 const VIDEO_LINK_SECONDS = 60 * 60;
