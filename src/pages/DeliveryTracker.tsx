@@ -254,7 +254,7 @@ const DeliveryTracker: React.FC = () => {
               <p className="mt-1 text-sm text-muted">{t('Open overdue work carries forward until it is completed.')}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <SegmentedTabs items={PERIOD_TABS} value={period} onChange={value => { setPeriod(value); setAnchor(new Date()); updateQuery({ period: value === 'week' ? null : value }); }} label={t('Tracker period')} idPrefix="delivery-period" />
+              <SegmentedTabs items={PERIOD_TABS.map(tab => ({ ...tab, label: t(tab.label) }))} value={period} onChange={value => { setPeriod(value); setAnchor(new Date()); updateQuery({ period: value === 'week' ? null : value }); }} label={t('Tracker period')} idPrefix="delivery-period" />
               {period !== 'all' && <div className="flex items-center rounded-control bg-surface ring-1 ring-line">
                 <button type="button" onClick={() => setAnchor(current => moveDeliveryPeriod(period, current, -1))} className="flex h-11 w-11 items-center justify-center rounded-l-control text-muted hover:bg-inset hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35" aria-label={t('Previous period')}><ChevronLeft className="h-4 w-4" /></button>
                 <button type="button" onClick={() => setAnchor(new Date())} className="min-h-11 border-x border-line px-3 text-sm font-semibold text-ink hover:bg-inset focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">{t('Today')}</button>
