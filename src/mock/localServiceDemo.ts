@@ -21,7 +21,7 @@ import {
 } from '../lib/serviceManagement';
 import { getTodayInputDate } from '../lib/utils';
 
-export const LOCAL_SERVICE_DEMO_VERSION = '2026-08-16.1';
+export const LOCAL_SERVICE_DEMO_VERSION = '2026-12-22.1';
 export const LOCAL_SERVICE_DEMO_VERSION_KEY = 'aitask:local-service-demo-version';
 export const LOCAL_SERVICE_DEMO_ID_PREFIX = 'demo-service-';
 export const LOCAL_SERVICE_DEMO_BUCKET = 'local-service-demo';
@@ -78,6 +78,11 @@ const cloneTemplate = (template: ServiceWorkflowTemplate): ServiceWorkflowTempla
 const hasDemoId = (id: string | undefined) => Boolean(id?.startsWith(LOCAL_SERVICE_DEMO_ID_PREFIX));
 
 export const isLocalServiceDemoRecordId = hasDemoId;
+
+/** Sample files served by the app itself, so previews can be tried without file storage. */
+export const getLocalServiceDemoFileUrl = (attachment: AttachmentRef) => (
+  attachment.bucket === LOCAL_SERVICE_DEMO_BUCKET && /^\/[^/\\]/.test(attachment.path) ? attachment.path : undefined
+);
 
 export const getLocalServiceDemoFile = (attachment: AttachmentRef) => {
   if (attachment.bucket !== LOCAL_SERVICE_DEMO_BUCKET || attachment.id !== 'demo-service-file-urban-brief') return undefined;
@@ -506,6 +511,10 @@ export const createLocalServiceDemoFixture = (
     serviceType: 'Video',
     title: 'Client approval — UrbanEats short video 3',
     description: 'A client-visible approval request for the next short video.',
+    outputAttachments: [{
+      id: 'demo-service-file-urban-cover', bucket: LOCAL_SERVICE_DEMO_BUCKET, path: '/pwa-512x512.png', fileName: 'UrbanEats-video-cover.png',
+      mimeType: 'image/png', sizeBytes: 14692, uploadedBy: LOCAL_SERVICE_DEMO_USER_IDS.operation, uploadedAt: now,
+    }],
     department: 'Operation',
     assignedTo: LOCAL_SERVICE_DEMO_USER_IDS.operation,
     createdBy: 'u-admin',

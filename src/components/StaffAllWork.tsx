@@ -130,6 +130,7 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
   const today = getTodayInputDate(todayDate);
   const queue = React.useMemo(
     () => buildStaffWorkQueue(tasks, today, {
+      actorId: currentUser?.id,
       isActionable: task => isStaffGuidedActionEnabled(task, taskStatuses, currentUser, rolePermissions, { users, clients: clientProfiles, projects }, { tasks: allTasks, cycles: serviceCycles, deliverables }),
       // Same rule as My work, so the home "Needs action" count and this list agree.
       needsAction: task => isHod && Boolean(currentUser) && task.assignedTo === currentUser?.id && isAwaitingHodAssignment(task),

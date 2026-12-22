@@ -6,7 +6,7 @@ import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
-import { canCreateTasksFromAnywhere, canEditTask, getClientKey, getOwnedPortfolioClientKeys, getVisibleTasks, isBossKoo, isDepartmentScopedUser } from '../lib/access';
+import { canCreateTasksFromAnywhere, canEditTask, canManageServiceCycles, getClientKey, getOwnedPortfolioClientKeys, getVisibleTasks, isBossKoo, isDepartmentScopedUser } from '../lib/access';
 import { buildManageWork, defaultManageTab, filterManageTasks, MANAGE_TAB_ORDER, summarizeManageClients, summarizeManageTeam, type ManageTabId } from '../lib/manageWork';
 import { isTaskAtRisk } from '../lib/taskRisk';
 import { isOpenWithoutDueDate, isTaskOverdue } from '../lib/taskReporting';
@@ -111,7 +111,8 @@ const ManageWork: React.FC = () => {
   const noDueOnly = filter === 'nodue';
   const atRiskCount = React.useMemo(() => stageTasks.filter(task => isTaskAtRisk(task, now)).length, [now, stageTasks]);
   const overdueCount = React.useMemo(() => stageTasks.filter(task => isTaskOverdue(task, now)).length, [now, stageTasks]);
-  const digest = React.useMemo(() => buildAttentionDigest(work, now), [now, work]);
+  // On the review tab the same few reviews are the list itself, so they are not named twice.
+  const digest = React.useMemo(() => buildAttentionDigest(work, now, 3, tab === 'review' ? work.byTab.review : []), [now, tab, work]);
   const shown = React.useMemo(() => {
     const matching = filterManageTasks(stageTasks, query, users);
     if (riskOnly) return matching.filter(task => isTaskAtRisk(task, now));
@@ -180,7 +181,7 @@ const ManageWork: React.FC = () => {
         <section aria-labelledby="manage-work-list" className="min-w-0 space-y-4">
           <h2 id="manage-work-list" className="sr-only">{t('Work list')}</h2>
           <AttentionDigest digest={digest} readyToDeliver={readyToDeliver.length} userId={currentUser.id} now={now} onOpen={id => setParam('taskId', id)} />
-          <ReadyToDeliverPanel items={readyToDeliver} />
+          <ReadyToDeliverPanel items={readyToDeliver} canDeliver={canManageServiceCycles(currentUser, rolePermissions)} />
           <NextMonthPlansPanel />
           <SegmentedTabs<PageTabId>
             items={tabOrder.map(id => ({ id, label: t(TAB_LABEL[id]), count: id === 'past' ? pastCount : work.counts[id] }))}

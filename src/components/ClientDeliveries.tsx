@@ -14,10 +14,11 @@ import {
   groupClientDeliveries,
 } from '../lib/clientPortal';
 import { getVisibleTasks } from '../lib/access';
-import { formatLocalizedDate } from '../lib/i18n';
+import { formatLocalizedDate, formatLocalizedDateRange } from '../lib/i18n';
 import { cn, parseOptionalDate } from '../lib/utils';
 import { useStore } from '../store';
-import { Button, EmptyState, FilterToken, PageHeader, StatusChip } from './ui';
+import { useClientMonthProgress } from '../hooks/useClientMonthProgress';
+import { Button, EmptyState, FilterToken, PageHeader, ProgressBar, StatusChip } from './ui';
 import { inputBase, pageShell } from './uiTokens';
 import SideSheet from './SideSheet';
 import ClientDeliveryFocus from './ClientDeliveryFocus';
@@ -53,6 +54,7 @@ const ClientDeliveries = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [filtersOpen, setFiltersOpen] = React.useState(false);
   const now = useLocalToday();
+  const month = useClientMonthProgress(now);
   const serviceFilter = searchParams.get('service') || 'All';
   const requestedDate = searchParams.get('date');
   const dateFilter: DateFilter = ['next_7', 'this_month', 'no_date'].includes(requestedDate || '') ? requestedDate as DateFilter : 'any';
@@ -112,7 +114,7 @@ const ClientDeliveries = () => {
   const taskUrl = (id: string) => {
     const next = new URLSearchParams(searchParams);
     next.set('taskId', id);
-    return `/tasks?${next.toString()}`;
+    return `${location.pathname}?${next.toString()}`;
   };
   const clearFilters = () => {
     setSearchParams(previous => { const next = new URLSearchParams(previous); ['stage', 'service', 'date'].forEach(key => next.delete(key)); return next; }, { replace: true });
@@ -131,6 +133,17 @@ const ClientDeliveries = () => {
           <span>{t('delivery.unavailable')}</span>
           <button type="button" onClick={closeTask} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control hover:bg-amber-100" aria-label={t('delivery.dismissUnavailable')}><X className="h-4 w-4" /></button>
         </div>
+      )}
+
+      {month.currentCycle && month.total > 0 && (
+        <section className="rounded-panel bg-surface p-4 ring-1 ring-line/80 sm:p-5" aria-labelledby="client-deliveries-month">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 id="client-deliveries-month" className="text-sm font-semibold text-ink">{t('This month')}</h2>
+            <p className="text-sm text-muted">{formatLocalizedDateRange(month.currentCycle.periodStart, month.currentCycle.periodEnd, locale)}</p>
+          </div>
+          <ProgressBar className="mt-3" value={month.done} max={month.total} label={`${t('Done')} ${month.done}/${month.total}`} />
+          {month.client && month.activePlan && <Link to={`/clients/${encodeURIComponent(month.client.id)}`} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">{t('View services')}<ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>}
+        </section>
       )}
 
       <section className="rounded-panel bg-surface p-4 ring-1 ring-line/80" aria-label={t('delivery.find')}>
