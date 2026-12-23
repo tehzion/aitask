@@ -186,6 +186,8 @@ registerUiTranslations({
   'Shared workspace is unavailable': '共享工作区不可用',
   'Workspace update required': '工作区需要更新',
   'Workspace connection needs attention': '工作区连接需要检查',
+  'Your last change was not saved': '您上一次的更改未保存',
+  'This month is already published, so its services and prices stay as they are. To change them, edit the plan or add an add-on.': '本月已发布，服务和价格保持不变。如需更改，请编辑计划或添加附加服务。',
   'This build saves changes only in this browser. Ask your workspace administrator to enable shared workspace data.': '此版本只在当前浏览器保存更改。请让工作区管理员启用共享工作区数据。',
   'Workspace sharing is not configured. Changes cannot sync between users. Ask your workspace administrator to finish setup.': '工作区共享尚未配置，更改无法在用户之间同步。请让工作区管理员完成设置。',
   'The saved record changed elsewhere. Review it before retrying.': '已保存的记录已在其他位置更改。请检查后再重试。',

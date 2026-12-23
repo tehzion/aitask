@@ -65,6 +65,9 @@ describe('application feedback', () => {
     expect(render('Restore saved data', 'zh')).toBe('恢复已保存数据');
     expect(render('Reload saved data', 'zh')).toBe('重新加载已保存数据');
     expect(render('New saved data available', 'zh')).toBe('有新的已保存数据');
+    expect(render('Your last change was not saved', 'zh')).toBe('您上一次的更改未保存');
+    expect(render('A published service cycle keeps its frozen price terms.', 'en')).toBe('This month is already published, so its services and prices stay as they are. To change them, edit the plan or add an add-on.');
+    expect(render('A published service cycle keeps its frozen price terms.', 'zh')).toBe('本月已发布，服务和价格保持不变。如需更改，请编辑计划或添加附加服务。');
     expect(render('This revision changed elsewhere. Review the saved revision before saving.', 'zh')).not.toContain('最新版本');
   });
 
