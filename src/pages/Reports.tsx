@@ -67,7 +67,7 @@ const Reports: React.FC = () => {
 
   const formatWeekLabel = (week: { start: Date; end: Date; isCurrent: boolean }) => {
     const range = `${formatLocalizedDate(week.start, locale)} – ${formatLocalizedDate(week.end, locale)}`;
-    return week.isCurrent ? `${range} (${t('In progress')})` : range;
+    return week.isCurrent ? locale === 'zh' ? `${range}（${t('In progress')}）` : `${range} (${t('In progress')})` : range;
   };
 
   const trendData = performance.map(week => ({
