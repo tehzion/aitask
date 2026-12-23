@@ -29,8 +29,8 @@ describe('system notification presentation', () => {
       .toMatchObject({ title: '等待您批准', message: '“Poster”（Acme Co）自 2026年12月5日 起等待您批准。' });
   });
   it('translates the role-based notices without touching names, titles or reasons', () => {
-    expect(presentNotification(notification('Task Overdue', '"Poster" is overdue (was due 12 Nov 2026).'), 'zh')).toMatchObject({ title: '任务已逾期', message: '“Poster”已逾期（原定 2026年11月12日 到期）。' });
-    expect(presentNotification(notification('Task Overdue', '"Poster" for Acme Co is overdue (was due 12 Nov 2026).'), 'zh').message).toBe('“Poster”（Acme Co）已逾期（原定 2026年11月12日 到期）。');
+    expect(presentNotification(notification('Task Overdue', '"Poster" is overdue (was due 12 Nov 2026).'), 'zh')).toMatchObject({ title: '任务已逾期', message: '“Poster”已逾期（原定2026年11月12日到期）。' });
+    expect(presentNotification(notification('Task Overdue', '"Poster" for Acme Co is overdue (was due 12 Nov 2026).'), 'zh').message).toBe('“Poster”（Acme Co）已逾期（原定2026年11月12日到期）。');
     expect(presentNotification(notification('Low Client Rating', '"Poster" was approved by Acme Co and rated 2/5.'), 'zh')).toMatchObject({ title: '客户评分偏低', message: 'Acme Co已批准“Poster”，并评为 2/5 分。' });
     expect(presentNotification(notification('Client Requested Revision', 'Acme Co asked for changes on "Poster".'), 'zh').message).toBe('Acme Co请求修改“Poster”。');
     expect(presentNotification(notification('Task Dates Updated', 'The start date or due date for "Poster" was updated by Mia. Reason: Client sent new copy'), 'zh').message).toBe('Mia更新了“Poster”的开始或截止日期。原因：Client sent new copy');
