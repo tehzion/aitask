@@ -40,7 +40,7 @@ const seed = async (page: Page, as: 'pm' | 'staff') => {
 
 test('a PM sees delivery quality for each person on their projects', async ({ page }) => {
   await seed(page, 'pm');
-  await page.goto('/reports');
+  await page.goto('/reports?view=quality');
   const panel = page.getByRole('region', { name: 'Delivery quality' });
   await expect(panel).toBeVisible();
   await expect(panel.getByText('Finished', { exact: true }).first()).toBeVisible();
@@ -55,7 +55,7 @@ test('a PM sees delivery quality for each person on their projects', async ({ pa
 
 test('Staff only see their own delivery quality, without a people table', async ({ page }) => {
   await seed(page, 'staff');
-  await page.goto('/reports');
+  await page.goto('/reports?view=quality');
   const panel = page.getByRole('region', { name: 'Delivery quality' });
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('table')).toHaveCount(0);
@@ -64,7 +64,7 @@ test('Staff only see their own delivery quality, without a people table', async 
 
 test('the period switch narrows the finished work', async ({ page }) => {
   await seed(page, 'pm');
-  await page.goto('/reports');
+  await page.goto('/reports?view=quality');
   const panel = page.getByRole('region', { name: 'Delivery quality' });
   await panel.getByRole('button', { name: 'Last 30 days' }).click();
   await expect(panel.getByRole('button', { name: 'Last 30 days' })).toHaveAttribute('aria-pressed', 'true');
@@ -73,7 +73,7 @@ test('the period switch narrows the finished work', async ({ page }) => {
 
 test('the delivery quality panel shows a weekly trend with a text alternative', async ({ page }) => {
   await seed(page, 'pm');
-  await page.goto('/reports');
+  await page.goto('/reports?view=quality');
   const trend = page.getByRole('img', { name: /^Finished per week:/ });
   await expect(trend).toBeVisible();
   const label = await trend.getAttribute('aria-label');

@@ -1,3 +1,4 @@
+import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import React from 'react';
 import { X } from 'lucide-react';
@@ -27,7 +28,7 @@ const AddMonthAddonModal: React.FC<{ cycle: ServiceCycle; onClose: () => void }>
   React.useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const dirty = Boolean(item.name || item.unit || item.unitPriceMinor);
   useUnsavedChanges(saving || dirty);
-  const requestClose = () => { if (!saving && (!dirty || window.confirm(t('Discard unsaved changes?')))) onClose(); };
+  const requestClose = async () => { if (!saving && (!dirty || await confirmDiscard(t))) onClose(); };
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();

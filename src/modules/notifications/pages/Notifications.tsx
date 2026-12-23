@@ -377,10 +377,10 @@ const Notifications: React.FC = () => {
                               <Check className="h-4 w-4" />
                               {allRead ? t('Mark unread') : t('Mark read')}
                             </button>
-                            <button type="button" onClick={() => viewGroup(group)} className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700">
+                            <Button type="button" onClick={() => viewGroup(group)} variant="secondary">
                               <ExternalLink className="h-4 w-4" />
                               {t('View')}
-                            </button>
+                            </Button>
                           </div>
                         </div>
 

@@ -1,8 +1,10 @@
+import { confirmAppQuestions } from './appQuestion';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const seedPM = async (page: Page) => {
   page.on('dialog', dialog => void dialog.accept());
+  await confirmAppQuestions(page);
   await page.goto('/login');
   await expect(page.getByLabel('Email or username')).toBeVisible();
   await page.evaluate(async () => {

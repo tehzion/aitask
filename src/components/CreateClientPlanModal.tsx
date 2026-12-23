@@ -1,3 +1,4 @@
+import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import SystemMessage from './SystemMessage';
 import { useRecoverableForm } from '../hooks/useRecoverableForm';
@@ -54,7 +55,7 @@ const CreateClientPlanModal = ({ onClose, client }: { onClose: () => void; clien
   const appliedPackageKeyRef = React.useRef('');
   const recovery = useRecoverableForm(`create-client-plan:${client?.id || 'new'}`, { step, mode, packageId, profile, plan, items }, dirty, !saving);
   const restoreDraft = () => { const value = recovery.restore(); if (!value || !Array.isArray(value.items)) return; setStep(value.step); setMode(value.mode); setPackageId(value.packageId); setProfile(value.profile); setPlan(value.plan); setItems(value.items); setDirty(true); };
-  const requestClose = () => { if (!saving && (!dirty || window.confirm(t('Discard unsaved changes?')))) { recovery.clear(); markPristine(); onClose(); } };
+  const requestClose = async () => { if (!saving && (!dirty || await confirmDiscard(t))) { recovery.clear(); markPristine(); onClose(); } };
   const pendingResolution = isPendingMutationResolution(backend);
 
   React.useEffect(() => {

@@ -1,3 +1,4 @@
+import { answerAppQuestion } from './appQuestion';
 import { expect, test, type Page } from '@playwright/test';
 
 const id = 'staff-deep-task';
@@ -57,11 +58,9 @@ for (const mobile of [false, true]) {
   const dialog = await dates(page);
   await dialog.locator('input[type=date]').last().fill(newDue);
   expect(await page.evaluate(async () => (await import('/src/lib/unsavedChanges.ts')).hasUnsavedChanges())).toBe(true);
-  let prompts = 0;
-  page.on('dialog', async prompt => { prompts++; await prompt.dismiss(); });
   await page.keyboard.press('Escape');
+  await answerAppQuestion(page, false, 'Discard unsaved changes?');
   await expect(dialog).toBeVisible();
-  expect(prompts).toBe(1);
   await expect(dialog.locator('input[type=date]').last()).toHaveValue(newDue);
  });
 }
@@ -201,11 +200,11 @@ test('Staff cancelling Full edit asks before resetting the details draft', async
   await page.getByRole('button', { name: 'Edit task', exact: true }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByLabel('Task Title', { exact: true }).fill('Unsaved title');
-  page.once('dialog', prompt => prompt.dismiss());
   await page.getByRole('button', { name: 'Cancel Edit', exact: true }).click();
+  await answerAppQuestion(page, false);
   await expect(page.getByLabel('Task Title', { exact: true })).toHaveValue('Unsaved title');
-  page.once('dialog', prompt => prompt.accept());
   await page.getByRole('button', { name: 'Cancel Edit', exact: true }).click();
+  await answerAppQuestion(page, true);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.getByLabel('Task Title', { exact: true })).toHaveValue(title);
 });

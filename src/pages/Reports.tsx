@@ -4,12 +4,13 @@ import React, { useMemo } from 'react';
 import { AlertCircle, CheckCircle2, Clock, Download, Users } from 'lucide-react';
 import { useStore } from '../store';
 import { getReviewWaitDays, SLOW_REVIEW_DAYS } from '../lib/reviewAge';
-import { Button, ChartEmptyState, MetricCard, PageHeader } from '../components/ui';
+import { Button, ChartEmptyState, MetricCard, PageHeader, SegmentedTabs } from '../components/ui';
 import { useI18n } from '../components/I18nProvider';
 import { cardBase, pageShell } from '../components/uiTokens';
 import { getClientApprovalDate, getClientDeliveryStageLabel, getClientTaskStage } from '../lib/clientPortal';
 import { isTaskCompleted } from '../lib/taskCompletion';
-import { parseOptionalDate } from '../lib/utils';
+import { cn, parseOptionalDate } from '../lib/utils';
+import { useSearchParams } from 'react-router-dom';
 import { getVisibleTasks } from '../lib/access';
 import { getDueWorkDepartmentPerformance, getDueWorkPerformance, type DueWorkOutcome } from '../lib/taskReporting';
 import type { ReportChartColors } from '../components/ReportsCharts';
@@ -24,10 +25,15 @@ import DeliveryQualityPanel from '../components/DeliveryQualityPanel';
 
 /** A rate with nothing tracked yet reads as "—", not a failing 0% (role audit). */
 const rateText = (rate: number, tracked: number) => (tracked > 0 ? `${rate}%` : '—');
+/** Red only when at least half of the finished work was late. */
+const rateBar = (rate: number, tracked: number) => (tracked > 0 && rate < 50 ? 'bg-red-500' : 'bg-accent');
 const ReportsTrendChart = React.lazy(() => import('../components/ReportsCharts').then(module => ({ default: module.ReportsTrendChart })));
 const ReportsDepartmentChart = React.lazy(() => import('../components/ReportsCharts').then(module => ({ default: module.ReportsDepartmentChart })));
 
+type ReportView = 'weeks' | 'monthly' | 'quality';
+
 const Reports: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { tasks: allTasks, currentUser, rolePermissions, clients, projects, users } = useStore();
   const { locale, t } = useI18n();
   const today = useLocalToday();
@@ -52,6 +58,9 @@ const Reports: React.FC = () => {
     };
   }, [resolvedTheme]);
   const isClientUser = currentUser?.role === 'Client';
+  const requestedView = searchParams.get('view');
+  const view: ReportView = !isClientUser && (requestedView === 'monthly' || requestedView === 'quality') ? requestedView : 'weeks';
+  const changeView = (next: ReportView) => setSearchParams(next === 'weeks' ? {} : { view: next }, { replace: true });
   const performance = useMemo(() => getDueWorkPerformance(tasks, today, 4, locale), [locale, tasks, today]);
   const dueTasks = performance.flatMap(week => week.tasks);
 
@@ -147,16 +156,15 @@ const Reports: React.FC = () => {
   return (
     <div className={pageShell}>
       <PageHeader
-        title={t('Four-Week Performance Report')}
+        title={t(isClientUser ? 'Four-Week Performance Report' : 'Reports')}
         description={t(isClientUser
           ? 'Review delivery timing across the latest four Monday-to-Saturday weeks.'
-          : 'Review due work across the latest four Monday-to-Saturday weeks.')}
+          : 'Due work, monthly totals and delivery quality for the work you can see.')}
         onboardingTarget="reports-overview"
         meta={(
           <>
             <span>{t('Scope')}: {t(isClientUser ? 'Client workspace' : currentUser?.role === 'Project Manager' && !currentUser?.isSuperAdmin ? 'Your companies' : 'Internal workspace')}</span>
-            <span aria-hidden="true">•</span>
-            <span>{reportRangeLabel}</span>
+            {view === 'weeks' && <><span aria-hidden="true">•</span><span>{reportRangeLabel}</span></>}
             <span aria-hidden="true">•</span>
             <span>{t('Local time')}: {timezone}</span>
           </>
@@ -164,16 +172,23 @@ const Reports: React.FC = () => {
         action={(
           <div className="flex flex-wrap items-center justify-end gap-2">
             <ContextualTutorialLink tutorialId="view-reports" label={t('How do reports work?')} />
-            <Button variant="secondary" onClick={exportReport}>
+            {view === 'weeks' && <Button variant="secondary" onClick={exportReport}>
               <Download className="mr-2 h-4 w-4" aria-hidden="true" />
               {t('Export CSV')}
-            </Button>
+            </Button>}
           </div>
         )}
       />
 
-      {!isClientUser && <MonthlyOperationalReport />}
-      {!isClientUser && <DeliveryQualityPanel />}
+      {!isClientUser && (
+        <SegmentedTabs variant="underline" idPrefix="reports" panelId={item => `reports-panel-${item}`} label={t('Report views')} value={view} onChange={changeView} items={[
+          { id: 'weeks', label: t('Last 4 weeks') },
+          { id: 'monthly', label: t('Monthly') },
+          { id: 'quality', label: t('Quality') },
+        ]} />
+      )}
+      {!isClientUser && <div id="reports-panel-monthly" role="tabpanel" aria-labelledby="reports-tab-monthly" hidden={view !== 'monthly'}><MonthlyOperationalReport /></div>}
+      {!isClientUser && <div id="reports-panel-quality" role="tabpanel" aria-labelledby="reports-tab-quality" hidden={view !== 'quality'}><DeliveryQualityPanel /></div>}
 
       {isClientUser && <section className="rounded-panel bg-surface p-4 ring-1 ring-line/80 sm:p-5" aria-labelledby="client-report-timing-title">
         <h2 id="client-report-timing-title" className="font-semibold text-ink">{t('clientReport.timingTitle')}</h2>
@@ -195,16 +210,17 @@ const Reports: React.FC = () => {
         </div>}
       </section>}
 
+      {view === 'weeks' && <div className="space-y-6" {...(isClientUser ? {} : { id: 'reports-panel-weeks', role: 'tabpanel', 'aria-labelledby': 'reports-tab-weeks' })}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
-        <MetricCard title={t('Due tasks')} value={overview.due} icon={Clock} tone="indigo" />
-        <MetricCard title={t('On time')} value={overview.onTime} icon={CheckCircle2} tone="emerald" />
-        <MetricCard title={t('Late')} value={overview.late} icon={AlertCircle} tone="red" />
-        <MetricCard title={t('Overdue')} value={overview.overdue} icon={AlertCircle} tone="red" />
-        <MetricCard title={t('Upcoming')} value={overview.upcoming} icon={Clock} tone="indigo" />
-        <MetricCard title={t('Open today')} value={overview.open} icon={Clock} tone="amber" />
-        <MetricCard title={t('On-time completion rate')} value={rateText(overview.completionRate, overview.tracked)} icon={CheckCircle2} tone="emerald" footer={`${overview.tracked} ${t('Tracked').toLowerCase()}`} />
-        {!isClientUser && <MetricCard title={t('Assignees in period')} value={overview.assigneesInPeriod} icon={Users} tone="indigo" />}
-        {!isClientUser && <MetricCard title={t('Waiting for review')} value={reviewWait.waiting} icon={Clock} tone={reviewWait.slow ? 'amber' : 'indigo'} footer={reviewWait.longest === undefined ? t('Nothing waiting') : `${t('Oldest')}: ${reviewWait.longest} ${t('days')} · ${reviewWait.slow} ${t('slow')}`} />}
+        <MetricCard title={t('Due tasks')} value={overview.due} icon={Clock} tone="slate" />
+        <MetricCard title={t('On time')} value={overview.onTime} icon={CheckCircle2} tone="slate" />
+        <MetricCard title={t('Late')} value={overview.late} icon={AlertCircle} tone="slate" />
+        <MetricCard title={t('Overdue')} value={overview.overdue} icon={AlertCircle} tone={overview.overdue > 0 ? 'red' : 'slate'} />
+        <MetricCard title={t('Upcoming')} value={overview.upcoming} icon={Clock} tone="slate" />
+        <MetricCard title={t('Open today')} value={overview.open} icon={Clock} tone="slate" />
+        <MetricCard title={t('On-time completion rate')} value={rateText(overview.completionRate, overview.tracked)} icon={CheckCircle2} tone="slate" footer={`${overview.tracked} ${t('Tracked').toLowerCase()}`} />
+        {!isClientUser && <MetricCard title={t('Assignees in period')} value={overview.assigneesInPeriod} icon={Users} tone="slate" />}
+        {!isClientUser && <MetricCard title={t('Waiting for review')} value={reviewWait.waiting} icon={Clock} tone={reviewWait.slow ? 'amber' : 'slate'} footer={reviewWait.longest === undefined ? (reviewWait.waiting ? undefined : t('Nothing waiting')) : `${t('Oldest')}: ${reviewWait.longest} ${t('days')} · ${reviewWait.slow} ${t('slow')}`} />}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -237,11 +253,11 @@ const Reports: React.FC = () => {
                     {performance.map(week => (
                       <tr key={week.label}>
                         <th scope="row" className="whitespace-nowrap px-3 py-3 font-medium text-ink">{formatWeekLabel(week)}</th>
-                        <td className="px-3 py-3 text-right text-emerald-700 dark:text-emerald-300">{week.onTime}</td>
-                        <td className="px-3 py-3 text-right text-red-700 dark:text-red-300">{week.late}</td>
-                        <td className="px-3 py-3 text-right text-accent">{week.upcoming}</td>
-                        <td className="px-3 py-3 text-right text-amber-700 dark:text-amber-300">{week.open}</td>
-                        <td className="px-3 py-3 text-right text-red-700 dark:text-red-300">{week.overdue}</td>
+                        <td className="px-3 py-3 text-right text-ink">{week.onTime}</td>
+                        <td className="px-3 py-3 text-right text-ink">{week.late}</td>
+                        <td className="px-3 py-3 text-right text-ink">{week.upcoming}</td>
+                        <td className="px-3 py-3 text-right text-ink">{week.open}</td>
+                        <td className={cn('px-3 py-3 text-right', week.overdue > 0 ? 'text-red-700 dark:text-red-300' : 'text-ink')}>{week.overdue}</td>
                         <td className="px-3 py-3 text-right text-muted">{week.untracked}</td>
                         <td className="px-3 py-3 text-right font-semibold text-ink">{rateText(week.completionRate, week.onTime + week.late)}</td>
                       </tr>
@@ -284,11 +300,11 @@ const Reports: React.FC = () => {
                         <tr key={dept.name}>
                           <th scope="row" className="whitespace-nowrap px-3 py-3 font-medium text-ink">{dept.name}</th>
                           <td className="px-3 py-3 text-right text-ink">{dept.total}</td>
-                          <td className="px-3 py-3 text-right text-emerald-700 dark:text-emerald-300">{dept.onTime}</td>
-                          <td className="px-3 py-3 text-right text-red-700 dark:text-red-300">{dept.late}</td>
-                          <td className="px-3 py-3 text-right text-accent">{dept.upcoming}</td>
-                          <td className="px-3 py-3 text-right text-amber-700 dark:text-amber-300">{dept.open}</td>
-                          <td className="px-3 py-3 text-right text-red-700 dark:text-red-300">{dept.overdue}</td>
+                          <td className="px-3 py-3 text-right text-ink">{dept.onTime}</td>
+                          <td className="px-3 py-3 text-right text-ink">{dept.late}</td>
+                          <td className="px-3 py-3 text-right text-ink">{dept.upcoming}</td>
+                          <td className="px-3 py-3 text-right text-ink">{dept.open}</td>
+                          <td className={cn('px-3 py-3 text-right', dept.overdue > 0 ? 'text-red-700 dark:text-red-300' : 'text-ink')}>{dept.overdue}</td>
                           <td className="px-3 py-3 text-right font-semibold text-ink">{rateText(dept.completionRate, dept.onTime + dept.late)}</td>
                         </tr>
                       ))}
@@ -305,7 +321,7 @@ const Reports: React.FC = () => {
         <div className={`${cardBase} overflow-hidden`}>
           <div className="flex items-center justify-between border-b border-line/70 bg-inset/50 px-6 py-5">
             <div>
-              <h3 className="text-lg font-semibold text-ink">{t('Department Performance Details')}</h3>
+              <h2 className="text-lg font-semibold text-ink">{t('Department Performance Details')}</h2>
               <p className="mt-1 text-sm text-muted">{t('Detailed breakdown for the selected report scope.')}</p>
             </div>
           </div>
@@ -334,17 +350,17 @@ const Reports: React.FC = () => {
                       </div>
                     </th>
                     <td className="px-6 py-4 text-center font-medium text-ink">{dept.total}</td>
-                    <td className="px-6 py-4 text-center font-medium text-emerald-700 dark:text-emerald-300">{dept.onTime}</td>
-                    <td className="px-6 py-4 text-center font-medium text-red-700 dark:text-red-300">{dept.late}</td>
-                    <td className="px-6 py-4 text-center font-medium text-accent">{dept.upcoming}</td>
-                    <td className="px-6 py-4 text-center font-medium text-amber-700 dark:text-amber-300">{dept.open}</td>
-                    <td className="px-6 py-4 text-center font-medium text-red-700 dark:text-red-300">{dept.overdue}</td>
+                    <td className="px-6 py-4 text-center font-medium text-ink">{dept.onTime}</td>
+                    <td className="px-6 py-4 text-center font-medium text-ink">{dept.late}</td>
+                    <td className="px-6 py-4 text-center font-medium text-ink">{dept.upcoming}</td>
+                    <td className="px-6 py-4 text-center font-medium text-ink">{dept.open}</td>
+                    <td className={cn('px-6 py-4 text-center font-medium', dept.overdue > 0 ? 'text-red-700 dark:text-red-300' : 'text-ink')}>{dept.overdue}</td>
                     <td className="px-6 py-4 text-center font-medium text-muted">{dept.untracked}</td>
                     <td className="px-6 py-4">
                       <div className="flex items-center justify-end gap-3">
                         <div className="h-2 w-full max-w-[100px] rounded-full bg-line/60">
                           <div
-                            className={`h-2 rounded-full ${dept.completionRate >= 80 ? 'bg-emerald-500' : dept.completionRate >= 50 ? 'bg-amber-500' : 'bg-red-500'}`}
+                            className={`h-2 rounded-full ${rateBar(dept.completionRate, dept.onTime + dept.late)}`}
                             style={{ width: `${dept.completionRate}%` }}
                           />
                         </div>
@@ -364,23 +380,23 @@ const Reports: React.FC = () => {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <Users className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-                    <h4 className="min-w-0 break-words text-sm font-semibold text-ink">{dept.name}</h4>
+                    <h3 className="min-w-0 break-words text-sm font-semibold text-ink">{dept.name}</h3>
                   </div>
                   <span className="shrink-0 text-sm font-bold text-ink">{rateText(dept.completionRate, dept.onTime + dept.late)}</span>
                 </div>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-line/60" aria-label={t('On-time completion rate')} role="img">
                   <div
-                    className={`h-full rounded-full ${dept.completionRate >= 80 ? 'bg-emerald-500' : dept.completionRate >= 50 ? 'bg-amber-500' : 'bg-red-500'}`}
+                    className={`h-full rounded-full ${rateBar(dept.completionRate, dept.onTime + dept.late)}`}
                     style={{ width: `${dept.completionRate}%` }}
                   />
                 </div>
                 <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
                   <div><dt className="text-xs text-muted">{t('Total Tasks')}</dt><dd className="mt-0.5 font-semibold text-ink">{dept.total}</dd></div>
-                  <div><dt className="text-xs text-muted">{t('On time')}</dt><dd className="mt-0.5 font-semibold text-emerald-700 dark:text-emerald-300">{dept.onTime}</dd></div>
-                  <div><dt className="text-xs text-muted">{t('Late')}</dt><dd className="mt-0.5 font-semibold text-red-700 dark:text-red-300">{dept.late}</dd></div>
-                  <div><dt className="text-xs text-muted">{t('Upcoming')}</dt><dd className="mt-0.5 font-semibold text-accent">{dept.upcoming}</dd></div>
-                  <div><dt className="text-xs text-muted">{t('Open today')}</dt><dd className="mt-0.5 font-semibold text-amber-700 dark:text-amber-300">{dept.open}</dd></div>
-                  <div><dt className="text-xs text-muted">{t('Overdue')}</dt><dd className="mt-0.5 font-semibold text-red-700 dark:text-red-300">{dept.overdue}</dd></div>
+                  <div><dt className="text-xs text-muted">{t('On time')}</dt><dd className="mt-0.5 font-semibold text-ink">{dept.onTime}</dd></div>
+                  <div><dt className="text-xs text-muted">{t('Late')}</dt><dd className="mt-0.5 font-semibold text-ink">{dept.late}</dd></div>
+                  <div><dt className="text-xs text-muted">{t('Upcoming')}</dt><dd className="mt-0.5 font-semibold text-ink">{dept.upcoming}</dd></div>
+                  <div><dt className="text-xs text-muted">{t('Open today')}</dt><dd className="mt-0.5 font-semibold text-ink">{dept.open}</dd></div>
+                  <div><dt className="text-xs text-muted">{t('Overdue')}</dt><dd className={cn('mt-0.5 font-semibold', dept.overdue > 0 ? 'text-red-700 dark:text-red-300' : 'text-ink')}>{dept.overdue}</dd></div>
                   <div><dt className="text-xs text-muted">{t('Untracked')}</dt><dd className="mt-0.5 font-semibold text-muted">{dept.untracked}</dd></div>
                 </dl>
               </article>
@@ -388,6 +404,7 @@ const Reports: React.FC = () => {
           </div>
         </div>
       )}
+      </div>}
     </div>
   );
 };

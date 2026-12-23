@@ -1,4 +1,5 @@
 import NavigationGuard from '../components/NavigationGuard';
+import ConfirmHost from '../components/ConfirmHost';
 import TaskEntryTracker from './TaskEntryTracker';
 import NotFound from '../components/NotFound';
 import React from 'react';
@@ -37,6 +38,7 @@ function AppContent() {
   return (
     <>
       <NavigationGuard />
+      <ConfirmHost />
       <TaskEntryTracker />
       <React.Suspense fallback={<RouteLoading />}>
         <Routes>

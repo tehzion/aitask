@@ -216,7 +216,7 @@ test('a stale task version returns a conflict while preserving the draft comment
 test('Account reports remain scoped to assigned work', async ({ page }) => {
   await signIn(page, 'ACCOUNT');
   await page.goto('/reports');
-  const reportHeading = page.getByRole('heading', { name: 'Four-Week Performance Report' });
+  const reportHeading = page.getByRole('heading', { name: 'Reports', exact: true });
   await expect(reportHeading).toBeVisible();
   await expect(reportHeading.locator('..').getByText('Internal workspace', { exact: false })).toBeVisible();
 

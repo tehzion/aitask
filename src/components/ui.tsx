@@ -86,15 +86,20 @@ interface MetricCardProps {
   className?: string;
 }
 
+/** Only a number someone must act on is coloured. Pass red or amber for those, never for a count of zero. */
+const attentionText: Partial<Record<NonNullable<MetricCardProps['tone']>, string>> = {
+  red: 'text-red-700 dark:text-red-300',
+  amber: 'text-amber-700 dark:text-amber-300',
+};
+
 export const MetricCard: React.FC<MetricCardProps> = ({ title, value, icon: Icon, tone = 'blue', footer, className }) => (
   <div className={cn(cardBase, 'app-metric-card p-4 sm:p-5', className)}>
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="text-sm font-medium leading-5 text-muted">{title}</p>
-        <div className="calm-number mt-1.5 text-2xl font-semibold leading-8 tracking-tight text-ink">{value}</div>
+        <div className={cn('calm-number mt-1.5 text-2xl font-semibold leading-8 tracking-tight', attentionText[tone] || 'text-ink')}>{value}</div>
       </div>
-      {/* The value carries the meaning; the icon stays a quiet, neutral marker. */}
-      {Icon && <Icon className={cn('mt-0.5 h-[18px] w-[18px] shrink-0', tone === 'red' ? 'text-red-600 dark:text-red-300' : 'text-muted')} aria-hidden="true" />}
+      {Icon && <Icon className={cn('mt-0.5 h-[18px] w-[18px] shrink-0', attentionText[tone] || 'text-muted')} aria-hidden="true" />}
     </div>
     {footer && <div className="mt-3 text-xs text-muted">{footer}</div>}
   </div>

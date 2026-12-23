@@ -807,3 +807,6 @@ html [class~="placeholder:text-slate-500"]::placeholder { color: rgb(var(--calm-
   .app-frame { height: auto !important; overflow: visible !important; }
   .app-frame > div, .app-main { overflow: visible !important; padding: 0 !important; }
 }
+
+/* A layout class such as "grid" must not show an element marked hidden. */
+[hidden] { display: none !important; }

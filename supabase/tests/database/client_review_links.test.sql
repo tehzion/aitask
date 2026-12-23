@@ -197,6 +197,13 @@ select pg_temp.as_server();
 insert into made select 'v4', public.aitask_verify_client_link(pg_temp.hash(result ->> 'token'), '239999') from made where name = 'b4';
 select isnt(public.aitask_attach_client_link_user((select (result ->> 'linkId')::uuid from made where name = 'v4'), '00000000-0000-0000-0000-00000000a108'), null, 'Beta signs in again');
 select pg_temp.act_as('00000000-0000-0000-0000-00000000a103');
+select throws_ok($$insert into public.aitask_entities(workspace_id, entity_type, entity_id, created_by, client_key, data) values
+  ('pgtap-links', 'client', 'CL-B2', 'cl-pm2', 'beta', '{"id":"CL-B2","createdBy":"cl-pm2","clientName":"Beta","phone":"0129998888"}')$$,
+  '23514', 'Another company already uses that name.', 'a PM cannot add a second company with that name');
+select ok(exists (select 1 from auth.users where id = '00000000-0000-0000-0000-00000000a108'), 'and the refusal leaves the client signed in');
+-- Companies that shared a name before that rule, or database maintenance, can
+-- still reach this state, so the sign-out is checked without the rule.
+alter table public.aitask_entities disable trigger aitask_guard_unique_company_name;
 insert into public.aitask_entities(workspace_id, entity_type, entity_id, created_by, client_key, data) values
   ('pgtap-links', 'client', 'CL-B2', 'cl-pm2', 'beta', '{"id":"CL-B2","createdBy":"cl-pm2","clientName":"Beta","phone":"0129998888"}');
 select is(auth.uid()::text, '00000000-0000-0000-0000-00000000a103', 'the other PM''s identity is put back');
@@ -211,6 +218,7 @@ select isnt(public.aitask_attach_client_link_user((select (result ->> 'linkId'):
 select pg_temp.act_as('00000000-0000-0000-0000-00000000a101');
 update public.aitask_entities set client_key = 'beta', data = data || '{"clientName":"Beta"}' where workspace_id = 'pgtap-links' and entity_id = 'CL-B2';
 select ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-00000000a109'), 'renaming a company to that name signs the client out too');
+alter table public.aitask_entities enable trigger aitask_guard_unique_company_name;
 
 -- Deleting the company
 delete from public.aitask_entities where workspace_id = 'pgtap-links' and entity_type = 'task' and entity_id = 'T-B';
