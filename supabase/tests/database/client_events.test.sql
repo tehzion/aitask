@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(20);
 select ok(not has_table_privilege('authenticated', 'public.aitask_client_events', 'SELECT'), 'app users cannot read telemetry');
 select ok(not has_table_privilege('authenticated', 'public.aitask_client_events', 'UPDATE'), 'app users cannot update telemetry');
 select ok(not has_table_privilege('anon', 'public.aitask_client_events', 'INSERT'), 'anonymous users cannot insert telemetry');
@@ -27,7 +27,12 @@ select throws_ok($$insert into public.aitask_client_events(member_id,role,event_
 select throws_ok($$insert into public.aitask_client_events(member_id,role,event_type,detail) values ('telemetry-a','Staff','save_failure','FORBIDDEN:client; drop table x')$$, '23514', null, 'entity type detail cannot carry free text');
 select throws_ok($$insert into public.aitask_client_events(member_id,role,event_type,detail) values ('telemetry-a','Staff','save_failure',null)$$, '23514', null, 'required event details cannot be null');
 select lives_ok($$insert into public.aitask_client_events(member_id,role,event_type,duration_ms) values ('telemetry-a','Staff','recovery_duration',1234)$$, 'bounded recovery duration accepted');
+select lives_ok($$insert into public.aitask_client_events(member_id,role,event_type,detail,app_version,command_type,save_id) values ('telemetry-a','Staff','save_failure','CONFLICT:task','1.4.0+abc1234','approval.review','0b0f7f0e-3f0b-4c58-9d5e-1f7f8f6f0a11')$$, 'a failed save may name its app version, action and save id');
+select throws_ok($$insert into public.aitask_client_events(member_id,role,event_type,detail,command_type) values ('telemetry-a','Staff','save_failure','CONFLICT','Acme Co')$$, '23514', null, 'the action cannot carry text');
+select throws_ok($$insert into public.aitask_client_events(member_id,role,event_type,detail,app_version) values ('telemetry-a','Staff','save_failure','CONFLICT','Acme Co')$$, '23514', null, 'the app version cannot carry text');
+select throws_ok($$insert into public.aitask_client_events(member_id,role,event_type,command_type) values ('telemetry-a','Staff','chunk_load_failure','task.update')$$, '23514', null, 'only a failed save names an action');
 reset role;
+select is((select count(*)::int from cron.job where jobname='aitask-client-event-cleanup'), 1, 'old events are removed every day');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000e003',true);
 set local role authenticated;
 select lives_ok($$insert into public.aitask_client_events(member_id,role,event_type) values ('telemetry-client','Client','chunk_load_failure')$$, 'client may insert their own event');

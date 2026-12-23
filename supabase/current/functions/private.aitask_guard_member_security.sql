@@ -17,6 +17,14 @@ begin
     return new;
   end if;
 
+  -- The company was renamed and its client logins take the new name (see
+  -- aitask_follow_company_name). Nothing else about the member may change.
+  if tg_op = 'UPDATE' and current_setting('aitask.client_name_sync', true) = 'true'
+    and to_jsonb(new) - array['client_name', 'client_id', 'version', 'updated_at']
+      = to_jsonb(old) - array['client_name', 'client_id', 'version', 'updated_at'] then
+    return new;
+  end if;
+
   v_workspace_id := case when tg_op = 'DELETE' then old.workspace_id else new.workspace_id end;
   if private.aitask_is_super_admin(v_workspace_id) then
     if tg_op = 'DELETE' then return old; end if;
