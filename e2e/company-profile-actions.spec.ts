@@ -69,10 +69,10 @@ for (const desktop of [true, false]) {
     await dialog.getByPlaceholder('https://...', { exact: true }).fill('https://acme.example.com');
     await dialog.getByPlaceholder('Facebook URL', { exact: true }).fill('https://facebook.com/acme');
     await dialog.getByPlaceholder('Business address...').fill('88 Market Street');
-    await dialog.getByPlaceholder('Notes about contact or client details...').fill('Call before visiting');
+    await dialog.getByPlaceholder('Notes about the contact or company...').fill('Call before visiting');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(dialog.getByRole('button', { name: 'Edit details', exact: true })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Close client details' }).click();
+    await dialog.getByRole('button', { name: 'Close company details' }).click();
     await page.reload();
 
     const reopened = await openEditor(page, desktop);
@@ -83,9 +83,9 @@ for (const desktop of [true, false]) {
     await expect(reopened.getByPlaceholder('https://...', { exact: true })).toHaveValue('https://acme.example.com/');
     await expect(reopened.getByPlaceholder('Facebook URL', { exact: true })).toHaveValue('https://facebook.com/acme');
     await expect(reopened.getByPlaceholder('Business address...')).toHaveValue('88 Market Street');
-    await expect(reopened.getByPlaceholder('Notes about contact or client details...')).toHaveValue('Call before visiting');
+    await expect(reopened.getByPlaceholder('Notes about the contact or company...')).toHaveValue('Call before visiting');
     await reopened.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await reopened.getByRole('button', { name: 'Close client details' }).click();
+    await reopened.getByRole('button', { name: 'Close company details' }).click();
 
     if (desktop) {
       await page.getByRole('row').filter({ hasText: companyName }).getByRole('button', { name: 'More actions' }).click();
@@ -155,7 +155,7 @@ test('the company menu stays reachable in a short viewport and supports keyboard
   await page.goto(`/projects?search=${encodeURIComponent(companyName)}`);
   const trigger = page.getByRole('row').filter({ hasText: companyName }).getByRole('button', { name: 'More actions' });
   await trigger.click();
-  const menu = page.getByRole('menu', { name: 'Client actions' });
+  const menu = page.getByRole('menu', { name: 'Company actions' });
   await expect(menu).toBeVisible();
   await page.keyboard.press('End');
   const deleteAction = page.getByRole('menuitem', { name: 'Delete company', exact: true });
@@ -219,7 +219,7 @@ for (const action of ['delete', 'rename'] as const) {
     let dialog = page.getByRole('dialog', { name: companyName });
     if (action === 'rename') {
       await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
-      await dialog.getByLabel('Rename client / brand').fill('QA Renamed Company');
+      await dialog.getByLabel('Rename company').fill('QA Renamed Company');
       await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
       dialog = page.getByRole('dialog', { name: 'QA Renamed Company' });
     } else {
@@ -255,7 +255,7 @@ test('contact edits typed during saving stay dirty and can be saved afterward', 
   await contact.fill('Submitted contact');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Saving…', exact: true })).toBeDisabled();
-  await expect(dialog.getByRole('button', { name: 'Close client details' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Close company details' })).toBeDisabled();
   await contact.fill('Later contact edit');
   await page.evaluate(() => (window as unknown as { finishCompanySave: () => void }).finishCompanySave());
   await expect(contact).toHaveValue('Later contact edit');
@@ -270,7 +270,7 @@ test('contact edits typed during saving stay dirty and can be saved afterward', 
   });
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Edit details', exact: true })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Close client details' }).click();
+  await dialog.getByRole('button', { name: 'Close company details' }).click();
   await page.reload();
   const reopened = await openEditor(page, true);
   await expect(reopened.getByLabel('Contact Person', { exact: true })).toHaveValue('Later contact edit');
@@ -288,7 +288,7 @@ test('failed contact saves have no success toast and retry the submitted form be
   await dialog.getByLabel('Contact Person', { exact: true }).fill('Submitted contact');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Contact save not confirmed.');
-  await expect(page.getByText(`Client details saved for "${companyName}".`, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(`Company details saved for "${companyName}".`, { exact: true })).toHaveCount(0);
   await dialog.getByLabel('Contact Person', { exact: true }).fill('Later draft');
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
@@ -321,7 +321,7 @@ for (const mobile of [false, true]) {
     await expect(confirmation).toBeVisible();
     await confirmation.getByRole('button', { name: 'Keep editing' }).click();
     await expect(dialog.getByLabel('Contact Person', { exact: true })).toHaveValue('Keep this contact');
-    await dialog.getByRole('button', { name: 'Close client details' }).click();
+    await dialog.getByRole('button', { name: 'Close company details' }).click();
     await confirmation.getByRole('button', { name: 'Discard changes' }).click();
     await expect(dialog).toBeHidden();
     expect(await page.evaluate(async () => {
@@ -359,7 +359,7 @@ test('a queued scroll with an unchanged menu anchor does not dismiss the menu', 
   await page.goto(`/projects?search=${encodeURIComponent(companyName)}`);
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.locator('main').evaluate(main => main.dispatchEvent(new Event('scroll')));
-  await expect(page.getByRole('menu', { name: 'Client actions' })).toBeVisible();
+  await expect(page.getByRole('menu', { name: 'Company actions' })).toBeVisible();
 });
 
 test('discarding a rejected company deletion reloads saved data before closing', async ({ page }) => {
@@ -386,7 +386,7 @@ test('discarding a rejected company deletion reloads saved data before closing',
   const dialog = page.getByRole('dialog', { name: companyName });
   await dialog.getByRole('button', { name: 'Delete company', exact: true }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Deletion was rejected.');
-  await dialog.getByRole('button', { name: 'Close client details' }).click();
+  await dialog.getByRole('button', { name: 'Close company details' }).click();
   const confirmation = page.getByRole('dialog', { name: 'Discard unsaved changes?' });
   await expect(confirmation).toContainText('reload the latest saved workspace');
   await confirmation.getByRole('button', { name: 'Discard changes' }).click();

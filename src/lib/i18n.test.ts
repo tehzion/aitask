@@ -26,21 +26,21 @@ describe('Chinese UI translations', () => {
     expect(translateUiText('Delivery tracker', 'en')).toBe('Delivery tracker');
     expect(translateUiText('Delivery tracker', 'zh')).toBe('交付跟踪');
     expect(translateUiText('Client work', 'zh')).toBe('客户工作');
-    expect(translateUiText('Track tasks, deliverables, deadlines, and completion by client.', 'zh')).toBe('按客户跟踪任务、交付物、截止日期和完成情况。');
+    expect(translateUiText('Track tasks, deliverables, deadlines, and completion by company.', 'zh')).toBe('按公司跟踪任务、交付物、截止日期和完成情况。');
     expect(translateUiText('System update in progress', 'zh')).toBe('系统正在更新');
     expect(translateUiText('Read only', 'zh')).toBe('只读');
     expect(translateUiText(
       'AiTask is completing a system update. Your workspace is read-only for a moment; no changes have been submitted.',
       'zh',
     )).toBe('AiTask 正在完成系统更新。工作区暂时为只读状态，尚未提交任何更改。');
-    expect(translateUiText('  New client  ', 'zh')).toBe('  新建客户  ');
+    expect(translateUiText('  New company  ', 'zh')).toBe('  新建公司  ');
     expect(translateUiText('Duplicate as Custom Plan', 'zh')).toBe('复制为自定义方案');
   });
 
   it('localizes dynamic controls without translating their values', () => {
     expect(translateUiText('Switch to night mode', 'zh')).toBe('切换至夜间模式');
     expect(translateUiText('3 unread', 'zh')).toBe('3 条未读');
-    expect(translateUiText('Client "UrbanEats" and draft plan created.', 'zh')).toBe('客户“UrbanEats”及其草稿方案已创建。');
+    expect(translateUiText('Client "UrbanEats" and draft plan created.', 'zh')).toBe('公司“UrbanEats”及其草稿方案已创建。');
   });
 
   it('translates store-returned member administration errors', () => {

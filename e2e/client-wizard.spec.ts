@@ -70,14 +70,14 @@ test('shows a company added through project creation while a company search is a
 
   await page.getByRole('button', { name: 'New project' }).click();
   const projectDialog = page.getByRole('dialog', { name: 'Create project' });
-  await projectDialog.getByRole('button', { name: '+ Add client' }).click();
-  const clientDialog = page.getByRole('dialog', { name: 'Add a client company' });
+  await projectDialog.getByRole('button', { name: '+ Add company' }).click();
+  const clientDialog = page.getByRole('dialog', { name: 'Add a company' });
   await clientDialog.getByLabel('Company name *').fill('Filtered Company E2E');
   // Clearing the hidden search after saving a client is not leaving the page,
   // so the only prompt is the explicit discard confirmation on close.
   const prompts: string[] = [];
   page.on('dialog', dialog => { prompts.push(dialog.message()); void dialog.accept(); });
-  await clientDialog.getByRole('button', { name: 'Save client' }).click();
+  await clientDialog.getByRole('button', { name: 'Save company' }).click();
   await expect(projectDialog.getByLabel('Company name *')).toHaveValue(/CL-/);
   await projectDialog.getByRole('button', { name: 'Close create project modal' }).click();
   await expect(projectDialog).toHaveCount(0);
@@ -92,12 +92,12 @@ test('creates a client profile first, then a named project', async ({ page }) =>
   await seedAdminAndPackage(page);
   await page.goto('/projects');
 
-  await page.getByRole('button', { name: 'New client' }).click();
-  const clientDialog = page.getByRole('dialog', { name: 'Add a client company' });
+  await page.getByRole('button', { name: 'New company' }).click();
+  const clientDialog = page.getByRole('dialog', { name: 'Add a company' });
   await clientDialog.getByLabel('Company name *').fill('Flow Test Company');
   await clientDialog.getByLabel('Email').fill('contact@flow-test.example');
-  await clientDialog.getByRole('button', { name: 'Save client' }).click();
-  const clientAddedDialog = page.getByRole('dialog', { name: 'Client added' });
+  await clientDialog.getByRole('button', { name: 'Save company' }).click();
+  const clientAddedDialog = page.getByRole('dialog', { name: 'Company added' });
   await expect(clientAddedDialog).toBeVisible();
 
   await clientAddedDialog.getByRole('button', { name: 'Create project' }).click();
@@ -148,10 +148,10 @@ test('can add a client inside project creation and continue the same form', asyn
 
   await page.getByRole('button', { name: 'New project' }).click();
   const projectDialog = page.getByRole('dialog', { name: 'Create project' });
-  await projectDialog.getByRole('button', { name: '+ Add client' }).click();
-  const clientDialog = page.getByRole('dialog', { name: 'Add a client company' });
+  await projectDialog.getByRole('button', { name: '+ Add company' }).click();
+  const clientDialog = page.getByRole('dialog', { name: 'Add a company' });
   await clientDialog.getByLabel('Company name *').fill('Inline Company');
-  await clientDialog.getByRole('button', { name: 'Save client' }).click();
+  await clientDialog.getByRole('button', { name: 'Save company' }).click();
   await expect(projectDialog.getByLabel('Company name *')).toHaveValue(/CL-/);
   await projectDialog.getByLabel('Project name *').fill('Inline Project');
   await projectDialog.getByRole('button', { name: 'Design' }).click();

@@ -552,8 +552,8 @@ describe('staff permission matrix', () => {
       permissions: { ...defaultRolePermissions.Staff, viewProjects: false },
     };
 
-    expect(getCompaniesDashboardAction(superAdmin)).toBe('Add client or plan');
-    expect(getCompaniesDashboardAction(profileOnly)).toBe('Add client');
+    expect(getCompaniesDashboardAction(superAdmin)).toBe('Add company or plan');
+    expect(getCompaniesDashboardAction(profileOnly)).toBe('Add company');
     expect(getCompaniesDashboardAction(plansOnly)).toBe('Manage client plans');
     expect(getCompaniesDashboardAction(viewOnly)).toBe('View companies');
     expect(getCompaniesDashboardAction(blocked)).toBeNull();

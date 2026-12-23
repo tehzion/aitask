@@ -56,8 +56,8 @@ const CreateClientProfileModal: React.FC<Props> = ({ onClose, onCreated, onCreat
   };
 
   // A company search filter on the Companies page would hide the record that
-  // was just created. Clear it for every entry point (top-level "New client"
-  // and the "New project" modal's "+ Add client") so the company shows at once.
+  // was just created. Clear it for every entry point (top-level "New company"
+  // and the "New project" modal's "+ Add company") so the company shows at once.
   const clearCompanySearch = React.useCallback(() => {
     setSearchParams(current => {
       if (!current.get('search')) return current;
@@ -147,8 +147,8 @@ const CreateClientProfileModal: React.FC<Props> = ({ onClose, onCreated, onCreat
         {recovery.available && <DraftRecoveryNotice onRestore={restoreDraft} onDiscard={recovery.clear} />}
       <header className="flex items-start justify-between gap-4 border-b border-line px-5 pb-5 pt-6 sm:px-6">
         <div>
-          <p className="calm-eyebrow">{t('Companies · New client')}</p>
-          <h2 id={titleId} className="mt-1 text-2xl font-semibold tracking-tight text-ink">{createdClientId ? t('Client added') : t('Add a client company')}</h2>
+          <p className="calm-eyebrow">{t('Companies · New company')}</p>
+          <h2 id={titleId} className="mt-1 text-2xl font-semibold tracking-tight text-ink">{createdClientId ? t('Company added') : t('Add a company')}</h2>
           <p className="mt-1 text-sm text-muted">{createdClientId ? t('The company is ready for projects, service plans, and tasks.') : t('Save the company profile first. A service plan and project can be added next.')}</p>
         </div>
         <button type="button" aria-label={t('Close')} onClick={requestClose} className="flex h-11 w-11 items-center justify-center rounded-control text-muted hover:bg-inset hover:text-ink"><X className="h-5 w-5" /></button>
@@ -199,7 +199,7 @@ const CreateClientProfileModal: React.FC<Props> = ({ onClose, onCreated, onCreat
           )}
           <div className={modalFooter}>
             <Button type="button" variant="secondary" onClick={requestClose}>{t('Cancel')}</Button>
-            <Button type="submit" disabled={busy || pendingResolution}>{saving ? t('Saving…') : syncBusy && pendingClientId ? t('Waiting for sync…') : pendingClientId ? t('Retry save') : t('Save client')}</Button>
+            <Button type="submit" disabled={busy || pendingResolution}>{saving ? t('Saving…') : syncBusy && pendingClientId ? t('Waiting for sync…') : pendingClientId ? t('Retry save') : t('Save company')}</Button>
           </div>
         </form>
       )}

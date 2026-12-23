@@ -258,7 +258,7 @@ const Dashboard: React.FC = () => {
       { key: 'password', label: t('Set your own password'), done: passwordDone, to: '/settings' },
       { key: 'members', label: t('Add your first member'), done: membersDone, to: '/approvals' },
       { key: 'tasks', label: t('Create the first task'), done: tasksDone, to: '/tasks' },
-      { key: 'clients', label: t('Add the first client'), done: clientsDone, to: '/projects' },
+      { key: 'clients', label: t('Add the first company'), done: clientsDone, to: '/projects' },
     ].filter(step => !step.done);
   }, [clientPlans, currentUser, serviceCycles, showBossOperations, t, tasks.length, users]);
 
@@ -653,7 +653,7 @@ const Dashboard: React.FC = () => {
                 <section className={cn(cardBase, 'overflow-hidden')} aria-labelledby="portfolio-monitor-title">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 px-5 py-4">
                     <div>
-                      <h2 id="portfolio-monitor-title" className="text-base font-semibold text-ink">{t('Client & project monitor')}</h2>
+                      <h2 id="portfolio-monitor-title" className="text-base font-semibold text-ink">{t('Company & project monitor')}</h2>
                       <p className="mt-1 text-sm text-muted">{t('Every company and project with its Project Manager owner.')}</p>
                     </div>
                     <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">

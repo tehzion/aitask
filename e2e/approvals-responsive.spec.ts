@@ -105,7 +105,7 @@ test.describe('approvals responsive workspace', () => {
     await expect(confirmApproval).toHaveText(/Confirm & approve/);
     await confirmApproval.scrollIntoViewIfNeeded();
     await confirmApproval.click();
-    await expect(desktopReview.getByRole('alert')).toContainText('Choose a client company');
+    await expect(desktopReview.getByRole('alert')).toContainText('Choose a company');
     await expect(desktopReview.getByLabel('System role')).toHaveValue('Client');
     await page.getByRole('button', { name: 'Back to queue' }).click();
     await expect(page).not.toHaveURL(/registrationId=/);

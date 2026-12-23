@@ -43,7 +43,7 @@ const PERIOD_TABS = [
 ];
 
 const STATUS_FILTERS: { id: DeliveryTrackerStatusFilter; label: string }[] = [
-  { id: 'all', label: 'All clients' },
+  { id: 'all', label: 'All companies' },
   { id: 'open', label: 'Open work' },
   { id: 'overdue', label: 'Overdue' },
   { id: 'completed', label: 'Completed' },
@@ -231,9 +231,9 @@ const DeliveryTracker: React.FC = () => {
     <div className={pageShell}>
       <PageHeader
         title={t('Delivery tracker')}
-        description={t('Track tasks, deliverables, deadlines, and completion by client.')}
+        description={t('Track tasks, deliverables, deadlines, and completion by company.')}
         onboardingTarget="clients-overview"
-        meta={<><span>{range.label}</span><span aria-hidden="true">·</span><span>{filteredSummaries.length} {t(filteredSummaries.length === 1 ? 'client shown' : 'clients shown')}</span></>}
+        meta={<><span>{range.label}</span><span aria-hidden="true">·</span><span>{filteredSummaries.length} {t(filteredSummaries.length === 1 ? 'company shown' : 'companies shown')}</span></>}
         action={(
           <div className="flex flex-wrap items-center justify-end gap-2">
             <ContextualTutorialLink tutorialId="track-delivery-progress" label={t('How do I track delivery progress?')} />

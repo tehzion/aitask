@@ -213,7 +213,7 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
     <div className={`${pageShell} max-w-6xl`}>
       <PageHeader
         compact
-        title={t(isProjectManager ? 'Portfolio' : isDepartmentLead ? 'Department tasks' : 'All work')}
+        title={t(isDepartmentLead ? 'Department tasks' : 'All work')}
         description={t(isProjectManager ? 'Every task in your projects, ordered by risk and next action.' : isDepartmentLead ? 'Department and delegated tasks, including work awaiting your review.' : 'Your assigned and created tasks, ordered by next action.')}
         hideDescriptionOnMobile
         meta={<><span className="calm-number">{filteredTasks.length} {t(filteredTasks.length === 1 ? 'task' : 'tasks')}</span>{viewsSlot}</>}
@@ -305,7 +305,7 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
         <div className="space-y-5">
           <label className="flex min-h-11 items-center gap-3 text-sm font-medium text-ink"><input type="checkbox" checked={helpOnly} onChange={event => setParam('help', event.target.checked ? '1' : '', '')} />{t('Help requested')}</label>
           <label className="flex min-h-11 items-center gap-3 text-sm font-medium text-ink"><input type="checkbox" checked={unacceptedOnly} onChange={event => setParam('unaccepted', event.target.checked ? '1' : '', '')} />{t('Awaiting acceptance')}</label>
-          <label className="block text-sm font-medium text-ink">{t('Client')}<select aria-label={t('Filter by client')} value={client} onChange={event => setClient(event.target.value)} className={`${inputBase} mt-1.5 min-h-11 px-3`}><option value="All">{t('All')}</option>{clients.map(name => <option data-i18n-skip key={name} value={name}>{name}</option>)}</select></label>
+          <label className="block text-sm font-medium text-ink">{t('Company')}<select aria-label={t('Filter by company')} value={client} onChange={event => setClient(event.target.value)} className={`${inputBase} mt-1.5 min-h-11 px-3`}><option value="All">{t('All')}</option>{clients.map(name => <option data-i18n-skip key={name} value={name}>{name}</option>)}</select></label>
           <label className="block text-sm font-medium text-ink">{t('Project')}<select aria-label={t('Filter by project')} value={project} onChange={event => setProject(event.target.value)} className={`${inputBase} mt-1.5 min-h-11 px-3`}><option value="All">{t('All')}</option>{projectsForFilter.map(name => <option data-i18n-skip key={name} value={name}>{name}</option>)}</select></label>
           <label className="block text-sm font-medium text-ink">{t('Assignee')}<select aria-label={t('Filter by assignee')} value={assignee} onChange={event => setAssignee(event.target.value)} className={`${inputBase} mt-1.5 min-h-11 px-3`}><option value="All">{t('All')}</option>{assignees.map(user => <option data-i18n-skip key={user.id} value={user.id}>{user.name}</option>)}</select></label>
           <label className="block text-sm font-medium text-ink">{t('Department')}<select aria-label={t('Filter by department')} value={department} onChange={event => setDepartment(event.target.value)} className={`${inputBase} mt-1.5 min-h-11 px-3`}><option value="All">{t('All')}</option>{departments.map(name => <option data-i18n-skip key={name} value={name}>{getLocalizedDepartment(name, locale)}</option>)}</select></label>

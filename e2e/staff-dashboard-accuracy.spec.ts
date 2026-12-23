@@ -82,7 +82,7 @@ test('assigned clients excludes work only created by Staff', async ({ page }) =>
     return new Set(s.tasks.filter(task => task.assignedTo === s.currentUser!.id).map(task => task.clientName)).size;
   });
   expect(actualAssignedClients).toBe(1);
-  await expect(metric(page, 'Assigned clients')).toHaveText('1');
+  await expect(metric(page, 'Assigned companies')).toHaveText('1');
 });
 
 test('early-morning renewals includes the contract exactly 30 local calendar days away', async ({ page }) => {
@@ -128,7 +128,7 @@ test('account metrics use company IDs across stale and duplicate saved names', a
     const { useStore } = await import('/src/store/index.ts');
     useStore.setState(state => ({ tasks: state.tasks.map(task => task.id === 'assigned' ? { ...task, clientName: 'Old assigned company' } : task) }));
   });
-  await expect(metric(page, 'Assigned clients')).toHaveText('1');
+  await expect(metric(page, 'Assigned companies')).toHaveText('1');
   await expect(metric(page, 'Running plans')).toHaveText('1');
   await expect(metric(page, 'Renewals')).toHaveText('1');
   await page.evaluate(async () => {
@@ -149,7 +149,7 @@ test('canonical profiles resolve legacy assignments without merging ambiguous co
       clientPlans: state.clientPlans.map(plan => ({ ...plan, clientName: 'Old assigned company' })),
     }));
   });
-  await expect(metric(page, 'Assigned clients')).toHaveText('1');
+  await expect(metric(page, 'Assigned companies')).toHaveText('1');
   await expect(metric(page, 'Running plans')).toHaveText('1');
   await expect(metric(page, 'Renewals')).toHaveText('1');
   await page.evaluate(async () => {
@@ -189,14 +189,14 @@ test('unavailable dependency notices clear when visible and exclude closed tasks
 
 test('account metrics and queue counts react to reassignment and plan changes', async ({ page }) => {
   await seed(page, 'Account & Finance');
-  await expect(metric(page, 'Assigned clients')).toHaveText('1');
+  await expect(metric(page, 'Assigned companies')).toHaveText('1');
   await expect(metric(page, 'Running plans')).toHaveText('1');
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
     useStore.setState(state => ({ tasks: state.tasks.map(task => task.id === 'creator-visible' ? { ...task, assignedTo: state.currentUser!.id } : task),
       clientPlans: state.clientPlans.map(plan => ({ ...plan, status: 'Paused' })) }));
   });
-  await expect(metric(page, 'Assigned clients')).toHaveText('2');
+  await expect(metric(page, 'Assigned companies')).toHaveText('2');
   await expect(metric(page, 'Running plans')).toHaveText('0');
   await expect(metric(page, 'Renewals')).toHaveText('0');
   await expect(page.getByRole('tab', { name: /Needs action/ })).toContainText('2');

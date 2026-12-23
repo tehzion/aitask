@@ -1,4 +1,4 @@
-// "Client Added" resolution.
+// "Company added" resolution.
 //
 // When a company has an explicit engagement date ("Client since"), that date is
 // authoritative and must not be replaced by older task/project start dates.
