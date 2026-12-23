@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ClientProfile, Project, Task, User } from '../types';
-import { canEditTask } from './access';
+import { canEditTask, getVisibleProjects } from './access';
 import { taskTransitionError } from './taskWorkflowAccess';
 
 /**
@@ -15,6 +15,7 @@ const shared = JSON.parse(sql.split('$cases$')[1]) as {
   members: Array<Pick<User, 'id' | 'role' | 'departments'>>;
   tasks: Array<Partial<Task> & { id: string }>;
   examples: Array<{ who: string; task: string; to: Task['status']; can: boolean; why: string }>;
+  projects: Array<{ who: string; can: boolean; why: string }>;
 };
 
 const users = shared.members.map(member => ({ ...member, name: member.id, department: member.departments?.[0] })) as unknown as User[];
@@ -36,5 +37,9 @@ describe('app and database agree on task actions', () => {
     const allowed = canEditTask(user, task, [], scope)
       && !taskTransitionError(user, task, { ...task, status: to, isCompleted: to === 'Completed' }, [], scope);
     expect(allowed).toBe(can);
+  });
+  it.each(shared.projects)('$why', ({ who, can }) => {
+    const visible = getVisibleProjects(users.find(item => item.id === who), projects, tasks, [], { users, clients, projects });
+    expect(visible.length > 0).toBe(can);
   });
 });
