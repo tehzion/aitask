@@ -65,7 +65,7 @@ test('password exception retains fields and releases its save control', async ({
 
 test('discarded status creation keeps its newer draft and shows review feedback', async ({ page }) => {
   await seedBoss(page);
-  await page.goto('/settings');
+  await page.goto('/settings?view=services');
   const input = page.getByPlaceholder('e.g. Under QA, Draft');
   await input.fill('Discarded status');
   await page.evaluate(async () => {

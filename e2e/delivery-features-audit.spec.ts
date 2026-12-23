@@ -45,7 +45,7 @@ for (const theme of ['light', 'dark'] as const) {
       await seed(page);
       await page.evaluate(theme2 => localStorage.setItem('aitask-color-theme', theme2), theme);
 
-      await page.goto('/reports');
+      await page.goto('/reports?view=quality');
       const quality = page.getByRole('region', { name: 'Delivery quality' });
       await expect(quality).toBeVisible();
       await noViolations(page, '#main-content', 'Reports with delivery quality');
@@ -67,7 +67,7 @@ for (const theme of ['light', 'dark'] as const) {
 test('new surfaces are fully translated in Chinese', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await seed(page, 'zh');
-  await page.goto('/reports');
+  await page.goto('/reports?view=quality');
   const quality = page.getByRole('region', { name: '交付质量' });
   await expect(quality).toBeVisible();
   await expect(quality).toContainText('最近 90 天');

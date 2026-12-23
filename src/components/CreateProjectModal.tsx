@@ -1,3 +1,4 @@
+import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import ConfirmDialog from './ConfirmDialog';
 import { Button } from './ui';
@@ -258,7 +259,7 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
   };
 
   const handleClose = () => { recovery.clear(); markPristine(); setFormEdited(false); resetForm(); clearCompanySearch(); onClose(); };
-  const requestClose = () => { if (!isSubmitting && !deletePending && (!formEdited || window.confirm(t('Discard unsaved changes?')))) handleClose(); };
+  const requestClose = async () => { if (!isSubmitting && !deletePending && (!formEdited || await confirmDiscard(t))) handleClose(); };
 
   // Why this account cannot delete the project yet, from the current project
   // record as the store's delete uses. Not shown once a delete is pending,
@@ -701,15 +702,15 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
                     className="w-full bg-white border border-dashed border-slate-300 text-slate-800 text-sm rounded-lg focus:ring-2 focus:ring-blue-400 focus:border-blue-400 block px-3 py-2 outline-none placeholder:text-muted"
                   />
                 </div>
-                <button
+                <Button
                   type="button"
                   data-draft-control
                   onClick={addCustomService}
                   disabled={!customInput.trim()}
-                  className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 shadow-sm"
+                  variant="secondary" className="shrink-0"
                 >
                   <Plus className="w-4 h-4" /> {t('Add')}
-                </button>
+                </Button>
               </div>
 
               {customError && (

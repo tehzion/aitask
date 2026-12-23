@@ -1,3 +1,4 @@
+import { confirmAppQuestions } from './appQuestion';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -12,6 +13,7 @@ type Extra = Record<string, unknown>;
 // One project with an ordinary task and, optionally, a delivery-linked task.
 const seed = async (page: Page, actorId: string, task: Extra = {}, linked = false) => {
   page.on('dialog', dialog => void dialog.accept());
+  await confirmAppQuestions(page);
   await page.goto('/login');
   await page.waitForFunction(() => Boolean(document.querySelector('form input')));
   await page.evaluate(async ({ actorId, task, linked }) => {

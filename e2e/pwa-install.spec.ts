@@ -76,7 +76,7 @@ test('a first-time offline Reports deep link renders the report shell and data f
 
   await context.setOffline(true);
   await page.goto('/reports', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Four-Week Performance Report' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible();
   await expect(page.getByText('Due tasks', { exact: true })).toBeVisible();
   await expect(page.getByText('View weekly data table', { exact: true })).toBeVisible();
 });

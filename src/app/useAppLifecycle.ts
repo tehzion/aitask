@@ -1,3 +1,4 @@
+import { confirmLeave } from '../lib/askConfirm';
 import { useEffect, useState } from 'react';
 import { useAppNoticeState } from '../hooks/useAppNoticeState';
 import { useMonthlyServiceCycles } from '../hooks/useMonthlyServiceCycles';
@@ -38,10 +39,10 @@ export const useAppLifecycle = () => {
       const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
       if (!(anchor instanceof HTMLAnchorElement) || anchor.target === '_blank' || anchor.hasAttribute('download') || !hasUnsavedChanges()) return;
       if (anchor.href === window.location.href || new URL(anchor.href).origin === window.location.origin) return;
-      if (hasBlockingUnsavedChanges() || !window.confirm(t('feedback.leaveUnsaved'))) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (hasBlockingUnsavedChanges()) return;
+      void confirmLeave(t).then(leave => { if (leave) window.location.assign(anchor.href); });
     };
     window.addEventListener('beforeunload', beforeUnload);
     document.addEventListener('click', beforeNavigate, true);

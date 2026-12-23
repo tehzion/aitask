@@ -5,7 +5,7 @@ import type { UiFeedback } from '../lib/actionFeedback';
 import SystemMessage from '../components/SystemMessage';
 import { useSaveAction } from '../hooks/useSaveAction';
 import DiagnosticsPanel from '../components/DiagnosticsPanel';
-import CrashReportsPanel from '../components/CrashReportsPanel';
+import CrashReportsPanel, { CRASH_REPORTS_ANCHOR } from '../components/CrashReportsPanel';
 import UploadRecoveryPanel from '../components/UploadRecoveryPanel';
 import { clearWorkspaceSession } from '../store';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
@@ -20,7 +20,7 @@ import { useToastStore } from '../store/useToastStore';
 import { useI18n } from '../components/I18nProvider';
 import type { User } from '../types';
 import { getMemberDepartments } from '../lib/departments';
-import { Badge, Button, MetricCard, PageHeader } from '../components/ui';
+import { Badge, Button, MetricCard, PageHeader, SegmentedTabs } from '../components/ui';
 import { cardBase, inputBase, pageShell } from '../components/uiTokens';
 import { canManageServiceCatalog, canManageTaskTemplates, getDefaultAccessiblePath, getEffectivePermissions, getEffectiveRoleName, getRoleDisplayName, getVisibleProjects, getVisibleTasks, isNotificationReadByUser, isNotificationVisible, permissionLabels, isBossKoo } from '../lib/access';
 import { getBackendStatus } from '../lib/backend';
@@ -36,6 +36,8 @@ import ServicePackageManager from '../components/ServicePackageManager';
 import WorkflowTemplateManager from '../components/WorkflowTemplateManager';
 import { isLocalServiceDemoEnabled } from '../mock/localServiceDemo';
 import ConfirmDialog from '../components/ConfirmDialog';
+
+type SettingsView = 'account' | 'services' | 'workspace';
 
 const AVATAR_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
 const AVATAR_UPLOAD_SIZE = 320;
@@ -272,6 +274,19 @@ const Settings: React.FC = () => {
   const secureAccounts = shouldUseSecureSupabase();
   const defaultAccessiblePath = getDefaultAccessiblePath(currentUser, rolePermissions);
   const location = useLocation();
+  const tabs = [
+    { id: 'account' as SettingsView, label: t('Account') },
+    ...(canManageServiceCatalog(currentUser, rolePermissions) || canManageTaskTemplates(currentUser, rolePermissions) || isSuperAdmin
+      ? [{ id: 'services' as SettingsView, label: t('Services') }] : []),
+    { id: 'workspace' as SettingsView, label: t('Workspace') },
+  ].filter(tab => tab.id === 'account' || (!isPasswordSetupOnly && !isClientUser));
+  // A crash notification links to its panel by "#", which sits in Workspace.
+  const requestedView = location.hash === `#${CRASH_REPORTS_ANCHOR}` ? 'workspace' : new URLSearchParams(location.search).get('view');
+  const view = tabs.find(tab => tab.id === requestedView)?.id || 'account';
+  const changeView = (next: SettingsView) => navigate(next === 'account' ? '/settings' : `/settings?view=${next}`, { replace: true, state: location.state });
+  const panelProps = (id: SettingsView) => tabs.length > 1
+    ? { id: `settings-panel-${id}`, role: 'tabpanel', 'aria-labelledby': `settings-tab-${id}`, hidden: view !== id }
+    : {};
   // After a required first password, continue to the page they were opening.
   const requestedReturn = safeWorkspaceReturnPath((location.state as { returnTo?: unknown } | null)?.returnTo);
   const afterPasswordPath = requestedReturn && !requestedReturn.startsWith('/settings') ? requestedReturn : defaultAccessiblePath;
@@ -542,9 +557,6 @@ const Settings: React.FC = () => {
   return (
     <div className={pageShell}>
       <UploadRecoveryPanel />
-      {/* Diagnostics are a support tool for the workspace administrator only. */}
-      {isSuperAdmin && <DiagnosticsPanel />}
-      {isSuperAdmin && <CrashReportsPanel />}
       <PageHeader
         title={mustResetPassword ? t('Account Setup') : t('Settings')}
         description={mustResetPassword ? t('Set your own password to unlock the workspace.') : scopeDescription}
@@ -590,7 +602,12 @@ const Settings: React.FC = () => {
         </section>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+      {tabs.length > 1 && (
+        <SegmentedTabs variant="underline" idPrefix="settings" panelId={item => `settings-panel-${item}`} label={t('Settings sections')} value={view} onChange={changeView} items={tabs} />
+      )}
+
+      {/* Panels stay mounted, so an unfinished form is still there after switching tabs. */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3" {...panelProps('account')}>
         <div className="xl:col-span-3">
           <h2 className="text-lg font-semibold text-ink">{t('Account')}</h2>
           <p className="mt-1 text-sm text-muted">{t('Profile, sign-in security, and your current access.')}</p>
@@ -879,30 +896,6 @@ const Settings: React.FC = () => {
           </form>
       </div>
 
-      {!isPasswordSetupOnly && (canManageServiceCatalog(currentUser, rolePermissions) || canManageTaskTemplates(currentUser, rolePermissions)) && (
-        <div className="xl:col-span-3 space-y-6">
-          {canManageServiceCatalog(currentUser, rolePermissions) && <ServicePackageManager />}
-          {canManageTaskTemplates(currentUser, rolePermissions) && <WorkflowTemplateManager />}
-        </div>
-      )}
-
-      {canResetLocalDemo && (
-        <section className={`${cardBase} overflow-hidden xl:col-span-3`} aria-labelledby="local-demo-title">
-          <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="calm-eyebrow">{t('Local development only')}</p>
-              <h2 id="local-demo-title" className="mt-1 text-lg font-semibold text-slate-900">{t('Sample service workspace')}</h2>
-              <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">{t('UrbanEats, TechNova, and EcoLife demonstrate package modes, frozen plans, months, task chains, client-visible activity, revisions, and role-specific workbenches. This data stays in this browser.')}</p>
-            </div>
-            <Button type="button" variant="secondary" onClick={handleResetLocalDemo}>
-              <Database className="h-4 w-4" />
-              {t('Reset sample workspace')}
-            </Button>
-          </div>
-          {localDemoMessage && <p className={cn('border-t border-line px-5 py-3 text-sm font-medium', localDemoMessage.tone === 'success' ? 'text-emerald-700' : 'text-red-700')} role={localDemoMessage.tone === 'error' ? 'alert' : 'status'}><SystemMessage message={localDemoMessage.text} /></p>}
-        </section>
-      )}
-
       {!isPasswordSetupOnly && (
         <>
       {isClientUser ? (
@@ -959,11 +952,6 @@ const Settings: React.FC = () => {
           </div>
         )}
 
-        <div className="border-t border-slate-200 pt-6 xl:col-span-3">
-          <h2 className="text-lg font-semibold text-slate-950">{t('Workspace')}</h2>
-          <p className="mt-1 text-sm text-slate-500">{isClientUser ? t('Notification preferences.') : t('Notifications, workflow preferences, and operational status.')}</p>
-        </div>
-
         {/* Sound Notifications */}
         <div className={`${cardBase} overflow-hidden xl:col-span-3`}>
           <div className="px-6 py-5 border-b border-slate-100 flex items-center gap-3">
@@ -1007,6 +995,15 @@ const Settings: React.FC = () => {
           </div>
         </div>
 
+        </>
+      )}
+
+    </div>
+
+      {tabs.some(tab => tab.id === 'services') && (
+        <div className="space-y-6" {...panelProps('services')}>
+          {canManageServiceCatalog(currentUser, rolePermissions) && <ServicePackageManager />}
+          {canManageTaskTemplates(currentUser, rolePermissions) && <WorkflowTemplateManager />}
         {isSuperAdmin && (
           <div className={`${cardBase} overflow-hidden xl:col-span-3`}>
             <div className="px-6 py-5 border-b border-slate-100 flex items-center gap-3">
@@ -1102,11 +1099,29 @@ const Settings: React.FC = () => {
             </div>
           </div>
         )}
-        </>
+        </div>
       )}
 
-      {!isPasswordSetupOnly && (
-        <>
+      {tabs.some(tab => tab.id === 'workspace') && (
+        <div className="space-y-6" {...panelProps('workspace')}>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 xl:col-span-3">
+          <MetricCard title={t('Visible Tasks')} value={visibleTasks.length} icon={Database} tone="slate" />
+          <MetricCard title={t('Visible Companies')} value={visibleProjects.length} icon={Database} tone="slate" />
+          <MetricCard title={t('Unread Notices')} value={unreadCount} icon={Bell} tone="slate" />
+          {isSuperAdmin && (
+            <MetricCard
+              title={t('Backend')}
+              value={backendStatus.mode === 'supabase' ? 'Supabase' : t('Local')}
+              icon={Cloud}
+              tone={backendStatus.ready ? 'slate' : 'amber'}
+              footer={backendStatus.ready ? t('Configured') : t('Needs env keys')}
+            />
+          )}
+        </div>
+
+      {/* Diagnostics are a support tool for the workspace administrator only. */}
+      {isSuperAdmin && <DiagnosticsPanel />}
+      {isSuperAdmin && <CrashReportsPanel />}
       {isSuperAdmin && (
         <div className={`${cardBase} overflow-hidden xl:col-span-3`}>
           <div className="px-6 py-5 border-b border-slate-100 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -1224,27 +1239,25 @@ const Settings: React.FC = () => {
           </div>
         </div>
       )}
-        </>
+
+      {canResetLocalDemo && (
+        <section className={`${cardBase} overflow-hidden xl:col-span-3`} aria-labelledby="local-demo-title">
+          <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="calm-eyebrow">{t('Local development only')}</p>
+              <h2 id="local-demo-title" className="mt-1 text-lg font-semibold text-slate-900">{t('Sample service workspace')}</h2>
+              <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">{t('UrbanEats, TechNova, and EcoLife demonstrate package modes, frozen plans, months, task chains, client-visible activity, revisions, and role-specific workbenches. This data stays in this browser.')}</p>
+            </div>
+            <Button type="button" variant="secondary" onClick={handleResetLocalDemo}>
+              <Database className="h-4 w-4" />
+              {t('Reset sample workspace')}
+            </Button>
+          </div>
+          {localDemoMessage && <p className={cn('border-t border-line px-5 py-3 text-sm font-medium', localDemoMessage.tone === 'success' ? 'text-emerald-700' : 'text-red-700')} role={localDemoMessage.tone === 'error' ? 'alert' : 'status'}><SystemMessage message={localDemoMessage.text} /></p>}
+        </section>
       )}
 
-      {!isClientUser && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 xl:col-span-3">
-          <MetricCard title={t('Visible Tasks')} value={visibleTasks.length} icon={Database} tone="indigo" />
-          <MetricCard title={t('Visible Companies')} value={visibleProjects.length} icon={Database} tone="emerald" />
-          <MetricCard title={t('Unread Notices')} value={unreadCount} icon={Bell} tone="amber" />
-          {isSuperAdmin && (
-            <MetricCard
-              title={t('Backend')}
-              value={backendStatus.mode === 'supabase' ? 'Supabase' : t('Local')}
-              icon={Cloud}
-              tone={backendStatus.ready ? 'blue' : 'amber'}
-              footer={backendStatus.ready ? t('Configured') : t('Needs env keys')}
-            />
-          )}
-        </div>
-      )}
-
-      {!isClientUser && <section className={`${cardBase} overflow-hidden xl:col-span-3`}>
+      <section className={`${cardBase} overflow-hidden xl:col-span-3`}>
         <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
           <PackageCheck className="h-5 w-5 text-blue-600" />
           <h2 className="text-base font-semibold text-slate-900">{t('Application release')}</h2>
@@ -1270,7 +1283,9 @@ const Settings: React.FC = () => {
         <div className="border-t border-slate-100 px-5 py-2.5">
           <p className="font-mono text-xs text-slate-400">{APP_BUILD_LABEL}</p>
         </div>
-      </section>}
+      </section>
+        </div>
+      )}
       {confirmation && (
         <ConfirmDialog
           labelledBy={confirmationTitleId}
@@ -1287,7 +1302,6 @@ const Settings: React.FC = () => {
           }}
         />
       )}
-    </div>
     </div>
   );
 };

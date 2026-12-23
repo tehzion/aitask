@@ -1,3 +1,4 @@
+import { confirmDiscard } from '../lib/askConfirm';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import type { SecureCommandType } from '../lib/secureWorkspace';
@@ -50,10 +51,10 @@ export function useCatalogEditor<D, R extends { id: string }>(options: CatalogOp
     setHasPending(false); setSaving(false); setEditingId(undefined); setDraft(initial); setMessage('');
   }, [account]);
 
-  const edit = (record?: R) => {
+  const edit = async (record?: R) => {
     if (busy.current || pending.current) return;
     if (JSON.stringify(currentDraft.current) !== baseline.current
-      && !window.confirm(t('Discard unsaved changes?'))) return;
+      && !await confirmDiscard(t)) return;
     const next = record ? options.fromRecord(record) : options.blank();
     baseline.current = JSON.stringify(next);
     setEditingId(record?.id); setDraft(next); setMessage('');

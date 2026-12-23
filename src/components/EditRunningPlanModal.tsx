@@ -1,3 +1,4 @@
+import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import React from 'react';
 import { Plus, X } from 'lucide-react';
@@ -36,7 +37,7 @@ const EditRunningPlanModal: React.FC<{ plan: ClientServicePlan; onClose: () => v
   const dirty = name !== plan.name || JSON.stringify(items) !== JSON.stringify(plan.serviceItems)
     || discountType !== plan.discountType || discountValue !== plan.discountValue || taxRateBps !== plan.taxRateBps;
   useUnsavedChanges(saving || dirty);
-  const requestClose = () => { if (!saving && (!dirty || window.confirm(t('Discard unsaved changes?')))) onClose(); };
+  const requestClose = async () => { if (!saving && (!dirty || await confirmDiscard(t))) onClose(); };
   const dateLabel = (value: string) => { const date = parseOptionalDate(value); return date ? formatLocalizedDate(date, locale) : value; };
   const before = calculatePlanTotalMinor(plan.serviceItems, plan.discountType, plan.discountValue, plan.taxRateBps).total;
   const after = calculatePlanTotalMinor(items, discountType, discountType === 'none' ? 0 : discountValue, taxRateBps).total;
