@@ -16,7 +16,7 @@ it('inserts only allowlisted event fields when explicitly enabled', async () => 
   vi.stubEnv('VITE_AITASK_CLIENT_TELEMETRY', 'true');
   await recordClientEvent(actor, { type: 'save_failure', code: 'OFFLINE' });
   expect(mocks.from).toHaveBeenCalledWith('aitask_client_events');
-  expect(mocks.insert).toHaveBeenCalledWith({ member_id: 'member-1', role: 'Staff', event_type: 'save_failure', detail: 'OFFLINE', duration_ms: null });
+  expect(mocks.insert).toHaveBeenCalledWith({ member_id: 'member-1', role: 'Staff', event_type: 'save_failure', detail: 'OFFLINE', duration_ms: null, app_version: expect.stringMatching(/^[\w.+-]{1,60}$/), command_type: null, save_id: null });
 });
 
 it('never disrupts the user when telemetry transport fails', async () => {
@@ -37,4 +37,13 @@ it('names the refusing rule by its code only', async () => {
   expect(mocks.insert).toHaveBeenLastCalledWith(expect.objectContaining({ detail: 'VALIDATION:task#1a2b3c4d' }));
   await recordClientEvent(actor, { type: 'save_failure', code: 'VALIDATION', entityTypes: ['task'], reason: 'Acme Co is not allowed' });
   expect(mocks.insert).toHaveBeenLastCalledWith(expect.objectContaining({ detail: 'VALIDATION:task' }));
+});
+
+it('names the action and the save, and drops anything that is not one', async () => {
+  vi.stubEnv('VITE_AITASK_CLIENT_TELEMETRY', 'true');
+  const saveId = '0b0f7f0e-3f0b-4c58-9d5e-1f7f8f6f0a11';
+  await recordClientEvent(actor, { type: 'save_failure', code: 'CONFLICT', commandType: 'approval.review', saveId });
+  expect(mocks.insert).toHaveBeenLastCalledWith(expect.objectContaining({ command_type: 'approval.review', save_id: saveId }));
+  await recordClientEvent(actor, { type: 'save_failure', code: 'CONFLICT', commandType: 'Acme Co', saveId: 'Acme Co' });
+  expect(mocks.insert).toHaveBeenLastCalledWith(expect.objectContaining({ command_type: null, save_id: null }));
 });

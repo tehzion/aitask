@@ -4,7 +4,7 @@ vi.hoisted(() => {
   process.env.VITE_SUPABASE_URL = 'https://example.supabase.co';
   process.env.VITE_SUPABASE_PUBLISHABLE_KEY = 'test-publishable-key';
 });
-const mocks = vi.hoisted(() => ({ load: vi.fn(), getUser: vi.fn(), save: vi.fn(), revision: vi.fn(), findUnsaved: vi.fn() }));
+const mocks = vi.hoisted(() => ({ load: vi.fn(), getUser: vi.fn(), save: vi.fn(), revision: vi.fn(), findUnsaved: vi.fn(), needsRefresh: vi.fn() }));
 vi.mock('../lib/supabaseClient', () => ({
   supabase: { auth: { getUser: mocks.getUser } },
   shouldUseSecureSupabase: () => true,
@@ -21,6 +21,7 @@ vi.mock('../lib/secureWorkspace', async importOriginal => ({
   loadSecureWorkspaceRevision: mocks.revision,
   loadSecureBackendCapabilities: async () => ({ compatible: true }),
   findUnsavedRows: mocks.findUnsaved,
+  savedCopyNeedsRefresh: mocks.needsRefresh,
 }));
 import { useStore, clearWorkspaceSession } from './index';
 import type { ClientProfile, Task, User } from '../types';
@@ -70,5 +71,29 @@ describe('a workflow step save', () => {
 
     expect(result.ok).toBe(true);
     expect(mocks.load).toHaveBeenCalledOnce();
+  });
+});
+
+describe('an ordinary save', () => {
+  const save = async (needsRefresh: boolean) => {
+    mocks.findUnsaved.mockReturnValue([]);
+    mocks.needsRefresh.mockResolvedValue(needsRefresh);
+    mocks.getUser.mockResolvedValue({ data: { user: { id: pm.authUserId } }, error: null });
+    mocks.load.mockImplementation(async () => ({ state: { ...useStore.getState(), clients: [{ ...company, clientName: 'Stored Co' }] }, currentUser: pm, revision: { version: 2 }, notificationFeed: { items: [], unreadCount: 0 } }));
+    useStore.setState(state => ({ clients: [{ ...company, clientName: 'Sent Co' }], backend: { ...state.backend, hasLocalChanges: true, pendingMutations: 1 } }));
+    expect((await useStore.getState().commitPendingMutation('client.upsert')).ok).toBe(true);
+    await vi.waitFor(() => expect(mocks.needsRefresh).toHaveBeenCalledOnce());
+  };
+
+  it('picks up the stored copy when the database changed what was sent', async () => {
+    await save(true);
+    await vi.waitFor(() => expect(useStore.getState().clients[0].clientName).toBe('Stored Co'));
+  });
+
+  it('does not reload when the database stored exactly what was sent', async () => {
+    await save(false);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(mocks.load).not.toHaveBeenCalled();
+    expect(useStore.getState().clients[0].clientName).toBe('Sent Co');
   });
 });
