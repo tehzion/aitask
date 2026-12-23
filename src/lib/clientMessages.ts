@@ -1,4 +1,5 @@
 import type { Task, TaskComment, User } from '../types';
+import { isClientLinkMember } from './clientLinkMember';
 
 /**
  * Comments on a client's task are team notes by default; only a message the
@@ -23,11 +24,13 @@ export const canMessageClient = (user: Pick<User, 'role'> | null | undefined, ta
  * so the PM handles the client directly.
  */
 export const hasClientAccount = (
-  users: readonly Pick<User, 'role' | 'companyName'>[],
+  users: readonly Pick<User, 'id' | 'role' | 'companyName' | 'hasLogin'>[],
   task: Pick<Task, 'clientName'>,
 ) => {
   const key = (task.clientName || '').trim().toLowerCase();
-  return Boolean(key) && users.some(user => user.role === 'Client' && (user.companyName || '').trim().toLowerCase() === key);
+  return Boolean(key) && users.some(user => user.role === 'Client' && (user.companyName || '').trim().toLowerCase() === key
+    // A company that once used a private link keeps its member after the link ends.
+    && !(isClientLinkMember(user) && user.hasLogin === false));
 };
 
 /** Matches the client portal's filter: these never reach the client. */

@@ -482,6 +482,11 @@ export const enMessages = {
   'calendar.dayTasks': '{count} {tasksLabel} on {date}',
   'calendar.showMoreTasks': 'Show {count} {tasksLabel} on {date}',
   'calendar.taskCount': '{count} tasks',
+  'clientLink.wrongDigits': 'Those digits do not match. Tries left: {count}.',
+  'clientLink.lastOpened': 'Opened {time}',
+  'clientLink.worksUntil': 'Works until {date}',
+  'clientLink.message': 'Hi, here is the private link to see and review the work for {company}: {link}\n\nTo open it, enter the last 6 digits of this phone number. It works until {date}. Please do not forward it.',
+  'clientLink.deliveryMessage': 'Hi, "{delivery}" for {company} is ready for your review: {link}\n\nTo open it, enter the last 6 digits of this phone number. It works until {date}. Please do not forward it.',
 } as const;
 
 export const zhMessages: Record<keyof typeof enMessages, string> = {
@@ -959,6 +964,11 @@ export const zhMessages: Record<keyof typeof enMessages, string> = {
   'calendar.dayTasks': '{date} 有 {count} 个{tasksLabel}',
   'calendar.showMoreTasks': '显示 {date} 的另外 {count} 个{tasksLabel}',
   'calendar.taskCount': '{count} 个任务',
+  'clientLink.wrongDigits': '数字不匹配。剩余次数：{count}。',
+  'clientLink.lastOpened': '{time}打开过',
+  'clientLink.worksUntil': '有效期至 {date}',
+  'clientLink.message': '您好，这是查看和审阅 {company} 工作的专属链接：{link}\n\n打开时请输入此电话号码的最后 6 位数字。链接有效期至 {date}，请勿转发。',
+  'clientLink.deliveryMessage': '您好，{company} 的“{delivery}”已可审阅：{link}\n\n打开时请输入此电话号码的最后 6 位数字。链接有效期至 {date}，请勿转发。',
 };
 
 export type MessageId = keyof typeof enMessages;

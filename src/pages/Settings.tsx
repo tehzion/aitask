@@ -8,6 +8,7 @@ import DiagnosticsPanel from '../components/DiagnosticsPanel';
 import CrashReportsPanel, { CRASH_REPORTS_ANCHOR } from '../components/CrashReportsPanel';
 import UploadRecoveryPanel from '../components/UploadRecoveryPanel';
 import { clearWorkspaceSession } from '../store';
+import { isClientLinkMember } from '../lib/clientLinkMember';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import React from 'react';
 import { AlertTriangle, ArrowRight, Bell, CheckCircle2, Cloud, Database, Download, Lock, PackageCheck, RefreshCw, ShieldCheck, SlidersHorizontal, Trash2, Upload, UserCircle, Volume2, VolumeX, X } from 'lucide-react';
@@ -609,7 +610,8 @@ const Settings: React.FC = () => {
 
       {/* Panels stay mounted, so an unfinished form is still there after switching tabs. */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3" {...panelProps('account')}>
-        <div className="xl:col-span-3">
+        {/* A private-link client has no name, email or password of their own to change. */}
+        {isClientLinkMember(currentUser) ? null : <><div className="xl:col-span-3">
           <h2 className="text-lg font-semibold text-ink">{t('Account')}</h2>
           <p className="mt-1 text-sm text-muted">{t('Profile, sign-in security, and your current access.')}</p>
         </div>
@@ -896,6 +898,7 @@ const Settings: React.FC = () => {
             </div>
           </form>
       </div>
+        </>}
 
       {!isPasswordSetupOnly && (
         <>

@@ -10,6 +10,7 @@ import { useAppLifecycle } from './useAppLifecycle';
 import { PrivateRoute, RoleRoute } from './routeGuards';
 import BootScreen from '../components/BootScreen';
 import { getPageKind, type PageKind } from '../lib/pageKind';
+import { isClientLinkTab } from '../lib/clientLinkMember';
 import { hasUnsavedChanges } from '../lib/unsavedChanges';
 
 const loadLayout = () => import('../components/Layout');
@@ -45,10 +46,11 @@ const Settings = React.lazy(pages.settings);
 const Help = React.lazy(pages.help);
 const Login = React.lazy(() => import('../pages/Login'));
 const AccountPassword = React.lazy(() => import('../pages/AccountPassword'));
+const ClientLink = React.lazy(() => import('../pages/ClientLink'));
 const Feedback = React.lazy(() => import('../pages/Feedback'));
 const FeedbackResults = React.lazy(() => import('../pages/FeedbackResults'));
 
-const PUBLIC_PATH = /^\/(?:login|account|feedback)(?:\/|$)/;
+const PUBLIC_PATH = /^\/(?:login|client-link|account|feedback)(?:\/|$)/;
 
 /** A signed-in person waits for their work and the page together, not one after the other. */
 const preloadOpeningPage = () => {
@@ -73,7 +75,9 @@ function AppContent() {
       <TaskEntryTracker />
       <React.Suspense fallback={<BootScreen />}>
         <Routes>
-          <Route path="/login" element={<Login />} />
+          {/* A client who came in through a private link has no password to sign in with. */}
+          <Route path="/login" element={isClientLinkTab() ? <Navigate to="/client-link" replace /> : <Login />} />
+          <Route path="/client-link" element={<ClientLink />} />
           <Route path="/account/password" element={<AccountPassword />} />
           <Route path="/feedback" element={<Feedback />} />
           <Route path="/feedback/results" element={<FeedbackResults />} />

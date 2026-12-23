@@ -43,6 +43,17 @@ test('a stuck first load offers a reload, in Chinese and with reduced motion', a
   await expect(page.getByText('This is taking longer than usual.')).toBeHidden();
 });
 
+test('reloading a stuck private link keeps its secret part', async ({ page }) => {
+  await holdBack(page, '**/src/main.tsx*');
+  await page.goto('/client-link#example-link', { waitUntil: 'commit' });
+  const reload = page.getByRole('link', { name: 'Reload' });
+  await expect(reload).toBeVisible({ timeout: 11_000 });
+  await page.evaluate(() => { document.documentElement.dataset.beforeReload = 'yes'; });
+  await reload.click({ noWaitAfter: true });
+  await expect(page.locator('html[data-before-reload]')).toHaveCount(0);
+  expect(new URL(page.url()).hash).toBe('#example-link');
+});
+
 test('changing page answers at once and keeps the menu while the page arrives', async ({ page }) => {
   await signIn(page);
   const release = await holdBack(page, '**/src/pages/Reports.tsx*');
