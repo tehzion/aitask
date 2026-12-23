@@ -14,9 +14,8 @@ import { cn } from '../lib/utils';
 
 const metricTone: Record<string, string> = {
   neutral: 'text-ink',
-  success: 'text-emerald-700',
-  warning: 'text-amber-700',
-  danger: 'text-red-700',
+  warning: 'text-amber-700 dark:text-amber-300',
+  danger: 'text-red-700 dark:text-red-300',
 };
 
 const MonthlyOperationalReport: React.FC = () => {
@@ -91,13 +90,13 @@ const MonthlyOperationalReport: React.FC = () => {
 
   const metrics = [
     { label: t('Active projects'), value: report.activeProjects, tone: 'neutral' },
-    { label: t('Completed tasks'), value: report.completedTasks, tone: 'success' },
-    { label: t('Outstanding tasks'), value: report.outstandingTasks, tone: 'warning' },
-    { label: t('Completed deliverables'), value: report.completedDeliverables, tone: 'success' },
+    { label: t('Completed tasks'), value: report.completedTasks, tone: 'neutral' },
+    { label: t('Outstanding tasks'), value: report.outstandingTasks, tone: 'neutral' },
+    { label: t('Completed deliverables'), value: report.completedDeliverables, tone: 'neutral' },
     { label: t('Total deliverables'), value: report.totalDeliverables, tone: 'neutral' },
-    { label: t('Pending approvals'), value: report.pendingApprovals, tone: 'warning' },
+    { label: t('Pending approvals'), value: report.pendingApprovals, tone: report.pendingApprovals > 0 ? 'warning' : 'neutral' },
     { label: t('Monthly renewals'), value: report.renewals, tone: 'neutral' },
-    { label: t('Delayed milestones'), value: report.delayedMilestones, tone: 'danger' },
+    { label: t('Delayed milestones'), value: report.delayedMilestones, tone: report.delayedMilestones > 0 ? 'danger' : 'neutral' },
   ];
 
   return (
@@ -121,7 +120,7 @@ const MonthlyOperationalReport: React.FC = () => {
       </div>
       <div className="border-t border-line/70 px-5 py-4">
         <h3 className="font-semibold text-ink">{t('Project-level monthly detail')}</h3>
-        {report.projectRows.length === 0 ? <p className="mt-4 text-sm text-muted">{t('No monthly activity in this period.')}</p> : <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label={t('Monthly project activity')}><table className="w-full min-w-[680px] text-left text-sm"><thead className="text-xs text-muted"><tr><th scope="col" className="px-3 py-2 font-semibold">{t('Project')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Completed tasks')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Outstanding tasks')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Delayed milestones')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Outstanding issues')}</th></tr></thead><tbody className="divide-y divide-line/60">{report.projectRows.map(row => <tr key={row.project.id}><th scope="row" className="px-3 py-3 font-medium text-ink">{row.project.projectName}</th><td className="px-3 py-3 text-right">{row.completedTasks}</td><td className="px-3 py-3 text-right">{row.outstandingTasks}</td><td className="px-3 py-3 text-right">{row.delayedMilestones}</td><td className="px-3 py-3 text-right">{row.overdueItems}</td></tr>)}</tbody></table></div>}
+        {report.projectRows.length === 0 ? <p className="mt-4 text-sm text-muted">{t('No monthly activity in this period.')}</p> : <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label={t('Monthly project activity')}><table className="w-full min-w-[680px] text-left text-sm"><thead className="text-xs text-muted"><tr><th scope="col" className="px-3 py-2 font-semibold">{t('Project')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Completed tasks')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Outstanding tasks')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Delayed milestones')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Outstanding issues')}</th></tr></thead><tbody className="divide-y divide-line/60">{report.projectRows.map(row => <tr key={row.project.id}><th scope="row" className="px-3 py-3 font-medium text-ink">{row.project.projectName}</th><td className="px-3 py-3 text-right">{row.completedTasks}</td><td className="px-3 py-3 text-right">{row.outstandingTasks}</td><td className={cn('px-3 py-3 text-right', row.delayedMilestones > 0 && 'font-semibold text-red-700 dark:text-red-300')}>{row.delayedMilestones}</td><td className={cn('px-3 py-3 text-right', row.overdueItems > 0 && 'font-semibold text-red-700 dark:text-red-300')}>{row.overdueItems}</td></tr>)}</tbody></table></div>}
       </div>
     </section>
   );
