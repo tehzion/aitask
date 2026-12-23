@@ -5,7 +5,7 @@
   "immutable": false,
   "capturedAt": "2026-12-23T00:00:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: production needs 20261223100000_month_price_terms (201 entries recorded; 202 after apply). It stops plan edits and add-ons from storing prices on month records, which made later saves fail, and corrects the months already changed.",
+  "status": "APPLIED 2026-12-23: 20261223100000_month_price_terms applied and verified (202 entries recorded).",
   "validatedMigrationTail": [
     "20261102150000_task_assigned_at_format",
     "20261102160000_company_rename_with_projects",
@@ -77,16 +77,14 @@
     "20261222100000_task_delete_comments_and_video_files",
     "20261223100000_month_price_terms"
   ],
-  "pendingProductionMigrations": [
-    "20261223100000_month_price_terms"
-  ],
+  "pendingProductionMigrations": [],
   "productionVerification": {
-    "historyAligned": false,
-    "historyThrough": "20261222100000_task_delete_comments_and_video_files",
-    "latestAppliedMigration": "20261222100000_task_delete_comments_and_video_files",
-    "historyCount": 201,
+    "historyAligned": true,
+    "historyThrough": "20261223100000_month_price_terms",
+    "latestAppliedMigration": "20261223100000_month_price_terms",
+    "historyCount": 202,
     "productionOnlyMigrations": [],
-    "checks": "Pending: private.aitask_repair_month_price_terms() returns restored 0 and unpriced 0 when run again. CI database suite: month_price_terms.test.sql.",
+    "checks": "Verified: two month totals corrected, every other pricing snapshot unchanged, no plan or month record still carries a price, all seven functions match the tested definitions. CI database suite: month_price_terms.test.sql.",
     "beforeHistoryCount": 201
   }
 }
