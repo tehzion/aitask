@@ -1310,8 +1310,16 @@ const makeWorkspacePatch = (current: StoreState, snapshot: SnapshotResult) => {
   const workspace = normalizeWorkspaceState(snapshot.state);
   const secureAuth = shouldUseSecureSupabase();
   const users = workspace.users.map(user => normalizeWorkspaceUserForBackend(user, secureAuth));
+  // Normalizing drops runtime-only fields. A client's tasks must keep this
+  // marker, or their approval is sent with masked fields and the server refuses it.
+  const projectedTaskIds = new Set(snapshot.source === 'supabase'
+    ? snapshot.state.tasks.filter(task => task.clientProjection).map(task => task.id)
+    : []);
   return {
     ...workspace,
+    tasks: projectedTaskIds.size > 0
+      ? workspace.tasks.map(task => projectedTaskIds.has(task.id) ? { ...task, clientProjection: true } : task)
+      : workspace.tasks,
     users,
     rolePermissions: ensureBuiltinRoleTemplate(workspace.rolePermissions || []),
     taskStatuses: workspace.taskStatuses && workspace.taskStatuses.length > 0
@@ -1721,7 +1729,7 @@ export const useStore = create<StoreState>()(
             );
             if (!isWorkspaceSessionCurrent(sessionToken)) return;
             if (result.ok === false) {
-              if (stateToSave.currentUser) void recordClientEvent(stateToSave.currentUser, { type: 'save_failure', code: result.code, entityTypes: getLastAttemptedEntityTypes() });
+              if (stateToSave.currentUser) void recordClientEvent(stateToSave.currentUser, { type: 'save_failure', code: result.code, entityTypes: getLastAttemptedEntityTypes(), reason: result.reason });
               const upgradeRequired = result.error === BACKEND_UPGRADE_REQUIRED_MESSAGE;
               if (!upgradeRequired && scheduleAutomaticRecovery(result, sessionToken)) return;
               markTaskSavesFailed(get().backend.lastSavedAt, false);
@@ -2289,7 +2297,7 @@ export const useStore = create<StoreState>()(
         });
         if (!isWorkspaceSessionCurrent(sessionToken)) return { ok: false, error: 'Your session changed. Sign in again.' };
         if (result.ok === false) {
-          if (get().currentUser) void recordClientEvent(get().currentUser!, { type: 'save_failure', code: result.code, entityTypes: getLastAttemptedEntityTypes() });
+          if (get().currentUser) void recordClientEvent(get().currentUser!, { type: 'save_failure', code: result.code, entityTypes: getLastAttemptedEntityTypes(), reason: result.reason });
           const upgradeRequired = result.error === BACKEND_UPGRADE_REQUIRED_MESSAGE;
           if (options.automatic && !upgradeRequired && scheduleAutomaticRecovery(result, sessionToken)) {
             return { ok: false, code: 'RETRY_REQUIRED', error: 'Saving…' };
