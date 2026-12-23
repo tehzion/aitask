@@ -1,3 +1,4 @@
+import '../test/chinese';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const remoteState = vi.hoisted(() => ({ secure: false, failWrite: false }));

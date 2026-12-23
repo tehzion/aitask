@@ -1,3 +1,4 @@
+import '../test/chinese';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { User } from '../types';
 import {

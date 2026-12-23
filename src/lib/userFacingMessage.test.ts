@@ -1,3 +1,4 @@
+import '../test/chinese';
 import './pageCopy';
 import fs from 'node:fs';
 import path from 'node:path';

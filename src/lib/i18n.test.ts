@@ -1,3 +1,4 @@
+import '../test/chinese';
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -184,7 +185,7 @@ describe('Chinese translation coverage guards', () => {
   });
 
   it('has no duplicate dictionary keys with conflicting translations', () => {
-    const source = readFileSync(join(process.cwd(), 'src', 'lib', 'i18n.ts'), 'utf8');
+    const source = readFileSync(join(process.cwd(), 'src', 'lib', 'chineseCopy.ts'), 'utf8');
     const lines = source.split('\n');
     const entry = /^\s{2}(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|([A-Za-z_$][\w$]*))\s*:\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")\s*,?\s*$/;
     const seen = new Map<string, string>();
@@ -206,7 +207,7 @@ describe('Chinese translation coverage guards', () => {
   });
 
   it('keeps review and revision terms from drifting back to banned variants', () => {
-    const source = readFileSync(join(process.cwd(), 'src', 'lib', 'i18n.ts'), 'utf8');
+    const source = readFileSync(join(process.cwd(), 'src', 'lib', 'chineseCopy.ts'), 'utf8');
     expect(source).not.toContain('内部审阅');
     for (const key of ['Revision', 'Revisions']) {
       expect(translateUiText(key, 'zh')).toBe('修订');
