@@ -85,6 +85,9 @@ test('a PM approves several submitted tasks at once', async ({ page }) => {
   });
   const panel = page.locator('section', { has: page.getByRole('heading', { name: 'Approve several at once' }) }).last();
   await expect(panel).toBeVisible();
+  // The list below already shows these tasks, so they are not repeated until asked for.
+  await expect(panel.getByText(titles[0], { exact: true })).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Choose tasks' }).click();
   for (const title of titles) await panel.getByRole('checkbox', { name: `Select: ${title}` }).check();
   await expect(panel.getByRole('listitem').filter({ hasText: titles[1] })).toContainText('Sends to client');
   await expect(panel.getByRole('listitem').filter({ hasText: titles[0] })).not.toContainText('Sends to client');

@@ -77,7 +77,7 @@ const AccountPassword: React.FC = () => {
     <main className="auth-page relative flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10 sm:px-6">
       <LanguageSwitcher compact className="fixed right-4 top-4 z-10 rounded-lg border border-slate-300 bg-white text-slate-600 shadow-sm hover:bg-slate-100 hover:text-slate-950 focus:ring-blue-500" />
       <section className="auth-card w-full max-w-md px-5 py-8 sm:px-10" aria-labelledby="password-title">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-accent text-white">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-brand text-white">
           {isComplete ? <CheckCircle2 className="h-6 w-6" /> : <KeyRound className="h-6 w-6" />}
         </div>
 
@@ -137,7 +137,7 @@ const AccountPassword: React.FC = () => {
           </form>
         )}
 
-        <p className="mt-6 text-center font-mono text-[11px] text-slate-400">{APP_BUILD_LABEL}</p>
+        <p className="mt-6 text-center font-mono text-xs text-slate-400">{APP_BUILD_LABEL}</p>
       </section>
     </main>
   );

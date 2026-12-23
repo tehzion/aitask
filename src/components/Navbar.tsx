@@ -242,16 +242,16 @@ const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="app-toolbar sticky top-0 z-10 flex h-[4.5rem] shrink-0 items-center justify-between border-b border-line/80 bg-surface/95 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
-      <div className="flex items-center flex-1">
+      <div className="flex min-w-0 flex-1 items-center">
         <button
           type="button"
           onClick={onMenuClick}
           aria-label={t('Open menu')}
           title={t('Open menu')}
-          className="mr-2 inline-flex h-11 items-center gap-2 rounded-control px-3 text-muted transition-[background-color,color,transform] duration-160 hover:bg-inset hover:text-ink active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 md:hidden"
+          className="mr-1 inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-control px-2 text-muted sm:mr-2 sm:px-3 transition-[background-color,color,transform] duration-160 hover:bg-inset hover:text-ink active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 md:hidden"
         >
           <Menu aria-hidden="true" className="h-5 w-5" />
-          <span className="text-sm font-semibold">{t('Menu')}</span>
+          <span className="hidden text-sm font-semibold min-[360px]:inline">{t('Menu')}</span>
         </button>
         <form data-global-search-form onKeyDown={searchKeyDown} onSubmit={handleGlobalSearch} className="relative w-full max-w-md hidden sm:block">
           <span className="absolute inset-y-0 left-0 flex items-center pl-3">
@@ -259,11 +259,11 @@ const Navbar: React.FC<NavbarProps> = ({
           </span>
           <input
             type="text"
-            aria-label={isClient ? 'Search deliveries' : pathname === '/notifications' ? 'Search notifications' : searchesCompanies ? 'Search companies' : searchDestination === '/clients' ? 'Search client work' : 'Search tasks'}
+            aria-label={t(isClient ? 'Search deliveries' : pathname === '/notifications' ? 'Search notifications' : searchesCompanies ? 'Search companies' : searchDestination === '/clients' ? 'Search client work' : 'Search tasks')}
             aria-keyshortcuts="/"
             data-global-search
             className={cn(inputBase, 'border-transparent bg-inset py-2.5 pl-10 pr-10 shadow-none focus:bg-surface')}
-            placeholder={liveSearchPlaceholder ?? (isClient ? 'Search deliveries…' : searchDestination === '/clients' ? 'Search client work…' : 'Search tasks...')}
+            placeholder={t(liveSearchPlaceholder ?? (isClient ? 'Search deliveries…' : searchDestination === '/clients' ? 'Search client work…' : 'Search tasks...'))}
             {...globalSearchInput.inputProps}
             onChange={event => { setSearchResultsOpen(true); globalSearchInput.inputProps.onChange(event); }}
             onFocus={() => setSearchResultsOpen(true)}
@@ -278,7 +278,7 @@ const Navbar: React.FC<NavbarProps> = ({
         </form>
       </div>
 
-      <div className="flex items-center gap-1 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-0 min-[360px]:gap-1 sm:gap-2">
         <LanguageSwitcher compact />
         <IconButton
           label={t('Search')}
@@ -311,7 +311,7 @@ const Navbar: React.FC<NavbarProps> = ({
           >
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-red-700 px-1 text-[11px] font-bold leading-none text-white">
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-red-700 px-1 text-xs font-bold leading-none text-white">
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}
@@ -353,7 +353,7 @@ const Navbar: React.FC<NavbarProps> = ({
                         <NotificationPreviewText notification={notif} />
                       </React.Suspense>
                     </div>
-                    <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden="true"></div>
+                    <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand" aria-hidden="true"></div>
                   </Link>
                 )) : (
                   <div className="px-4 py-8 text-center">
@@ -385,8 +385,8 @@ const Navbar: React.FC<NavbarProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-3 border-l border-line pl-4">
-          <div className="hidden md:flex flex-col items-end">
+        <div className="flex items-center gap-3 border-l border-line pl-2 sm:pl-4">
+          <div className="hidden flex-col items-end whitespace-nowrap lg:flex">
             <span data-i18n-skip className="text-sm font-semibold leading-tight text-slate-950">{currentUser.name}</span>
             <span className="text-xs text-slate-500">
               {getEffectiveRoleName(currentUser, rolePermissions)} - {getMemberDepartments(currentUser).join(', ')}
@@ -403,11 +403,11 @@ const Navbar: React.FC<NavbarProps> = ({
               ref={mobileSearchRef}
               type="text"
               autoFocus
-              aria-label={isClient ? 'Search deliveries' : searchesCompanies ? 'Search companies' : searchDestination === '/clients' ? 'Search client work' : 'Search tasks'}
+              aria-label={t(isClient ? 'Search deliveries' : searchesCompanies ? 'Search companies' : searchDestination === '/clients' ? 'Search client work' : 'Search tasks')}
               aria-keyshortcuts="/"
               data-global-search
               className={cn(inputBase, 'py-2.5 pl-10 pr-10')}
-              placeholder={liveSearchPlaceholder ?? (isClient ? 'Search deliveries…' : searchDestination === '/clients' ? 'Search client work…' : 'Search tasks...')}
+              placeholder={t(liveSearchPlaceholder ?? (isClient ? 'Search deliveries…' : searchDestination === '/clients' ? 'Search client work…' : 'Search tasks...'))}
               {...globalSearchInput.inputProps}
               onChange={event => { setSearchResultsOpen(true); globalSearchInput.inputProps.onChange(event); }}
               onFocus={() => setSearchResultsOpen(true)}

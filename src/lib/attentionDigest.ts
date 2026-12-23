@@ -14,7 +14,7 @@ export interface AttentionDigest {
   withClient: number;
   /** Overdue, at-risk and review items, each task counted once. */
   total: number;
-  /** The few most urgent tasks to show by name. */
+  /** The few most urgent tasks to show by name, without those already listed on the page. */
   top: Task[];
 }
 
@@ -22,16 +22,17 @@ export interface AttentionDigest {
  * A short "what needs me today" summary for a PM or HOD, built from the same
  * Manage work buckets so its counts always match the tabs it links to.
  */
-export const buildAttentionDigest = (work: ManageWork, now = new Date(), topCount = 3): AttentionDigest => {
+export const buildAttentionDigest = (work: ManageWork, now = new Date(), topCount = 3, alreadyListed: readonly Task[] = []): AttentionDigest => {
   const overdue = work.byTab.active.filter(task => isTaskOverdue(task, now));
   const atRisk = work.byTab.active.filter(task => getTaskRisk(task, now) !== undefined);
   const review = work.byTab.review;
+  const listed = new Set(alreadyListed.map(task => task.id));
   const seen = new Set<string>();
   const top: Task[] = [];
   for (const task of [...overdue, ...review, ...atRisk]) {
     if (seen.has(task.id)) continue;
     seen.add(task.id);
-    if (top.length < topCount) top.push(task);
+    if (top.length < topCount && !listed.has(task.id)) top.push(task);
   }
   const noDueDate = work.byTab.active.filter(isOpenWithoutDueDate);
   return { overdue, atRisk, review, noDueDate, withClient: work.counts.client, total: seen.size, top };

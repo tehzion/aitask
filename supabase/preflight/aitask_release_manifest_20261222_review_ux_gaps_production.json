@@ -3,9 +3,9 @@
   "manifestKind": "aitask-release-candidate",
   "supersedes": "aitask_release_manifest_20261216_crash_reports_production.json",
   "immutable": false,
-  "capturedAt": "2026-12-22T11:00:00Z",
+  "capturedAt": "2026-12-22T10:30:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: production needs 20261222120000_client_review_links (200 entries recorded; 201 after apply), then the aitask-client-link edge function (verify_jwt = false), then the app.",
+  "status": "PENDING: production needs 20261222100000_task_delete_comments_and_video_files (200 entries recorded; 201 after apply). Apply it before releasing the app: the app relies on it to delete a task's comments and to upload videos.",
   "validatedMigrationTail": [
     "20261102150000_task_assigned_at_format",
     "20261102160000_company_rename_with_projects",
@@ -74,10 +74,10 @@
     "20261215100000_error_reports_and_notification_cleanup",
     "20261215130000_deleted_next_month_plan_frees_slot",
     "20261216100000_crash_report_viewer_and_alerts",
-    "20261222120000_client_review_links"
+    "20261222100000_task_delete_comments_and_video_files"
   ],
   "pendingProductionMigrations": [
-    "20261222120000_client_review_links"
+    "20261222100000_task_delete_comments_and_video_files"
   ],
   "productionVerification": {
     "historyAligned": false,
@@ -85,7 +85,7 @@
     "latestAppliedMigration": "20261216100000_crash_report_viewer_and_alerts",
     "historyCount": 200,
     "productionOnlyMigrations": [],
-    "checks": "Pending: aitask_verify_client_link and aitask_attach_client_link_user callable by service_role only; private.aitask_client_links unreadable by anon and authenticated; aitask-client-link-expiry cron (*/5 * * * *); aitask-client-link answers 403 to an unknown origin. CI database suite: client_review_links.test.sql.",
-    "beforeHistoryCount": 199
+    "checks": "Pending: super-admin-only aitask_list_client_errors and aitask_dismiss_client_errors; daily aitask-crash-report-alert (15 0 * * *) and aitask-cron-history-cleanup (53 19 * * *). CI database suite: crash_report_viewer_and_alerts.test.sql. Task deletion also removes its comments and approvals (private.aitask_cleanup_deleted_task_notifications); client-service-files accepts MP4, WebM and MOV. CI database suite: task_delete_with_comments.test.sql.",
+    "beforeHistoryCount": 200
   }
 }

@@ -143,7 +143,7 @@ try {
   await expect(page.getByRole('button',{name:/Artwork\.pdf/})).toHaveCount(0);
   await login('output-hod');
   const hodDownload = page.waitForEvent('download');
-  await page.getByRole('button',{name:/Artwork\.pdf/}).click();
+  await page.getByRole('button',{name:'Artwork.pdf Download',exact:true}).click();
   assert.equal(await (await hodDownload).failure(),null);
   await page.setViewportSize({ width:390, height:844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -152,7 +152,7 @@ try {
   await expect(page.getByRole('status').filter({ hasText: 'Awaiting final completion' })).toBeVisible();
   await login('output-client');
   const clientDownload = page.waitForEvent('download');
-  await page.getByRole('button',{name:/Artwork\.pdf/}).click();
+  await page.getByRole('button',{name:'Artwork.pdf Download',exact:true}).click();
   assert.equal(await (await clientDownload).failure(),null);
   await login('output-pm');
   await page.getByRole('button',{name:'Confirm completion',exact:true}).click();

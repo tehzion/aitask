@@ -77,7 +77,7 @@ const ClientLinkSender: React.FC<ClientLinkSenderProps> = ({ clientId, companyNa
       ) : (
         <div className="space-y-2">
           <label className="block text-xs font-semibold text-muted">{t('Private link')}
-            <input readOnly value={created.url} data-i18n-skip onFocus={event => event.currentTarget.select()} className="mt-1 w-full rounded-control border border-line bg-inset px-2.5 py-2 font-mono text-xs text-ink" />
+            <input readOnly value={created.url} data-i18n-skip onFocus={event => event.currentTarget.select()} className="mt-1 w-full rounded-control border border-field bg-inset px-2.5 py-2 font-mono text-xs text-ink" />
           </label>
           <div className="flex flex-wrap gap-2">
             <a href={whatsAppUrl(created.phone, message(created))} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-control border border-line px-3 py-2 text-sm font-semibold text-ink hover:bg-inset">

@@ -56,7 +56,7 @@ const ClientServiceWorkspace = () => {
         />
         <section role="status" className="rounded-panel bg-surface p-6 ring-1 ring-line/80 sm:p-8">
           <p className="text-sm leading-6 text-muted">{t('Open your deliveries to continue.')}</p>
-          <Link to="/clients" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-control bg-accent px-4 text-sm font-semibold text-white dark:text-[rgb(var(--calm-accent-ink))]">
+          <Link to="/clients" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-white dark:text-[rgb(var(--calm-accent-ink))]">
             {t('Back to Deliveries')}<ArrowRight className="h-4 w-4" />
           </Link>
         </section>
@@ -141,7 +141,7 @@ const ClientServiceWorkspace = () => {
           </Surface>
           <Surface className="p-6">
             <p className="calm-eyebrow">{t('What needs attention')}</p>
-            {focusTask ? <div className="mt-5"><StatusChip tone={taskGroups.needs_review.some(task => task.id === focusTask.id) ? 'amber' : 'blue'}>{getLocalizedDeliveryStage(getClientDeliveryStageLabel(focusTask), locale)}</StatusChip><h2 data-i18n-skip className="mt-3 text-lg font-semibold text-ink text-pretty">{focusTask.title}</h2><p className="mt-2 text-sm text-muted">{parseOptionalDate(focusTask.dueDate) ? <>{t('Expected')} {formatLocalizedDate(parseOptionalDate(focusTask.dueDate)!, locale)}</> : t('Date to be confirmed')}</p><Link to={`/tasks?taskId=${encodeURIComponent(focusTask.id)}`} className="mt-5 inline-flex min-h-11 w-full items-center justify-between rounded-control bg-accent px-4 text-sm font-semibold text-white dark:text-[rgb(var(--calm-accent-ink))]">{taskGroups.needs_review.some(task => task.id === focusTask.id) ? t('Review deliverable') : t('View delivery')}<ArrowRight className="h-4 w-4" /></Link></div> : <div className="mt-5"><CheckCircle2 className="h-7 w-7 text-emerald-600" aria-hidden="true" /><p className="mt-3 font-semibold text-ink">{t('Nothing needs your attention')}</p><p className="mt-1 text-sm leading-6 text-muted">{t('New review requests and timing updates will appear here.')}</p></div>}
+            {focusTask ? <div className="mt-5"><StatusChip tone={taskGroups.needs_review.some(task => task.id === focusTask.id) ? 'amber' : 'blue'}>{getLocalizedDeliveryStage(getClientDeliveryStageLabel(focusTask), locale)}</StatusChip><h2 data-i18n-skip className="mt-3 text-lg font-semibold text-ink text-pretty">{focusTask.title}</h2><p className="mt-2 text-sm text-muted">{parseOptionalDate(focusTask.dueDate) ? <>{t('Expected')} {formatLocalizedDate(parseOptionalDate(focusTask.dueDate)!, locale)}</> : t('Date to be confirmed')}</p><Link to={`/tasks?taskId=${encodeURIComponent(focusTask.id)}`} className="mt-5 inline-flex min-h-11 w-full items-center justify-between rounded-control bg-brand px-4 text-sm font-semibold text-white dark:text-[rgb(var(--calm-accent-ink))]">{taskGroups.needs_review.some(task => task.id === focusTask.id) ? t('Review deliverable') : t('View delivery')}<ArrowRight className="h-4 w-4" /></Link></div> : <div className="mt-5"><CheckCircle2 className="h-7 w-7 text-emerald-600" aria-hidden="true" /><p className="mt-3 font-semibold text-ink">{t('Nothing needs your attention')}</p><p className="mt-1 text-sm leading-6 text-muted">{t('New review requests and timing updates will appear here.')}</p></div>}
           </Surface>
         </div>
       )}

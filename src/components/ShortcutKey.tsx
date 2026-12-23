@@ -10,7 +10,7 @@ const ShortcutKey = ({ children, className }: { children: React.ReactNode; class
   <kbd
     aria-hidden="true"
     className={cn(
-      'hidden min-w-5 items-center justify-center rounded border border-slate-300 bg-slate-50 px-1 font-mono text-[11px] font-semibold leading-4 text-slate-700 md:inline-flex dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100',
+      'hidden min-w-5 items-center justify-center rounded border border-slate-300 bg-slate-50 px-1 font-mono text-xs font-semibold leading-4 text-slate-700 md:inline-flex dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100',
       className,
     )}
   >{children}</kbd>

@@ -2,11 +2,14 @@ import '../lib/pageCopy';
 import { isTaskAssignee } from '../lib/taskAssignees';
 import '../lib/hodReviewCopy';
 import React from 'react';
-import { Download, Upload } from 'lucide-react';
+import { Download, Eye, Upload } from 'lucide-react';
 import type { AttachmentRef, Task } from '../types';
 import { useStore } from '../store';
 import { getTaskOutputAttachments, getTaskReviewInputLinks } from '../lib/taskOutputEvidence';
 import { captureWorkspaceSession, isWorkspaceSessionCurrent, onWorkspaceSessionInvalidated } from '../lib/workspaceSession';
+import { parseFileMarks } from '../lib/fileMarks';
+import { getClientVisibleComments } from '../lib/clientPortal';
+import { getServiceFilePreviewKind, SERVICE_FILE_ACCEPT } from '../lib/serviceFileTypes';
 import { safeHttpsUrl } from '../lib/security';
 import { useI18n } from './I18nProvider';
 import { getTaskAccess, isBossKoo } from '../lib/access';
@@ -18,6 +21,7 @@ import SystemMessage from './SystemMessage';
 import ContextualTutorialLink from './ContextualTutorialLink';
 
 const TaskReviewSettings = React.lazy(() => import('./TaskReviewSettings'));
+const FilePreview = React.lazy(() => import('./FilePreview'));
 
 export type OutputUploadState = { busy: boolean; pending: boolean };
 
@@ -31,7 +35,17 @@ export function ReviewSettingsDisclosure({ task }: { task: Task }) {
   return <details open={open} className="group rounded-control border border-line/70"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 text-sm font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 [&::-webkit-details-marker]:hidden">{t('Review settings')}<span aria-hidden="true" className="text-muted transition-transform group-open:rotate-90">›</span></summary><div className="border-t border-line/70 p-3"><React.Suspense fallback={null}><TaskReviewSettings key={`${task.id}:${state.currentUser?.id || ''}`} task={task} /></React.Suspense></div></details>;
 }
 
-export default function TaskOutputFiles({ task, onUploadStateChange, showReviewSettings = true }: { task: Task; onUploadStateChange?: (state: OutputUploadState) => void; showReviewSettings?: boolean }) {
+interface TaskOutputFilesProps {
+  task: Task;
+  onUploadStateChange?: (state: OutputUploadState) => void;
+  showReviewSettings?: boolean;
+  /** Set when this person can write feedback: receives a line that points at one place in a file. */
+  onMark?: (line: string) => void;
+  /** Feedback being written now, so its marks show before it is sent. */
+  draftNote?: string;
+}
+
+export default function TaskOutputFiles({ task, onUploadStateChange, showReviewSettings = true, onMark, draftNote }: TaskOutputFilesProps) {
   const { t } = useI18n();
   const deliverables = useStore(state => state.deliverables);
   const actorId = useStore(state => state.currentUser?.id);
@@ -66,6 +80,8 @@ export default function TaskOutputFiles({ task, onUploadStateChange, showReviewS
   const links = getTaskReviewInputLinks(task, actorId).filter(link => safeHttpsUrl(link.url));
   const [pending, setPending] = React.useState<string | null>(null);
   const [downloadFailed, setDownloadFailed] = React.useState(false);
+  const [previewKey, setPreviewKey] = React.useState<string | null>(null);
+  const previewFile = previewKey ? files.find(file => `${file.bucket}:${file.path}` === previewKey) : undefined;
   const availableFiles = React.useRef(files);
   availableFiles.current = files;
   const active = React.useRef(false);
@@ -78,11 +94,13 @@ export default function TaskOutputFiles({ task, onUploadStateChange, showReviewS
     busy.current = false;
     setPending(null);
     setDownloadFailed(false);
+    setPreviewKey(null);
     const unsubscribe = onWorkspaceSessionInvalidated(() => {
       generation.current += 1;
       busy.current = false;
       setPending(null);
       setDownloadFailed(false);
+      setPreviewKey(null);
     });
     return () => { active.current = false; generation.current += 1; unsubscribe(); };
   }, [task.id, actorId]);
@@ -118,23 +136,46 @@ export default function TaskOutputFiles({ task, onUploadStateChange, showReviewS
     }
   };
 
+  const previewMarks = React.useMemo(() => {
+    if (!previewFile) return [];
+    const comments = state.currentUser?.role === 'Client' ? getClientVisibleComments(task.comments, actorId) : task.comments || [];
+    // Feedback older than this upload was about an earlier version of the file.
+    const since = Date.parse(previewFile.uploadedAt || '') || 0;
+    const written = [...comments.map(item => ({ text: item.text, at: item.createdAt })), ...(task.approvalHistory || []).map(item => ({ text: item.note, at: item.createdAt }))]
+      .filter(item => !since || !(Date.parse(item.at) < since))
+      .sort((left, right) => left.at.localeCompare(right.at));
+    return parseFileMarks(previewFile.fileName, [...written.map(item => item.text), draftNote]);
+  }, [actorId, draftNote, previewFile, state.currentUser?.role, task.approvalHistory, task.comments]);
+
   const canConfigure = canManageTaskReview(state.currentUser, task, state.rolePermissions, { users: state.users, clients: state.clients, projects: state.projects });
   // Uploads belong to delivery-linked work; ordinary and closed tasks show no
   // upload notice because their outputs are optional.
   if (!files.length && !links.length && !canUpload && !(canConfigure && showReviewSettings) && !task.accountableLeadId) return null;
   return <>{task.accountableLeadId && <p className="text-sm text-muted">{t('Accountable lead')}: <span data-i18n-skip>{state.users.find(user => user.id === task.accountableLeadId)?.name || t('Team member')}</span></p>}{canConfigure && showReviewSettings && <ReviewSettingsDisclosure task={task} />}{canUpload && <section className="space-y-2" aria-label={t('Upload output')}>
-    <label className="block text-sm font-semibold text-ink">{t('Upload output')}<input ref={input} type="file" accept=".pdf,image/jpeg,image/png,image/webp,image/gif" disabled={uploading || state.backend.hasLocalChanges || state.backend.upgradeRequired || state.backend.mode !== 'supabase'}
+    <label className="block text-sm font-semibold text-ink">{t('Upload output')}<input ref={input} type="file" accept={SERVICE_FILE_ACCEPT} disabled={uploading || state.backend.hasLocalChanges || state.backend.upgradeRequired || state.backend.mode !== 'supabase'}
       onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); }} className="mt-2 block w-full text-sm text-muted file:mr-3 file:min-h-11 file:rounded-control file:border file:border-line file:bg-inset file:px-3 file:text-ink" /></label>
-    <p className="text-xs text-muted">{t(state.backend.mode === 'supabase' ? 'PDF or image, up to 100 MB. This file becomes task output for review.' : 'Private file uploads require the Supabase backend.')}</p><ContextualTutorialLink tutorialId="upload-deliverables" label={t('Need help uploading deliverables?')} />
+    <p className="text-xs text-muted">{t(state.backend.mode === 'supabase' ? 'PDF, image or video, up to 100 MB. This file becomes task output for review.' : 'Private file uploads require the Supabase backend.')}</p><ContextualTutorialLink tutorialId="upload-deliverables" label={t('Need help uploading deliverables?')} />
     {uploading && <p role="status" className="text-sm text-muted">{t('Uploading and saving output…')}</p>}
     {uploadSaved && <p role="status" className="text-sm text-emerald-700">{t('Output file saved for review.')}</p>}
     {uploadError && <div role="alert" className="space-y-2 text-sm text-red-700"><p><SystemMessage message={uploadError} /></p>{retained.current && <button type="button" disabled={uploading || state.backend.isSaving || state.backend.isPulling} onClick={() => { if (retained.current) void upload(retained.current.file); }} className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line px-3"><Upload aria-hidden="true" className="h-4 w-4" />{t('Retry output save')}</button>}</div>}
   </section>}{files.length > 0 && <section aria-label={t('Output files')} className="space-y-2">
     <h3 className="text-sm font-semibold text-ink">{t('Output files')}</h3>
-    {files.map(file => <button key={`${file.bucket}:${file.path}`} type="button" disabled={pending !== null} aria-busy={pending === `${file.bucket}:${file.path}`}
-      onClick={() => void download(file)} className="flex min-h-11 w-full items-center gap-3 rounded-control border border-line bg-inset px-3 py-2 text-left text-sm text-ink hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 disabled:opacity-60">
-      <Download aria-hidden="true" className="h-4 w-4 shrink-0" /><span data-i18n-skip className="min-w-0 flex-1 break-words">{file.fileName}</span><span className="shrink-0 text-xs font-semibold">{t(pending === `${file.bucket}:${file.path}` ? 'Downloading…' : 'Download')}</span>
-    </button>)}
+    {files.map(file => {
+      const key = `${file.bucket}:${file.path}`;
+      const row = 'flex min-h-11 items-center gap-3 text-left text-sm text-ink hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/35 disabled:opacity-60';
+      const downloadLabel = t(pending === key ? 'Downloading…' : 'Download');
+      return <div key={key} className="flex items-stretch overflow-hidden rounded-control border border-line bg-inset">
+        {getServiceFilePreviewKind(file) && <button type="button" onClick={() => setPreviewKey(key)} className={`${row} min-w-0 flex-1 px-3 py-2`}>
+          <Eye aria-hidden="true" className="h-4 w-4 shrink-0" /><span data-i18n-skip className="min-w-0 flex-1 break-words">{file.fileName}</span><span className="shrink-0 text-xs font-semibold">{t('Preview')}</span>
+        </button>}
+        {getServiceFilePreviewKind(file)
+          ? <button type="button" disabled={pending !== null} aria-busy={pending === key} aria-label={`${file.fileName} ${downloadLabel}`} onClick={() => void download(file)} className={`${row} w-12 shrink-0 justify-center border-l border-line`}><Download aria-hidden="true" className="h-4 w-4" /></button>
+          : <button type="button" disabled={pending !== null} aria-busy={pending === key} onClick={() => void download(file)} className={`${row} min-w-0 flex-1 px-3 py-2`}>
+            <Download aria-hidden="true" className="h-4 w-4 shrink-0" /><span data-i18n-skip className="min-w-0 flex-1 break-words">{file.fileName}</span><span className="shrink-0 text-xs font-semibold">{downloadLabel}</span>
+          </button>}
+      </div>;
+    })}
+    {previewFile && <React.Suspense fallback={null}><FilePreview file={previewFile} marks={previewMarks} onMark={onMark} onDownload={() => void download(previewFile)} onClose={() => setPreviewKey(null)} /></React.Suspense>}
     {pending && <p role="status" className="text-sm text-muted">{t('Downloading…')}</p>}
     {downloadFailed && <p role="alert" className="text-sm text-red-700">{t('The file could not be downloaded.')}</p>}
   </section>}{links.length > 0 && <section aria-label={t('Review inputs')} className="space-y-2">

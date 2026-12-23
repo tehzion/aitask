@@ -20,9 +20,15 @@
   --calm-muted:       102 96 91;
   --calm-line:        225 219 213;
   --calm-scrim:       26 26 26;
-  --calm-accent:      193 28 21;
-  --calm-accent-soft: 252 235 232;
-  --calm-accent-ink:  83 18 12;
+  /* Brand red: the logo, one main button per area and unread counts only. */
+  --calm-brand:       193 28 21;
+  /* Accent: links, selection, progress and focus. Neutral, so red means
+     either the main action or a problem. */
+  --calm-accent:      35 32 30;
+  --calm-accent-soft: 235 230 223;
+  --calm-accent-ink:  255 254 252;
+  /* Form field borders: at least 3:1 against every surface (WCAG 1.4.11). */
+  --calm-field:       138 130 123;
   --calm-success:     20 113 81;
   --calm-success-soft: 225 244 236;
   --calm-warning:     150 95 18;
@@ -53,6 +59,11 @@ html[lang^="zh"] {
   font-family: "Geist Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Chinese characters fill their box, so tightened tracking makes them collide. */
+html[lang^="zh"] :is(h1, h2, h3, h4, .app-page-title, .tracking-tight, .tracking-tighter, .calm-number) {
+  letter-spacing: normal;
+}
+
 html[lang^="zh"] .calm-eyebrow {
   letter-spacing: 0.025em;
   text-transform: none;
@@ -67,9 +78,11 @@ html.dark {
   --calm-muted:       161 158 153;
   --calm-line:        54 52 50;
   --calm-scrim:       0 0 0;
-  --calm-accent:      248 113 113;
-  --calm-accent-soft: 82 34 30;
-  --calm-accent-ink:  45 10 7;
+  --calm-brand:       248 113 113;
+  --calm-accent:      238 235 231;
+  --calm-accent-soft: 56 54 52;
+  --calm-accent-ink:  26 22 20;
+  --calm-field:       124 120 115;
   --calm-success:     113 205 165;
   --calm-success-soft: 22 70 55;
   --calm-warning:     239 193 101;
@@ -180,14 +193,10 @@ html { scroll-behavior: smooth; }
 }
 
 .app-page-title {
-  font-size: clamp(1.8rem, 2.2vw, 2.35rem);
-  line-height: 1.08;
-  letter-spacing: -0.055em;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
   text-wrap: balance;
-}
-
-.app-main {
-  background-image: radial-gradient(ellipse at 93% -5%, rgb(var(--calm-accent) / 0.075), transparent 30rem);
 }
 
 .app-toolbar {
@@ -208,17 +217,6 @@ html { scroll-behavior: smooth; }
   position: relative;
   overflow: hidden;
   transition: box-shadow 180ms ease, transform 180ms ease;
-}
-
-.app-metric-card::before {
-  position: absolute;
-  top: 0;
-  left: 1.25rem;
-  width: 2rem;
-  height: 2px;
-  border-radius: 0 0 999px 999px;
-  background: rgb(var(--calm-accent) / 0.78);
-  content: "";
 }
 
 .app-stat-row {
@@ -272,14 +270,14 @@ html { scroll-behavior: smooth; }
 .auth-page,
 .feedback-page {
   background-image:
-    radial-gradient(ellipse at 4% 6%, rgb(var(--calm-accent) / 0.11), transparent 30rem),
+    radial-gradient(ellipse at 4% 6%, rgb(var(--calm-brand) / 0.11), transparent 30rem),
     radial-gradient(ellipse at 100% 100%, rgb(var(--calm-ink) / 0.04), transparent 34rem);
 }
 
 .app-error-page {
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 80% 18%, rgb(var(--calm-accent) / 0.11), transparent 30rem),
+    radial-gradient(ellipse at 80% 18%, rgb(var(--calm-brand) / 0.11), transparent 30rem),
     rgb(var(--calm-canvas));
 }
 
@@ -289,7 +287,7 @@ html { scroll-behavior: smooth; }
   font-weight: 650;
   line-height: 0.82;
   letter-spacing: -0.11em;
-  -webkit-text-stroke: 1px rgb(var(--calm-accent) / 0.34);
+  -webkit-text-stroke: 1px rgb(var(--calm-brand) / 0.34);
   user-select: none;
 }
 
@@ -668,6 +666,7 @@ html [class~="focus:ring-emerald-500"]:focus { --tw-ring-color: rgb(var(--calm-a
 html.dark .bg-blue-600.text-white,
 html.dark .bg-blue-700.text-white,
 html.dark .bg-accent.text-white,
+html.dark .bg-brand.text-white,
 html.dark .bg-emerald-500.text-white,
 html.dark .bg-emerald-600.text-white,
 html.dark .bg-emerald-700.text-white,
@@ -693,6 +692,27 @@ html.dark option { color-scheme: dark; }
 html.dark ::selection {
   background: rgb(var(--calm-accent) / 0.38);
   color: rgb(var(--calm-ink));
+}
+
+/* Links and text buttons share the text colour, so an underline marks them. */
+:is(a, button):is(.text-accent, .text-blue-600, .text-blue-700):not(.bg-accent-soft, .bg-blue-50, .bg-surface, .bg-white, .bg-inset, .border) {
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--calm-field));
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+:is(a, button):is(.text-accent, .text-blue-600, .text-blue-700):hover { text-decoration-color: currentColor; }
+
+/* Every form field gets a border people can see. Error and focus colours still win. */
+:is(input, select, textarea):is(.border-line, .border-slate-200, .border-slate-300):not(:focus) {
+  border-color: rgb(var(--calm-field));
+}
+
+/* iOS Safari zooms the page when a field under 16px is focused. */
+@media (max-width: 639px), (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+  select,
+  textarea { font-size: 1rem !important; }
 }
 
 /* ── Custom scrollbar ─────────────────────────────────────────────── */

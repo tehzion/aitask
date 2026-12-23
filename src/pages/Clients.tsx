@@ -888,7 +888,7 @@ const Clients: React.FC = () => {
                       <div className="flex items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-accent-soft text-xs font-semibold text-accent">{client.name.slice(0, 2).toUpperCase()}</span><div><div data-i18n-skip className="font-semibold text-ink">{client.name}</div><div className="mt-1.5 flex flex-wrap gap-1.5">{serviceContext?.plan && <StatusChip tone={serviceContext.plan.status === 'Active' ? 'emerald' : serviceContext.plan.status === 'Paused' ? 'amber' : 'slate'}>{t(planStatusLabel(serviceContext.plan.status))}</StatusChip>}{!client.profile && <StatusChip tone="amber">{t('Needs profile')}</StatusChip>}</div></div></div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {Array.from(client.sources).map(source => (
-                          <span key={source} className={cn('rounded-md border px-2 py-0.5 text-[11px] font-medium', sourceClasses[source])}>
+                          <span key={source} className={cn('rounded-md border px-2 py-0.5 text-xs font-medium', sourceClasses[source])}>
                             {t(source)}
                           </span>
                         ))}
@@ -920,7 +920,7 @@ const Clients: React.FC = () => {
                       {serviceContext?.plan && <p className="mb-2 text-xs font-semibold text-ink">{serviceContext.plan.name}</p>}
                       <div className="flex max-w-[220px] flex-wrap gap-1.5">
                         {Array.from(client.services).slice(0, 4).map(service => (
-                          <Badge key={service} tone="slate" className="text-[11px]">
+                          <Badge key={service} tone="slate" className="text-xs">
                             {service}
                           </Badge>
                         ))}
@@ -938,7 +938,7 @@ const Clients: React.FC = () => {
                     <td className="px-5 py-6 align-top">
                       <div className="flex flex-col items-start gap-2">
                         {website && (
-                          <a href={website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700">
+                          <a href={website} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700">
                             {t('Website')} <ExternalLink className="h-3.5 w-3.5" />
                           </a>
                         )}
@@ -952,7 +952,7 @@ const Clients: React.FC = () => {
                     </td>
                     <td className="px-5 py-6 align-top">
                       <div className="flex min-w-[150px] items-center gap-2">
-                        {client.profile && canOpenWorkspace ? <Link to={`/clients/${encodeURIComponent(client.profile.id)}`} className={cn(buttonBase, 'min-h-10 bg-accent px-3 py-2 text-sm text-white')}>{t('Workspace')} <ArrowRight className="h-4 w-4" /></Link> : <Link to={`/tasks?client=${encodeURIComponent(client.name)}`} className={cn(buttonBase, 'min-h-10 bg-accent px-3 py-2 text-sm text-white')}>{t('View tasks')}</Link>}
+                        {client.profile && canOpenWorkspace ? <Link to={`/clients/${encodeURIComponent(client.profile.id)}`} className={cn(buttonBase, 'min-h-10 border border-line bg-surface px-3 py-2 text-sm text-ink hover:bg-inset')}>{t('Workspace')} <ArrowRight className="h-4 w-4" /></Link> : <Link to={`/tasks?client=${encodeURIComponent(client.name)}`} className={cn(buttonBase, 'min-h-10 border border-line bg-surface px-3 py-2 text-sm text-ink hover:bg-inset')}>{t('View tasks')}</Link>}
                         <div className="relative">
                           <button
                             type="button"
@@ -1041,7 +1041,7 @@ const Clients: React.FC = () => {
                   <div className="flex min-w-0 flex-col gap-4 lg:items-end">
                     <div className="flex flex-wrap gap-1.5 lg:justify-end">
                       {Array.from(client.services).slice(0, 3).map(service => (
-                        <Badge key={service} tone="slate" className="text-[11px]">
+                        <Badge key={service} tone="slate" className="text-xs">
                           {service}
                         </Badge>
                       ))}
@@ -1049,8 +1049,8 @@ const Clients: React.FC = () => {
                     </div>
 
                     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
-                      {client.profile && canOpenServiceClient(currentUser, client.name, allTasks, rolePermissions, clientProfiles, allProjects, client.profile?.id) && <Link to={`/clients/${encodeURIComponent(client.profile.id)}`} className={cn(buttonBase, 'min-h-10 bg-accent px-3 py-2 text-sm text-white')}>{t('Workspace')} <ArrowRight className="h-4 w-4" /></Link>}
-                      <Link to={`/tasks?client=${encodeURIComponent(client.name)}`} className={cn(buttonBase, 'min-h-10 bg-accent px-3 py-2 text-sm text-white')}>
+                      {client.profile && canOpenServiceClient(currentUser, client.name, allTasks, rolePermissions, clientProfiles, allProjects, client.profile?.id) && <Link to={`/clients/${encodeURIComponent(client.profile.id)}`} className={cn(buttonBase, 'min-h-10 border border-line bg-surface px-3 py-2 text-sm text-ink hover:bg-inset')}>{t('Workspace')} <ArrowRight className="h-4 w-4" /></Link>}
+                      <Link to={`/tasks?client=${encodeURIComponent(client.name)}`} className={cn(buttonBase, 'min-h-10 border border-line bg-surface px-3 py-2 text-sm text-ink hover:bg-inset')}>
                         {t('View tasks')} <ArrowRight className="h-4 w-4" />
                       </Link>
                       <button
@@ -1062,7 +1062,7 @@ const Clients: React.FC = () => {
                       </button>
                       {(website || facebookPage) && (
                         <div className="flex min-h-10 items-center gap-3 text-sm">
-                          {website && <a href={website} target="_blank" rel="noopener noreferrer" className="font-semibold text-muted">{t('Website')}</a>}
+                          {website && <a href={website} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-muted">{t('Website')}</a>}
                           {facebookPage && <a href={facebookPage} target="_blank" rel="noopener noreferrer" className="font-semibold text-muted"><span data-i18n-skip>Facebook</span></a>}
                         </div>
                       )}
@@ -1319,7 +1319,7 @@ const Clients: React.FC = () => {
                   <h3 className="text-sm font-bold text-slate-900">{t('Services & Notes')}</h3>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {Array.from(selectedClient.services).map(service => (
-                      <Badge key={service} tone="slate" className="text-[11px]">
+                      <Badge key={service} tone="slate" className="text-xs">
                         {service}
                       </Badge>
                     ))}

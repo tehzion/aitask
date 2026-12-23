@@ -102,7 +102,7 @@ function AppContent() {
             type="button"
             disabled={hasDrafts}
             onClick={() => { if (!hasUnsavedChanges()) window.location.reload(); }}
-            className="shrink-0 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+            className="shrink-0 rounded-md bg-brand px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand/90 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
           >
             {t('Refresh now')}
           </button>

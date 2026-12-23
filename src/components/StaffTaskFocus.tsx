@@ -1,4 +1,5 @@
 import '../lib/pageCopy';
+import { appendFileMark } from '../lib/fileMarks';
 import TaskOutputFiles, { ReviewSettingsDisclosure, type OutputUploadState } from './TaskOutputFiles';
 import { formatLocalizedDateRange } from '../lib/i18n';
 import { useReviewCoverExpiry } from '../hooks/useReviewCoverExpiry';
@@ -535,7 +536,15 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           {liveTask.attachmentLink && (attachment
             ? <a href={attachment} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-line px-3 text-sm font-medium text-ink hover:bg-inset hover:text-accent"><span className="truncate">{liveTask.attachmentName ? <span data-i18n-skip>{liveTask.attachmentName}</span> : t('Open attachment')}</span><ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" /></a>
             : <p className="text-sm text-red-700">{t('This attachment link is invalid.')}</p>)}
-          <TaskOutputFiles task={liveTask} onUploadStateChange={setOutputUpload} showReviewSettings={false} />
+          <TaskOutputFiles
+            task={liveTask}
+            onUploadStateChange={setOutputUpload}
+            showReviewSettings={false}
+            draftNote={`${revisionNote}\n${comment}`}
+            onMark={mutationLocked || isSaving || pendingSave ? undefined
+              : revisionAvailable ? line => { setRevisionNoteOpen(true); setRevisionNote(current => appendFileMark(current, line)); }
+                : canComment ? line => setComment(current => appendFileMark(current, line)) : undefined}
+          />
         </section>
 
         {hasTimeline && (

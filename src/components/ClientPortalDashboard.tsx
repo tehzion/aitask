@@ -2,14 +2,12 @@ import React from 'react';
 import { DeliveryProgress } from './DeliveryProgress';
 import ClientDeliveryFocus from './ClientDeliveryFocus';
 import { canReviewTaskAsClient } from '../lib/access';
-import { getCycleServiceProgress, isDeliverableWorkDone } from '../lib/serviceManagement';
+import { useClientMonthProgress } from '../hooks/useClientMonthProgress';
 import { useLocalToday } from '../hooks/useLocalToday';
-import { getCurrentPlanCycle, isAwaitingPublication } from '../lib/dashboardData';
 import { ArrowRight, CalendarDays, CheckCircle2, Clock3, FileCheck2, MessageSquareText, TimerReset } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Task, WorkspaceMember } from '../types';
 import {
-  getClientServicePlan,
   getClientDeliveryStage,
   getClientDeliveryStageLabel,
   getClientFocusTask,
@@ -52,18 +50,8 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
   const currentUser = useStore(state => state.currentUser);
   const rolePermissions = useStore(state => state.rolePermissions);
   const [reviewTaskId, setReviewTaskId] = React.useState<string | null>(null);
-  const clients = useStore(state => state.clients);
-  const clientPlans = useStore(state => state.clientPlans);
-  const serviceCycles = useStore(state => state.serviceCycles);
-  const deliverables = useStore(state => state.deliverables);
-  const clientKey = currentUser?.companyName?.trim().toLowerCase();
-  const client = clients.find(item => item.clientName.trim().toLowerCase() === clientKey);
-  const activePlan = getClientServicePlan(clientPlans, client?.id);
-  const currentCycle = activePlan ? getCurrentPlanCycle(activePlan, serviceCycles, today) : undefined;
-  const cycleDeliverables = currentCycle ? deliverables.filter(item => item.cycleId === currentCycle.id) : [];
-  const deliveredCount = cycleDeliverables.filter(isDeliverableWorkDone).length;
-  // This month at a glance: completed vs planned per service (Ready counts as completed).
-  const serviceProgress = currentCycle?.serviceItems?.length ? getCycleServiceProgress(currentCycle, deliverables).filter(item => item.included > 0) : [];
+  const month = useClientMonthProgress(today);
+  const { client, activePlan } = month;
   const groups = groupClientDeliveries(tasks, today);
   const focusTask = getClientFocusTask(tasks, today);
   const focusStage = focusTask ? getClientDeliveryStage(focusTask) : null;
@@ -83,7 +71,7 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
     <article key={task.id} className="group grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Link data-i18n-skip to={taskPath(task)} className="truncate text-sm font-semibold text-ink transition-colors duration-160 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
+          <Link data-i18n-skip to={taskPath(task)} className="block min-h-6 truncate text-sm font-semibold leading-6 text-ink transition-colors duration-160 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
             {getClientTaskTitle(task)}
           </Link>
           <StatusChip tone={stageTone(task)}>{getLocalizedDeliveryStage(getClientDeliveryStageLabel(task), locale)}</StatusChip>
@@ -109,7 +97,7 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
                 {focusStage === 'needs_review' ? <FileCheck2 className="h-4 w-4" /> : focusStage === 'timing_changed' ? <TimerReset className="h-4 w-4" /> : <CalendarDays className="h-4 w-4" />}
                 <p className="calm-eyebrow text-current">{focusStage === 'needs_review' ? t('clientPortal.needsReview') : focusStage === 'timing_changed' ? t('clientPortal.timingChanged') : t('clientPortal.nextDelivery')}</p>
               </div>
-              <h2 id="client-focus-title" data-i18n-skip className="mt-4 max-w-[22ch] text-pretty text-2xl font-semibold tracking-[-0.035em] text-ink sm:text-3xl">{getClientTaskTitle(focusTask)}</h2>
+              <h2 id="client-focus-title" data-i18n-skip className="mt-4 max-w-[22ch] text-pretty text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{getClientTaskTitle(focusTask)}</h2>
               <p className="mt-3 max-w-[62ch] text-pretty text-sm leading-6 text-muted">
                 {focusTask.description ? <span data-i18n-skip>{focusTask.description}</span> : t(focusStage === 'needs_review' ? 'clientPortal.deliveryReadyDescription' : 'clientPortal.agencyPreparing')}
               </p>
@@ -124,14 +112,14 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
                   <p className="mt-1">{latestTeamComment?.text ? <span data-i18n-skip>{latestTeamComment.text}</span> : <>{t('clientPortal.currentExpectedDate')} {expectedDate(focusTask, locale, t('clientPortal.dateToBeConfirmed'))}. {contactName()} {t('clientPortal.contactForTiming')}</>}</p>
                 </div>
               )}
-              <Link to={taskPath(focusTask)} className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-accent px-5 text-sm font-semibold text-white transition duration-160 hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 active:translate-y-px dark:text-[rgb(var(--calm-accent-ink))]">
+              <Link to={taskPath(focusTask)} className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-brand px-5 text-sm font-semibold text-white transition duration-160 hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 active:translate-y-px dark:text-[rgb(var(--calm-accent-ink))]">
                 {focusStage === 'needs_review' ? t('delivery.review') : t('delivery.view')}<ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           ) : (
             <div className="relative py-5">
               <CheckCircle2 className="h-8 w-8 text-emerald-600" />
-              <h2 id="client-focus-title" className="mt-4 text-2xl font-semibold tracking-[-0.03em] text-ink">{t('clientPortal.youAreCaughtUp')}</h2>
+              <h2 id="client-focus-title" className="mt-4 text-2xl font-semibold tracking-tight text-ink">{t('clientPortal.youAreCaughtUp')}</h2>
               <p className="mt-2 max-w-xl text-sm leading-6 text-muted">{t('clientPortal.newDeliveriesNotice')}</p>
             </div>
           )}
@@ -139,11 +127,11 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
 
         <Surface className="p-6">
           <p className="calm-eyebrow">{t('clientPortal.deliveryProgress')}</p>
-          <DeliveryProgress published={Boolean(currentCycle)} total={cycleDeliverables.length} delivered={deliveredCount} draft={isAwaitingPublication(client, activePlan, serviceCycles, today)} />
-          {serviceProgress.length > 1 && <div className="mt-5 border-t border-line pt-4">
+          <DeliveryProgress published={Boolean(month.currentCycle)} total={month.total} delivered={month.done} draft={month.awaitingPublication} />
+          {month.byService.length > 1 && <div className="mt-5 border-t border-line pt-4">
             <h3 className="text-xs font-semibold text-muted">{t('This month by service')}</h3>
             <ul className="mt-2 space-y-1.5 text-sm">
-              {serviceProgress.map(item => <li key={item.serviceItemId} className="flex items-center justify-between gap-3">
+              {month.byService.map(item => <li key={item.serviceItemId} className="flex items-center justify-between gap-3">
                 <span data-i18n-skip className="min-w-0 truncate text-ink">{item.name}</span>
                 <span className="calm-number shrink-0 font-semibold text-ink"><span aria-hidden="true">{item.completed}/{item.included}</span><span className="sr-only">{t('ui.completedOfIncluded', { completed: item.completed, included: item.included })}</span></span>
               </li>)}

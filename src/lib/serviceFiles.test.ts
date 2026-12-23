@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getServiceFileMimeType } from './serviceFiles';
+import { getServiceFileMimeType, getServiceFilePreviewKind } from './serviceFiles';
 
 const file = (name: string, type: string) => ({ name, type });
 
@@ -21,5 +21,13 @@ describe('client service file policy', () => {
     expect(getServiceFileMimeType(file('script.js', 'text/javascript'))).toBeNull();
     expect(getServiceFileMimeType(file('archive.zip', ''))).toBeNull();
     expect(getServiceFileMimeType(file('fake.pdf', 'application/zip'))).toBeNull();
+  });
+
+  it('accepts short videos and knows how each file is shown', () => {
+    expect(getServiceFileMimeType(file('promo.MOV', ''))).toBe('video/quicktime');
+    const kind = (fileName: string, mimeType: string) => getServiceFilePreviewKind({ fileName, mimeType });
+    expect([kind('a.mp4', 'video/mp4'), kind('a.png', 'image/png'), kind('a.pdf', 'application/pdf')]).toEqual(['video', 'image', 'pdf']);
+    expect(kind('page.html', 'text/html')).toBeUndefined();
+    expect(kind('logo.svg', 'image/svg+xml')).toBeUndefined();
   });
 });

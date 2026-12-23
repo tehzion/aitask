@@ -48,4 +48,12 @@ describe('buildAttentionDigest', () => {
     expect(digestDayKey(now)).toBe('2026-11-19');
     expect(digestHiddenKey('u1', now)).toBe('aitask:digest-hidden:u1:2026-11-19');
   });
+
+  it('does not name tasks the open list already shows, but still counts them', () => {
+    const late = task('late', { dueDate: '2026-11-10' });
+    const review = task('review', { status: 'Waiting Approval' });
+    const digest = buildAttentionDigest(work([late, review], [review]), now, 3, [review]);
+    expect(digest.top.map(item => item.id)).toEqual(['late']);
+    expect(digest.total).toBe(2);
+  });
 });

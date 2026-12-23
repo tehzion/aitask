@@ -968,7 +968,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
             type="submit"
             form="create-task-form"
             disabled={isSubmitting || (pendingResolution && !pendingTaskId)}
-            className="px-5 py-2.5 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-5 py-2.5 text-sm font-medium text-white bg-brand rounded-lg hover:bg-brand/90 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSubmitting ? t('Saving task...') : pendingTaskId ? t('Retry saving task') : t('Create & open task')}
           </button>

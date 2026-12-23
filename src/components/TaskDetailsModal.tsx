@@ -1,4 +1,5 @@
 import '../lib/pageCopy';
+import { appendFileMark } from '../lib/fileMarks';
 import TaskOutputFiles, { type OutputUploadState } from './TaskOutputFiles';
 import { useReviewCoverExpiry } from '../hooks/useReviewCoverExpiry';
 import { getLocalizedTaskStatus } from '../lib/localeLabels';
@@ -788,7 +789,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                   const result = updateTaskStatus(task.id, 'Approved');
                   if (!result.ok) { setMutationError(t(result.error || 'Unable to update the task status.')); return; }
                   if (await confirmPendingMutation('task.update')) announceTaskStatusSaved('Approved');
-                }} className="mt-3 min-h-11 rounded-control bg-accent px-4 py-2 font-semibold text-white disabled:opacity-50">{t('Approve internal review')}</button>}
+                }} className="mt-3 min-h-11 rounded-control bg-brand px-4 py-2 font-semibold text-white disabled:opacity-50">{t('Approve internal review')}</button>}
                 {internalReviewUnavailableReason && <ActionAvailabilityNotice
                   title={t('Approval is unavailable')}
                   description={t(internalReviewUnavailableReason)}
@@ -1250,7 +1251,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                 </form>
               )}
 
-              <div data-onboarding-target="task-output"><TaskOutputFiles task={task} onUploadStateChange={setOutputUpload} /></div>
+              <div data-onboarding-target="task-output"><TaskOutputFiles task={task} onUploadStateChange={setOutputUpload} draftNote={commentText} onMark={canAddComment && !isSubmitting ? line => setCommentText(current => appendFileMark(current, line)) : undefined} /></div>
 
               {(task.facebookPage || task.website || task.attachmentLink || canEditTask) && (
                 <div className="pt-4 border-t border-slate-100">
