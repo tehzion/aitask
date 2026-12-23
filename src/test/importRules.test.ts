@@ -19,7 +19,7 @@ const KNOWN_UPWARD = [
   'src/lib/secureWorkspace.ts -> src/store/useToastStore.ts',
   'src/lib/taskOutputUpload.ts -> src/store/index.ts',
   'src/lib/taskStatusFeedback.ts -> src/store/index.ts',
-  'src/store/index.ts -> src/modules/notifications/services/notificationCenter.ts',
+  'src/store/storeRules.ts -> src/modules/notifications/services/notificationCenter.ts',
 ];
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
