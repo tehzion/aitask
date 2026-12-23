@@ -1,52 +1,84 @@
 # Wording review
 
-Date: 23 December 2026. Status: **part done**. The work stopped early at a usage limit.
+Date: 23 December 2026. Branch `fix/wording-review`. No layout, business rule, stored value or database migration was changed.
+
+## Why the misses happened
+
+1. **Half-translated sentences.** When a sentence had no Chinese, the app swapped single known words inside it ("Completed", "May"), which gave a mix of both languages. That swap is gone. An unknown sentence now stays whole.
+2. **Sentences with a number or name never matched.** The app filled in the value first and looked for the Chinese second. It now looks up the sentence first.
+3. **Database messages had no Chinese.** They were shown as the database wrote them.
+4. **The old checks accepted any changed text,** so a half-translated result passed.
 
 ## Fixed
 
-- **Refused saves gave the wrong reason.** The app always said "not allowed for your account". It now says that only for permission refusals. Otherwise it shows the rule that refused the save, or says the record is gone, or says the change did not pass a check.
-- **Refused saves were logged as a connection banner.** They are now logged only as a refused save.
-- **Half-translated or untranslated Chinese** in 31 labels and errors, for example "选择 at least one project for this member." `src/lib/wordingCoverage.test.ts` covers these exact strings, not new ones.
+- **Database and account-service messages** that people can meet now have plain English and full Chinese (`src/lib/serverMessageCopy.ts`).
+- **Refused saves** give the real reason, and are no longer shown as a connection problem.
+- **HOD is 部门主管** in every Chinese label, notification, guide and error. English stays "HOD".
+- **Notifications** all have Chinese titles, messages, status names and dates.
+- **Pages:** holiday names, Approvals tabs and roles, company form, service names, task and plan statuses, Settings diagnostics, chart names, roles and departments in the top bar and Settings.
+- **One name for each thing:** "month" replaces "cycle", and Help uses the same status names as the buttons.
+- **Exports:** the due-work file shows departments in the reader's language.
 
-## Still to do
+## Checks that now catch this
 
-1. **Database messages without Chinese.** The scan flagged 366 of 458 messages. Many are migration-only checks that users never see; roughly 230 looked reachable, by estimate. Some are also too technical in English, such as "Malformed command operations." New Chinese must go in a file loaded with the pages, because the startup bundle is near its limit.
-2. **English seen on Chinese pages**
-   - Holiday names in Calendar: translations exist but are not used.
-   - Approvals tabs: Registrations, Members, Roles, History.
-   - Company form: Branding, Low, Urgent, and "9 open tasks".
-   - Settings > Workspace: the diagnostics rows.
-   - "2 deliverables have no tasks yet."
-   - "2 tasks wait on earlier steps you cannot see."
-   - Chart legend labels read by screen readers.
-3. **Notifications without a Chinese version:** client brief updated, brief or execution details updated, approval recorded for a client, waiting for your review, date extension asked, accepted or declined, mentions, deactivation request. Dates inside Chinese notifications stay in English form (05 Dec 2026).
-4. **Cause of half translation:** `translatePattern` in `src/lib/i18n.ts` swaps single words ("Completed", "May") inside unknown sentences, and loose patterns such as `Select (.+)` catch fixed labels. The older tests accept any changed text, so they miss this. Remove the word swap and add a general check.
-5. **Mixed terms in Chinese:** 你 and 您; HOD and 部门主管; 账户 and 账号; 周期 and 月份 for a service month.
-6. **Not checked:** English pages, phone width, the sign-in and feedback pages, Supabase password errors, exports, and browser tests. The Chinese desktop pass did not reach every page for every role.
+`src/lib/wordingRules.test.ts` fails when:
+
+- a sentence, notification or error shown in the app has no full Chinese;
+- a new database or account-service refusal has no Chinese;
+- a status, role, priority, service or department is shown as its stored English value;
+- a Chinese sentence uses a retired term, such as 你, 账户 or HOD.
+
+## Left in English on purpose
+
+- Names people typed (companies, projects, tasks) and product names such as Facebook, PDF and CSV.
+- The feedback results page and its export: an internal page for reviewers.
+- The Settings backup and diagnostics files: they are read by the app or by support.
+- "SEO", which has no common Chinese name.
 
 ## Needs a database migration
 
-- `aitask_execute_command_legacy` answers most broken rules with "The command contains invalid data.", so the app cannot show the real reason for ordinary saves.
+- `aitask_execute_command_legacy` answers most broken rules with "The command contains invalid data.", so the app cannot show the real reason for ordinary saves. The unmerged branch `fix/database-refusals` already has a migration for this.
 
-## Glossary (as used now)
+## Glossary
 
-| English | Chinese |
-|---|---|
-| Client | 客户 |
-| Company | 公司 |
-| Service plan | 方案 |
-| Package | 配套 |
-| Month | 月份 |
-| Deliverable | 交付物 |
-| Delivery tracker | 交付跟踪 |
-| Internal review | 审核 |
-| Client review | 审阅 |
-| Approvals | 审批 |
-| Revision | 修订 |
-| Workspace | 工作区 |
-| Project Manager | 项目经理 |
-| Staff | 员工 |
+| English | Chinese | Notes |
+|---|---|---|
+| HOD | 部门主管 | |
+| Project Manager | 项目经理 | |
+| Staff | 员工 | |
+| Client | 客户 | |
+| Company | 公司 | |
+| Account (sign-in) | 账号 | not 账户 |
+| Service plan | 方案 | |
+| Package | 配套 | |
+| Month | 月份 | not "cycle" or 周期 |
+| Deliverable | 交付物 | |
+| Internal review | 审核 | |
+| Waiting for review | 待审核 | |
+| Client review | 审阅 | |
+| Approvals | 审批 | |
+| Revision | 修订 | |
+| Draft | 草稿 | not 草案 |
+| Workspace | 工作区 | |
+| You | 您 | not 你 |
 
 ## Needs your decision
 
-- In Chinese, should HOD be shown as "HOD" or "部门主管"? Both are used today.
+1. The menu says "Inbox" (收件箱) but the page is titled "Notifications" (通知). Suggested: "Inbox" for both.
+2. For Project Managers and Staff the menu says "All work", and the Project Manager's page is titled "Tasks". Suggested: "All work" for both.
+
+## Tested
+
+- Unit tests, types, lint, the strict translation check and the startup size limit pass.
+- Browser tests: every test ran. All pass except two that also fail on the original code:
+  - `report-settings-tabs.spec.ts` "settings keep an unfinished form": the test waits on its own pop-up.
+  - `calm-ui.spec.ts` "core operations screens": the saved Mac screenshots are out of date.
+- Pages were viewed for all five roles: Chinese on desktop and phone, English on phone. Sign-in, password and feedback pages were viewed in both languages on phone.
+
+## Left or not checked
+
+- Chart legends are read to screen readers as "… legend icon". The chart library adds this English text.
+- English desktop pages were covered by the browser tests, not looked through one by one.
+- Exported files were checked in the code, not opened.
+- Database refusals were matched from the migration files, not triggered on the live database.
+- The Linux screenshots used by CI may need a refresh where wording changed.
