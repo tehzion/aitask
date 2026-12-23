@@ -220,7 +220,7 @@ const Reports: React.FC = () => {
         <MetricCard title={t('Open today')} value={overview.open} icon={Clock} tone="slate" />
         <MetricCard title={t('On-time completion rate')} value={rateText(overview.completionRate, overview.tracked)} icon={CheckCircle2} tone="slate" footer={`${overview.tracked} ${t('Tracked').toLowerCase()}`} />
         {!isClientUser && <MetricCard title={t('Assignees in period')} value={overview.assigneesInPeriod} icon={Users} tone="slate" />}
-        {!isClientUser && <MetricCard title={t('Waiting for review')} value={reviewWait.waiting} icon={Clock} tone={reviewWait.slow ? 'amber' : 'slate'} footer={reviewWait.longest === undefined ? t('Nothing waiting') : `${t('Oldest')}: ${reviewWait.longest} ${t('days')} · ${reviewWait.slow} ${t('slow')}`} />}
+        {!isClientUser && <MetricCard title={t('Waiting for review')} value={reviewWait.waiting} icon={Clock} tone={reviewWait.slow ? 'amber' : 'slate'} footer={reviewWait.longest === undefined ? (reviewWait.waiting ? undefined : t('Nothing waiting')) : `${t('Oldest')}: ${reviewWait.longest} ${t('days')} · ${reviewWait.slow} ${t('slow')}`} />}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -321,7 +321,7 @@ const Reports: React.FC = () => {
         <div className={`${cardBase} overflow-hidden`}>
           <div className="flex items-center justify-between border-b border-line/70 bg-inset/50 px-6 py-5">
             <div>
-              <h3 className="text-lg font-semibold text-ink">{t('Department Performance Details')}</h3>
+              <h2 className="text-lg font-semibold text-ink">{t('Department Performance Details')}</h2>
               <p className="mt-1 text-sm text-muted">{t('Detailed breakdown for the selected report scope.')}</p>
             </div>
           </div>
@@ -380,7 +380,7 @@ const Reports: React.FC = () => {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <Users className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-                    <h4 className="min-w-0 break-words text-sm font-semibold text-ink">{dept.name}</h4>
+                    <h3 className="min-w-0 break-words text-sm font-semibold text-ink">{dept.name}</h3>
                   </div>
                   <span className="shrink-0 text-sm font-bold text-ink">{rateText(dept.completionRate, dept.onTime + dept.late)}</span>
                 </div>
