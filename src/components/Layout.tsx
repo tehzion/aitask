@@ -403,14 +403,14 @@ const Layout: React.FC = () => {
               <>
                 <span className="relative flex h-7 w-7 items-center justify-center">
                   <Icon aria-hidden="true" className={cn("h-5 w-5", isActive && "text-accent")} />
-                  {item.path === '/' && hodWaiting.total > 0 && <span aria-hidden="true" title={hodWaitingTitle} className="absolute -right-2 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-surface bg-accent px-0.5 text-[8px] font-black text-white">{hodWaiting.total > 99 ? '99+' : hodWaiting.total}</span>}
-                  {item.path === '/notifications' && unreadCount > 0 && <span aria-hidden="true" className="absolute -right-2 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-surface bg-accent px-0.5 text-[8px] font-black text-white">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+                  {item.path === '/' && hodWaiting.total > 0 && <span aria-hidden="true" title={hodWaitingTitle} className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full border border-surface bg-brand px-0.5 text-xs font-semibold leading-none text-white">{hodWaiting.total > 99 ? '99+' : hodWaiting.total}</span>}
+                  {item.path === '/notifications' && unreadCount > 0 && <span aria-hidden="true" className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full border border-surface bg-brand px-0.5 text-xs font-semibold leading-none text-white">{unreadCount > 99 ? '99+' : unreadCount}</span>}
                 </span>
-                <span className="max-w-full truncate text-[11px] leading-4">{t(item.label)}</span>
+                <span className="line-clamp-2 max-w-full text-center text-xs leading-[14px]">{t(item.label)}</span>
               </>
             );
             const navClass = (isActive: boolean) => cn(
-              "flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-1 text-muted transition-[background-color,color,transform] duration-160 active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-inset",
+              "flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-0.5 text-muted transition-[background-color,color,transform] duration-160 active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-inset",
               isActive && "bg-accent-soft font-semibold text-ink",
             );
             return (
@@ -432,10 +432,10 @@ const Layout: React.FC = () => {
             type="button"
             onClick={openMobileMenu}
             aria-label={t('Open more destinations')}
-            className="flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-1 text-muted transition-[background-color,color,transform] duration-160 hover:bg-inset hover:text-ink active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-inset"
+            className="flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-0.5 text-muted transition-[background-color,color,transform] duration-160 hover:bg-inset hover:text-ink active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-inset"
           >
             <span className="flex h-7 w-7 items-center justify-center"><Menu aria-hidden="true" className="h-5 w-5" /></span>
-            <span className="max-w-full truncate text-[11px] leading-4">{t('More')}</span>
+            <span className="max-w-full truncate text-xs leading-4">{t('More')}</span>
           </button>
         </nav>
       </div>

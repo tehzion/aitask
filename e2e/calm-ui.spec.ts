@@ -102,6 +102,9 @@ test('core operations screens keep their semantic layout in light and dark modes
   await page.getByRole('button', { name: '切换为中文' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
   await expectNoHorizontalOverflow(page, 'Simplified Chinese Delivery tracker');
+  for (const name of ['周', '月份', '全部工作']) {
+    await expect(page.locator('main').getByRole('tab', { name, exact: true })).toBeVisible();
+  }
   if (hasCommittedVisualBaseline) {
     await expect(page).toHaveScreenshot('calm-clients-mobile-dark-zh.png', {
       animations: 'disabled',

@@ -244,7 +244,7 @@ test('client delivery search preserves Chinese IME composition without repeating
   await page.getByRole('button', { name: '清除搜索' }).first().click();
   await expect(globalSearch).toHaveValue('');
 
-  const search = page.getByPlaceholder('搜索交付内容');
+  const search = page.locator('#main-content').getByPlaceholder('搜索交付内容');
   await expect(search).toBeVisible();
 
   await search.evaluate(element => element.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })));

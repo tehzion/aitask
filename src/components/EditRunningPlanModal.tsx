@@ -71,7 +71,7 @@ const EditRunningPlanModal: React.FC<{ plan: ClientServicePlan; onClose: () => v
       <header className="flex items-start justify-between gap-4 border-b border-line px-5 pb-5 pt-6 sm:px-6">
         <div>
           <p className="calm-eyebrow">{t('Running plan')}</p>
-          <h2 id={titleId} className="mt-1 text-xl font-semibold tracking-[-0.03em] text-ink">{t('Edit plan')}</h2>
+          <h2 id={titleId} className="mt-1 text-xl font-semibold tracking-tight text-ink">{t('Edit plan')}</h2>
           <p className="mt-1 max-w-prose text-sm leading-6 text-muted">
             {month
               ? monthPaid

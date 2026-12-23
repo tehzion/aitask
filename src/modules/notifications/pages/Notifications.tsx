@@ -345,7 +345,7 @@ const Notifications: React.FC = () => {
                     return (
                       <article key={`${group.id}:${group.latest.id}`} className={cn('relative border-b border-slate-100 last:border-b-0', !allRead && 'bg-blue-50/30')}>
                         {/* Unread is a small dot, not a side stripe. */}
-                        {!allRead && <span aria-hidden="true" className="absolute left-1.5 top-6 h-2 w-2 rounded-full bg-accent" />}
+                        {!allRead && <span aria-hidden="true" className="absolute left-1.5 top-6 h-2 w-2 rounded-full bg-brand" />}
                         <div className="flex flex-col gap-3 px-4 py-4 sm:px-5 lg:flex-row lg:items-start">
                           <div className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-control', categoryTone[group.category])}>
                             <Icon className="h-5 w-5" />

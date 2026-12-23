@@ -144,7 +144,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggl
               {badge && <span
                 title={badge.title}
                 className={clsx(
-                  'ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-semibold leading-5 text-white',
+                  'ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-semibold leading-5 text-white',
                   isCollapsed && 'md:absolute md:right-1 md:top-1 md:ml-0',
                 )}
               ><span aria-hidden="true">{badge.count > 99 ? '99+' : badge.count}</span><span className="sr-only">{badge.title}</span></span>}
@@ -239,18 +239,18 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggl
         aria-label={t('Primary navigation')}
         aria-hidden={!isDesktop && !isOpen}
         className={clsx(
-          'app-sidebar fixed inset-y-0 left-0 z-30 flex w-[17rem] flex-col border-r border-line/80 bg-surface text-ink shadow-float transition-transform duration-160 ease-out md:static md:translate-x-0 md:shadow-none',
+          'app-sidebar fixed inset-y-0 left-0 z-30 flex w-[17rem] flex-col border-r border-line/80 bg-surface text-ink transition-transform duration-160 ease-out md:static md:translate-x-0 md:shadow-none',
           isCollapsed && 'md:w-20',
-          isOpen ? 'translate-x-0' : '-translate-x-full',
+          isOpen ? 'translate-x-0 shadow-float' : '-translate-x-full',
         )}
       >
         <div className={clsx('flex h-[4.5rem] shrink-0 items-center gap-3 border-b border-line/70 px-5', isCollapsed && 'md:justify-center md:px-2')}>
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-accent text-sm font-semibold tracking-[-0.03em] text-white shadow-[0_10px_24px_-16px_rgb(var(--calm-accent)/0.9)]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-brand text-sm font-semibold tracking-tight text-white shadow-[0_10px_24px_-16px_rgb(var(--calm-brand)/0.9)]">
             <span data-i18n-skip>AT</span>
           </div>
           <div className={clsx('min-w-0', isCollapsed && 'md:hidden')}>
-            <div data-i18n-skip className="font-sans text-lg font-semibold tracking-[-0.03em] text-ink">AiTask</div>
-            <p className="text-[11px] font-medium text-muted">{t(isClient ? 'Client workspace' : 'Operations workspace')}</p>
+            <div data-i18n-skip className="font-sans text-lg font-semibold tracking-tight text-ink">AiTask</div>
+            <p className="text-xs font-medium text-muted">{t(isClient ? 'Client workspace' : 'Operations workspace')}</p>
           </div>
           <button
             type="button"
@@ -322,7 +322,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggl
               onClick={handleLogout}
               title={isCollapsed ? t('Logout') : undefined}
               aria-label={isCollapsed ? t('Logout') : undefined}
-              className={clsx('group relative flex min-h-11 w-full items-center rounded-control px-3 py-2.5 text-red-700 transition-[background-color,color,box-shadow] duration-160 hover:bg-red-50 hover:text-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/35 focus-visible:ring-offset-2 focus-visible:ring-offset-surface', isCollapsed && 'md:justify-center md:px-2')}
+              className={clsx('group relative flex min-h-11 w-full items-center rounded-control px-3 py-2.5 text-muted transition-[background-color,color,box-shadow] duration-160 hover:bg-inset hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface', isCollapsed && 'md:justify-center md:px-2')}
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control"><LogOut aria-hidden="true" className="h-[18px] w-[18px]" /></span>
               <span className={clsx('min-w-0 truncate text-sm font-medium', isCollapsed && 'md:hidden')}>{t('Logout')}</span>

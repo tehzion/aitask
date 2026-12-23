@@ -59,7 +59,7 @@ interface StatCardProps {
 const StatCard = ({ title, value, to }: StatCardProps) => (
   <Link to={to} className="app-stat-row flex min-h-20 items-center justify-between gap-4 rounded-panel px-4 py-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
     <span className="text-sm font-medium text-muted">{title}</span>
-    <span className="calm-number text-2xl font-semibold tracking-[-0.04em] text-ink">{value}</span>
+    <span className="calm-number text-2xl font-semibold tracking-tight text-ink">{value}</span>
   </Link>
 );
 
@@ -458,7 +458,7 @@ const Dashboard: React.FC = () => {
                 <Link key={task.id} to={`/tasks?taskId=${encodeURIComponent(task.id)}`} className="min-w-0 rounded-control bg-inset/70 p-3 transition-colors hover:bg-inset">
                   <p data-i18n-skip className={cn('truncate text-sm font-semibold text-slate-900', isOverdue && 'text-red-700')}>{task.title}</p>
                   <p data-i18n-skip className="mt-1 truncate text-xs text-slate-500">{task.clientName} - {task.projectName || 'Independent'}</p>
-                  <div className="mt-3 flex items-center justify-between gap-2 text-[11px]">
+                  <div className="mt-3 flex items-center justify-between gap-2 text-xs">
                     <span className={cn('truncate text-slate-500', isOverdue && 'font-semibold text-red-600')}>
                       {getRelativeDueDateString(task.dueDate, task.isCompleted, task.status, locale)}
                     </span>
@@ -530,7 +530,7 @@ const Dashboard: React.FC = () => {
               <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">{t('Open UrbanEats for a started month, deliverables, task-chain dependencies, comments, and files. TechNova and EcoLife show the other plan-creation modes.')}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link to={`/clients/${LOCAL_SERVICE_DEMO_URBAN_CLIENT_ID}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-accent px-4 text-sm font-semibold text-white transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 dark:text-[rgb(var(--calm-accent-ink))]">
+              <Link to={`/clients/${LOCAL_SERVICE_DEMO_URBAN_CLIENT_ID}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-white transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 dark:text-[rgb(var(--calm-accent-ink))]">
                 {t('Open UrbanEats')}
                 <ArrowRight className="h-4 w-4" />
               </Link>

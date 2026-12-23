@@ -788,7 +788,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                   const result = updateTaskStatus(task.id, 'Approved');
                   if (!result.ok) { setMutationError(t(result.error || 'Unable to update the task status.')); return; }
                   if (await confirmPendingMutation('task.update')) announceTaskStatusSaved('Approved');
-                }} className="mt-3 min-h-11 rounded-control bg-accent px-4 py-2 font-semibold text-white disabled:opacity-50">{t('Approve internal review')}</button>}
+                }} className="mt-3 min-h-11 rounded-control bg-brand px-4 py-2 font-semibold text-white disabled:opacity-50">{t('Approve internal review')}</button>}
                 {internalReviewUnavailableReason && <ActionAvailabilityNotice
                   title={t('Approval is unavailable')}
                   description={t(internalReviewUnavailableReason)}

@@ -155,13 +155,13 @@ const StaffMyWork: React.FC = () => {
 
   return (
     <div data-onboarding-target="dashboard-overview" className={`${pageShell} max-w-6xl space-y-6`}>
-      <header className="flex items-start justify-between gap-4 border-b border-line/70 pb-4 sm:items-end">
+      <header className="flex flex-col gap-4 border-b border-line/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="calm-eyebrow">{formatLocalizedWeekdayDate(todayDate, locale)}</p>
-          <h1 className="mt-1 text-[1.8rem] font-semibold leading-9 tracking-[-0.045em] text-ink sm:text-4xl">{isDepartmentLead ? t('Department work') : t('My work')}</h1>
+          <h1 className="mt-1 text-2xl font-semibold leading-9 tracking-tight text-ink sm:text-4xl">{isDepartmentLead ? t('Department work') : t('My work')}</h1>
           <p className="mt-1 max-w-[55ch] text-sm leading-6 text-muted">{isDepartmentLead ? t('Assignments to delegate, team progress, and reviews waiting on you.') : t('What to work on next, ordered by revisions and deadlines.')}</p>
         </div>
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-col sm:items-end">
           {canCreateTask && <Button data-onboarding-target="create-task" aria-keyshortcuts="N" onClick={() => setCreateTaskModalOpen(true)}><Plus className="h-4 w-4" />{t('New task')}<ShortcutKey className="ml-1">N</ShortcutKey></Button>}
           <BackendFreshness />
         </div>
@@ -200,7 +200,7 @@ const StaffMyWork: React.FC = () => {
       <div id="hod-dashboard-work" role={isHod ? 'tabpanel' : undefined} aria-labelledby={isHod ? `hod-dashboard-scope-tab-${scope}` : undefined} tabIndex={isHod ? 0 : undefined} className="space-y-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
       {isHod && awaitingStaffAssignment.length > 0 && <section aria-labelledby="hod-awaiting-staff-title">
         <div className="flex items-end justify-between gap-3">
-          <div><h2 id="hod-awaiting-staff-title" className="text-xl font-semibold tracking-[-0.025em] text-ink">{t('Tasks Awaiting Staff Assignment')}</h2><p className="mt-1 text-sm text-muted">{t('Review each task and assign an eligible Staff member.')}</p></div>
+          <div><h2 id="hod-awaiting-staff-title" className="text-xl font-semibold tracking-tight text-ink">{t('Tasks Awaiting Staff Assignment')}</h2><p className="mt-1 text-sm text-muted">{t('Review each task and assign an eligible Staff member.')}</p></div>
           <StatusChip tone="amber">{awaitingStaffAssignment.length}</StatusChip>
         </div>
         <Surface className="mt-4 divide-y divide-line/70 overflow-hidden">
@@ -215,7 +215,7 @@ const StaffMyWork: React.FC = () => {
           <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-end">
             <div className="min-w-0">
               <p className="calm-eyebrow">{t(focusTask.workState?.blocker ? 'Help requested' : 'Do this next')}</p>
-              <h2 data-i18n-skip id="staff-focus-title" className="mt-2 text-balance text-2xl font-semibold tracking-[-0.035em] text-ink sm:text-3xl">{focusTask.title}</h2>
+              <h2 data-i18n-skip id="staff-focus-title" className="mt-2 text-balance text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{focusTask.title}</h2>
               <MetaLine className="mt-2"><span data-i18n-skip>{focusTask.clientName}{focusTask.projectName ? ` · ${focusTask.projectName}` : ''}</span> · {t('Assigned')}: <span data-i18n-skip>{users.find(member => member.id === focusTask.assignedTo)?.name || t('Unassigned')}</span></MetaLine>
               <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <StatusChip tone={focusTask.revisionCount > 0 ? 'amber' : focusTask.status === 'In Progress' ? 'blue' : 'slate'}>{focusTask.revisionCount > 0 ? focusRevisionLabel : getLocalizedTaskStatus(focusTask.status, locale)}</StatusChip>
@@ -246,7 +246,7 @@ const StaffMyWork: React.FC = () => {
 
       {!(isHod && bucketOrder.every(bucket => queue[bucket].length === 0)) && <section aria-labelledby="staff-queue-title">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div><h2 id="staff-queue-title" className="text-xl font-semibold tracking-[-0.025em] text-ink">{isHod && scope === 'department' ? t('Department queue') : isHod && scope === 'delegated' ? t('Delegated by me') : t('Assigned queue')}</h2><p className="mt-1 text-sm text-muted">{t('Work is ordered by revision, deadline, state, and priority.')}</p></div>
+          <div><h2 id="staff-queue-title" className="text-xl font-semibold tracking-tight text-ink">{isHod && scope === 'department' ? t('Department queue') : isHod && scope === 'delegated' ? t('Delegated by me') : t('Assigned queue')}</h2><p className="mt-1 text-sm text-muted">{t('Work is ordered by revision, deadline, state, and priority.')}</p></div>
           <Link to={isHod ? `/tasks?scope=${scope}` : "/tasks?period=all"} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink hover:text-accent hover:underline">{t(isDepartmentLead ? 'Department tasks' : 'All work')} <ArrowRight className="h-4 w-4" /></Link>
         </div>
         <div className="mt-4">
@@ -283,7 +283,7 @@ const StaffMyWork: React.FC = () => {
       {!isDepartmentLead && currentUser && <MyDeliveryRecord tasks={visibleTasks} />}
 
       {persona === 'account' && !isDepartmentLead && renewalPlans.length > 0 && <section aria-labelledby="account-renewals-title">
-        <h2 id="account-renewals-title" className="text-xl font-semibold tracking-[-0.025em] text-ink">{t('Upcoming renewals')}</h2>
+        <h2 id="account-renewals-title" className="text-xl font-semibold tracking-tight text-ink">{t('Upcoming renewals')}</h2>
         <p className="mt-1 text-sm text-muted">{t('Plans for your clients that end in the next 30 days.')}</p>
         <Surface className="mt-4 divide-y divide-line/70 overflow-hidden">
           {renewalPlans.map(({ plan, daysLeft }) => <Link key={plan.id} to={`/clients/${encodeURIComponent(plan.clientId)}`} className="flex items-center justify-between gap-3 px-5 py-4 hover:bg-inset/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
@@ -294,7 +294,7 @@ const StaffMyWork: React.FC = () => {
       </section>}
 
       {isHod && <section aria-labelledby="hod-workload-title">
-        <h2 id="hod-workload-title" className="text-xl font-semibold tracking-[-0.025em] text-ink">{t('Department workload')}</h2>
+        <h2 id="hod-workload-title" className="text-xl font-semibold tracking-tight text-ink">{t('Department workload')}</h2>
         <p className="mt-1 text-sm text-muted">{t('Visible department work only.')}</p>
         <Surface className="mt-4 divide-y divide-line/70 overflow-hidden">
           {workload.map(summary => <Link key={summary.member.id} to={`/tasks?scope=department&assignee=${encodeURIComponent(summary.member.id)}`} className="block px-5 py-4 hover:bg-inset/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40">
