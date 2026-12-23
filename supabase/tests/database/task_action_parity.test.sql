@@ -14,6 +14,8 @@ insert into shared values ($cases$
     {"id": "tap-pm", "role": "Project Manager", "departments": ["Management"]},
     {"id": "tap-pm-other", "role": "Project Manager", "departments": ["Management"]},
     {"id": "tap-hod", "role": "HOD", "departments": ["Designer"]},
+    {"id": "tap-hod-named", "role": "HOD", "departments": ["Designer"]},
+    {"id": "tap-hod-outside", "role": "HOD", "departments": ["Designer"]},
     {"id": "tap-staff", "role": "Staff", "departments": ["Designer"]},
     {"id": "tap-staff-two", "role": "Staff", "departments": ["Designer"]}
   ],
@@ -25,7 +27,11 @@ insert into shared values ($cases$
     {"id": "tap-other-none", "assignedTo": "tap-pm-other", "approvalMode": "none", "status": "In Progress"},
     {"id": "tap-other-review", "assignedTo": "tap-pm-other", "approvalMode": "pm", "status": "In Progress"},
     {"id": "tap-other-approved", "assignedTo": "tap-pm-other", "approvalMode": "pm", "status": "Approved"},
-    {"id": "tap-staff-approved", "assignedTo": "tap-staff", "approvalMode": "pm", "status": "Approved"}
+    {"id": "tap-staff-approved", "assignedTo": "tap-staff", "approvalMode": "pm", "status": "Approved"},
+    {"id": "tap-named-submitted", "assignedTo": "tap-staff", "responsibleHodId": "tap-hod-named", "approvalMode": "hod", "status": "Waiting Approval"},
+    {"id": "tap-named-pm-review", "assignedTo": "tap-staff", "responsibleHodId": "tap-hod-named", "approvalMode": "pm", "status": "Waiting Approval"},
+    {"id": "tap-named-own", "assignedTo": "tap-hod-named", "responsibleHodId": "tap-hod-named", "approvalMode": "hod", "status": "Waiting Approval"},
+    {"id": "tap-unnamed-submitted", "assignedTo": "tap-staff", "approvalMode": "hod", "status": "Waiting Approval"}
   ],
   "examples": [
     {"who": "tap-hod", "task": "tap-hod-own-none", "to": "Completed", "can": true, "why": "an HOD completes their own task when no review is needed"},
@@ -43,12 +49,26 @@ insert into shared values ($cases$
     {"who": "tap-pm-other", "task": "tap-other-approved", "to": "Completed", "can": true, "why": "an assigned PM completes the task once it is approved"},
     {"who": "tap-pm-other", "task": "tap-staff-approved", "to": "Completed", "can": false, "why": "a PM does not complete unassigned work in another PM's project"},
     {"who": "tap-pm", "task": "tap-staff-approved", "to": "Completed", "can": true, "why": "the project's PM completes approved work"},
-    {"who": "tap-pm", "task": "tap-staff-review", "to": "Completed", "can": false, "why": "the project's PM cannot skip a review that is needed"}
+    {"who": "tap-pm", "task": "tap-staff-review", "to": "Completed", "can": false, "why": "the project's PM cannot skip a review that is needed"},
+    {"who": "tap-hod-named", "task": "tap-named-submitted", "to": "Approved", "can": true, "why": "an HOD named on the task approves it without being in the project's HOD list"},
+    {"who": "tap-hod-named", "task": "tap-named-submitted", "to": "Revision", "can": true, "why": "an HOD named on the task returns it for revision"},
+    {"who": "tap-hod-named", "task": "tap-named-pm-review", "to": "Approved", "can": false, "why": "an HOD does not approve a task that the PM reviews"},
+    {"who": "tap-hod-named", "task": "tap-named-own", "to": "Approved", "can": false, "why": "an HOD does not approve their own work"},
+    {"who": "tap-hod-named", "task": "tap-unnamed-submitted", "to": "Approved", "can": false, "why": "being named on one task gives no approval on another"},
+    {"who": "tap-hod-outside", "task": "tap-named-submitted", "to": "Approved", "can": false, "why": "an HOD who is neither named nor in the HOD list does not approve"},
+    {"who": "tap-hod", "task": "tap-unnamed-submitted", "to": "Approved", "can": true, "why": "an HOD in the project's HOD list approves department work"}
+  ],
+  "projects": [
+    {"who": "tap-hod", "can": true, "why": "an HOD in the project's HOD list opens the project"},
+    {"who": "tap-hod-named", "can": true, "why": "an HOD named on a task opens its project"},
+    {"who": "tap-hod-outside", "can": false, "why": "an HOD with no task and not in the HOD list does not open the project"},
+    {"who": "tap-pm", "can": true, "why": "the project's PM opens the project"},
+    {"who": "tap-staff", "can": true, "why": "Staff with a task open its project"}
   ]
 }
 $cases$::jsonb);
 
-select plan((select jsonb_array_length(cases->'examples')::integer from shared));
+select plan((select (jsonb_array_length(cases->'examples') + jsonb_array_length(cases->'projects'))::integer from shared));
 
 insert into public.aitask_workspaces(id,name) values ('pgtap-tap','Task action parity');
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
@@ -91,6 +111,22 @@ $$;
 select is(split_part(outcome, ':', 1), example->>'can', (example->>'why') || ' [' || outcome || ']')
 from shared, jsonb_array_elements(cases->'examples') example,
   lateral (select pg_temp.try_status(example->>'who', example->>'task', example->>'to') as outcome) tried;
+
+create function pg_temp.opens_project(p_who text) returns text language plpgsql as $$
+declare
+  v_found boolean;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', md5(p_who)::uuid, 'role', 'authenticated')::text, true),
+    set_config('request.jwt.claim.sub', md5(p_who)::uuid::text, true), set_config('request.jwt.claim.role', 'authenticated', true);
+  set local role authenticated;
+  select exists(select 1 from public.aitask_entities where workspace_id='pgtap-tap' and entity_type='project' and entity_id='tap-project') into v_found;
+  reset role;
+  return v_found::text;
+end;
+$$;
+
+select is(pg_temp.opens_project(example->>'who'), example->>'can', example->>'why')
+from shared, jsonb_array_elements(cases->'projects') example;
 
 select * from finish();
 rollback;

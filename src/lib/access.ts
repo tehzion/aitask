@@ -1031,8 +1031,9 @@ export const getVisibleProjects = (
       .filter((id): id is string => Boolean(id))
   );
   if (['Staff', 'HOD'].includes(user.role)) {
+    // A task opens its project, for an HOD outside the project's HOD list too.
     return projects.filter(project => isHodUser(user, customRoles) && project.hodMemberIds !== undefined
-      ? project.hodMemberIds.includes(user.id)
+      ? project.hodMemberIds.includes(user.id) || visibleProjectIds.has(project.id)
       : project.staffMemberIds?.includes(user.id) || project.createdBy === user.id || visibleProjectIds.has(project.id));
   }
   return [];
