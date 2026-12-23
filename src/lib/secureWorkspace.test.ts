@@ -614,6 +614,28 @@ describe('secure command retry identity', () => {
     expect(rpc.mock.calls[1][1].p_command_id).toBe(rpc.mock.calls[0][1].p_command_id);
   });
 
+  it.each([
+    ['P0001', 'Members may update only their own name, email, avatar, and password-reset completion'],
+    ['22008', 'date/time field value out of range: "2026-13-40"'],
+    ['23502', 'null value in column "name" violates not-null constraint'],
+  ])('does not keep resending a save the database refused outright (%s)', async (code, message) => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code, message } });
+
+    const result = await saveSecureWorkspace(stateWithUser(`refused-${code}`));
+
+    expect(result).toMatchObject({ ok: false, code: 'VALIDATION' });
+    expect(getRetainedSecureCommand()).toBeNull();
+  });
+
+  it.each(['40001', '40P01', '57014', '53300'])('keeps a save that hit a temporary database problem (%s)', async code => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code, message: 'temporary problem' } });
+
+    const result = await saveSecureWorkspace(stateWithUser(`temporary-${code}`));
+
+    expect(result).toMatchObject({ ok: false, code: 'RETRY_REQUIRED' });
+    expect(getRetainedSecureCommand()).not.toBeNull();
+  });
+
   it('asks the user to retry when the automatic resend also fails', async () => {
     transientRetryPolicy.attempts = 1;
     transientRetryPolicy.delayMs = 0;
