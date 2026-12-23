@@ -184,7 +184,7 @@ html.dark body {
 html { scroll-behavior: smooth; }
 
 .app-page {
-  animation: app-page-arrive 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  animation: app-page-arrive 220ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
 }
 
 .app-page-header {
@@ -739,7 +739,7 @@ html.dark *:focus-visible {
   to { transform: translateY(0); }
 }
 .animate-slide-up {
-  animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes fadeIn {
@@ -754,6 +754,65 @@ html.dark *:focus-visible {
   from { transform: translateY(0.5rem) scale(0.99); }
   to { transform: translateY(0) scale(1); }
 }
+@keyframes sheetEnter {
+  from { transform: translateX(1.5rem); }
+  to { transform: translateX(0); }
+}
+.animate-sheet-enter {
+  animation: sheetEnter 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ── Waiting ─────────────────────────────────────────────────────── */
+/* A placeholder stays unseen for 200 ms, so a short wait never flashes. */
+.wait-appear {
+  animation: fadeIn 0.16s ease-out 0.2s both;
+}
+
+/* A working button swaps its icon for a small ring and keeps its width. */
+button[aria-busy="true"] {
+  min-width: var(--idle-width, 0);
+}
+button[aria-busy="true"]:disabled {
+  cursor: progress;
+  opacity: 0.8;
+}
+button.justify-center[aria-busy="true"] { padding-inline: 0.5rem; }
+button[aria-busy="true"] > svg { display: none; }
+button[aria-busy="true"]::before {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 999px;
+  animation: spin 0.8s linear infinite;
+  content: "";
+}
+button[aria-busy="true"]:not(.flex, .inline-flex)::before { margin-inline-end: 0.5rem; vertical-align: -0.15em; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Work with no known length: the bar moves, and never claims a percentage. */
+.wait-bar {
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(var(--calm-line));
+}
+.wait-bar::before {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: rgb(var(--calm-accent));
+  animation: waitSlide 1.4s ease-in-out infinite;
+  content: "";
+}
+@keyframes waitSlide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
 .animate-modal-enter {
   animation: modalEnter 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -767,6 +826,9 @@ html.dark *:focus-visible {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+
+  /* Standing still, a short bar would look like a fixed amount of progress. */
+  .wait-bar::before { width: 100%; opacity: 0.4; animation: none; }
 }
 
 @media (prefers-contrast: more) {

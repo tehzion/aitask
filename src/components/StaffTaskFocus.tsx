@@ -367,18 +367,18 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           {onOpenFullEditor && <Button variant="secondary" disabled={isSaving || outputUpload.busy || Boolean(pendingSave)} onClick={() => requestExit(onOpenFullEditor)}>{t('Edit task')}</Button>}
-          {revisionAvailable && <Button variant="secondary" data-onboarding-target={revisionNoteOpen ? undefined : 'task-review'} disabled={mutationLocked || isSaving || Boolean(pendingSave)} onClick={() => void requestRevisionNow()}>
+          {revisionAvailable && <Button aria-busy={isSaving} variant="secondary" data-onboarding-target={revisionNoteOpen ? undefined : 'task-review'} disabled={mutationLocked || isSaving || Boolean(pendingSave)} onClick={() => void requestRevisionNow()}>
             <RotateCcw className="h-4 w-4" />{isSaving ? t('Requesting...') : t('Request revision')}
           </Button>}
           {revisionAvailable && !revisionNoteOpen && <Button variant="quiet" onClick={() => setRevisionNoteOpen(true)}>{t('Add note')}</Button>}
         </div>
-        {reviewAction ? <Button
+        {reviewAction ? <Button aria-busy={isSaving}
           className="sm:min-w-40"
           disabled={mutationLocked || !canEdit || isSaving || Boolean(pendingSave) || Boolean(transitionError('Approved')) || pendingStatus !== null}
           onClick={() => void persistStatus('Approved')}
         >
           <CheckCircle2 className="h-4 w-4" />{isSaving ? t('Saving…') : t('Approve internal review')}
-        </Button> : guidedAction.kind === 'advance' && guidedAction.targetStatus ? <Button
+        </Button> : guidedAction.kind === 'advance' && guidedAction.targetStatus ? <Button aria-busy={isSaving}
           className="sm:min-w-40"
           disabled={mutationLocked || !canEdit || isSaving || Boolean(pendingSave) || guidedAction.disabled || Boolean(guidedActionError) || pendingStatus !== null}
           aria-describedby={guidedActionError ? completionHintId : undefined}

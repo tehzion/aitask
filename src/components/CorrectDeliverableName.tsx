@@ -54,7 +54,7 @@ const CorrectDeliverableName = ({ deliverable, disabled = false, onSave }: {
     <p className="text-xs text-muted">{t('Only the name changes. Prices and quantities stay the same.')}</p>
     <div className="flex flex-wrap justify-end gap-2">
       <Button type="button" variant="secondary" disabled={busy} onClick={() => setOpen(false)}>{t('Cancel')}</Button>
-      <Button type="submit" disabled={!canSave}>{busy ? t('Saving...') : t('Save correction')}</Button>
+      <Button aria-busy={busy} type="submit" disabled={!canSave}>{busy ? t('Saving...') : t('Save correction')}</Button>
     </div>
   </form>;
 };

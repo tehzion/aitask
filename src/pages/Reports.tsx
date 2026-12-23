@@ -28,6 +28,8 @@ import DeliveryQualityPanel from '../components/DeliveryQualityPanel';
 const rateText = (rate: number, tracked: number) => (tracked > 0 ? `${rate}%` : '—');
 /** Red only when at least half of the finished work was late. */
 const rateBar = (rate: number, tracked: number) => (tracked > 0 && rate < 50 ? 'bg-red-500' : 'bg-accent');
+import { ChartSkeleton } from '../components/PageSkeleton';
+
 const ReportsTrendChart = React.lazy(() => import('../components/ReportsCharts').then(module => ({ default: module.ReportsTrendChart })));
 const ReportsDepartmentChart = React.lazy(() => import('../components/ReportsCharts').then(module => ({ default: module.ReportsDepartmentChart })));
 
@@ -226,7 +228,7 @@ const Reports: React.FC = () => {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="min-w-0 space-y-3">
-          <React.Suspense fallback={<div className="flex min-h-[320px] items-center justify-center text-sm text-muted" role="status">{t('Loading charts...')}</div>}>
+          <React.Suspense fallback={<><p className="sr-only" role="status">{t('Loading charts...')}</p><div className="wait-appear"><div className="motion-safe:animate-pulse"><ChartSkeleton /></div></div></>}>
             <ReportsTrendChart chartColors={chartColors} tooltipStyle={tooltipStyle} data={trendData} hasTasks={dueTasks.length > 0} />
           </React.Suspense>
 
@@ -272,7 +274,7 @@ const Reports: React.FC = () => {
 
         {!isClientUser && (
           <div className="min-w-0 space-y-3">
-            <React.Suspense fallback={<div className="flex min-h-[320px] items-center justify-center text-sm text-muted" role="status">{t('Loading charts...')}</div>}>
+            <React.Suspense fallback={<><p className="sr-only" role="status">{t('Loading charts...')}</p><div className="wait-appear"><div className="motion-safe:animate-pulse"><ChartSkeleton /></div></div></>}>
               <ReportsDepartmentChart chartColors={chartColors} tooltipStyle={tooltipStyle} data={departmentStats} />
             </React.Suspense>
 

@@ -131,7 +131,7 @@ const AccountPassword: React.FC = () => {
               />
             </div>
             {error && <p className="text-sm font-medium text-red-600" role="alert" aria-live="assertive"><SystemMessage message={error} /></p>}
-            <Button type="submit" className="w-full py-3" disabled={isSaving}>
+            <Button aria-busy={isSaving} type="submit" className="w-full py-3" disabled={isSaving}>
               {isSaving ? t('auth.savingPassword') : t('auth.setPassword')}
             </Button>
           </form>

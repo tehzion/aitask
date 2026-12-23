@@ -116,6 +116,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import MonthlyPlanSchedule from "../components/MonthlyPlanSchedule";
 import CorrectDeliverableName from "../components/CorrectDeliverableName";
 import ContextualTutorialLink from "../components/ContextualTutorialLink";
+import UploadProgress from '../components/UploadProgress';
 
 // Team feedback B (9 Nov 2026): Plan, Cycles and Overview are one tab.
 type Tab = "delivery" | "activity";
@@ -874,7 +875,7 @@ const OperationsClientWorkspace = () => {
                                     {!isClient && canManageCycles && nextCycle && isTaskOpen(task) && (
                                       alreadyCarried
                                         ? <span className="text-xs font-medium text-[rgb(var(--calm-success))]">{t('Carried forward')}</span>
-                                        : <Button variant="secondary" className="min-h-9 px-2.5 py-1 text-xs" disabled={carryPending === task.id || Boolean(carryPending)} onClick={() => void carryForward(task.id, nextCycle.id, targetDeliverable?.id)}>
+                                        : <Button aria-busy={carryPending === task.id} variant="secondary" className="min-h-9 px-2.5 py-1 text-xs" disabled={carryPending === task.id || Boolean(carryPending)} onClick={() => void carryForward(task.id, nextCycle.id, targetDeliverable?.id)}>
                                             {carryPending === task.id ? t('Saving…') : t('Carry forward')}
                                           </Button>
                                     )}
@@ -1297,14 +1298,7 @@ const OperationsClientWorkspace = () => {
             </div>
           )}
           {activityStage === "uploading" && (
-            <div
-              className="overflow-hidden rounded-full bg-inset"
-              role="progressbar"
-              aria-label={t("Uploading file…")}
-              aria-valuetext={t("Uploading file…")}
-            >
-              <div className="motion-safe:animate-pulse h-1.5 w-1/3 rounded-full bg-accent" />
-            </div>
+            <UploadProgress label={t("Uploading file…")} />
           )}
           <label className="block text-sm font-medium text-ink">{t("Update")}<textarea required className={cn(inputBase, "mt-1.5 min-h-32 px-3 py-2.5")} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t("Share an update...")} /></label>
           <label className="block text-sm font-medium text-ink">{t("Visibility")}<select className={cn(inputBase, "mt-1.5 px-3 py-2.5")} value={visibility} onChange={(e) => setVisibility(e.target.value as CommentVisibility)}><option value="internal">{t("Internal only")}</option><option value="client-visible">{t("Visible to client")}</option></select></label>

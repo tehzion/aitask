@@ -2156,4 +2156,8 @@ registerUiTranslations({
   'Leave page': '离开页面',
   'Stay here': '留在此页',
   'Restore my draft': '恢复我的草稿',
+  'Reload': '重新加载',
+  'This is taking longer than usual.': '所需时间比平常长。',
+  'Still saving. This is taking longer than usual. Please keep this page open.': '仍在保存，所需时间比平常长。请不要关闭此页面。',
+  'Still uploading. Large files can take a few minutes. Please keep this page open.': '仍在上传。较大的文件可能需要几分钟，请不要关闭此页面。',
 });

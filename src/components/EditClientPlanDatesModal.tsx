@@ -189,7 +189,7 @@ const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose, onEditMonth 
         )}
         <div className={modalFooter}>
           <Button type="button" variant="secondary" onClick={requestClose} disabled={saving}>{t('Cancel')}</Button>
-          <Button type="submit" disabled={saving || pendingResolution || backend.isSaving || backend.isPulling}>{saving ? t('Saving…') : t('Save dates')}</Button>
+          <Button aria-busy={saving} type="submit" disabled={saving || pendingResolution || backend.isSaving || backend.isPulling}>{saving ? t('Saving…') : t('Save dates')}</Button>
         </div>
       </form>
     </ModalShell>
