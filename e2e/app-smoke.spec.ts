@@ -833,7 +833,7 @@ test('first login reaches the app and critical responsive routes remain usable',
   await expect(page.getByRole('heading', { name: 'Access Denied' })).toBeVisible();
   const mobileNav = page.getByRole('navigation', { name: 'Mobile navigation' });
   await expect(mobileNav.getByText('Dashboard', { exact: true })).toHaveCount(0);
-  await expect(mobileNav.getByRole('link', { name: /^Notifications(?:, \d+ unread)?$/ })).toBeVisible();
+  await expect(mobileNav.getByRole('link', { name: /^Inbox(?:, \d+ unread)?$/ })).toBeVisible();
   await mobileNav.getByRole('button', { name: 'Open more destinations' }).click();
   await expect(page.getByRole('link', { name: 'All work' })).toBeVisible();
   await expect(mobileNav.getByText('Calendar', { exact: true })).toHaveCount(0);

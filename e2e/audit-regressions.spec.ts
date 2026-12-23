@@ -107,7 +107,7 @@ test('modified shortcuts open the palette without hijacking browser commands', a
   await page.keyboard.press('Meta+k');
   await expect(page.getByRole('heading', { name: 'Command palette' })).toBeAttached();
   await page.getByRole('textbox', { name: 'Search pages and actions...' }).fill('Notifications');
-  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Inbox', exact: true })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/notifications$/);
   await page.goto('/tasks');
