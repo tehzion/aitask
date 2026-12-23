@@ -60,7 +60,8 @@ try {
     // dismiss the authenticated release notice for these fresh test accounts.
     if (!acknowledgedAccounts.has(id)) {
       const notice = page.getByRole('button', { name: 'Happy working', exact: true });
-      await expect(notice).toBeVisible();
+      // The first page load compiles the app, which a busy computer does slowly.
+      await expect(notice).toBeVisible({ timeout: 30_000 });
       await notice.click();
       acknowledgedAccounts.add(id);
     }

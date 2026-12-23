@@ -1,16 +1,34 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { getBillingToday } from '../../src/lib/monthlyRecords';
 
 const DB = `postgresql://postgres:postgres@127.0.0.1:${Number(process.env.AITASK_LOCALDB_DB_PORT || 54322)}/postgres`;
 const sql = (query: string) => execFileSync('psql', [DB, '-Atc', query]).toString().trim();
 const PASSWORD = 'LocalQa-2026!';
+
+// local_reset.sql is written as if today were in November 2026. Every date in it
+// moves by whole months so "this month" is always the real current month.
+const SEED_MONTH = 2026 * 12 + 10;
+const [thisYear, thisMonth] = getBillingToday().split('-').map(Number);
+const monthsOn = thisYear * 12 + thisMonth - 1 - SEED_MONTH;
+const seedDate = (date: string) => {
+  const [year, month, day] = date.split('-').map(Number);
+  const lastDay = (monthIndex: number) => new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  const target = month - 1 + monthsOn;
+  // The last day of a month stays the last day.
+  const targetDay = day === lastDay(month - 1) ? lastDay(target) : Math.min(day, lastDay(target));
+  return new Date(Date.UTC(year, target, targetDay)).toISOString().slice(0, 10);
+};
+const resetSql = readFileSync(new URL('./local_reset.sql', import.meta.url), 'utf8')
+  .replace(/\b2026-\d{2}-\d{2}/g, seedDate);
 
 // This resets the local QA workspace before each scenario. It must never run
 // against a hosted database; DB above is intentionally fixed to loopback, and
 // only its port can be chosen.
 test.beforeEach(() => {
   if (process.env.AITASK_LOCALDB_ALLOW_RESET !== 'yes') throw new Error('Local QA reset deletes workspace entities; use a dedicated local stack and set AITASK_LOCALDB_ALLOW_RESET=yes.');
-  execFileSync('psql', [DB, '-f', new URL('./local_reset.sql', import.meta.url).pathname], { stdio: 'pipe' });
+  execFileSync('psql', [DB, '-f', '-'], { input: resetSql, stdio: ['pipe', 'pipe', 'pipe'] });
 });
 
 const signIn = async (page: Page, who: string) => {
@@ -51,7 +69,7 @@ test('PM actions from the team feedback save to Supabase', async ({ page }) => {
 
   // F2: link an existing task.
   await timed('link a task', async () => {
-    await page.getByRole('combobox', { name: 'Link a task: Social Posts 2' }).selectOption({ label: 'Loose design task · 2026-11-20' });
+    await page.getByRole('combobox', { name: 'Link a task: Social Posts 2' }).selectOption({ label: `Loose design task · ${seedDate('2026-11-20')}` });
     await expectSettled(page);
   });
   expect(sql(`select data->>'deliverableId' from aitask_entities where entity_id='TASK-qa-loose'`)).toBe('DEL-qa-nov-2');
@@ -96,7 +114,6 @@ test('PM actions from the team feedback save to Supabase', async ({ page }) => {
   expect(sql(`select (data->>'visibility')||'|'||(data->>'text') from aitask_entities where entity_type='cycle_comment'`)).toBe('internal|Name corrected from "Social Posts 2" to "Reel 2". Reason: Client asked for a reel');
 
   // F3: cancel a never-published month and close a finished one.
-  const octLabel = await page.evaluate(() => new Intl.DateTimeFormat(document.documentElement.lang || 'en', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(2026, 9, 1)));
   await expect(page.getByText('Never started', { exact: true })).toHaveCount(2);
   await timed('cancel month', async () => {
     await page.getByRole('button', { name: /^Cancel month: / }).first().click();
@@ -107,7 +124,6 @@ test('PM actions from the team feedback save to Supabase', async ({ page }) => {
     await expectSettled(page);
   });
   await expect(page.getByText('Never started', { exact: true })).toHaveCount(0);
-  console.log('[info] oct label', octLabel);
   console.log('[info] cycles', sql(`select string_agg(entity_id||'='||(data->>'status'), ',' order by entity_id) from aitask_entities where entity_type='service_cycle'`));
   expect(sql(`select count(*) from aitask_entities where entity_type='service_cycle' and data->>'status'='Cancelled'`)).toBe('1');
   expect(sql(`select count(*) from aitask_entities where entity_type='service_cycle' and data->>'status'='Draft'`)).toBe('0');
@@ -116,7 +132,8 @@ test('PM actions from the team feedback save to Supabase', async ({ page }) => {
   await page.reload();
   await expect(page.getByText('Reel 2', { exact: true }).first()).toBeVisible();
   await expectSettled(page);
-  expect(errors.filter(text => !/favicon|DevTools/.test(text))).toEqual([]);
+  // The rollout check starts its database without live updates.
+  expect(errors.filter(text => !/favicon|DevTools|\/realtime\/v1\/websocket/.test(text))).toEqual([]);
 });
 
 test('a save whose response is lost is retried without duplicating it', async ({ page }) => {
