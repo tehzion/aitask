@@ -1,3 +1,4 @@
+import { answerAppQuestion } from './appQuestion';
 import { expect, test, type Page } from '@playwright/test';
 
 const seedBoss = async (page: Page) => {
@@ -105,12 +106,8 @@ for (const kind of ['package', 'workflow'] as const) {
     await seedBoss(page);
     await page.goto('/settings?view=services');
     await page.getByLabel(catalog[kind].name, { exact: true }).fill('Unsaved catalog draft');
-    const dialog = page.waitForEvent('dialog');
-    const click = page.getByRole('button', { name: kind === 'package' ? 'New package' : 'New workflow', exact: true }).click();
-    const confirm = await dialog;
-    expect(confirm.message()).toBe('Discard unsaved changes?');
-    await confirm.dismiss();
-    await click;
+    await page.getByRole('button', { name: kind === 'package' ? 'New package' : 'New workflow', exact: true }).click();
+    await answerAppQuestion(page, false, 'Discard unsaved changes?');
     await expect(page.getByLabel(catalog[kind].name, { exact: true })).toHaveValue('Unsaved catalog draft');
   });
 

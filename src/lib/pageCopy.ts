@@ -2152,4 +2152,8 @@ registerUiTranslations({
   'Waiting for help': '等待协助',
   'Your help request was sent. The task returns to Needs action when the blocker is cleared.': '您的协助请求已发送。阻碍解除后，任务会回到“需要处理”。',
   'Finished work. Mark it delivered once the client has it.': '工作已完成。客户收到后，请标记为已交付。',
+  'What you changed here will be lost.': '您在这里所做的更改将会丢失。',
+  'Leave page': '离开页面',
+  'Stay here': '留在此页',
+  'Restore my draft': '恢复我的草稿',
 });

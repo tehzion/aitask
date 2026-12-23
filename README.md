@@ -10,8 +10,9 @@ tables, file storage, and versioned command RPCs with per-entity and
 workspace-level optimistic concurrency.
 
 1. Copy `.env.example` to `.env.local` (or configure `.env.production` for a hosted build).
-2. Apply `supabase/secure-auth-schema.sql` plus every migration under
-   `supabase/migrations/` in filename order (`supabase db push` does both).
+2. Apply every migration under `supabase/migrations/` in filename order
+   (`supabase db push`). `supabase/secure-auth-schema.sql` and `supabase/schema.sql`
+   are old snapshots and are not needed. `supabase/current/` shows the rules as they are now.
 3. Set `VITE_AITASK_BACKEND=supabase`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY`.
    Keep `VITE_AITASK_SHOW_DEMO_LOGIN=false` for hosted/client-facing builds.
 4. Restart the Vite dev server (or redeploy).

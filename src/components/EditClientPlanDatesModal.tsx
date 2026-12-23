@@ -1,3 +1,4 @@
+import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import SystemMessage from './SystemMessage';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
@@ -55,7 +56,7 @@ const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose, onEditMonth 
   }, [plan.id]);
   const dirty = startDate !== plan.startDate || Number(billingDay) !== plan.billingDay || contractEndDate !== (plan.contractEndDate || '');
   useUnsavedChanges(saving || dirty);
-  const requestClose = () => { if (!saving && (!dirty || window.confirm(t('Discard unsaved changes?')))) onClose(); };
+  const requestClose = async () => { if (!saving && (!dirty || await confirmDiscard(t))) onClose(); };
   const transitionStart = plan.nextCycleStart || '';
   const transitionEnd = transitionStart && Number(billingDay) >= 1 && Number(billingDay) <= 31 ? cyclePeriodEnd(transitionStart, Number(billingDay)) : '';
   const followingStart = transitionStart && transitionEnd ? nextBillingDate(transitionStart, Number(billingDay)) : '';
@@ -147,7 +148,7 @@ const EditClientPlanDatesModal: React.FC<Props> = ({ plan, onClose, onEditMonth 
             onChange={event => setStartDate(event.target.value)}
           />
         </label>
-        {!isDraft && <p className="-mt-2 text-xs leading-5 text-muted">{t('Existing month dates stay the same.')}{onEditMonth && currentMonth && <> <button type="button" disabled={saving} className="font-medium text-accent underline-offset-2 hover:underline" onClick={() => { if (!dirty || window.confirm(t('Discard unsaved changes?'))) onEditMonth(currentMonth.id); }}>{t('Edit this month’s dates')}</button></>}</p>}
+        {!isDraft && <p className="-mt-2 text-xs leading-5 text-muted">{t('Existing month dates stay the same.')}{onEditMonth && currentMonth && <> <button type="button" disabled={saving} className="font-medium text-accent underline-offset-2 hover:underline" onClick={async () => { if (!dirty || await confirmDiscard(t)) onEditMonth(currentMonth.id); }}>{t('Edit this month’s dates')}</button></>}</p>}
         <label className="block text-sm font-medium text-ink">{t('Monthly billing day')}
           <input
             type="number"

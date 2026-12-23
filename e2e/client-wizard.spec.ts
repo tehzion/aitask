@@ -1,3 +1,4 @@
+import { answerAppQuestion, appQuestion } from './appQuestion';
 import { expect, test, type Page } from '@playwright/test';
 
 const seedAdminAndPackage = async (page: Page) => {
@@ -75,13 +76,12 @@ test('shows a company added through project creation while a company search is a
   await clientDialog.getByLabel('Company name *').fill('Filtered Company E2E');
   // Clearing the hidden search after saving a client is not leaving the page,
   // so the only prompt is the explicit discard confirmation on close.
-  const prompts: string[] = [];
-  page.on('dialog', dialog => { prompts.push(dialog.message()); void dialog.accept(); });
   await clientDialog.getByRole('button', { name: 'Save company' }).click();
   await expect(projectDialog.getByLabel('Company name *')).toHaveValue(/CL-/);
+  await expect(appQuestion(page)).toHaveCount(0);
   await projectDialog.getByRole('button', { name: 'Close create project modal' }).click();
+  await answerAppQuestion(page, true, 'Discard unsaved changes?');
   await expect(projectDialog).toHaveCount(0);
-  expect(prompts).toEqual(['Discard unsaved changes?']);
 
   await expect(page).not.toHaveURL(/search=/);
   await expect(page.getByRole('heading', { name: 'Filtered Company E2E' })).toBeVisible();
@@ -170,10 +170,8 @@ test('leaving the page with an unsaved project still asks first', async ({ page 
   await page.getByRole('button', { name: 'New project' }).click();
   const projectDialog = page.getByRole('dialog', { name: 'Create project' });
   await projectDialog.getByLabel('Project name *').fill('Unsaved project');
-  const prompts: string[] = [];
-  page.on('dialog', dialog => { prompts.push(dialog.message()); void dialog.dismiss(); });
   // Browser Back is a real leave and must still be confirmed.
   await page.goBack().catch(() => undefined);
-  await expect.poll(() => prompts).toContain('Leave with unsaved changes?');
+  await answerAppQuestion(page, false, 'Leave with unsaved changes?');
   await expect(projectDialog.getByLabel('Project name *')).toHaveValue('Unsaved project');
 });

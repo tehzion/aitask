@@ -1,3 +1,4 @@
+import { askConfirm } from '../lib/askConfirm';
 import { planStatusLabel, cycleStatusLabel } from '../lib/serviceStatusLabels';
 import '../lib/pageCopy';
 import ModalShell from '../components/ModalShell';
@@ -317,7 +318,7 @@ const OperationsClientWorkspace = () => {
   const monthOpenForAddons = Boolean(selectedCycle && (selectedCycle.status === 'Draft' || selectedCycle.status === 'Published'));
   const removeAddon = async (item: ServiceItem) => {
     if (!selectedCycle || serviceSaving) return;
-    if (!window.confirm(t('Remove this add-on and its deliveries from the month?'))) return;
+    if (!await askConfirm({ title: t('Remove this add-on and its deliveries from the month?'), confirmLabel: 'Remove' })) return;
     const result = await runServiceAction(() => store.removeMonthAddon(selectedCycle.id, item.id));
     if (!result) return;
     setMessage(result.ok ? t('Add-on removed.') : result.error || 'Unable to save this change.', result.ok ? 'success' : 'error');

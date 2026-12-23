@@ -314,13 +314,15 @@ describe('Chinese translation coverage guards', () => {
       !/\.test\.tsx?$/.test(file)
       && !/lib\/i18n\.ts$/.test(file)
       && !/pages\/Projects\.tsx$/.test(file)
+      // The question arrives here already translated.
+      && !/lib\/askConfirm\.ts$|components\/ConfirmHost\.tsx$/.test(file)
     ));
     const offenders: string[] = [];
     for (const file of files) {
       const source = readFileSync(file, 'utf8');
       const lines = source.split('\n');
       lines.forEach((line, index) => {
-        if (!/window\.(confirm|alert)\(/.test(line)) return;
+        if (!/window\.(confirm|alert)\(|askConfirm\(\{/.test(line)) return;
         const window = [line, lines[index + 1] || '', lines[index + 2] || ''].join('\n');
         if (/\bt\(\s*['"`]/.test(window) || /translateUiText\(/.test(window)) return;
         offenders.push(`${file}:${index + 1}`);

@@ -1,3 +1,5 @@
+import { Button } from './ui';
+import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import { acknowledgeActionFeedback } from '../lib/actionFeedback';
 import SystemMessage from './SystemMessage';
@@ -232,7 +234,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
     recovery.clear(); markPristine(); setFormEdited(false); resetForm();
     onClose();
   };
-  const requestClose = () => { if (!isSubmitting && (!formEdited || window.confirm(t('Discard unsaved changes?')))) closeAndReset(); };
+  const requestClose = async () => { if (!isSubmitting && (!formEdited || await confirmDiscard(t))) closeAndReset(); };
 
   React.useEffect(() => {
     if (isOpen) {
@@ -793,15 +795,15 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                         className="min-w-0 flex-1 bg-white border border-dashed border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block px-3 py-2 outline-none shadow-sm"
                         placeholder={t('Custom service')}
                       />
-                      <button
+                      <Button
                         type="button"
                         data-draft-control
                         onClick={addCustomService}
                         disabled={!customServiceInput.trim()}
-                        className="inline-flex items-center gap-1 px-3 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 shadow-sm"
+                        variant="secondary" className="shrink-0"
                       >
                         <Plus className="w-4 h-4" /> {t('Add')}
-                      </button>
+                      </Button>
                     </div>
                   )}
                   {customServiceError && (

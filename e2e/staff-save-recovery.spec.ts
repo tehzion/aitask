@@ -1,3 +1,4 @@
+import { confirmAppQuestions } from './appQuestion';
 import { expect, test, type Page } from '@playwright/test';
 
 const taskA = 'staff-save-task-a';
@@ -167,7 +168,7 @@ test('late task A acknowledgement cannot erase task B draft', async ({ page }) =
   const sheet = page.getByRole('dialog', { name: titleA });
   await sheet.getByPlaceholder('Add a work update…').fill('Task A update');
   await sheet.getByRole('button', { name: 'Send work update' }).click();
-  page.on('dialog', prompt => prompt.accept());
+  await confirmAppQuestions(page);
   await page.locator('main button').filter({ hasText: titleB }).evaluate(button => (button as HTMLButtonElement).click());
   const nextNote = page.getByRole('dialog', { name: titleB }).getByPlaceholder('Add a work update…');
   await nextNote.fill('Task B unsent note');

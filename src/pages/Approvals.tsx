@@ -1,3 +1,4 @@
+import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import '../lib/actionFeedbackCopy';
 import SystemMessage from '../components/SystemMessage';
@@ -855,9 +856,9 @@ const Approvals: React.FC = () => {
     resetRoleForm(roleForm.baseRole);
   };
 
-  const handleEditRole = (customRoleId: string) => {
+  const handleEditRole = async (customRoleId: string) => {
     if (isActionSaving || pendingRoleSave) return;
-    if (roleDirty && !window.confirm(t('Discard unsaved changes?'))) return;
+    if (roleDirty && !await confirmDiscard(t)) return;
     const targetRole = rolePermissions.find(customRole => customRole.id === customRoleId);
     if (!targetRole) return;
 
@@ -1659,7 +1660,7 @@ const Approvals: React.FC = () => {
 
             <div className="flex flex-wrap justify-end gap-3">
               {roleEditorId && (
-                <Button type="button" variant="secondary" onClick={() => { if (!roleDirty || window.confirm(t('Discard unsaved changes?'))) resetRoleForm(); }} disabled={pendingRoleSave}>
+                <Button type="button" variant="secondary" onClick={async () => { if (!roleDirty || await confirmDiscard(t)) resetRoleForm(); }} disabled={pendingRoleSave}>
                   {t('Cancel Edit')}
                 </Button>
               )}
@@ -2008,26 +2009,26 @@ const Approvals: React.FC = () => {
                           </select>
                         )}
                         {roleCompanyUserId === u.id && (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => void handleConfirmClientCompany(u)}
                             disabled={isActionSaving || !roleCompanyName.trim()}
-                            className="inline-flex items-center rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                            variant="primary"
                           >
                             {t('Confirm')}
-                          </button>
+                          </Button>
                         )}
                         {roleDeptUserId === u.id && (
                           <>
                             <DepartmentMultiSelect value={roleDeptValue} onChange={setRoleDeptValue} />
-                            <button
+                            <Button
                               type="button"
                               onClick={() => void handleConfirmRoleDepartments(u)}
                               disabled={isActionSaving || roleDeptValue.length === 0}
-                              className="inline-flex items-center rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                              variant="primary"
                             >
                               {t('Confirm')}
-                            </button>
+                            </Button>
                           </>
                         )}
                       </div>
@@ -2499,19 +2500,19 @@ const Approvals: React.FC = () => {
               )}
             </div>
             <div className="px-6 py-4 bg-slate-50 flex gap-3 justify-center">
-              <button 
+              <Button 
                 onClick={() => setUserToDelete(null)}
-                className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors"
+                variant="secondary"
               >
                 {t('Cancel')}
-              </button>
-              <button 
+              </Button>
+              <Button 
                 onClick={() => void handleDeleteUser()}
                 disabled={isActionSaving}
-                className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
+                variant="danger"
               >
                 {t('Delete user')}
-              </button>
+              </Button>
             </div>
         </ModalShell>
       )}

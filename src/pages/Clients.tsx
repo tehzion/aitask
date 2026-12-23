@@ -1346,7 +1346,7 @@ const Clients: React.FC = () => {
                             {taskProjectIds.has(project.id) && (
                               <button type="button" data-onboarding-target="create-task" aria-label={`${t('Add task to')} ${project.projectName}`} onClick={() => openCreateTaskForProject({ projectId: project.id, clientId: project.clientId, clientName: project.clientName })} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-blue-200 px-3 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-50"><Plus className="h-3.5 w-3.5" />{t('Task')}</button>
                             )}
-                            <button type="button" onClick={() => setManagedProjectId(project.id)} className="inline-flex min-h-9 items-center rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-blue-700">{t('Open project')}</button>
+                            <Button type="button" onClick={() => setManagedProjectId(project.id)} variant="secondary">{t('Open project')}</Button>
                             {canEditProject(currentUser, project, rolePermissions) && (
                               <button type="button" onClick={() => openProjectEditor(project)} className="inline-flex min-h-9 items-center rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50">{t('Edit project')}</button>
                             )}

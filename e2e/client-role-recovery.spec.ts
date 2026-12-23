@@ -1,3 +1,4 @@
+import { answerAppQuestion } from './appQuestion';
 import { expect, test, type Page } from '@playwright/test';
 
 const seed = async (page: Page) => {
@@ -138,8 +139,8 @@ test('Customer Use latest discards a failed approval and retains newer context',
   await expect(dialog.getByText('Needs your review', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Delivered', { exact: true })).toHaveCount(0);
   await note.fill('Revised context');
-  page.once('dialog', dialog => dialog.accept());
   await dialog.getByRole('button', { name: 'Restore saved data', exact: true }).click();
+  await answerAppQuestion(page, true);
   await expect(dialog.getByRole('alert')).toHaveCount(0);
   await expect(note).toHaveValue('Revised context');
   await expect(dialog.getByRole('button', { name: 'Approve delivery' })).toBeEnabled();
@@ -216,11 +217,11 @@ test('Customer failed approval requires confirmation and canonical reload before
   await expect(dialog.getByRole('alert')).toContainText('Approval not saved');
   await expect(dialog.getByText('Needs your review', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Delivered', { exact: true })).toHaveCount(0);
-  page.once('dialog', prompt => prompt.dismiss());
   await dialog.getByRole('button', { name: 'Close panel', exact: true }).click();
+  await answerAppQuestion(page, false);
   await expect(dialog).toBeVisible();
-  page.once('dialog', prompt => prompt.accept());
   await dialog.getByRole('button', { name: 'Close panel', exact: true }).click();
+  await answerAppQuestion(page, true);
   await expect(dialog.getByRole('alert')).toContainText('Reload unavailable');
   await expect(dialog).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

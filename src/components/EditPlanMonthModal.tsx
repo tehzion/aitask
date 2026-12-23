@@ -1,3 +1,4 @@
+import { askConfirm, confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import React from 'react';
 import { X } from 'lucide-react';
@@ -44,7 +45,7 @@ const EditPlanMonthModal: React.FC<Props> = ({ cycle, otherMonths, onClose }) =>
   React.useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const dirty = removing || periodStart !== cycle.periodStart || periodEnd !== cycle.periodEnd;
   useUnsavedChanges(saving || dirty);
-  const requestClose = () => { if (!saving && (!dirty || window.confirm(t('Discard unsaved changes?')))) onClose(); };
+  const requestClose = async () => { if (!saving && (!dirty || await confirmDiscard(t))) onClose(); };
   const dateLabel = (value: string) => {
     const date = parseOptionalDate(value);
     return date ? formatLocalizedDate(date, locale) : value;
@@ -66,12 +67,12 @@ const EditPlanMonthModal: React.FC<Props> = ({ cycle, otherMonths, onClose }) =>
     }
   };
 
-  const save = (event: React.FormEvent) => {
+  const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (removing) {
       if (hasPayment) { setError(t('This month has a payment recorded. Void the payment before removing the month.')); return; }
       if (workCount > 0 && !keepId) { setError(t("Choose the month that keeps this month's deliveries and tasks.")); return; }
-      if (!window.confirm(t('Remove this month from Plan History?'))) return;
+      if (!await askConfirm({ title: t('Remove this month from Plan History?'), confirmLabel: 'Remove month' })) return;
       void run(() => removeServiceMonth(cycle.id, keepId || undefined), 'Month removed from Plan History.');
       return;
     }
