@@ -433,29 +433,48 @@ revoke all on function public.aitask_attach_client_link_user(uuid, uuid) from pu
 grant execute on function public.aitask_attach_client_link_user(uuid, uuid) to service_role;
 
 -- A changed phone number cancels old links; a rename carries over; a deleted
--- company loses its link member.
+-- company loses its link member. Client access goes by company name, so when a
+-- second company takes a name, both are signed out until one is renamed.
 create or replace function private.aitask_sync_client_links()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_same_name text;
 begin
   if tg_op = 'DELETE' then
     perform private.aitask_cancel_client_links(old.workspace_id, old.entity_id);
     perform private.aitask_client_link_apply(old.workspace_id, old.entity_id, 'remove');
     return null;
   end if;
-  if private.aitask_phone_digits(new.data ->> 'phone') is distinct from private.aitask_phone_digits(old.data ->> 'phone') then
+  if tg_op = 'UPDATE' and private.aitask_phone_digits(new.data ->> 'phone') is distinct from private.aitask_phone_digits(old.data ->> 'phone') then
     perform private.aitask_cancel_client_links(new.workspace_id, new.entity_id);
   end if;
-  if new.data ->> 'clientName' is distinct from old.data ->> 'clientName' and btrim(coalesce(new.data ->> 'clientName', '')) <> '' then
+  if tg_op = 'UPDATE' and new.data ->> 'clientName' is distinct from old.data ->> 'clientName' and btrim(coalesce(new.data ->> 'clientName', '')) <> '' then
     perform private.aitask_client_link_apply(new.workspace_id, new.entity_id, 'rename', btrim(new.data ->> 'clientName'));
+  end if;
+  if (tg_op = 'INSERT' or new.client_key is distinct from old.client_key) and exists (
+    select 1 from public.aitask_entities other
+    where other.workspace_id = new.workspace_id and other.entity_type = 'client'
+      and other.client_key = new.client_key and other.entity_id <> new.entity_id
+  ) then
+    for v_same_name in
+      select company.entity_id from public.aitask_entities company
+      where company.workspace_id = new.workspace_id and company.entity_type = 'client' and company.client_key = new.client_key
+      order by company.entity_id
+    loop
+      perform private.aitask_client_link_apply(new.workspace_id, v_same_name, 'sign_out');
+    end loop;
   end if;
   return null;
 end;
 $$;
 revoke all on function private.aitask_sync_client_links() from public, anon, authenticated;
+create trigger aitask_sync_client_links_insert after insert on public.aitask_entities
+for each row when (new.entity_type = 'client')
+execute function private.aitask_sync_client_links();
 create trigger aitask_sync_client_links_update after update of data on public.aitask_entities
 for each row when (old.entity_type = 'client' and old.data is distinct from new.data)
 execute function private.aitask_sync_client_links();

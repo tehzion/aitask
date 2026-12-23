@@ -13,7 +13,9 @@ insert into auth.users(id, aud, role, email, raw_app_meta_data, raw_user_meta_da
   ('00000000-0000-0000-0000-00000000a104', 'authenticated', 'authenticated', 'cl-staff@aitask.local', '{}', '{}'),
   ('00000000-0000-0000-0000-00000000a105', 'authenticated', 'authenticated', 'cl-one@client-link.aitask.invalid', '{"aitask_client_link":true}', '{}'),
   ('00000000-0000-0000-0000-00000000a106', 'authenticated', 'authenticated', 'cl-two@client-link.aitask.invalid', '{"aitask_client_link":true}', '{}'),
-  ('00000000-0000-0000-0000-00000000a107', 'authenticated', 'authenticated', 'cl-three@client-link.aitask.invalid', '{"aitask_client_link":true}', '{}');
+  ('00000000-0000-0000-0000-00000000a107', 'authenticated', 'authenticated', 'cl-three@client-link.aitask.invalid', '{"aitask_client_link":true}', '{}'),
+  ('00000000-0000-0000-0000-00000000a108', 'authenticated', 'authenticated', 'cl-four@client-link.aitask.invalid', '{"aitask_client_link":true}', '{}'),
+  ('00000000-0000-0000-0000-00000000a109', 'authenticated', 'authenticated', 'cl-five@client-link.aitask.invalid', '{"aitask_client_link":true}', '{}');
 insert into public.aitask_members(id, workspace_id, auth_user_id, name, email, role, department, departments, client_name, is_super_admin) values
   ('cl-boss', 'pgtap-links', '00000000-0000-0000-0000-00000000a101', 'Boss', 'cl-boss@aitask.local', 'Project Manager', 'Management', '{}', null, true),
   ('cl-pm', 'pgtap-links', '00000000-0000-0000-0000-00000000a102', 'Own PM', 'cl-pm@aitask.local', 'Project Manager', 'Management', '{}', null, false),
@@ -185,6 +187,30 @@ update private.aitask_client_link_access set access_until = now() - interval '1 
 select is(public.aitask_verify_client_link(pg_temp.hash(result ->> 'token'), '239999') ->> 'reason', 'unavailable', 'an expired link is closed') from made where name = 'b3';
 select is(private.aitask_expire_client_links(), 1, 'expiry signs the company out');
 select ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-00000000a107'), 'and deletes the login');
+
+-- A second company with the same name: access goes by name, so nobody stays in
+select pg_temp.act_as('00000000-0000-0000-0000-00000000a102');
+set local role authenticated;
+insert into made values ('b4', public.aitask_create_client_link('pgtap-links', 'CL-B'));
+reset role;
+select pg_temp.as_server();
+insert into made select 'v4', public.aitask_verify_client_link(pg_temp.hash(result ->> 'token'), '239999') from made where name = 'b4';
+select isnt(public.aitask_attach_client_link_user((select (result ->> 'linkId')::uuid from made where name = 'v4'), '00000000-0000-0000-0000-00000000a108'), null, 'Beta signs in again');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000a103');
+insert into public.aitask_entities(workspace_id, entity_type, entity_id, created_by, client_key, data) values
+  ('pgtap-links', 'client', 'CL-B2', 'cl-pm2', 'beta', '{"id":"CL-B2","createdBy":"cl-pm2","clientName":"Beta","phone":"0129998888"}');
+select is(auth.uid()::text, '00000000-0000-0000-0000-00000000a103', 'the other PM''s identity is put back');
+select pg_temp.as_server();
+select ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-00000000a108'), 'another PM adding a company with that name signs the client out');
+select is(public.aitask_verify_client_link(pg_temp.hash(result ->> 'token'), '239999') ->> 'reason', 'unavailable', 'and the link stays closed while two companies share the name') from made where name = 'b4';
+select pg_temp.act_as('00000000-0000-0000-0000-00000000a101');
+update public.aitask_entities set client_key = 'beta two', data = data || '{"clientName":"Beta Two"}' where workspace_id = 'pgtap-links' and entity_id = 'CL-B2';
+select pg_temp.as_server();
+insert into made select 'v5', public.aitask_verify_client_link(pg_temp.hash(result ->> 'token'), '239999') from made where name = 'b4';
+select isnt(public.aitask_attach_client_link_user((select (result ->> 'linkId')::uuid from made where name = 'v5'), '00000000-0000-0000-0000-00000000a109'), null, 'the same link works again once one is renamed');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000a101');
+update public.aitask_entities set client_key = 'beta', data = data || '{"clientName":"Beta"}' where workspace_id = 'pgtap-links' and entity_id = 'CL-B2';
+select ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-00000000a109'), 'renaming a company to that name signs the client out too');
 
 -- Deleting the company
 delete from public.aitask_entities where workspace_id = 'pgtap-links' and entity_type = 'task' and entity_id = 'T-B';

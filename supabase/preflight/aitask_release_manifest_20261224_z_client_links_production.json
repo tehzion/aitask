@@ -1,11 +1,11 @@
 {
-  "manifestVersion": "2026-12-23.1",
+  "manifestVersion": "2026-12-24.2",
   "manifestKind": "aitask-release-candidate",
-  "supersedes": "aitask_release_manifest_20261222_review_ux_gaps_production.json",
+  "supersedes": "aitask_release_manifest_20261224_hod_edit_after_reassign_production.json",
   "immutable": false,
-  "capturedAt": "2026-12-23T04:00:00Z",
+  "capturedAt": "2026-12-24T00:00:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: production needs 20261222100000_task_delete_comments_and_video_files, then 20261222120000_client_review_links (200 entries recorded; 202 after apply), then the aitask-client-link edge function (verify_jwt = false). Apply all of it before releasing the app.",
+  "status": "PENDING: production needs 20261224120000_client_review_links (203 entries recorded after 20261224100000; 204 after apply), then the aitask-client-link edge function (verify_jwt = false). Apply both before releasing the app.",
   "validatedMigrationTail": [
     "20261102150000_task_assigned_at_format",
     "20261102160000_company_rename_with_projects",
@@ -75,19 +75,20 @@
     "20261215130000_deleted_next_month_plan_frees_slot",
     "20261216100000_crash_report_viewer_and_alerts",
     "20261222100000_task_delete_comments_and_video_files",
-    "20261222120000_client_review_links"
+    "20261223100000_month_price_terms",
+    "20261224100000_hod_edit_after_reassign",
+    "20261224120000_client_review_links"
   ],
   "pendingProductionMigrations": [
-    "20261222100000_task_delete_comments_and_video_files",
-    "20261222120000_client_review_links"
+    "20261224120000_client_review_links"
   ],
   "productionVerification": {
     "historyAligned": false,
-    "historyThrough": "20261216100000_crash_report_viewer_and_alerts",
-    "latestAppliedMigration": "20261216100000_crash_report_viewer_and_alerts",
-    "historyCount": 200,
+    "historyThrough": "20261224100000_hod_edit_after_reassign",
+    "latestAppliedMigration": "20261224100000_hod_edit_after_reassign",
+    "historyCount": 203,
     "productionOnlyMigrations": [],
-    "checks": "Pending: Task deletion also removes its comments and approvals (private.aitask_cleanup_deleted_task_notifications); client-service-files accepts MP4, WebM and MOV. CI database suite: task_delete_with_comments.test.sql. Client links: aitask_verify_client_link and aitask_attach_client_link_user callable by service_role only; private.aitask_client_links unreadable by anon and authenticated; aitask-client-link-expiry cron (*/5 * * * *); aitask-client-link answers 403 to an unknown origin. CI database suite: client_review_links.test.sql.",
-    "beforeHistoryCount": 200
+    "checks": "Pending: aitask_verify_client_link and aitask_attach_client_link_user callable by service_role only; private.aitask_client_links unreadable by anon and authenticated; aitask-client-link-expiry cron (*/5 * * * *); aitask-client-link answers 403 to an unknown origin. CI database suite: client_review_links.test.sql.",
+    "beforeHistoryCount": 203
   }
 }
