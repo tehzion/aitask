@@ -18,7 +18,7 @@ import { resolveTaskReturnTo } from '../lib/taskReturn';
 import { Badge, Button, PageHeader } from '../components/ui';
 import { cardBase, inputBase, pageShell, tableShell } from '../components/uiTokens';
 import { cn, getRelativeDueDateString, parseOptionalDate } from '../lib/utils';
-import { canAssignTasksToOthers, canEditTask as canEditTaskByRole, getVisibleProjects, getVisibleTasks, isBossKoo, canCreateTasksFromAnywhere } from '../lib/access';
+import { canAssignTasksToOthers, canEditTask as canEditTaskByRole, getVisibleProjects, getVisibleTasks, isBossKoo, isPortfolioHomeUser, canCreateTasksFromAnywhere } from '../lib/access';
 import { SkeletonTableRow, SkeletonMobileCard } from '../components/SkeletonCard';
 import { safeHttpsUrl } from '../lib/security';
 import { DEPARTMENTS } from '../lib/departments';
@@ -33,7 +33,7 @@ import { useTaskNextStep } from '../hooks/useTaskNextStep';
 import { countTasksByStageFilter, isTaskInStageFilter, parseTaskStageFilter, type TaskStageFilter } from '../lib/taskStage';
 import TaskStageFilterBar from '../components/TaskStageFilterBar';
 import { buildStaffWorkQueue, isStaffGuidedActionEnabled } from '../lib/staffWorkspace';
-import { formatLocalizedDate } from '../lib/i18n';
+import { formatLocalizedDate, formatLocalizedDateRange } from '../lib/i18n';
 import StaffAllWork from '../components/StaffAllWork';
 import ClientDeliveries from '../components/ClientDeliveries';
 import { useImeSafeInput } from '../hooks/useImeSafeInput';
@@ -422,8 +422,8 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
     activeClient ? `Client: ${activeClient}` : filterClient !== 'All' && filterClient,
     filterStatus !== 'All' && filterStatus,
     filterPriority !== 'All' && filterPriority,
-    dateFrom && `From ${dateFrom}`,
-    dateTo && `To ${dateTo}`,
+    dateFrom && `From ${formatLocalizedDateRange(dateFrom, undefined, 'en')}`,
+    dateTo && `To ${formatLocalizedDateRange(dateTo, undefined, 'en')}`,
     activeProject && activeProject.projectName,
     taskIdFilter && taskIdFilter,
     routeFocus === 'overdue' && 'Overdue',
@@ -490,7 +490,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
   return (
     <div className={pageShell}>
       <PageHeader
-        title={isClientUser ? t('Company Tasks') : isBossKoo(currentUser) ? t('All tasks') : t('Tasks')}
+        title={isClientUser ? t('Company Tasks') : isBossKoo(currentUser) ? t('All tasks') : isPortfolioHomeUser(currentUser) ? t('All work') : t('Tasks')}
         description={isClientUser
           ? t('Track your company work, review deliverables, and share feedback.')
           : t('Active assignments, reviews, and deadlines across the agency.')}
@@ -921,7 +921,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
                               </div>
 
                               <div data-i18n-skip className="text-xs text-slate-500 mt-1.5 truncate">
-                                {isClientUser ? task.serviceType : `${task.clientName}${task.projectName ? ` · ${task.projectName}` : ''}`}
+                                {isClientUser ? t(task.serviceType) : `${task.clientName}${task.projectName ? ` · ${task.projectName}` : ''}`}
                               </div>
 
                               {!isClientUser && <div className="flex items-center gap-1.5 mt-2 flex-wrap">
@@ -929,7 +929,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
                                   {getLocalizedDepartment(task.department, locale)}
                                 </span>
                                 <span className="text-xs text-slate-500 font-medium">
-                                  {task.serviceType}
+                                  {t(task.serviceType)}
                                 </span>
                               </div>}
 
@@ -1012,7 +1012,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
                     className={cn(inputBase, 'p-2 pr-8 text-slate-700 appearance-none cursor-pointer')}
                   >
                     <option value="All">{t('All assignees')}</option>
-                    {assigneeOptions.map(user => <option key={user.id} data-i18n-skip value={user.id}>{formatTaskAssigneeName(user, rolePermissions)}</option>)}
+                    {assigneeOptions.map(user => <option key={user.id} data-i18n-skip value={user.id}>{formatTaskAssigneeName(user, rolePermissions, t('HOD'))}</option>)}
                   </select>
                   <ChevronDown className="w-4 h-4 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none opacity-60 text-slate-500" />
                 </div>}
@@ -1157,7 +1157,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
                           return current && !options.some(u => u.id === current.id) ? [current, ...options] : options;
                         })()
                       : users.filter(u => u.id === currentTask.assignedTo)).map(u => (
-                      <option key={u.id} data-i18n-skip value={u.id}>{formatTaskAssigneeName(u, rolePermissions)}</option>
+                      <option key={u.id} data-i18n-skip value={u.id}>{formatTaskAssigneeName(u, rolePermissions, t('HOD'))}</option>
                     ))}
                   </select>
                   <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none opacity-60 text-slate-500" />

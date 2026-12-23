@@ -2,10 +2,10 @@
   "manifestVersion": "2026-12-26.1",
   "manifestKind": "aitask-release-candidate",
   "supersedes": "aitask_release_manifest_20261225_save_refusal_fixes_production.json",
-  "immutable": false,
+  "immutable": true,
   "capturedAt": "2026-12-26T00:00:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: production needs 20261226100000_unique_company_names (204 entries recorded after 20261225100000; 205 after apply). It refuses a new company or a rename that repeats a company name in the workspace. The one pair that already shares a name keeps working.",
+  "status": "APPLIED 23 December 2026: It refuses a new company or a rename that repeats a company name in the workspace. The one pair that already shares a name keeps working.",
   "validatedMigrationTail": [
     "20261102150000_task_assigned_at_format",
     "20261102160000_company_rename_with_projects",
@@ -80,16 +80,14 @@
     "20261225100000_save_refusal_fixes",
     "20261226100000_unique_company_names"
   ],
-  "pendingProductionMigrations": [
-    "20261226100000_unique_company_names"
-  ],
+  "pendingProductionMigrations": [],
   "productionVerification": {
-    "historyAligned": false,
-    "historyThrough": "20261225100000_save_refusal_fixes",
-    "latestAppliedMigration": "20261225100000_save_refusal_fixes",
-    "historyCount": 204,
+    "historyAligned": true,
+    "historyThrough": "20261226100000_unique_company_names",
+    "latestAppliedMigration": "20261226100000_unique_company_names",
+    "historyCount": 205,
     "productionOnlyMigrations": [],
-    "checks": "Pending. CI database suite: unique_company_names.test.sql.",
+    "checks": "Applied and recorded. The function matches the tested version by fingerprint and the trigger is enabled.",
     "beforeHistoryCount": 204
   }
 }

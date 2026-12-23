@@ -52,7 +52,7 @@ test('client tutorial search stays limited to client-visible workflows and suppo
   await page.getByRole('button', { name: '切换为中文' }).click();
   const chineseSearch = page.getByRole('textbox', { name: '搜索教程' });
   await chineseSearch.fill('下载');
-  await expect(page.getByText('如何下载可用的交付成果', { exact: true })).toBeVisible();
+  await expect(page.getByText('如何下载可用的交付物', { exact: true })).toBeVisible();
   await expect(page.getByText('如何创建任务', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Website Design Project', { exact: true })).toHaveCount(0);
 });

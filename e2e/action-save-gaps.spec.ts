@@ -161,7 +161,7 @@ for (const kind of ['package', 'workflow'] as const) {
     await page.getByRole('button', { name: 'Retry save', exact: true }).click();
     const editor = page.locator(kind === 'package' ? 'section[aria-labelledby="service-packages-title"]' : 'section[aria-labelledby="workflow-templates-title"]');
     await expect(editor.getByText(kind === 'package' ? 'Package deleted. Existing client plans remain unchanged.'
-      : 'Workflow template deleted. Frozen copies in plans remain unchanged.', { exact: true })).toBeVisible();
+      : 'Workflow template deleted. Plans that already use it were not changed.', { exact: true })).toBeVisible();
   });
 }
 

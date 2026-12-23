@@ -45,7 +45,7 @@ test('local service demo makes plans, delivery, files, roles, and price isolatio
   await expect(page.getByText('Internal monthly total')).toBeVisible();
   await expect(page.getByText('Short Video Production · rev 1 · 10 tasks')).toBeVisible();
   await page.getByRole('tab', { name: 'Plan & delivery', exact: true }).click();
-  await expect(page.getByText('10 linked task(s) · Short Video Production', { exact: true })).toBeVisible();
+  await expect(page.getByText('10 linked tasks · Short Video Production', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Activity / Files' }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'UrbanEats-monthly-content-brief.txt' }).click();

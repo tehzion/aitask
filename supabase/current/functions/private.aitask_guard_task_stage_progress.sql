@@ -72,8 +72,7 @@ if new.data->>'status'='Approved' and v_changed and not(v_old->>'status'='Waitin
           and private.aitask_can_edit_task(new.workspace_id,new.entity_id)
         )
         or (
-          v_role='Staff'
-          and not v_hod
+          v_role in ('Staff','Project Manager')
           and v_old->>'status'='In Progress'
           and v_old->>'assignedTo'=v_actor
           and private.aitask_effective_task_approval_mode(new.workspace_id,v_old)='none'

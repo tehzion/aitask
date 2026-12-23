@@ -27,9 +27,9 @@ export const workflowGuides: WorkflowGuide[] = [
     stages: [
       { id: 'pm', role: copy('Project Manager', '项目经理'), title: copy('Set the scope', '设定范围'), action: copy('Create the project and task brief, dates, department, and review expectation.', '创建项目和任务简报、日期、部门及审核要求。'), outcome: copy('The department receives work with enough context to start.', '部门收到足够背景的工作。'), tutorialId: 'create-project' },
       { id: 'hod', role: copy('HOD', '部门主管'), title: copy('Accept the department handoff', '接收部门交接'), action: copy('When work is assigned through an HOD, review the brief and delegate to an active Staff member in your department.', '当任务经由部门主管分配时，检查简报并委派给本部门的活跃员工。'), outcome: copy('The task has an accountable staff owner.', '任务有明确的员工负责人。'), tutorialId: 'delegate-task-to-staff' },
-      { id: 'staff', role: copy('Staff', '员工'), title: copy('Produce and submit', '制作并提交'), action: copy('Update progress, attach the deliverable, and select Send for review.', '更新进度、添加交付成果，然后选择“提交审核”。'), outcome: copy('Reviewable evidence is available to the configured reviewer.', '配置的审核人可以看到可审核证据。'), tutorialId: 'submit-work-for-approval' },
+      { id: 'staff', role: copy('Staff', '员工'), title: copy('Produce and submit', '制作并提交'), action: copy('Update progress, attach the deliverable, and select Send for review.', '更新进度、添加交付物，然后选择“提交审核”。'), outcome: copy('Reviewable evidence is available to the configured reviewer.', '配置的审核人可以看到可审核证据。'), tutorialId: 'submit-work-for-approval' },
       { id: 'review', role: copy('HOD reviewer', '部门主管审核人'), title: copy('Review the submission', '审核提交内容'), action: copy('Check the brief and evidence, then approve or request a revision.', '检查简报和证据，然后批准或请求修订。'), outcome: copy('The work is approved internally or returned with a clear next action.', '工作获得内部批准，或带着明确下一步返回。'), tutorialId: 'review-submitted-work' },
-      { id: 'client', role: copy('Client', '客户'), title: copy('Review the shared result', '审核共享成果'), action: copy('Inspect the visible deliverable and approve it or request changes.', '检查可见交付成果，批准或请求修改。'), outcome: copy('Client feedback is recorded without exposing internal controls.', '客户反馈被记录，内部控件不会暴露。'), tutorialId: 'review-client-deliverables' },
+      { id: 'client', role: copy('Client', '客户'), title: copy('Review the shared result', '审核共享成果'), action: copy('Inspect the visible deliverable and approve it or request changes.', '检查可见交付物，批准或请求修改。'), outcome: copy('Client feedback is recorded without exposing internal controls.', '客户反馈被记录，内部控件不会暴露。'), tutorialId: 'review-client-deliverables' },
     ],
     rules: [copy('Each handoff is permission-aware; the guide never creates, assigns, submits, or approves a record.', '每次交接都受权限控制；教程不会创建、分配、提交或批准记录。')],
   },
@@ -43,7 +43,7 @@ export const workflowGuides: WorkflowGuide[] = [
       { id: 'update', role: copy('Staff', '员工'), title: copy('Update and resubmit', '更新并重新提交'), action: copy('Address the note, update the work, and submit it again.', '处理说明、更新工作并再次提交。'), outcome: copy('The reviewer receives a new, traceable submission.', '审核人收到新的、可追踪的提交。'), tutorialId: 'respond-to-revision-requests' },
       { id: 'review-again', role: copy('Reviewer', '审核人'), title: copy('Review again', '再次审核'), action: copy('Check the new evidence and approve or request another focused revision.', '检查新证据，批准或再次请求明确修订。'), outcome: copy('The task moves forward only through an allowed workflow transition.', '任务只通过允许的工作流程转换继续前进。'), tutorialId: 'review-submitted-work' },
     ],
-    rules: [copy('Revision is permission- and workflow-dependent. Waiting Approval, Approved, Completed, and Cancelled are not presented as generally reopenable.', '修订取决于权限和工作流程。“等待审批”“已批准”“已完成”和“已取消”不会被描述为可以普遍重新打开。')],
+    rules: [copy('Revision is permission- and workflow-dependent. Waiting for review, Review approved, Completed, and Cancelled are not presented as generally reopenable.', '修订取决于权限和工作流程。“待审核”“审核已通过”“已完成”和“已取消”不会被描述为可以普遍重新打开。')],
   },
   {
     id: 'task-reassignment',
@@ -54,7 +54,7 @@ export const workflowGuides: WorkflowGuide[] = [
       { id: 'eligibility', role: copy('HOD', '部门主管'), title: copy('Check eligibility', '检查资格'), action: copy('Confirm the department and choose an eligible staff member.', '确认部门并选择符合条件的员工。'), outcome: copy('The next owner is valid for the department and workflow.', '下一位负责人符合部门和工作流程要求。'), tutorialId: 'change-assigned-staff' },
       { id: 'reassign', role: copy('HOD', '部门主管'), title: copy('Reassign and confirm', '重新分配并确认'), action: copy('Save the reassignment, then confirm the assignment and notification.', '保存重新分配，然后确认负责人和通知。'), outcome: copy('The task has one clear accountable owner.', '任务有明确的负责人。'), tutorialId: 'delegate-task-to-staff' },
     ],
-    rules: [copy('Assignment is allowed in Pending, In Progress, and Revision. It is locked in Waiting Approval, Approved, Completed, and Cancelled.', '“待处理”“进行中”和“修订”允许分配；“等待审批”“已批准”“已完成”和“已取消”锁定分配。')],
+    rules: [copy('Assignment is allowed in Pending, In Progress, and Revision. It is locked in Waiting for review, Review approved, Completed, and Cancelled.', '“待处理”“进行中”和“修订”允许分配；“待审核”“审核已通过”“已完成”和“已取消”锁定分配。')],
   },
 ];
 

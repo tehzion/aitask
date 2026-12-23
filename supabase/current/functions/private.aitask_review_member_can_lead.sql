@@ -19,6 +19,7 @@ AS $function$
         ((member.role = 'HOD' or (member.role = 'Staff' and member.custom_role_id = 'builtin-hod'))
           and private.aitask_task_department(p_task ->> 'department') = any(coalesce(member.departments, array[]::text[]))
           and (nullif(btrim(p_task ->> 'projectId'), '') is null
+            or p_task ->> 'responsibleHodId' = member.id
             or private.aitask_hod_id_is_assigned(p_workspace, p_task ->> 'projectId', member.id)))
         or (
           member.role = 'Project Manager'

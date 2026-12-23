@@ -87,7 +87,7 @@ test('Client 2.0 is approval-first, mobile-safe, and fails closed', async ({ pag
   const mobileNav = page.getByRole('navigation', { name: 'Mobile navigation' });
   await expect(mobileNav.getByRole('link', { name: 'Home' })).toBeVisible();
   await expect(mobileNav.getByRole('link', { name: 'Deliveries' })).toBeVisible();
-  await expect(mobileNav.getByRole('link', { name: /^Notifications(?:, \d+ unread)?$/ })).toBeVisible();
+  await expect(mobileNav.getByRole('link', { name: /^Inbox(?:, \d+ unread)?$/ })).toBeVisible();
   await expect(mobileNav.getByRole('button', { name: 'Open more destinations' })).toBeVisible();
   const widths = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
   expect(widths.content).toBeLessThanOrEqual(widths.viewport);
@@ -185,7 +185,7 @@ test('Client 2.0 is approval-first, mobile-safe, and fails closed', async ({ pag
   await expect(page.getByRole('link', { name: '全部交付内容' })).toBeVisible();
   if (seeded.clientId) {
     await page.getByRole('tab', { name: '概览' }).click();
-    await expect(page.getByText('等待 PM 确认完成', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('等待项目经理确认完成', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Needs your review', { exact: true })).toHaveCount(0);
   }
   const axe = await new AxeBuilder({ page }).include('main').analyze();

@@ -7,6 +7,6 @@ describe('workflow learning guides', () => {
     workflowGuides.forEach(guide => guide.stages.forEach(stage => expect(getTutorialById(stage.tutorialId)).toBeTruthy()));
     const reassignment = workflowGuides.find(guide => guide.id === 'task-reassignment');
     expect(reassignment?.rules.map(rule => rule.en).join(' ')).toContain('Pending, In Progress, and Revision');
-    expect(reassignment?.rules.map(rule => rule.en).join(' ')).toContain('Waiting Approval, Approved, Completed, and Cancelled');
+    expect(reassignment?.rules.map(rule => rule.en).join(' ')).toContain('Waiting for review, Review approved, Completed, and Cancelled');
   });
 });

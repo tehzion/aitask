@@ -51,18 +51,22 @@ const canSkipInternalApproval = (task: Partial<Task> | undefined, scope: Visibil
   && getTaskApprovalMode(task, scope) === 'none'
 );
 
-const canStaffCompleteNoApproval = (
+/** Work that needs no review is finished by the internal member doing it. */
+const canAssigneeCompleteNoApproval = (
   user: User | null | undefined,
   task: Partial<Task> | undefined,
-  roles: CustomRole[] = [],
   scope: VisibilityScope = {},
 ) => Boolean(
-  user?.role === 'Staff'
-  && !isHodUser(user, roles)
+  user && ['Staff', 'HOD', 'Project Manager'].includes(user.role)
   && task?.status === 'In Progress'
   && task.assignedTo === user.id
   && getTaskApprovalMode(task || {}, scope) === 'none'
   && task?.workflowStepKind !== 'internal_review',
+);
+
+/** A PM assigned to a task in another PM's project confirms it once approved. */
+const isAssignedProjectManager = (user: User | null | undefined, task: Partial<Task> | undefined) => (
+  user?.role === 'Project Manager' && Boolean(task) && task?.assignedTo === user.id
 );
 
 export const canCompleteWithoutInternalApproval = (task: Partial<Task> | undefined, scope: VisibilityScope = {}) => canSkipInternalApproval(task, scope);
@@ -110,10 +114,12 @@ export const taskTransitionError = (user: User | null | undefined, before: Task 
   // complete client-visible work at 100%; customer acceptance remains available
   // as a separate, audited decision and does not have to happen first.
   if ((after.status === 'Completed' || after.isCompleted) && !isBossKoo(user)
-    && !canStaffCompleteNoApproval(user, before, roles, scope)
-    && (user?.role !== 'Project Manager' || !before || !isResponsibleProjectManager(user, before, scope)
+    && !canAssigneeCompleteNoApproval(user, before, scope)
+    && (user?.role !== 'Project Manager' || !before
+      || !(isResponsibleProjectManager(user, before, scope) || isAssignedProjectManager(user, before))
       || (before.status !== 'Approved' && !canCompleteWithoutInternalApproval(before, scope)))) return 'Only a project manager can confirm completion after internal approval.';
-  if (before && ['Waiting Approval', 'Approved', 'Completed'].includes(before.status) && !canRequestTaskRevision(user, before, roles, scope)) return 'Ask the HOD or project manager to return approved work for revision.';
+  const confirmsOwnApprovedWork = before?.status === 'Approved' && after.status === 'Completed' && isAssignedProjectManager(user, before);
+  if (before && ['Waiting Approval', 'Approved', 'Completed'].includes(before.status) && !confirmsOwnApprovedWork && !canRequestTaskRevision(user, before, roles, scope)) return 'Ask the HOD or project manager to return approved work for revision.';
   if (before && after.status === 'Revision' && !canRequestTaskRevision(user, before, roles, scope)) return 'Ask the HOD or project manager to return approved work for revision.';
   return undefined;
 };
@@ -326,8 +332,8 @@ export const isReadyForMyCompletion = (
   && (task.status === 'Approved' || canCompleteWithoutInternalApproval(task, scope))
   && (isBossKoo(user) || (user.role === 'Project Manager' && canManageTaskReview(user, task, roles, scope))));
 
-export const formatTaskAssigneeName = (user: User, roles: CustomRole[] = []) =>
-  isHodUser(user, roles) ? `${user.name} (HOD)` : user.name;
+export const formatTaskAssigneeName = (user: User, roles: CustomRole[] = [], hodLabel = 'HOD') =>
+  isHodUser(user, roles) ? `${user.name} (${hodLabel})` : user.name;
 
 /**
  * Team feedback F4 (9 Nov 2026). A task can sit in `pending_hod` while the

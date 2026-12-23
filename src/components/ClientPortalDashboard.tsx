@@ -77,7 +77,7 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
           <StatusChip tone={stageTone(task)}>{getLocalizedDeliveryStage(getClientDeliveryStageLabel(task), locale)}</StatusChip>
         </div>
         <p className="mt-1 text-xs leading-5 text-muted">
-          <span data-i18n-skip>{task.serviceType}</span> · {contactName()}
+          <span data-i18n-skip>{t(task.serviceType)}</span> · {contactName()}
           <span> · {expectedDate(task, locale, t('Date to be confirmed'))}</span>
         </p>
       </div>
@@ -102,7 +102,7 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
                 {focusTask.description ? <span data-i18n-skip>{focusTask.description}</span> : t(focusStage === 'needs_review' ? 'clientPortal.deliveryReadyDescription' : 'clientPortal.agencyPreparing')}
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
-                <span data-i18n-skip className="font-medium text-ink">{focusTask.serviceType}</span>
+                <span data-i18n-skip className="font-medium text-ink">{t(focusTask.serviceType)}</span>
                 <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4" />{expectedDate(focusTask, locale, t('Date to be confirmed'))}</span>
                 <span>{contactName()}</span>
               </div>
@@ -152,7 +152,7 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
         </header>
         <div className="divide-y divide-line/70">
           {reviewQueue.map(task => <article key={task.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-            <div><p data-i18n-skip className="font-semibold text-ink">{getClientTaskTitle(task)}</p><p className="mt-1 text-xs text-muted"><span data-i18n-skip>{task.serviceType}</span> · {expectedDate(task, locale, t('Date to be confirmed'))}</p></div>
+            <div><p data-i18n-skip className="font-semibold text-ink">{getClientTaskTitle(task)}</p><p className="mt-1 text-xs text-muted"><span data-i18n-skip>{t(task.serviceType)}</span> · {expectedDate(task, locale, t('Date to be confirmed'))}</p></div>
             <button type="button" onClick={() => setReviewTaskId(task.id)} className="min-h-11 rounded-control px-3 text-sm font-semibold text-accent hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">{t('Review deliverable')} <ArrowRight className="ml-1 inline h-4 w-4" /></button>
           </article>)}
         </div>
@@ -177,7 +177,7 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
         <section aria-labelledby="recently-delivered-title">
           <div className="mb-3 flex items-center justify-between"><h2 id="recently-delivered-title" className="font-semibold text-ink">{t('clientPortal.recentlyDelivered')}</h2><Link to="/tasks?stage=delivered" className="text-sm font-semibold text-accent">{t('clientPortal.viewHistory')}</Link></div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {delivered.slice(0, 3).map(task => <Link key={task.id} to={taskPath(task)} className="group rounded-panel bg-surface p-4 ring-1 ring-line/80 transition duration-160 hover:-translate-y-0.5 hover:ring-accent/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"><CheckCircle2 className="h-5 w-5 text-emerald-600" /><p data-i18n-skip className="mt-3 truncate text-sm font-semibold text-ink">{getClientTaskTitle(task)}</p><p data-i18n-skip className="mt-1 text-xs text-muted">{task.serviceType}</p></Link>)}
+            {delivered.slice(0, 3).map(task => <Link key={task.id} to={taskPath(task)} className="group rounded-panel bg-surface p-4 ring-1 ring-line/80 transition duration-160 hover:-translate-y-0.5 hover:ring-accent/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"><CheckCircle2 className="h-5 w-5 text-emerald-600" /><p data-i18n-skip className="mt-3 truncate text-sm font-semibold text-ink">{getClientTaskTitle(task)}</p><p data-i18n-skip className="mt-1 text-xs text-muted">{t(task.serviceType)}</p></Link>)}
           </div>
         </section>
       )}

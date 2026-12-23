@@ -54,5 +54,5 @@ test('service catalog: template and package creation, frozen plan and delete gua
   const deleteDialog = page.getByRole('dialog', { name: /Delete the/ });
   await expect(deleteDialog).toBeVisible();
   await deleteDialog.getByRole('button', { name: 'Delete workflow' }).click();
-  await expect(page.getByText(/Deactivate it instead of deleting./)).toBeVisible();
+  await expect(page.getByText(/Turn it off instead\./)).toBeVisible();
 });

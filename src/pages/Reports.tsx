@@ -1,4 +1,5 @@
 import '../lib/pageCopy';
+import { getLocalizedDepartment } from '../lib/localeLabels';
 import { reportAssigneeName, createCsvBlob } from '../lib/csv';
 import React, { useMemo } from 'react';
 import { AlertCircle, CheckCircle2, Clock, Download, Users } from 'lucide-react';
@@ -66,7 +67,7 @@ const Reports: React.FC = () => {
 
   const formatWeekLabel = (week: { start: Date; end: Date; isCurrent: boolean }) => {
     const range = `${formatLocalizedDate(week.start, locale)} – ${formatLocalizedDate(week.end, locale)}`;
-    return week.isCurrent ? `${range} (${t('In progress')})` : range;
+    return week.isCurrent ? locale === 'zh' ? `${range}（${t('In progress')}）` : `${range} (${t('In progress')})` : range;
   };
 
   const trendData = performance.map(week => ({
@@ -135,7 +136,7 @@ const Reports: React.FC = () => {
       ];
       return isClientUser
         ? [formatWeekLabel(week), task.title, outcomeLabels[outcome], ...clientFields]
-        : [formatWeekLabel(week), task.title, task.clientName, reportAssigneeName(task.assignedTo, users, { unassigned: t('Unassigned'), unavailable: t('Unavailable member') }), task.department || t('Unassigned'), outcomeLabels[outcome]];
+        : [formatWeekLabel(week), task.title, task.clientName, reportAssigneeName(task.assignedTo, users, { unassigned: t('Unassigned'), unavailable: t('Unavailable member') }), task.department ? getLocalizedDepartment(task.department, locale) : t('Unassigned'), outcomeLabels[outcome]];
     }));
     const url = URL.createObjectURL(createCsvBlob([headers, ...rows]));
     const anchor = document.createElement('a');
@@ -166,7 +167,7 @@ const Reports: React.FC = () => {
             <span>{t('Scope')}: {t(isClientUser ? 'Client workspace' : currentUser?.role === 'Project Manager' && !currentUser?.isSuperAdmin ? 'Your companies' : 'Internal workspace')}</span>
             {view === 'weeks' && <><span aria-hidden="true">•</span><span>{reportRangeLabel}</span></>}
             <span aria-hidden="true">•</span>
-            <span>{t('Local time')}: {timezone}</span>
+            <span>{t('Local time')}: {t(timezone.replace(/_/g, ' '))}</span>
           </>
         )}
         action={(
