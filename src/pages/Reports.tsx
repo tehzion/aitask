@@ -1,4 +1,5 @@
 import '../lib/pageCopy';
+import { getLocalizedDepartment } from '../lib/localeLabels';
 import { reportAssigneeName, createCsvBlob } from '../lib/csv';
 import React, { useMemo } from 'react';
 import { AlertCircle, CheckCircle2, Clock, Download, Users } from 'lucide-react';
@@ -135,7 +136,7 @@ const Reports: React.FC = () => {
       ];
       return isClientUser
         ? [formatWeekLabel(week), task.title, outcomeLabels[outcome], ...clientFields]
-        : [formatWeekLabel(week), task.title, task.clientName, reportAssigneeName(task.assignedTo, users, { unassigned: t('Unassigned'), unavailable: t('Unavailable member') }), task.department || t('Unassigned'), outcomeLabels[outcome]];
+        : [formatWeekLabel(week), task.title, task.clientName, reportAssigneeName(task.assignedTo, users, { unassigned: t('Unassigned'), unavailable: t('Unavailable member') }), task.department ? getLocalizedDepartment(task.department, locale) : t('Unassigned'), outcomeLabels[outcome]];
     }));
     const url = URL.createObjectURL(createCsvBlob([headers, ...rows]));
     const anchor = document.createElement('a');
