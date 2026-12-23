@@ -5,6 +5,11 @@ on:
   push:
     branches: [main, master]
 
+# A newer commit on a pull request replaces the older run. Runs on master always finish.
+concurrency:
+  group: quality-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 defaults:
   run:
     shell: bash
@@ -13,10 +18,9 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  checks:
     runs-on: ubuntu-latest
-    # Includes the complete serial browser suite, PWA checks, and builds.
-    timeout-minutes: 90
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -66,11 +70,12 @@ jobs:
       - name: Production build
         run: pnpm build
 
+      # Both checks read the production build above, so neither rebuilds it.
       - name: Verify bundle budgets
-        run: pnpm verify:bundle 2>&1 | tee bundle-verification.log
+        run: node scripts/verify-bundle-size.mjs 2>&1 | tee bundle-verification.log
 
       - name: Verify PWA output
-        run: pnpm verify:pwa
+        run: node scripts/verify-pwa.mjs
 
       - name: PWA install and offline shell
         run: pnpm test:e2e:pwa
@@ -80,13 +85,10 @@ jobs:
         env:
           AITASK_EXPECT_SECURE_CUTOVER: 'true'
 
-      - name: Browser smoke test
-        run: pnpm test:e2e
-
       - name: Hosted login localization
         run: pnpm test:e2e:login-i18n
 
-      - name: Retain bundle and browser evidence
+      - name: Retain evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -97,6 +99,71 @@ jobs:
             playwright-report/
           if-no-files-found: ignore
           retention-days: 30
+
+  browser:
+    name: browser (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      # Every part finishes, so one run shows all the failures.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/4
+        env:
+          PLAYWRIGHT_JSON_REPORT: playwright-report/results.json
+
+      - name: List tests that passed only on a retry
+        if: always()
+        run: node scripts/report-flaky-tests.mjs playwright-report/results.json
+
+      - name: Retain evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-evidence-${{ github.run_id }}-${{ matrix.shard }}
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # The branch rule requires a check named "verify". It passes only when every
+  # part above ran and succeeded; a skipped or cancelled part fails it.
+  verify:
+    runs-on: ubuntu-latest
+    needs: [checks, browser]
+    if: always()
+    timeout-minutes: 5
+    steps:
+      - name: Require every part to have passed
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          BROWSER: ${{ needs.browser.result }}
+        run: |
+          echo "checks: $CHECKS, browser: $BROWSER"
+          [ "$CHECKS" = success ] && [ "$BROWSER" = success ]
 
   database:
     runs-on: ubuntu-latest
