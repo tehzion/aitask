@@ -481,7 +481,7 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
                 <label htmlFor={clientSelectId} className={fieldLabel}>
                   {t('Company name')} <span className="text-red-500">*</span>
                 </label>
-                {canCreateClientProfiles(currentUser, rolePermissions) && <button type="button" onClick={() => setIsClientModalOpen(true)} className="text-xs font-semibold text-blue-600 hover:text-blue-700">+ {t('Add client')}</button>}
+                {canCreateClientProfiles(currentUser, rolePermissions) && <button type="button" onClick={() => setIsClientModalOpen(true)} className="text-xs font-semibold text-blue-600 hover:text-blue-700">+ {t('Add company')}</button>}
               </div>
               <select
                 required
@@ -492,7 +492,7 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
                 <option value="">{t('Choose a company')}</option>
                 {clientOptions.map(option => <option key={option.id || option.name} value={option.id}>{option.name}</option>)}
               </select>
-              {clientOptions.length === 0 && <p className="mt-2 text-xs text-amber-700">{t(canCreateClientProfiles(currentUser, rolePermissions) ? 'Add a client profile first, then continue creating this project.' : 'Ask Boss Koo to add or assign a company before creating this project.')}</p>}
+              {clientOptions.length === 0 && <p className="mt-2 text-xs text-amber-700">{t(canCreateClientProfiles(currentUser, rolePermissions) ? 'Add a company first, then continue creating this project.' : 'Ask Boss Koo to add or assign a company before creating this project.')}</p>}
             </div>
 
             <div>

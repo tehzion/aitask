@@ -852,7 +852,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                       </label>
                     </div>
                     <label className="block">
-                      <span className={fieldLabel}>{t('Client / Brand')}</span>
+                      <span className={fieldLabel}>{t('Company')}</span>
                       <input
                         type="text"
                         value={editForm.clientName}

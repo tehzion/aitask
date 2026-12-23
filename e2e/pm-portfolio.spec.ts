@@ -182,10 +182,10 @@ test('PM company edits reject foreign scope and save the accessible company ID',
   const editor = page.getByRole('dialog', { name: 'Inherited editable work' });
   await editor.getByRole('button', { name: 'Edit task', exact: true }).click();
   await editor.getByRole('button', { name: 'Edit', exact: true }).click();
-  await editor.getByRole('textbox', { name: 'Client / Brand', exact: true }).fill('Foreign Company');
+  await editor.getByRole('textbox', { name: 'Company', exact: true }).fill('Foreign Company');
   await editor.getByRole('button', { name: 'Save Changes', exact: true }).click();
   await expect(editor.getByText('This company is outside your portfolio.', { exact: true })).toBeVisible();
-  await editor.getByRole('textbox', { name: 'Client / Brand', exact: true }).fill('Second PM company');
+  await editor.getByRole('textbox', { name: 'Company', exact: true }).fill('Second PM company');
   await editor.getByRole('button', { name: 'Save Changes', exact: true }).click();
   await expect.poll(() => page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
@@ -217,6 +217,6 @@ test('PM create-task choices require a project for assigned companies and hide c
   const project = dialog.getByLabel('Project (Optional)');
   await expect(project.getByRole('option', { name: 'Assigned campaign (Assigned Company)' })).toHaveCount(1);
   await expect(project.getByRole('option', { name: 'Closed campaign (PM Company)' })).toHaveCount(0);
-  await expect(dialog.getByLabel('Client / Brand Name').getByRole('option', { name: 'Assigned Company' })).toHaveCount(0);
-  await expect(dialog.getByLabel('Client / Brand Name').getByRole('option', { name: 'PM Company' })).toHaveCount(1);
+  await expect(dialog.getByLabel('Company name').getByRole('option', { name: 'Assigned Company' })).toHaveCount(0);
+  await expect(dialog.getByLabel('Company name').getByRole('option', { name: 'PM Company' })).toHaveCount(1);
 });

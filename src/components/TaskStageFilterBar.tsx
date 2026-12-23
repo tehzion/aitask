@@ -55,7 +55,7 @@ const TaskStageFilterBar: React.FC<TaskStageFilterBarProps> = ({ value, counts, 
                 )}
               >
                 {t(TASK_STAGE_FILTER_LABELS[stage])}{' '}
-                <span className="calm-number ml-1 text-xs font-medium opacity-70">{counts[stage]}</span>
+                <span className="calm-number ml-1 text-xs font-medium">{counts[stage]}</span>
               </button>
             );
           })}
@@ -73,7 +73,7 @@ const TaskStageFilterBar: React.FC<TaskStageFilterBarProps> = ({ value, counts, 
               filter.active ? 'border-ink bg-ink text-canvas' : 'border-line bg-surface text-muted hover:text-ink',
             )}
           >
-            {filter.label}{typeof filter.count === 'number' && <>{' '}<span className="calm-number ml-0.5 opacity-70">{filter.count}</span></>}
+            {filter.label}{typeof filter.count === 'number' && <>{' '}<span className="calm-number ml-0.5">{filter.count}</span></>}
           </button>
         ))}
       </div>}

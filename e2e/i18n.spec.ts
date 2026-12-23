@@ -39,11 +39,11 @@ test('the client profile dialog localizes its staged-save state in Chinese', asy
 
   await page.goto('/projects');
   await page.getByRole('button', { name: '切换为中文' }).click();
-  await page.getByRole('button', { name: '新建客户' }).click();
-  const dialog = page.getByRole('dialog', { name: '添加客户公司' });
+  await page.getByRole('button', { name: '新建公司' }).click();
+  const dialog = page.getByRole('dialog', { name: '添加公司' });
 
-  await expect(dialog.getByRole('heading', { name: '添加客户公司' })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: '保存客户' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: '添加公司' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '保存公司' })).toBeVisible();
   await expect(dialog.getByText('请先保存公司档案，随后可添加服务方案和项目。')).toBeVisible();
 });
 
@@ -94,7 +94,7 @@ test('user-authored task content stays exactly as typed in Chinese mode', async 
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
 
   // UI chrome translates, user content does not.
-  await expect(page.getByRole('heading', { name: '项目组合', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '全部工作', level: 1 })).toBeVisible();
   await expect(page.locator('main').getByText('Dashboard', { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect(page.locator('main article').filter({ hasText: 'Dashboard' }).filter({ hasText: 'Settings' }).first()).toBeVisible();
 

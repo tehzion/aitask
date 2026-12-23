@@ -63,6 +63,55 @@ test.describe('Calendar overview and navigation', () => {
     await expect(page.getByRole('group', { name: /Sunday calendar task/ })).toBeVisible();
   });
 
+  test('PM stays on the chosen person across months, tasks, pages and a refresh', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-04T12:00:00'));
+    await signInAs(page, 'Project Manager Demo');
+    await page.goto('/calendar');
+    await page.evaluate(async () => {
+      const { useStore } = await import('/src/store/index.ts');
+      const { tasks, users, currentUser } = useStore.getState();
+      const staff = users.find(user => user.name === 'Staff Demo')!;
+      const otherPm = { ...currentUser!, id: 'other-pm', authUserId: undefined, name: 'Other PM', email: 'other-pm@example.test', username: 'other-pm', isSuperAdmin: false };
+      const base = { ...tasks[0], projectId: undefined, isCompleted: false, clientId: 'alpha', clientName: 'Alpha Co' };
+      useStore.setState({ users: [...users, otherPm], tasks: [
+        // Only the other PM's task: it is in the calendar for November alone.
+        { ...base, id: 'nov-staff', title: 'November staff work', createdBy: 'other-pm', assignedBy: 'other-pm', assignedTo: staff.id, startDate: '2026-11-04', dueDate: '2026-11-04' },
+        { ...base, id: 'jan-pm', title: 'January PM work', createdBy: currentUser!.id, assignedTo: currentUser!.id, startDate: '2027-01-12', dueDate: '2027-01-12' },
+        { ...base, id: 'nov-pm', title: 'November PM work', createdBy: currentUser!.id, assignedTo: currentUser!.id, startDate: '2026-11-05', dueDate: '2026-11-05' },
+      ] });
+    });
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    const assignee = page.getByRole('combobox', { name: 'Assignee' });
+    await assignee.selectOption({ label: 'Staff Demo' });
+    const showing = page.locator('[data-calendar-showing]');
+    await expect(showing).toContainText('Staff Demo');
+    await expect(page.getByRole('group', { name: /November staff work/ })).toBeVisible();
+    await expect(page.getByRole('group', { name: /November PM work/ })).toHaveCount(0);
+
+    // Two months on, this person has nothing: still them, not everyone.
+    await page.getByRole('button', { name: 'Next month' }).click();
+    await page.getByRole('button', { name: 'Next month' }).click();
+    await expect(assignee.locator('option:checked')).toHaveText('Staff Demo');
+    await expect(showing).toContainText('No tasks this month');
+    await expect(page.getByRole('group', { name: /January PM work/ })).toHaveCount(0);
+
+    // Another page and back, then a refresh: same person, same month.
+    await page.evaluate(() => { history.pushState({}, '', '/reports'); dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(showing).toHaveCount(0);
+    await page.goBack();
+    await expect(showing).toContainText('Staff Demo');
+    await expect(page.locator('[data-calendar-date="2027-01-12"]')).toBeVisible();
+    await page.reload();
+    await expect(showing).toContainText('Staff Demo');
+    await expect(page.locator('[data-calendar-date="2027-01-12"]')).toBeVisible();
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(showing).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'Calendar with a chosen person');
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(showing).toHaveCount(0);
+  });
+
   test('PM combines company and assignee filters across desktop and mobile', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-11-04T12:00:00'));
     await signInAs(page, 'Project Manager Demo');
@@ -81,6 +130,7 @@ test.describe('Calendar overview and navigation', () => {
       ] });
     });
 
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
     const company = page.getByRole('combobox', { name: 'Company' });
     const assignee = page.getByRole('combobox', { name: 'Assignee' });
     const overall = page.locator('[data-calendar-filter="all"]');
@@ -99,6 +149,9 @@ test.describe('Calendar overview and navigation', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expectNoHorizontalOverflow(page, 'PM Calendar filters');
     await expect(assignee).toBeVisible();
+    // A chosen filter stays visible in the button after the panel is closed.
+    await page.getByRole('button', { name: 'Filters · 2', exact: true }).click();
+    await expect(assignee).toHaveCount(0);
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(overall).toHaveAttribute('aria-label', 'Overall: 3');
   });
@@ -158,9 +211,15 @@ test.describe('Calendar overview and navigation', () => {
           }, Boolean(role.teamCalendar));
           await expect(page.locator('[data-calendar-filter="all"]')).toHaveAttribute('aria-label', 'Overall: 1');
           // Team members (PMs, HODs, staff) can narrow the calendar to a company or assignee.
-          if (!role.client) await expect(page.getByRole('group', { name: 'Task filters', exact: true })).toHaveCount(1);
+          if (!role.client) {
+            const filters = page.getByRole('button', { name: 'Filters', exact: true });
+            await filters.click();
+            await expect(page.getByRole('group', { name: 'Task filters', exact: true })).toHaveCount(1);
+            await filters.click();
+            await expect(page.getByRole('group', { name: 'Task filters', exact: true })).toHaveCount(0);
+          }
         }
-        if (role.client) await expect(page.getByRole('group', { name: 'Task filters', exact: true })).toHaveCount(0);
+        if (role.client) await expect(page.getByRole('button', { name: 'Filters', exact: true })).toHaveCount(0);
         await expect(page.locator('[data-calendar-filter]')).toHaveCount(6);
         await expect(page.locator('[data-calendar-filter="all"]')).toHaveAttribute('aria-pressed', 'true');
         await expect(page.locator('main span[role="button"]')).toHaveCount(0);
@@ -180,7 +239,9 @@ test.describe('Calendar overview and navigation', () => {
         if (viewport.width < 768) {
           const selectedDayBox = await page.locator('#calendar-selected-day-title').boundingBox();
           const calendarGridBox = await page.locator('#calendar-grid-title').boundingBox();
-          expect(selectedDayBox?.y ?? Infinity).toBeLessThan(calendarGridBox?.y ?? -Infinity);
+          // The calendar comes first on phones, on the first screen, with the selected day right under it.
+          expect(calendarGridBox?.y ?? Infinity).toBeLessThan(viewport.height * 0.6);
+          expect(calendarGridBox?.y ?? Infinity).toBeLessThan(selectedDayBox?.y ?? -Infinity);
         }
 
         const axeResults = await new AxeBuilder({ page }).include('main').analyze();

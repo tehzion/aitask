@@ -74,7 +74,7 @@ type ClientSummary = {
   lastActivity?: string;
   addedAt?: string;
   /** Set when the company has an explicit "Client since" date, which then wins
-   *  over older task/project start dates for the "Client Added" column. */
+   *  over older task/project start dates for the "Company added" date. */
   addedAtPinned?: boolean;
   latestTaskDate?: string;
 };
@@ -699,7 +699,7 @@ const Clients: React.FC = () => {
       : { kind: 'profile' as const, form: { ...profileFormRef.current }, name: selectedClient.name };
     if (!pendingClientChange) {
       const result = upsertClientProfile(submitted.name, submitted.form);
-      if (!result.ok) { setProfileError(result.error || 'Unable to save client details.'); return; }
+      if (!result.ok) { setProfileError(result.error || 'Unable to save company details.'); return; }
     }
     setPendingClientChange(submitted);
     setIsSavingClient(true);
@@ -707,7 +707,7 @@ const Clients: React.FC = () => {
     try {
       const saved = await commitClientChange();
       if (!isClientChangeConfirmed(saved)) {
-        setProfileError(getClientSaveError(saved, 'The client details are waiting to be saved.'));
+        setProfileError(getClientSaveError(saved, 'The company details are waiting to be saved.'));
         return;
       }
       setPendingClientChange(null);
@@ -715,7 +715,7 @@ const Clients: React.FC = () => {
       setIsEditingProfile(JSON.stringify(profileFormRef.current) !== JSON.stringify(submitted.form));
       useToastStore.getState().addToast(msg('client.detailsSaved', { name: submitted.name }), 'success');
     } catch (error) {
-      setProfileError(error instanceof Error ? error.message : 'Unable to save client details.');
+      setProfileError(error instanceof Error ? error.message : 'Unable to save company details.');
     } finally {
       setIsSavingClient(false);
     }
@@ -728,7 +728,7 @@ const Clients: React.FC = () => {
       : { kind: 'rename' as const, name: renameValue.trim() };
     if (!pendingClientChange) {
       const result = renameClient(selectedClient.name, submitted.name);
-      if (!result.ok) { setRenameError(result.error || 'Unable to rename this client.'); return; }
+      if (!result.ok) { setRenameError(result.error || 'Unable to rename this company.'); return; }
     }
     setPendingClientChange(submitted);
     setIsSavingClient(true);
@@ -736,7 +736,7 @@ const Clients: React.FC = () => {
     try {
       const saved = await commitClientChange();
       if (!isClientChangeConfirmed(saved)) {
-        setRenameError(getClientSaveError(saved, 'The client rename is waiting to be saved.'));
+        setRenameError(getClientSaveError(saved, 'The new company name is waiting to be saved.'));
         return;
       }
       setPendingClientChange(null);
@@ -745,7 +745,7 @@ const Clients: React.FC = () => {
       setIsRenamingClient(renameValueRef.current.trim() !== submitted.name);
       useToastStore.getState().addToast(msg('client.renamed', { name: submitted.name }), 'success');
     } catch (error) {
-      setRenameError(error instanceof Error ? error.message : 'Unable to rename this client.');
+      setRenameError(error instanceof Error ? error.message : 'Unable to rename this company.');
     } finally {
       setIsSavingClient(false);
     }
@@ -828,37 +828,35 @@ const Clients: React.FC = () => {
     <div className={pageShell}>
       <PageHeader
         title={isClientUser ? t('Company profile') : t('Companies')}
-        description={isClientUser ? t('Review your company details, services, contacts, and linked work.') : canSeeAllClients ? t('The complete client database for company details, contacts, accounts, services, and linked work.') : t('Companies in your portfolio.')}
+        description={isClientUser ? t('Review your company details, services, contacts, and linked work.') : canSeeAllClients ? t('Every company, with its details, contacts, accounts, services and linked work.') : t('Companies in your portfolio.')}
         onboardingTarget="projects-overview"
-        meta={<><span>{clients.length} {t(clients.length === 1 ? 'visible company' : 'visible companies')}</span><span aria-hidden="true">·</span><span>{totalTasks} {t(totalTasks === 1 ? 'linked task' : 'linked tasks')}</span></>}
+        meta={<div role="group" aria-label={t('Company summary')} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {(isClientUser
+            ? [[t('Company'), clients.length], [t('Saved profile'), savedProfiles], [t('Open tasks'), openTasks], [t('Team accounts'), linkedAccounts]]
+            : [[t('Companies'), clients.length], [t('Saved profiles'), savedProfiles], [t('Open tasks'), openTasks], [t('Client accounts'), linkedAccounts]]
+          ).map(([label, value]) => <span key={String(label)} className="inline-flex items-baseline gap-1.5"><strong className="calm-number text-ink">{value}</strong><span>{label}</span></span>)}
+        </div>}
         action={<div className="flex flex-wrap gap-2">
-          {canAddProjects && <ContextualTutorialLink tutorialId="create-project" label={t('Need help creating a project?')} />}
-          {canCreateClientProfiles(currentUser, rolePermissions) && <Button data-onboarding-target="create-company" onClick={() => { clearSearch(); setIsCreateClientOpen(true); }} disabled={upgradeRequired}><Building2 className="h-4 w-4" />{t('New client')}</Button>}
+          {canAddProjects && <span className="order-last lg:order-none"><ContextualTutorialLink tutorialId="create-project" label={t('Need help creating a project?')} /></span>}
+          {canCreateClientProfiles(currentUser, rolePermissions) && <Button data-onboarding-target="create-company" onClick={() => { clearSearch(); setIsCreateClientOpen(true); }} disabled={upgradeRequired}><Building2 className="h-4 w-4" />{t('New company')}</Button>}
           {canAddProjects && <Button data-onboarding-target="create-project" variant="secondary" onClick={() => openProjectEditor(null)}><Plus className="h-4 w-4" />{t('New project')}</Button>}
         </div>}
       />
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-line/70 py-3 text-sm" aria-label={t('Client summary')}>
-        {(isClientUser
-          ? [[t('Company'), clients.length], [t('Saved profile'), savedProfiles], [t('Open tasks'), openTasks], [t('Team accounts'), linkedAccounts]]
-          : [[t('Companies'), clients.length], [t('Saved profiles'), savedProfiles], [t('Open tasks'), openTasks], [t('Client accounts'), linkedAccounts]]
-        ).map(([label, value]) => <span key={String(label)} className="inline-flex items-baseline gap-1.5"><strong className="calm-number text-base text-ink">{value}</strong><span className="text-muted">{label}</span></span>)}
-      </div>
-
       <UnpaidMonthsPanel rows={unpaidMonths} />
 
       <div className={tableShell}>
-        <div className="flex flex-col gap-3 border-b border-line bg-inset/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <p className="text-sm text-slate-500">
+        {filteredClients.length !== clients.length && <div className="border-b border-line bg-inset/70 px-4 py-3 sm:px-5">
+          <p className="text-sm text-muted" role="status">
             {filteredClients.length} {t('shown from')} {clients.length} {t('total')}, {totalTasks} {t(totalTasks === 1 ? 'linked task' : 'linked tasks')}
           </p>
-        </div>
+        </div>}
 
         <div className="hidden overflow-x-auto 2xl:block">
           <table className="w-full min-w-[1180px] text-left text-sm">
             <thead className="sticky top-0 z-[1] border-b border-line bg-inset text-xs text-muted">
               <tr>
-                <th className="px-5 py-4 font-semibold">{t('Company / Client')}</th>
+                <th className="px-5 py-4 font-semibold">{t('Company')}</th>
                 <th className="px-5 py-4 font-semibold">{t('Contact')}</th>
                 <th className="px-5 py-4 font-semibold">{t('Services')}</th>
                 <th className="px-5 py-4 font-semibold">{t('Tasks')}</th>
@@ -973,7 +971,7 @@ const Clients: React.FC = () => {
                               ref={clientMenuRef}
                               id={clientMenuId}
                               role="menu"
-                              aria-label={t('Client actions')}
+                              aria-label={t('Company actions')}
                               className="fixed z-40 w-44 overflow-y-auto rounded-panel bg-surface p-1.5 shadow-float ring-1 ring-line"
                               style={{ ...clientMenuPosition, visibility: clientMenuPosition ? 'visible' : 'hidden' }}
                               onKeyDown={event => {
@@ -1017,7 +1015,7 @@ const Clients: React.FC = () => {
               .filter(Boolean);
 
             return (
-              <div key={client.name} className={cn('bg-surface p-5', filteredClients.length % 2 === 1 && index === filteredClients.length - 1 && 'md:col-span-2')}>
+              <div key={client.name} data-testid="company-card" className={cn('bg-surface p-4 sm:p-5', filteredClients.length % 2 === 1 && index === filteredClients.length - 1 && 'md:col-span-2')}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 data-i18n-skip className="truncate font-semibold text-slate-950">{client.name}</h2>
@@ -1028,7 +1026,7 @@ const Clients: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="mt-5 grid gap-5 border-t border-line/70 pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,1fr)]">
+                <div className="mt-3 space-y-4 border-t border-line/70 pt-3">
                   <div className="min-w-0 space-y-2">
                     {renderContactSummary(client)}
                     <p className="text-xs text-muted">{t('Owner')}: {ownerNameFor(client.profile)}</p>
@@ -1038,8 +1036,8 @@ const Clients: React.FC = () => {
                     {client.projectNames.size > 0 && <p className="text-xs text-muted">{t('Projects')}: {Array.from(client.projectNames).join(', ')}</p>}
                   </div>
 
-                  <div className="flex min-w-0 flex-col gap-4 lg:items-end">
-                    <div className="flex flex-wrap gap-1.5 lg:justify-end">
+                  <div className="flex min-w-0 flex-col gap-3">
+                    <div className="flex flex-wrap gap-1.5">
                       {Array.from(client.services).slice(0, 3).map(service => (
                         <Badge key={service} tone="slate" className="text-xs">
                           {service}
@@ -1048,7 +1046,7 @@ const Clients: React.FC = () => {
                       {client.services.size > 3 && <Badge tone="slate">+{client.services.size - 3}</Badge>}
                     </div>
 
-                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
+                    <div className="flex flex-wrap gap-2">
                       {client.profile && canOpenServiceClient(currentUser, client.name, allTasks, rolePermissions, clientProfiles, allProjects, client.profile?.id) && <Link to={`/clients/${encodeURIComponent(client.profile.id)}`} className={cn(buttonBase, 'min-h-10 border border-line bg-surface px-3 py-2 text-sm text-ink hover:bg-inset')}>{t('Workspace')} <ArrowRight className="h-4 w-4" /></Link>}
                       <Link to={`/tasks?client=${encodeURIComponent(client.name)}`} className={cn(buttonBase, 'min-h-10 border border-line bg-surface px-3 py-2 text-sm text-ink hover:bg-inset')}>
                         {t('View tasks')} <ArrowRight className="h-4 w-4" />
@@ -1078,7 +1076,7 @@ const Clients: React.FC = () => {
           <div className="px-4 py-12 text-center">
             <p className="text-sm font-semibold text-slate-700">{t('No companies found')}</p>
             <p className="mt-1 text-sm text-slate-500">
-              {t('Create a client profile and service plan, or clear the current search.')}
+              {t('Create a company and service plan, or clear the current search.')}
             </p>
           </div>
         )}
@@ -1103,7 +1101,7 @@ const Clients: React.FC = () => {
                 onClick={() => requestDiscard(closeClientPanel)}
                 disabled={isSavingClient}
                 className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                aria-label={t('Close client details')}
+                aria-label={t('Close company details')}
                 title={t('Close')}
               >
                 <X className="h-5 w-5" />
@@ -1129,10 +1127,10 @@ const Clients: React.FC = () => {
               {isRenamingClient && (
                 <section className="mb-5 rounded-lg border border-blue-200 bg-blue-50 p-4">
                   <label htmlFor="client-rename" className="block text-xs font-medium text-blue-700">
-                    {t('Rename client / brand')}
+                    {t('Rename company')}
                   </label>
                   <p className="mt-1 text-xs leading-5 text-blue-700/80">
-                    {t('This updates the client name across linked tasks, companies, client accounts, and notifications.')}
+                    {t('This updates the company name across linked tasks, projects, client accounts, and notifications.')}
                   </p>
                   <input
                     id="client-rename"
@@ -1242,7 +1240,7 @@ const Clients: React.FC = () => {
                             id={`${contactFieldId}-notes`}
                             value={profileForm.notes}
                             onChange={e => updateProfileField('notes', e.target.value)}
-                            placeholder={t('Notes about contact or client details...')}
+                            placeholder={t('Notes about the contact or company...')}
                           />
                         </div>
                       </div>
@@ -1280,7 +1278,7 @@ const Clients: React.FC = () => {
                       </p>
                     )}
                     <p>
-                      <span className="font-semibold text-slate-500">{t('Client Added:')}</span>{' '}
+                      <span className="font-semibold text-slate-500">{t('Company added:')}</span>{' '}
                       <strong className="text-slate-950">
                         {selectedClient.addedAt ? formatLocalizedDate(new Date(getActivityTime(selectedClient.addedAt)), locale) : t('No date recorded')}
                       </strong>

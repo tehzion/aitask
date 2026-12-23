@@ -38,6 +38,7 @@ import { parsePmTeamCalendarRows, type PmTeamCalendarRow } from './pmTeamCalenda
 import { stripServiceItemPrices } from './serviceManagement';
 import { enMessages, msg } from './messages';
 import { userFacingText } from './userFacingMessage';
+import { refusalCode } from './refusalCode';
 import { useToastStore } from '../store/useToastStore';
 
 import { SECURE_WORKSPACE_ID } from './secureWorkspaceIds';
@@ -143,7 +144,8 @@ export interface MutationConflict {
 
 export type MutationResult<T> =
   | { ok: true; data: T; commandId: string; workspaceVersion: number; replayed?: boolean }
-  | { ok: false; code: MutationErrorCode; error: string; conflict?: MutationConflict };
+  // `reason` is a fingerprint of the database rule that refused the save.
+  | { ok: false; code: MutationErrorCode; error: string; conflict?: MutationConflict; reason?: string };
 
 const commandErrorCode = (error: { code?: string; message?: string }): MutationErrorCode => {
   const message = error.message || '';
@@ -1614,7 +1616,7 @@ const executeCommand = async (
       ? { ok: false, code: 'FORBIDDEN', error: 'Your session expired. Sign in again, then retry the retained change.' }
       : error.code === 'PGRST202'
         ? { ok: false, code: 'RETRY_REQUIRED', error: BACKEND_UPGRADE_REQUIRED_MESSAGE }
-        : { ok: false, code, error: userFacingText(error, 'The command could not be confirmed.') };
+        : { ok: false, code, error: userFacingText(error, 'The command could not be confirmed.'), reason: refusalCode(error.message) };
   }
 
   const response = data as CommandResponse;
@@ -1647,6 +1649,7 @@ const executeCommand = async (
       code: response.code || 'RETRY_REQUIRED',
       error: userFacingText(response.error, 'The command was not applied.'),
       conflict,
+      reason: refusalCode(response.error),
     };
   }
 

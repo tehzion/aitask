@@ -164,16 +164,17 @@ export const Surface: React.FC<React.HTMLAttributes<HTMLElement> & { variant?: '
 export type StripMetric = { label: string; value: React.ReactNode; to?: string; tone?: 'neutral' | 'danger' | 'warning' };
 
 // One quiet row of headline numbers. Tone appears only when a value needs action.
-export const MetricStrip = ({ label, items }: { label: string; items: StripMetric[] }) => (
+// With scrollOnPhone, phones get a single swipeable row, so the work below starts higher.
+export const MetricStrip = ({ label, items, scrollOnPhone = false }: { label: string; items: StripMetric[]; scrollOnPhone?: boolean }) => (
   // Cells draw their own dividers on a surface background, so a short last row stays clean instead of showing a grey block.
-  <dl aria-label={label} className={`grid overflow-hidden rounded-panel bg-surface ring-1 ring-line/70 ${items.length === 3 ? 'grid-cols-1 sm:grid-cols-3' : items.length > 4 ? 'grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]' : 'grid-cols-2 sm:grid-cols-4'}`}>
+  <dl aria-label={label} className={`${scrollOnPhone ? 'flex overflow-x-auto [scrollbar-width:none] sm:grid sm:overflow-hidden' : 'grid overflow-hidden'} rounded-panel bg-surface ring-1 ring-line/70 ${items.length === 3 ? 'grid-cols-1 sm:grid-cols-3' : items.length > 4 ? 'grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]' : 'grid-cols-2 sm:grid-cols-4'}`}>
     {items.map(item => {
       const toneClass = item.tone === 'danger' && Number(item.value) > 0 ? 'text-red-700' : item.tone === 'warning' && Number(item.value) > 0 ? 'text-amber-700' : 'text-ink';
       // A warning count of zero is good news: say so instead of opening an empty list.
       const isClear = (item.tone === 'danger' || item.tone === 'warning') && item.value === 0;
       const to = isClear ? undefined : item.to;
       // Valid dl structure (div > dt + dd); a stretched link keeps the whole cell clickable.
-      return <div key={item.label} className={`relative bg-surface px-4 py-3 shadow-[inset_-1px_-1px_0_rgb(var(--calm-line)/0.7)] ${to ? 'transition-colors hover:bg-inset focus-within:ring-2 focus-within:ring-inset focus-within:ring-accent/40' : ''}`}>
+      return <div key={item.label} className={`relative bg-surface px-4 ${scrollOnPhone ? 'shrink-0 whitespace-nowrap py-2 sm:whitespace-normal sm:py-3' : 'py-3'} shadow-[inset_-1px_-1px_0_rgb(var(--calm-line)/0.7)] ${to ? 'transition-colors hover:bg-inset focus-within:ring-2 focus-within:ring-inset focus-within:ring-accent/40' : ''}`}>
         <dt className="text-xs font-medium text-muted">{item.label}</dt>
         <dd className={`calm-number mt-1 text-2xl font-semibold tracking-tight ${toneClass}`}>
           {to ? <Link to={to} aria-label={`${item.label}: ${item.value}`} className="after:absolute after:inset-0 focus:outline-none">{item.value}</Link> : item.value}
@@ -305,7 +306,7 @@ export const SegmentedTabs = <T extends string,>({ items, value, onChange, label
           )}
         >
           {item.compactLabel ? <><span className="sm:hidden" aria-hidden="true">{item.compactLabel}</span><span className="hidden sm:inline">{item.label}</span></> : item.label}
-          {typeof item.count === 'number' && <span className="calm-number ml-1.5 text-xs opacity-70">{item.count}</span>}
+          {typeof item.count === 'number' && <span className="calm-number ml-1.5 text-xs">{item.count}</span>}
         </button>
       ))}
     </div>

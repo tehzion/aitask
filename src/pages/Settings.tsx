@@ -761,7 +761,7 @@ const Settings: React.FC = () => {
                 {/* Clients see their company, never the agency's internal departments. */}
                 {isClientUser ? (
                   <div className="lg:col-span-2">
-                    <label className="mb-1 block text-xs font-semibold text-muted">{t('Client Company')}</label>
+                    <label className="mb-1 block text-xs font-semibold text-muted">{t('Company')}</label>
                     <p className="font-semibold text-ink">{currentUser?.companyName || t('Not linked')}</p>
                   </div>
                 ) : (

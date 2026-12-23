@@ -30,3 +30,11 @@ it('does not transmit unrecognized error details', async () => {
   await recordClientEvent(actor, { type: 'save_failure', code: 'unexpected secret' as never });
   expect(mocks.insert).not.toHaveBeenCalled();
 });
+
+it('names the refusing rule by its code only', async () => {
+  vi.stubEnv('VITE_AITASK_CLIENT_TELEMETRY', 'true');
+  await recordClientEvent(actor, { type: 'save_failure', code: 'VALIDATION', entityTypes: ['task'], reason: '1a2b3c4d' });
+  expect(mocks.insert).toHaveBeenLastCalledWith(expect.objectContaining({ detail: 'VALIDATION:task#1a2b3c4d' }));
+  await recordClientEvent(actor, { type: 'save_failure', code: 'VALIDATION', entityTypes: ['task'], reason: 'Acme Co is not allowed' });
+  expect(mocks.insert).toHaveBeenLastCalledWith(expect.objectContaining({ detail: 'VALIDATION:task' }));
+});

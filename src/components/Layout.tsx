@@ -289,6 +289,9 @@ const Layout: React.FC = () => {
           ? t('A change needs to be retried')
           : backend.status === 'offline'
             ? t('AiTask is offline')
+      // The server refused the change itself; the connection is fine.
+      : pendingResolution
+        ? t('Your last change was not saved')
       : backend.hasRemoteUpdate
         ? t('New saved data available')
         : t('Workspace connection needs attention');

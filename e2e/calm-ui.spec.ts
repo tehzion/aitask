@@ -11,7 +11,7 @@ const routes = [
   { path: '/', heading: 'Manage work' },
   { path: '/projects', heading: 'Companies' },
   { path: '/clients', heading: 'Delivery tracker' },
-  { path: '/tasks', heading: 'Portfolio' },
+  { path: '/tasks', heading: 'All work' },
   { path: '/clients/demo-service-client-urban', heading: 'UrbanEats' },
   { path: '/settings', heading: /Settings|Account Setup/ },
 ] as const;

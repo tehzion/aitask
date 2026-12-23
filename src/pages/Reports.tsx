@@ -117,7 +117,7 @@ const Reports: React.FC = () => {
     };
     const headers = isClientUser
       ? [t('Week'), t('Task'), t('Outcome'), t('clientReport.agencyDate'), t('clientReport.approvalDate'), t('clientReport.stage')]
-      : [t('Week'), t('Task'), t('Client'), t('Assignee'), t('Department'), t('Outcome')];
+      : [t('Week'), t('Task'), t('Company'), t('Assignee'), t('Department'), t('Outcome')];
     const rows = performance.flatMap(week => week.outcomes.map(({ task, outcome }) => {
       const clientFields = [
         isTaskCompleted(task) ? parseOptionalDate(task.completedAt)?.toISOString() || '' : '',
@@ -154,7 +154,7 @@ const Reports: React.FC = () => {
         onboardingTarget="reports-overview"
         meta={(
           <>
-            <span>{t('Scope')}: {t(isClientUser ? 'Client workspace' : currentUser?.role === 'Project Manager' && !currentUser?.isSuperAdmin ? 'Portfolio' : 'Internal workspace')}</span>
+            <span>{t('Scope')}: {t(isClientUser ? 'Client workspace' : currentUser?.role === 'Project Manager' && !currentUser?.isSuperAdmin ? 'Your companies' : 'Internal workspace')}</span>
             <span aria-hidden="true">•</span>
             <span>{reportRangeLabel}</span>
             <span aria-hidden="true">•</span>

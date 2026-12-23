@@ -24,8 +24,8 @@ export default function GlobalSearchResults({ query, onClose }: { query: string;
     {!results.length && <p role="status" className="p-3 text-sm text-muted">{t('No accessible records match your search.')}</p>}
     {['Tasks', 'Projects', 'Companies', 'Clients', 'Service plans'].map(type => {
       const group = results.filter(result => result.type === type);
-      return group.length ? <section key={type} aria-label={t(type)}>
-        <h3 className="px-3 pt-3 text-xs font-semibold text-muted">{t(type)}</h3>
+      return group.length ? <section key={type} aria-label={t(type === 'Clients' ? 'Company workspaces' : type)}>
+        <h3 className="px-3 pt-3 text-xs font-semibold text-muted">{t(type === 'Clients' ? 'Company workspaces' : type)}</h3>
         {group.map(result => <button key={result.id} type="button" className="block min-h-11 w-full break-words rounded-control px-3 py-2 text-left text-sm text-ink hover:bg-inset focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" onClick={() => { navigate(result.path); onClose(); }}><span data-i18n-skip>{result.label}</span></button>)}
       </section> : null;
     })}

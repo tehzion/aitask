@@ -172,7 +172,7 @@ const RegistrationReviewPanel: React.FC<RegistrationReviewPanelProps> = ({
 
               {role === 'Client' ? (
                 <div>
-                  <label htmlFor={`approval-company-${registration.id}`} className={fieldLabel}>{t('Client company')}</label>
+                  <label htmlFor={`approval-company-${registration.id}`} className={fieldLabel}>{t('Company')}</label>
                   <input
                     id={`approval-company-${registration.id}`}
                     className={cn(inputBase, 'px-3 py-2.5')}
@@ -682,7 +682,7 @@ const Approvals: React.FC = () => {
     setActionError('');
     const departments = role === 'Client' ? ['Client' as Department] : approvalDepartments;
     if (role === 'Client' && !companyName.trim()) {
-      setActionError('Choose a client company before approving this member.');
+      setActionError('Choose a company before approving this member.');
       return;
     }
     if (!['Project Manager', 'Client'].includes(role) && departments.length === 0) {
@@ -2330,7 +2330,7 @@ const Approvals: React.FC = () => {
 
               {newUser.role === 'Client' && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">{t('Client Company')}</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">{t('Company')}</label>
                   <input
                     className={cn(inputBase, 'px-3 py-2.5')}
                     value={newUser.companyName}

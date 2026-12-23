@@ -71,7 +71,7 @@ test('day/night mode and keyboard shortcuts remain accessible', async ({ page })
   await page.keyboard.press('g');
   await page.keyboard.press('t');
   await expect(page).toHaveURL(/\/tasks$/);
-  await expect(page.getByRole('heading', { name: 'Portfolio', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All work', exact: true })).toBeVisible();
   await expectNoAxeViolations(page, 'Tasks in night mode');
 
   await page.keyboard.press('/');

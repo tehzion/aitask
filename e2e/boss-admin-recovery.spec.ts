@@ -43,7 +43,7 @@ test(`${mobile ? 'mobile' : 'desktop'} restored client registration initializes 
   const review = page.locator('[aria-labelledby="approval-review-title-boss-audit-client"]');
   await expect(review).toHaveCount(1);
   await expect(review.getByLabel('System role')).toHaveValue('Client');
-  await expect(review.getByLabel('Client company')).toBeVisible();
+  await expect(review.getByLabel('Company')).toBeVisible();
 });
 
 test(`${mobile ? 'mobile' : 'desktop'} failed approval keeps the selected review, department and error`, async ({ page }) => {

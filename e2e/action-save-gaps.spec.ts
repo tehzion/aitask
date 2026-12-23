@@ -171,21 +171,21 @@ for (const kind of ['package', 'workflow'] as const) {
 test('discarded company creation is not acknowledged as a saved company', async ({ page }) => {
   await seedBoss(page);
   await page.goto('/projects');
-  await page.getByRole('button', { name: 'New client', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a client company' });
+  await page.getByRole('button', { name: 'New company', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a company' });
   await dialog.getByLabel('Company name *', { exact: true }).fill('Discarded company');
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
     useStore.setState({ retryPendingSave: async () => ({ ok: false, error: 'Injected company save failure' }) });
   });
-  await dialog.getByRole('button', { name: 'Save client', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Save company', exact: true }).click();
   await expect(dialog.getByText('Injected company save failure')).toBeVisible();
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
     useStore.setState({ clients: [], retryPendingSave: async () => ({ ok: true }) });
   });
   await dialog.getByRole('button', { name: 'Retry save', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Client added' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Company added' })).toHaveCount(0);
   await expect(dialog.getByText('The pending company is no longer available. Review your draft before saving again.')).toBeVisible();
 });
 
