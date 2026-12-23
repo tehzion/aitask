@@ -1310,8 +1310,16 @@ const makeWorkspacePatch = (current: StoreState, snapshot: SnapshotResult) => {
   const workspace = normalizeWorkspaceState(snapshot.state);
   const secureAuth = shouldUseSecureSupabase();
   const users = workspace.users.map(user => normalizeWorkspaceUserForBackend(user, secureAuth));
+  // Normalizing drops runtime-only fields. A client's tasks must keep this
+  // marker, or their approval is sent with masked fields and the server refuses it.
+  const projectedTaskIds = new Set(snapshot.source === 'supabase'
+    ? snapshot.state.tasks.filter(task => task.clientProjection).map(task => task.id)
+    : []);
   return {
     ...workspace,
+    tasks: projectedTaskIds.size > 0
+      ? workspace.tasks.map(task => projectedTaskIds.has(task.id) ? { ...task, clientProjection: true } : task)
+      : workspace.tasks,
     users,
     rolePermissions: ensureBuiltinRoleTemplate(workspace.rolePermissions || []),
     taskStatuses: workspace.taskStatuses && workspace.taskStatuses.length > 0
