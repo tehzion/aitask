@@ -1,5 +1,4 @@
-import { registerUiPatterns, registerUiTranslations, translateInlineDate } from './i18n';
-import { getLocalizedRole } from './localeLabels';
+import { registerUiPatterns, registerUiTranslations, translateInlineDate, translateUiText } from './i18n';
 import { registerServerMessages } from './userFacingMessage';
 
 /**
@@ -15,7 +14,7 @@ registerUiPatterns([
   [/^(.+) · date range moved$/, title => `${title} · 日期已移动`],
   [/^(.+) · start date adjusted$/, title => `${title} · 开始日期已调整`],
   [/^(.+) · due date adjusted$/, title => `${title} · 截止日期已调整`],
-  [/^This custom role can only be assigned to (.+) accounts$/, role => `此自定义角色只能分配给${getLocalizedRole(role, 'zh')}账号。`],
+  [/^This custom role can only be assigned to (.+) accounts$/, role => `此自定义角色只能分配给${translateUiText(role, 'zh')}账号。`],
   [/^Manage your login details and review (.+) account access\.$/, company => `管理您的登录信息，并查看${company === 'your company' ? '贵公司' : ` ${company} `}的账号权限。`],
   [/^Not saved: you don't have permission to change (.+)\. Refresh to see the saved version\.$/, names => `未保存：您没有权限更改${names === 'this record' ? '此记录' : `“${names}”`}。请刷新查看已保存的版本。`],
   [/^Carried forward from (.+) – (.+)\.$/, (start, end) => `由 ${translateInlineDate(start)} – ${translateInlineDate(end)} 转入。`],
