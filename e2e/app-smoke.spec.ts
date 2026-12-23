@@ -79,7 +79,7 @@ test('first login reaches the app and critical responsive routes remain usable',
 
   await page.goto('/account/password');
   await expect(page.getByRole('heading', { name: 'Link unavailable' })).toBeVisible();
-  await page.getByRole('button', { name: 'Return to Login' }).click();
+  await page.getByRole('button', { name: 'Return to sign in' }).click();
 
   await expect(page.getByRole('button', { name: 'Use Boss Koo' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Use Project Manager Demo' })).toBeVisible();
