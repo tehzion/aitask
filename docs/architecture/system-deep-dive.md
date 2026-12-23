@@ -3,6 +3,25 @@
 Date: 23 December 2026. Code read: branch `fix/save-refusals` at `3edde02`.
 Nothing in the app was changed for this report. Production was not queried or changed.
 
+## Progress since this report (24 December 2026)
+
+The report below describes the system before these changes.
+
+| Roadmap step | Where it stands |
+|---|---|
+| 1. Real refusal reason | Live (pull request 118) |
+| 2. Readable database rules | Built (pull request 120) |
+| 3. Faster checks | Built (pull request 119) |
+| 4. Shared rule examples | Built: `supabase/tests/shared/task_rules.json`. The app and the database must both agree with it. Nine known differences are listed there and need a decision |
+| 5. Company identity | Duplicate names are refused (pull request 120). Client logins now store their company's id and follow a rename (`20261228100000`). Reading is still by name |
+| 6. Saved copy after a save | Built in the app only: saved rows are read back, and the screen refreshes when the database stored something else |
+| 7. Chinese on demand | Built: startup is 251.2 KiB, from 296.9 |
+| 8. Split the store | 8a built as a test (`src/test/importRules.test.ts`). Catalogue and plan actions moved out of `src/store/index.ts`; the rest is still to do |
+| Event log details | Built (`20261227100000`), with a 90-day clean-up |
+| Real-database browser tests in CI | Built: `scripts/verify-localdb-ui.mjs`, the last step of the rollout check |
+
+One more fault was found on the way and is fixed by step 5: when a Project Manager renamed a company, its client login kept the old name and was locked out of the portal.
+
 ## One-page summary
 
 **The app is in working order.** All 1,456 unit tests passed, the production build passed, and all 203 database updates replayed cleanly on an empty test database. The problem is that some parts are hard to change safely.
@@ -131,7 +150,7 @@ I sent 400 generated tasks and 10 members through the app's rules and the databa
 | HOD holds a task in a project but is not in its HOD list | Hides the project | Shows it | A task whose project cannot be opened |
 | Stored role is missing a newer permission | Treated as off | Falls back to the default | Can differ each time a permission is added |
 
-In a closed project, the app hides edit and delete, while the database's `can_edit` and `can_delete` helpers say yes. A separate trigger guards edits. I did not confirm whether a delete would get through.
+In a closed project, the app hides edit and delete, while the database's `can_edit` and `can_delete` helpers say yes. A separate trigger guards both: a delete in a closed project is refused too (confirmed later with the shared examples).
 
 The first two cases trace to `src/lib/access.ts:695` and `src/lib/taskWorkflowAccess.ts:161` on the app side, and `aitask_guard_task_stage_progress` on the database side.
 
