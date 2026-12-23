@@ -10,7 +10,7 @@ const UserAvatar: React.FC<{ name?: string; src?: string; className?: string; de
   const label = decorative ? undefined : name;
   if (!src || failed) {
     return <span data-i18n-skip role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}
-      className={cn('inline-flex shrink-0 select-none items-center justify-center bg-inset text-[11px] font-semibold text-muted', className)}>
+      className={cn('inline-flex shrink-0 select-none items-center justify-center bg-inset text-xs font-semibold text-muted', className)}>
       {initials(name)}
     </span>;
   }

@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 const id = 'staff-deep-task';
 const title = 'Staff deep recovery task';
+// The seeded task starts today, so the new due date must always be later than today.
+const newDue = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 // The calendar date tests run as the PM who created the task; Staff are covered separately.
 const seed = async (page: Page, route = '/calendar', actor: 'staff' | 'pm' = 'staff') => {
   await page.goto('/login');
@@ -53,14 +55,14 @@ for (const mobile of [false, true]) {
  test(`${mobile ? 'mobile' : 'desktop'} date draft requires confirmation before Escape`, async ({ page }) => {
   await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
   const dialog = await dates(page);
-  await dialog.locator('input[type=date]').last().fill('2026-12-20');
+  await dialog.locator('input[type=date]').last().fill(newDue);
   expect(await page.evaluate(async () => (await import('/src/lib/unsavedChanges.ts')).hasUnsavedChanges())).toBe(true);
   let prompts = 0;
   page.on('dialog', async prompt => { prompts++; await prompt.dismiss(); });
   await page.keyboard.press('Escape');
   await expect(dialog).toBeVisible();
   expect(prompts).toBe(1);
-  await expect(dialog.locator('input[type=date]').last()).toHaveValue('2026-12-20');
+  await expect(dialog.locator('input[type=date]').last()).toHaveValue(newDue);
  });
 }
 
@@ -68,7 +70,7 @@ for (const mobile of [false, true]) {
 test('Calendar locks submitted dates and task navigation during save', async ({ page }) => {
   const dialog = await dates(page);
   await hold(page);
-  await dialog.locator('input[type=date]').last().fill('2026-12-20');
+  await dialog.locator('input[type=date]').last().fill(newDue);
   await dialog.getByRole('button', { name: 'Save dates', exact: true }).click();
   await expect(dialog.locator('input[type=date]').first()).toBeDisabled();
   await expect(dialog.locator('input[type=date]').last()).toBeDisabled();
@@ -83,7 +85,7 @@ test('Calendar handles a rejected save promise without leaving controls stuck', 
     const { useStore } = await import('/src/store/index.ts');
     useStore.setState({ commitPendingMutation: async () => { throw new Error('Calendar network interrupted.'); } });
   });
-  await dialog.locator('input[type=date]').last().fill('2026-12-20');
+  await dialog.locator('input[type=date]').last().fill(newDue);
   await dialog.getByRole('button', { name: 'Save dates', exact: true }).click();
   await expect(dialog.getByRole('alert').first()).toContainText('Calendar network interrupted.');
   await expect(dialog.getByRole('button', { name: 'Retry dates', exact: true })).toBeEnabled();
@@ -94,7 +96,7 @@ for (const sessionChange of [false, true]) {
   test(`Calendar failure preserves ${sessionChange ? 'another session' : 'newer pulled'} dates`, async ({ page }) => {
     const dialog = await dates(page);
     await hold(page);
-    await dialog.locator('input[type=date]').last().fill('2026-12-20');
+    await dialog.locator('input[type=date]').last().fill(newDue);
     await dialog.getByRole('button', { name: 'Save dates', exact: true }).click();
     await page.evaluate(async changeSession => {
       const { useStore } = await import('/src/store/index.ts');
@@ -120,15 +122,15 @@ test('Staff Full edit preserves a newer details draft when earlier details save 
 
 test('Date retry applies the retained attempt once and clears the editor', async ({ page }) => {
   const dialog = await dates(page);
-  await page.evaluate(async () => {
+  await page.evaluate(async saved => {
     const { useStore } = await import('/src/store/index.ts');
     useStore.setState({ commitPendingMutation: async () => ({ ok: false, error: 'Confirmation missing.' }),
       retryPendingSave: async () => {
-        useStore.setState(state => ({ tasks: state.tasks.map(task => ({ ...task, dueDate: '2026-12-20' })) }));
+        useStore.setState(state => ({ tasks: state.tasks.map(task => ({ ...task, dueDate: saved })) }));
         return { ok: true };
       } });
-  });
-  await dialog.locator('input[type=date]').last().fill('2026-12-20');
+  }, newDue);
+  await dialog.locator('input[type=date]').last().fill(newDue);
   await dialog.getByRole('button', { name: 'Save dates', exact: true }).click();
   await expect(dialog.getByText('Attempted range retained')).toBeVisible();
   await dialog.getByRole('button', { name: 'Retry dates', exact: true }).click();
@@ -142,12 +144,12 @@ test('Date retry with no applied command never claims the dates were saved', asy
     const { useStore } = await import('/src/store/index.ts');
     useStore.setState({ commitPendingMutation: async () => ({ ok: false, error: 'Confirmation missing.' }), retryPendingSave: async () => ({ ok: true }) });
   });
-  await dialog.locator('input[type=date]').last().fill('2026-12-20');
+  await dialog.locator('input[type=date]').last().fill(newDue);
   await dialog.getByRole('button', { name: 'Save dates', exact: true }).click();
-  expect(await page.evaluate(async () => (await import('/src/store/index.ts')).useStore.getState().tasks[0].dueDate)).not.toBe('2026-12-20');
+  expect(await page.evaluate(async () => (await import('/src/store/index.ts')).useStore.getState().tasks[0].dueDate)).not.toBe(newDue);
   await dialog.getByRole('button', { name: 'Retry dates', exact: true }).click();
   await expect(dialog.getByRole('alert')).toContainText('The pending date change was not applied.');
-  await expect(dialog.locator('input[type=date]').last()).not.toHaveValue('2026-12-20');
+  await expect(dialog.locator('input[type=date]').last()).not.toHaveValue(newDue);
   await expect(page.getByText('Dates saved.', { exact: true })).toHaveCount(0);
 });
 
@@ -160,7 +162,7 @@ test('Date recovery catches retry and reload exceptions and can use latest after
       retryPendingSave: async () => { throw new Error('Retry interrupted.'); },
       discardMutation: async () => { throw new Error('Reload interrupted.'); } });
   });
-  await dialog.locator('input[type=date]').last().fill('2026-12-20');
+  await dialog.locator('input[type=date]').last().fill(newDue);
   await dialog.getByRole('button', { name: 'Save dates', exact: true }).click();
   await dialog.getByRole('button', { name: 'Retry dates', exact: true }).click();
   await expect(dialog.getByRole('alert').first()).toContainText('Retry interrupted.');
@@ -238,7 +240,7 @@ for (const locale of ['en', 'zh'] as const) {
       const { useStore } = await import('/src/store/index.ts');
       useStore.setState({ commitPendingMutation: async () => ({ ok: false, code: 'FORBIDDEN', error: 'You do not have permission to make this change.' }), discardMutation: async () => undefined });
     });
-    await dialog.locator('input[type=date]').last().fill('2026-12-20');
+    await dialog.locator('input[type=date]').last().fill(newDue);
     await dialog.getByRole('button', { name: locale === 'zh' ? '保存日期' : 'Save dates', exact: true }).click();
     await expect(dialog.getByRole('alert').first()).toContainText(locale === 'zh' ? '您没有进行此更改的权限。' : 'You do not have permission to make this change.');
     await expect(dialog.getByRole('alert').last()).toContainText(locale === 'zh' ? '请先让任务负责人检查您的权限' : 'Ask the task owner to check your access before retrying');

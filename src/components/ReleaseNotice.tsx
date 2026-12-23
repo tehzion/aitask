@@ -108,7 +108,7 @@ const ReleaseNotice: React.FC<ReleaseNoticeProps> = ({ currentUser, isReady }) =
           </div>
           <div className="min-w-0">
             <p className="calm-eyebrow">{copy.eyebrow}</p>
-            <h2 id="service-operations-update-title" className="mt-2 text-balance text-2xl font-semibold tracking-[-0.035em] text-ink sm:text-[1.75rem]">
+            <h2 id="service-operations-update-title" className="mt-2 text-balance text-2xl font-semibold tracking-tight text-ink sm:text-2xl">
               {copy.title}
             </h2>
             <p id="service-operations-update-description" className="mt-3 max-w-[62ch] text-sm leading-6 text-ink/85">

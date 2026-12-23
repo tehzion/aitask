@@ -191,7 +191,7 @@ test('Client 2.0 is approval-first, mobile-safe, and fails closed', async ({ pag
   expect(axe.violations, axe.violations.map(item => `${item.id} (${item.nodes.length})`).join(', ')).toEqual([]);
 });
 
-test('Client tracker statistics reconcile approvals, cancellations and filtered totals', async ({ page }) => {
+test('Client Deliveries lists only their own shared work and can be searched', async ({ page }) => {
   await page.goto('/login');
   // Let the app finish its startup load so seeded state is not overwritten.
   await page.waitForFunction(() => Boolean(document.querySelector('form input, main')));
@@ -219,19 +219,16 @@ test('Client tracker statistics reconcile approvals, cancellations and filtered 
     });
   });
   await page.goto('/clients?period=all');
-  const summary = page.getByLabel('Delivery tracker summary');
-  await expect(summary.locator('strong')).toHaveText(['1', '0', '1', '0']);
-  await expect(page.getByRole('progressbar', { name: 'Work progress' })).toHaveAttribute('aria-valuenow', '80');
-  await page.getByRole('button', { name: 'View work', exact: true }).click();
-  await expect(page.getByText('Needs your review', { exact: true })).toBeVisible();
+  // A client sees their own deliveries here, never the team's tracker.
+  await expect(page.getByRole('heading', { name: 'Deliveries', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Delivery tracker summary')).toHaveCount(0);
+  await expect(page.getByText('Stats awaiting review', { exact: true })).toBeVisible();
+  await expect(page.getByText('Stats approved', { exact: true })).toBeVisible();
   await expect(page.getByText('Stats private', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Stats foreign', { exact: true })).toHaveCount(0);
-  await page.getByRole('searchbox', { name: 'Search delivery tracker' }).fill('Stats approved');
+  await page.getByPlaceholder('Search deliveries…').last().fill('Stats approved');
   await expect(page.getByText('Stats awaiting review', { exact: true })).toHaveCount(0);
-  await expect(summary.locator('strong')).toHaveText(['0', '0', '1', '0']);
-  await expect(page.getByRole('progressbar', { name: 'Work progress' })).toHaveAttribute('aria-valuenow', '100');
-  await page.getByRole('searchbox', { name: 'Search delivery tracker' }).fill('no such work');
-  await expect(summary.locator('strong')).toHaveText(['0', '0', '0', '0']);
+  await expect(page.getByText('Stats approved', { exact: true })).toBeVisible();
 });
 
 test('Client Home counts the entire review queue and Reports separate completion from approval', async ({ page }) => {

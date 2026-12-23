@@ -5,6 +5,7 @@ import type { UiFeedback } from '../lib/actionFeedback';
 import SystemMessage from '../components/SystemMessage';
 import { useSaveAction } from '../hooks/useSaveAction';
 import DiagnosticsPanel from '../components/DiagnosticsPanel';
+import CrashReportsPanel from '../components/CrashReportsPanel';
 import UploadRecoveryPanel from '../components/UploadRecoveryPanel';
 import { clearWorkspaceSession } from '../store';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
@@ -543,6 +544,7 @@ const Settings: React.FC = () => {
       <UploadRecoveryPanel />
       {/* Diagnostics are a support tool for the workspace administrator only. */}
       {isSuperAdmin && <DiagnosticsPanel />}
+      {isSuperAdmin && <CrashReportsPanel />}
       <PageHeader
         title={mustResetPassword ? t('Account Setup') : t('Settings')}
         description={mustResetPassword ? t('Set your own password to unlock the workspace.') : scopeDescription}
@@ -618,7 +620,7 @@ const Settings: React.FC = () => {
                   ) : (
                     <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted" role="img" aria-label={avatarUrl ? t('Photo preview unavailable') : t('No profile photo')}>
                       <UserCircle className="h-9 w-9" aria-hidden="true" />
-                      {avatarUrl && <span className="px-1 text-center text-[11px] leading-3">{t('Preview unavailable')}</span>}
+                      {avatarUrl && <span className="px-1 text-center text-xs leading-3">{t('Preview unavailable')}</span>}
                     </div>
                   )}
                 </div>
@@ -1035,11 +1037,11 @@ const Settings: React.FC = () => {
                         }`} />
                         <span className="text-sm font-semibold text-slate-700 truncate">{t(status)}</span>
                         {isDefault ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold tracking-wide shrink-0">
+                          <span className="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold tracking-wide shrink-0">
                             <Lock className="w-2.5 h-2.5" /> {t('System')}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 font-bold tracking-wide shrink-0">
+                          <span className="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 font-bold tracking-wide shrink-0">
                             {t('Custom')}
                           </span>
                         )}
@@ -1266,7 +1268,7 @@ const Settings: React.FC = () => {
           </div>
         </div>
         <div className="border-t border-slate-100 px-5 py-2.5">
-          <p className="font-mono text-[11px] text-slate-400">{APP_BUILD_LABEL}</p>
+          <p className="font-mono text-xs text-slate-400">{APP_BUILD_LABEL}</p>
         </div>
       </section>}
       {confirmation && (

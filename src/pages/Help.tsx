@@ -130,7 +130,7 @@ const Help: React.FC = () => {
             <div className="flex h-6 w-6 shrink-0 items-center justify-center text-muted"><CircleHelp className="h-5 w-5" aria-hidden="true" /></div>
             <div>
               <p className="calm-eyebrow">{t('Matched to your access')}</p>
-              <h2 id="help-role-guide-title" className="mt-1 text-xl font-semibold tracking-[-0.03em] text-ink">{roleGuide.title}</h2>
+              <h2 id="help-role-guide-title" className="mt-1 text-xl font-semibold tracking-tight text-ink">{roleGuide.title}</h2>
             </div>
           </div>
           <p className="mt-4 text-sm leading-6 text-muted">{roleGuide.intro}</p>
@@ -160,7 +160,7 @@ const Help: React.FC = () => {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex items-center gap-2 text-accent"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /><p className="calm-eyebrow">{t('Personal learning')}</p></div>
-            <h2 id="learning-checklist-title" className="mt-1 text-xl font-semibold tracking-[-0.03em] text-ink">{t('Your learning checklist')}</h2>
+            <h2 id="learning-checklist-title" className="mt-1 text-xl font-semibold tracking-tight text-ink">{t('Your learning checklist')}</h2>
             <p className="mt-1 text-sm leading-6 text-muted">{t('Work through the guides that match your role. Nothing is required, and completed guides stay available to revisit.')}</p>
           </div>
           <span className="text-sm font-semibold text-muted">{t('ui.completedOfTotal', { completed: completedLearningCount, total: learningTutorials.length })}</span>
@@ -171,7 +171,7 @@ const Help: React.FC = () => {
             const completed = Boolean(progress[item.id]?.completedAt);
             return <li key={item.id} className="flex items-center gap-3 rounded-control border border-line/70 bg-inset/40 p-3">
               <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${completed ? 'bg-accent text-white' : 'bg-surface text-accent ring-1 ring-line'}`}>{completed ? <CheckCircle2 className="h-4 w-4" aria-label={t('Completed')} /> : index + 1}</span>
-              <button type="button" onClick={() => openTutorial(item)} className="min-w-0 flex-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"><span className="block truncate text-sm font-semibold text-ink">{getLocalizedCopy(item.title, locale)}</span><span className="mt-0.5 block text-xs text-muted">{completed ? t('Completed — revisit anytime') : t('Remaining')}</span></button>
+              <button type="button" onClick={() => openTutorial(item)} className="min-w-0 flex-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"><span className="block text-sm font-semibold text-ink">{getLocalizedCopy(item.title, locale)}</span><span className="mt-0.5 block text-xs text-muted">{completed ? t('Completed — revisit anytime') : t('Remaining')}</span></button>
               <span className="sr-only">{completed ? t('Completed') : t('Remaining')}</span>
             </li>;
           })}
@@ -182,7 +182,7 @@ const Help: React.FC = () => {
         <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <div>
             <p className="calm-eyebrow">{t('Practical learning')}</p>
-            <h2 id="tutorial-centre-title" className="mt-1 text-2xl font-semibold tracking-[-0.035em] text-ink">{t('Tutorial centre')}</h2>
+            <h2 id="tutorial-centre-title" className="mt-1 text-2xl font-semibold tracking-tight text-ink">{t('Tutorial centre')}</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{t('Find an action, read the exact steps, or let AiTask point out the safe place to begin.')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -246,7 +246,7 @@ const Help: React.FC = () => {
       </section>
 
       {visibleWorkflowGuides.length > 0 && <section className="rounded-panel bg-surface p-5 ring-1 ring-line/80 sm:p-6" aria-labelledby="workflow-guides-title">
-        <div className="flex items-start gap-3"><div className="flex h-6 w-6 shrink-0 items-center justify-center text-muted"><GitBranch className="h-5 w-5" aria-hidden="true" /></div><div><p className="calm-eyebrow">{t('Practical scenarios')}</p><h2 id="workflow-guides-title" className="mt-1 text-xl font-semibold tracking-[-0.03em] text-ink">{t('Workflow learning guides')}</h2><p className="mt-1 text-sm leading-6 text-muted">{t('See who owns each handoff, what action is expected, and what outcome to check.')}</p></div></div>
+        <div className="flex items-start gap-3"><div className="flex h-6 w-6 shrink-0 items-center justify-center text-muted"><GitBranch className="h-5 w-5" aria-hidden="true" /></div><div><p className="calm-eyebrow">{t('Practical scenarios')}</p><h2 id="workflow-guides-title" className="mt-1 text-xl font-semibold tracking-tight text-ink">{t('Workflow learning guides')}</h2><p className="mt-1 text-sm leading-6 text-muted">{t('See who owns each handoff, what action is expected, and what outcome to check.')}</p></div></div>
         <div className="mt-5 grid gap-4 xl:grid-cols-3">
           {visibleWorkflowGuides.map(guide => <details key={guide.id} className="group rounded-control border border-line/80 bg-inset/35 p-4 open:bg-surface">
             <summary className="cursor-pointer list-none text-base font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/35">{getLocalizedCopy(guide.title, locale)}<span className="mt-1 block text-sm font-normal leading-5 text-muted">{getLocalizedCopy(guide.summary, locale)}</span></summary>
@@ -262,13 +262,13 @@ const Help: React.FC = () => {
         <Surface className="overflow-hidden p-5 sm:p-6">
           <div className="flex items-start gap-3">
             <div className="flex h-6 w-6 shrink-0 items-center justify-center text-muted"><Route className="h-5 w-5" aria-hidden="true" /></div>
-            <div><p className="calm-eyebrow">{t('Who owns the next step')}</p><h2 id="help-workflow-title" className="mt-1 text-xl font-semibold tracking-[-0.03em] text-ink">{workflow.title}</h2><p className="mt-1 text-sm leading-6 text-muted">{workflow.intro}</p></div>
+            <div><p className="calm-eyebrow">{t('Who owns the next step')}</p><h2 id="help-workflow-title" className="mt-1 text-xl font-semibold tracking-tight text-ink">{workflow.title}</h2><p className="mt-1 text-sm leading-6 text-muted">{workflow.intro}</p></div>
           </div>
           <ol className="mt-6 grid gap-3">{workflow.stages.map(([title, body], index) => <li key={title} className="grid gap-3 rounded-control border border-line/70 bg-surface p-4 sm:grid-cols-[10rem_1fr] sm:items-start"><div className="flex items-center gap-2 text-sm font-semibold text-ink"><span className="calm-number text-xs text-accent">0{index + 1}</span>{title}</div><p className="text-sm leading-6 text-muted">{body}</p></li>)}</ol>
         </Surface>
 
         <Surface as="div" className="overflow-hidden p-5 sm:p-6">
-          <div className="flex items-start gap-3"><div className="flex h-6 w-6 shrink-0 items-center justify-center text-muted"><LockKeyhole className="h-5 w-5" aria-hidden="true" /></div><div><p className="calm-eyebrow">{t('Status controls assignment')}</p><h2 className="mt-1 text-xl font-semibold tracking-[-0.03em] text-ink">{statuses.title}</h2></div></div>
+          <div className="flex items-start gap-3"><div className="flex h-6 w-6 shrink-0 items-center justify-center text-muted"><LockKeyhole className="h-5 w-5" aria-hidden="true" /></div><div><p className="calm-eyebrow">{t('Status controls assignment')}</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-ink">{statuses.title}</h2></div></div>
           <p className="mt-4 text-sm leading-6 text-muted">{statuses.intro}</p>
           <div className="mt-5 space-y-4"><div><p className="text-xs font-semibold uppercase tracking-[0.08em] text-emerald-700">{statuses.assignable.title}</p><div className="mt-2 flex flex-wrap gap-2">{statuses.assignable.items.map(item => <StatusChip key={item} tone="emerald" dot>{item}</StatusChip>)}</div></div><div><p className="text-xs font-semibold uppercase tracking-[0.08em] text-amber-700">{statuses.locked.title}</p><div className="mt-2 flex flex-wrap gap-2">{statuses.locked.items.map(item => <StatusChip key={item} tone="amber" dot>{item}</StatusChip>)}</div></div></div>
           <p className="mt-5 rounded-control bg-inset px-3 py-3 text-sm leading-5 text-muted">{statuses.note}</p>
@@ -291,7 +291,7 @@ const TutorialCard: React.FC<{ tutorial: Tutorial; locale: 'en' | 'zh'; progress
   const category = getTutorialCategory(tutorial.category);
   return (
     <button type="button" onClick={() => onOpen(tutorial)} aria-pressed={selected} className={`group w-full rounded-control border p-4 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 ${selected ? 'border-accent bg-accent-soft/50' : 'border-line/80 bg-surface hover:border-accent/50 hover:bg-inset/55'}`}>
-      <div className="flex items-start justify-between gap-3"><span className="calm-eyebrow text-[11px]">{category ? getLocalizedCopy(category.label, locale) : ''}</span>{progress?.completedAt ? <CheckCircle2 className="h-4 w-4 shrink-0 text-accent" aria-label={t('Completed')} /> : tutorial.guide?.length ? <Route className="h-4 w-4 shrink-0 text-accent/70" aria-label={t('Guide me available')} /> : null}</div>
+      <div className="flex items-start justify-between gap-3"><span className="calm-eyebrow text-xs">{category ? getLocalizedCopy(category.label, locale) : ''}</span>{progress?.completedAt ? <CheckCircle2 className="h-4 w-4 shrink-0 text-accent" aria-label={t('Completed')} /> : tutorial.guide?.length ? <Route className="h-4 w-4 shrink-0 text-accent/70" aria-label={t('Guide me available')} /> : null}</div>
       <h4 className={`${compact ? 'mt-2 text-sm' : 'mt-3 text-base'} font-semibold leading-5 text-ink`}>{getLocalizedCopy(tutorial.title, locale)}</h4>
       <p className="mt-2 line-clamp-3 text-sm leading-5 text-muted">{getLocalizedCopy(tutorial.summary, locale)}</p>
       <span className="mt-4 inline-flex min-h-9 items-center text-xs font-semibold text-accent group-hover:underline">{compact ? t('Open guide') : t('Read guide')} <span aria-hidden="true" className="ml-1">→</span></span>
@@ -306,7 +306,7 @@ const TutorialDetail: React.FC<{ tutorial: Tutorial | null; locale: 'en' | 'zh';
   const copy = (value: { en: string; zh: string }) => getLocalizedCopy(value, locale);
   return (
     <aside className="rounded-control border border-line/80 bg-inset/45 p-5 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto" aria-labelledby="selected-tutorial-title">
-      <div className="flex items-start justify-between gap-3"><div><p className="calm-eyebrow">{category ? copy(category.label) : ''}</p><h3 id="selected-tutorial-title" className="mt-2 text-xl font-semibold tracking-[-0.03em] text-ink">{copy(tutorial.title)}</h3></div><button type="button" onClick={onClose} aria-label={t('Close guide details')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-muted transition hover:bg-surface hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"><X className="h-4 w-4" aria-hidden="true" /></button></div>
+      <div className="flex items-start justify-between gap-3"><div><p className="calm-eyebrow">{category ? copy(category.label) : ''}</p><h3 id="selected-tutorial-title" className="mt-2 text-xl font-semibold tracking-tight text-ink">{copy(tutorial.title)}</h3></div><button type="button" onClick={onClose} aria-label={t('Close guide details')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-muted transition hover:bg-surface hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"><X className="h-4 w-4" aria-hidden="true" /></button></div>
       <p className="mt-3 text-sm leading-6 text-muted">{copy(tutorial.outcome)}</p>
       <div className="mt-4 flex flex-wrap gap-2"><Badge tone="slate">{t('Read guide')}</Badge>{tutorial.guide?.length ? <Badge tone="purple">{t('Guide me available')}</Badge> : null}{progress?.completedAt && <Badge tone="emerald">{t('Completed')}</Badge>}</div>
       <section className="mt-6" aria-labelledby="tutorial-before-title"><h4 id="tutorial-before-title" className="text-sm font-semibold text-ink">{t('Before you begin')}</h4><ul className="mt-2 space-y-2 text-sm leading-5 text-muted">{tutorial.before.map(item => <li key={item.en} className="flex gap-2"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />{copy(item)}</li>)}</ul></section>

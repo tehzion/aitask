@@ -263,4 +263,12 @@ describe('work waiting on earlier steps (role audit, 10 Nov 2026)', () => {
     expect(queue.needs_action.map(item => item.id)).toEqual(['assign-me']);
     expect(buildStaffWorkQueue([toAssign], '2026-08-26').up_next.map(item => item.id)).toEqual(['assign-me']);
   });
+
+  it('moves a help request to waiting for the person who asked, and keeps it as an action for others', () => {
+    const stuck = task({ id: 'stuck', status: 'In Progress', dueDate: '2026-08-20', workState: { blocker: { reason: 'Need footage', openedBy: 'staff-1', openedAt: '2026-08-19T00:00:00Z' } } as Task['workState'] });
+    const asker = buildStaffWorkQueue([stuck], '2026-08-26', { actorId: 'staff-1' });
+    expect(asker.waiting.map(item => item.id)).toEqual(['stuck']);
+    expect(getStaffFocusTask(asker)).toBeUndefined();
+    expect(buildStaffWorkQueue([stuck], '2026-08-26', { actorId: 'hod-1' }).needs_action.map(item => item.id)).toEqual(['stuck']);
+  });
 });

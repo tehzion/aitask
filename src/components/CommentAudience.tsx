@@ -52,5 +52,5 @@ export const CommentAudienceBadge: React.FC<{ comment: TaskComment; task: TaskSc
     : isTeamOnlyComment(comment)
       ? ['Team only', 'bg-inset text-muted']
       : ['Sent to client', 'bg-amber-50 text-amber-800'];
-  return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{t(label)}</span>;
+  return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>{t(label)}</span>;
 };

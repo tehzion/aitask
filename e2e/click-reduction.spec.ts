@@ -162,7 +162,12 @@ test('Create task remembers the department and defaults month work to month end'
   await department.selectOption('Designer');
   await dialog.getByRole('button', { name: 'Create & open task', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  // The new task opens in its own panel. Close it only once it is there, or it
+  // would open later and cover the next dialog.
+  const taskPanel = page.getByRole('dialog', { name: 'Social posts for the launch' });
+  await expect(taskPanel).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(taskPanel).toHaveCount(0);
 
   await open();
   const reopened = page.getByRole('dialog', { name: /^Create task$/i });

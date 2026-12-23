@@ -16,12 +16,28 @@ export default {
         muted: 'rgb(var(--calm-muted) / <alpha-value>)',
         line: 'rgb(var(--calm-line) / <alpha-value>)',
         scrim: 'rgb(var(--calm-scrim) / <alpha-value>)',
+        field: 'rgb(var(--calm-field) / <alpha-value>)',
+        brand: 'rgb(var(--calm-brand) / <alpha-value>)',
         accent: 'rgb(var(--calm-accent) / <alpha-value>)',
         'accent-soft': 'rgb(var(--calm-accent-soft) / <alpha-value>)',
       },
       fontFamily: {
         sans: ['Geist Variable', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['Geist Mono Variable', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+      },
+      // Five sizes: 12 (captions), 14 (default), 16, 20 and 28.
+      fontSize: {
+        lg: ['1.25rem', { lineHeight: '1.75rem' }],
+        xl: ['1.25rem', { lineHeight: '1.75rem' }],
+        '2xl': ['1.75rem', { lineHeight: '2.25rem' }],
+        '3xl': ['1.75rem', { lineHeight: '2.25rem' }],
+        '4xl': ['1.75rem', { lineHeight: '2.25rem' }],
+      },
+      // Three weights: regular, medium and semibold.
+      fontWeight: {
+        bold: '600',
+        extrabold: '600',
+        black: '600',
       },
       borderRadius: {
         panel: '0.875rem',

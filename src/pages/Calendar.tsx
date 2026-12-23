@@ -154,13 +154,13 @@ const CalendarMetricButton: React.FC<CalendarMetricButtonProps> = ({ filter, lab
     )}
   >
     <span className={clsx(
-      'flex h-10 w-10 shrink-0 items-center justify-center rounded-control',
+      'hidden h-10 w-10 shrink-0 items-center justify-center rounded-control min-[400px]:flex md:hidden 2xl:flex',
       active ? 'bg-accent text-white' : 'bg-inset text-muted',
     )}>
       <Icon className="h-4 w-4" aria-hidden="true" />
     </span>
     <span className="min-w-0">
-      <span className="block truncate text-xs font-semibold text-muted">{label}</span>
+      <span className="block text-sm font-semibold leading-5 text-muted">{label}</span>
       <span className="calm-number mt-1 block text-2xl font-semibold leading-7 text-ink">{value}</span>
     </span>
   </button>
@@ -967,7 +967,7 @@ const Calendar: React.FC = () => {
       </section>
 
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
           {showHolidays && (
             <>
               <span className="font-semibold text-ink">{t('Malaysia holidays')}</span>
@@ -981,7 +981,7 @@ const Calendar: React.FC = () => {
           )}
         </div>
         {!isClientUser && (
-        <p id="calendar-drag-hint" className="hidden shrink-0 items-center gap-1.5 text-xs text-muted 2xl:flex">
+        <p id="calendar-drag-hint" className="hidden shrink-0 items-center gap-1.5 text-sm text-muted 2xl:flex">
           <GripVertical className="h-3 w-3" aria-hidden="true" />
           {t('Drag the bar to move · drag either edge to resize')}
         </p>
@@ -1009,7 +1009,7 @@ const Calendar: React.FC = () => {
           <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-3">
             <h2 id="calendar-grid-title" className="text-sm font-semibold text-ink">{t('Calendar')}</h2>
             {calendarFilter !== 'all' && (
-              <div className="flex items-center gap-2 text-xs text-muted">
+              <div className="flex items-center gap-2 text-sm text-muted">
                 <span>{t('Showing')}: <span className="font-semibold text-ink">{activeFilterLabel}</span></span>
                 <button
                   type="button"
@@ -1122,7 +1122,7 @@ const Calendar: React.FC = () => {
                         {dayHolidays.length > 0 && inMonth && !isDropTarget && (
                           <div
                             className={clsx(
-                              'mx-1 hidden truncate rounded px-1 py-0.5 text-[11px] font-semibold leading-tight md:block',
+                              'mx-1 hidden truncate rounded px-1 py-0.5 text-xs font-semibold leading-tight md:block',
                               HOLIDAY_COLORS[primaryHoliday.category].badge,
                             )}
                             title={dayHolidays.map(holiday => holiday.name).join(' · ')}
@@ -1132,7 +1132,7 @@ const Calendar: React.FC = () => {
                         )}
 
                         {isDropTarget && (
-                          <span className="absolute left-1/2 top-10 -translate-x-1/2 rounded border border-blue-300 bg-blue-50 px-1.5 py-0.5 text-[11px] font-bold text-blue-700">
+                          <span className="absolute left-1/2 top-10 -translate-x-1/2 rounded border border-blue-300 bg-blue-50 px-1.5 py-0.5 text-xs font-bold text-blue-700">
                             {t('Drop')}
                           </span>
                         )}
@@ -1140,7 +1140,7 @@ const Calendar: React.FC = () => {
                         {dayTasks.length > 0 && (
                           <div className="absolute bottom-1 right-1 md:hidden">
                             <span
-                              className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1 text-[11px] font-bold text-white"
+                              className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1 text-xs font-bold text-white"
                               aria-label={t('calendar.dayTasks', { count: dayTasks.length, tasksLabel: t(dayTasks.length === 1 ? 'task' : 'tasks'), date: formatLocalizedDate(day, locale) })}
                             >
                               {dayTasks.length}
@@ -1155,7 +1155,7 @@ const Calendar: React.FC = () => {
                               event.stopPropagation();
                               setSelectedDate(day);
                             }}
-                            className="absolute bottom-1 left-1 hidden min-h-11 rounded-control px-1.5 py-0.5 text-[11px] font-semibold text-muted transition-colors hover:bg-inset hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 md:block"
+                            className="absolute bottom-1 left-1 hidden min-h-11 rounded-control px-1.5 py-0.5 text-xs font-semibold text-muted transition-colors hover:bg-inset hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 md:block"
                             aria-label={t('calendar.showMoreTasks', { count: hiddenCount, tasksLabel: t(hiddenCount === 1 ? 'more task' : 'more tasks'), date: formatLocalizedDate(day, locale) })}
                           >
                             +{hiddenCount} {t('more')}
@@ -1184,7 +1184,7 @@ const Calendar: React.FC = () => {
                         aria-label={`${task.title}. ${t(title)}`} data-i18n-skip
                         title={`${task.clientName} · ${task.title} · ${t(title)}`}
                         className={clsx(
-                          'pointer-events-auto mx-0.5 flex min-w-0 items-stretch overflow-hidden border text-[11px] font-semibold shadow-sm transition-colors',
+                          'pointer-events-auto mx-0.5 flex min-w-0 items-stretch overflow-hidden border text-xs font-semibold shadow-sm transition-colors',
                           segment.continuesBefore ? 'rounded-l-none border-l-0' : 'rounded-l-md',
                           segment.continuesAfter ? 'rounded-r-none border-r-0' : 'rounded-r-md',
                           getTaskBarTone(task),
@@ -1264,8 +1264,8 @@ const Calendar: React.FC = () => {
         >
           <div className="flex items-center justify-between border-b border-line bg-inset px-4 py-3">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-muted">{t('Selected day')}</p>
-              <h2 id="calendar-selected-day-title" className="mt-0.5 truncate text-base font-semibold text-ink">
+              <p className="text-sm font-medium text-muted">{t('Selected day')}</p>
+              <h2 id="calendar-selected-day-title" className="mt-0.5 text-base font-semibold text-ink">
                 {formatLocalizedWeekdayDate(selectedDate, locale, true)}
               </h2>
             </div>
@@ -1285,7 +1285,7 @@ const Calendar: React.FC = () => {
           <div className="custom-scrollbar flex-1 space-y-4 overflow-y-auto p-4">
             {selectedDayHolidays.length > 0 && (
               <div className="space-y-2">
-                <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
+                <p className="flex items-center gap-1.5 text-sm font-medium text-muted">
                   <Flag className="h-3 w-3" aria-hidden="true" /> {t('Public Holiday')}
                 </p>
                 {selectedDayHolidays.map(holiday => (
@@ -1322,11 +1322,11 @@ const Calendar: React.FC = () => {
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
+                  <p className="flex items-center gap-1.5 text-sm font-medium text-muted">
                     <CalendarRange className="h-3 w-3" aria-hidden="true" />
                     {t('Tasks on this day')}
                   </p>
-                  <p className="mt-1 text-xs text-muted">
+                  <p className="mt-1 text-sm text-muted">
                     {selectedDaySummary.open} {t('open tasks')} · {selectedDaySummary.completed} {t('completed')}
                     {selectedDaySummary.overdue > 0 && ` · ${selectedDaySummary.overdue} ${t('overdue')}`}
                   </p>
@@ -1342,7 +1342,7 @@ const Calendar: React.FC = () => {
                     {hasNoVisibleTasks ? t('No tasks are available to your account.') : hasTaskFilter ? t('No tasks match the filters on this day.') : t('No tasks scheduled for this day.')}
                   </p>
                   {!hasNoVisibleTasks && (
-                    <p className="mb-1 text-xs text-muted">
+                    <p className="mb-1 text-sm text-muted">
                       {hasTaskFilter ? t('Clear filters or choose another day.') : t(canAssignTask ? 'Choose another day or assign a task' : 'Choose another day.')}
                     </p>
                   )}
@@ -1406,7 +1406,7 @@ const Calendar: React.FC = () => {
                             {task.title}
                           </Link>
                           )}
-                          <p data-i18n-skip className="mt-0.5 truncate text-[11px] text-slate-400">
+                          <p data-i18n-skip className="mt-0.5 truncate text-xs text-slate-400">
                             {isClientUser
                               ? task.serviceType
                               : [task.clientName, task.projectName].filter(Boolean).join(' · ')}
@@ -1421,26 +1421,26 @@ const Calendar: React.FC = () => {
 
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         {!isClientUser && (
-                        <span className={clsx('rounded px-1.5 py-0.5 text-[11px] font-semibold', getDeptBadge(task.department))}>
+                        <span className={clsx('rounded px-1.5 py-0.5 text-xs font-semibold', getDeptBadge(task.department))}>
                           {task.department}
                         </span>
                         )}
                         {!isClientUser && (
-                          <span className="flex items-center gap-1 text-[11px] text-muted">
+                          <span className="flex items-center gap-1 text-xs text-muted">
                             <User className="h-2.5 w-2.5" aria-hidden="true" /> {getTaskAssigneeIds(task).map(id => getUserName(id)).join(', ') || t('Unassigned')}
                         </span>
                         )}
                         {teamOwnerId && (
-                          <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+                          <span className="rounded bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-ink">
                             {t('Owner PM')}: <span data-i18n-skip>{getUserName(teamOwnerId, 'Unknown')}</span> · {t('View only')}
                           </span>
                         )}
                         {!isClientUser && !teamOwnerId && task.createdBy && task.createdBy !== task.assignedTo && (
-                          <span className="text-[11px] text-muted">
+                          <span className="text-xs text-muted">
                             {t('Created by')} {getUserName(task.createdBy, 'Unknown')}
                         </span>
                         )}
-                        <Badge tone={task.status === 'Completed' ? 'emerald' : task.status === 'Cancelled' ? 'slate' : 'blue'} className="px-1.5 py-0.5 text-[11px]">
+                        <Badge tone={task.status === 'Completed' ? 'emerald' : task.status === 'Cancelled' ? 'slate' : 'blue'} className="px-1.5 py-0.5 text-xs">
                           {task.status}
                         </Badge>
                       </div>
@@ -1459,8 +1459,8 @@ const Calendar: React.FC = () => {
                             <CalendarRange className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
                           )}
                           <span className="min-w-0 flex-1">
-                            <span className="block text-[11px] font-medium text-muted">{t('Schedule')}</span>
-                            <span className="block truncate text-xs font-semibold text-ink">{localizedTaskScheduleLabel(task)}</span>
+                            <span className="block text-xs font-medium text-muted">{t('Schedule')}</span>
+                            <span className="block text-sm font-semibold text-ink">{localizedTaskScheduleLabel(task)}</span>
                           </span>
                           <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />
                         </button>
@@ -1468,8 +1468,8 @@ const Calendar: React.FC = () => {
                         <div className="mt-3 flex min-h-11 items-center gap-2 rounded-control border border-line bg-inset px-2.5 py-2">
                           <CalendarRange className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
                           <span className="min-w-0">
-                            <span className="block text-[11px] font-medium text-muted">{t('Schedule')}</span>
-                          <span className="block truncate text-xs font-semibold text-ink">{localizedTaskScheduleLabel(task)}</span>
+                            <span className="block text-xs font-medium text-muted">{t('Schedule')}</span>
+                          <span className="block text-sm font-semibold text-ink">{localizedTaskScheduleLabel(task)}</span>
                           </span>
                         </div>
                       )}
@@ -1477,7 +1477,7 @@ const Calendar: React.FC = () => {
                       {dueDate && (
                         <p
                           className={clsx(
-                            'mt-2 flex items-center gap-1 text-[11px] font-medium',
+                            'mt-2 flex items-center gap-1 text-xs font-medium',
                             isOverdue ? 'font-bold text-red-700' : 'text-slate-500',
                           )}
                         >
@@ -1527,7 +1527,7 @@ const Calendar: React.FC = () => {
           <form onSubmit={handleDateEditorSubmit} className="flex min-h-0 flex-1 flex-col">
             <div className="space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
               <div className="rounded-control border border-line bg-inset px-4 py-3">
-                <p className="text-xs font-medium text-muted">{t('Current range')}</p>
+                <p className="text-sm font-medium text-muted">{t('Current range')}</p>
                 <p className="mt-1 text-sm font-semibold text-ink">{localizedTaskDateLabel(editingTask)}</p>
               </div>
 
@@ -1565,7 +1565,7 @@ const Calendar: React.FC = () => {
               </div>
 
               <div className="flex items-center justify-between gap-3">
-                <p className="text-xs leading-5 text-muted">
+                <p className="text-sm leading-5 text-muted">
                   {t('Leave Due Date blank to show this task only on its Start Date.')}
                 </p>
                 {dateDraft.dueDate && (
@@ -1576,7 +1576,7 @@ const Calendar: React.FC = () => {
                       setDateDraft(current => current ? { ...current, dueDate: '' } : current);
                       setDateDraftError('');
                     }}
-                    className="inline-flex min-h-11 shrink-0 items-center rounded-control px-2 text-xs font-semibold text-accent hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    className="inline-flex min-h-11 shrink-0 items-center rounded-control px-2 text-sm font-semibold text-accent hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   >
                     {t('Clear due date')}
                   </button>

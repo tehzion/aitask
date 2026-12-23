@@ -110,12 +110,12 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, allTasks, users = [], 
               className="text-left after:absolute after:inset-0 focus:outline-none"
             ><span data-i18n-skip>{task.title}</span></button>
           </div>
-          <p className="truncate text-xs leading-5 text-muted">
+          <p className="truncate text-sm leading-5 text-muted">
             <span data-i18n-skip>{task.clientName}{task.projectName ? ` · ${task.projectName}` : ''}</span>
             {assignee && <> · <span data-i18n-skip>{assignee}</span></>}
           </p>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-muted">
+        <div className="flex shrink-0 flex-col items-end gap-0.5 text-sm text-muted">
           <TaskStatusBadges task={task} />
           {finishedAt && <span className="calm-number">{formatLocalizedDate(finishedAt, locale)}</span>}
         </div>
@@ -131,7 +131,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, allTasks, users = [], 
       className,
     )}>
       <div className="flex items-start justify-between gap-3">
-        <p data-i18n-skip className="min-w-0 truncate text-xs font-medium text-muted">{task.clientName}{task.projectName ? ` · ${task.projectName}` : ''}</p>
+        <p data-i18n-skip className="min-w-0 truncate text-sm font-medium text-muted">{task.clientName}{task.projectName ? ` · ${task.projectName}` : ''}</p>
         <TaskStatusBadges task={task} className="shrink-0 justify-end" />
       </div>
       <div className="text-base font-semibold leading-6 text-ink">
@@ -141,14 +141,14 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, allTasks, users = [], 
           className="text-left after:absolute after:inset-0 focus:outline-none"
         ><span data-i18n-skip>{task.title}</span></button>
       </div>
-      <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+      <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
         <div className="flex gap-1"><dt>{t('Assigned to')}</dt><dd data-i18n-skip className="font-medium text-ink">{assignee || t('Unassigned')}</dd></div>
         <div className="flex gap-1"><dt className="sr-only">{t('Due')}</dt><dd className={overdue ? 'font-semibold text-red-700 dark:text-red-300' : undefined}>{handedInOnTime && isTaskOverdue(task, today) ? t('Handed in on time') : getRelativeDueDateString(task.dueDate, task.isCompleted, task.status, locale)}</dd></div>
         {reviewWaitDays !== undefined && <div><dt className="sr-only">{t('Review wait')}</dt><dd className={reviewWaitDays >= SLOW_REVIEW_DAYS ? 'font-semibold text-amber-700 dark:text-amber-300' : 'font-medium text-ink'}>{reviewWaitDays === 0 ? t('ui.reviewWaitToday') : reviewWaitDays === 1 ? t('ui.reviewWaitDay') : t('ui.reviewWaitDays', { count: reviewWaitDays })}</dd></div>}
         {open && (task.priority === 'Urgent' || task.priority === 'High') && <div><dt className="sr-only">{t('Priority')}</dt><dd className={task.priority === 'Urgent' ? 'font-semibold text-red-700 dark:text-red-300' : 'font-medium text-ink'}>{getLocalizedPriority(task.priority, locale)}</dd></div>}
       </dl>
-      {flags.length > 0 && <p className="text-xs font-medium text-amber-700 dark:text-amber-300">{flags.join(' · ')}</p>}
-      {revisionNote && <p className="line-clamp-2 text-xs leading-5 text-ink"><span className="font-medium text-muted">{t('Reviewer note')}:</span> <span data-i18n-skip>{revisionNote}</span></p>}
+      {flags.length > 0 && <p className="text-sm font-medium text-amber-700 dark:text-amber-300">{flags.join(' · ')}</p>}
+      {revisionNote && <p className="line-clamp-2 text-sm leading-5 text-ink"><span className="font-medium text-muted">{t('Reviewer note')}:</span> <span data-i18n-skip>{revisionNote}</span></p>}
       {quickAssign && <div className="relative z-10 flex items-center gap-2 border-t border-line/60 pt-2.5">
         <select
           aria-label={`${t('Assign to…')}: ${task.title}`}
@@ -173,7 +173,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, allTasks, users = [], 
             disabled={quickAction.busy}
             aria-label={`${t(quickAction.label)}: ${task.title}`}
             onClick={() => void quickAction.run()}
-            className="relative z-10 inline-flex min-h-9 shrink-0 items-center rounded-control bg-accent px-3 text-sm font-semibold text-white transition-colors dark:text-[rgb(var(--calm-accent-ink))] duration-160 hover:bg-accent/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60"
+            className="relative z-10 inline-flex min-h-9 shrink-0 items-center rounded-control border border-line bg-surface px-3 text-sm font-semibold text-ink transition-colors duration-160 hover:bg-inset focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60"
           >{quickAction.busy ? t('Saving…') : t(quickAction.label)}</button>
           : <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted transition-transform duration-160 group-hover:translate-x-0.5 group-hover:text-ink" />}
       </div>}
@@ -218,7 +218,7 @@ export const TaskWorkflowSteps: React.FC<{ task: Task; progress: number; label: 
         <span className="font-semibold text-ink sm:invisible">{currentLabel}</span>
         <span>{t('ui.stepOf', { current: workflow.current + 1, total: workflow.steps.length })}</span>
       </p>
-      <ol className="mt-1 hidden gap-1 text-[11px] leading-4 text-muted sm:flex" aria-hidden="true">
+      <ol className="mt-1 hidden gap-1 text-xs leading-4 text-muted sm:flex" aria-hidden="true">
         {workflow.steps.map((step, index) => <li key={step} className={cn('flex-1 truncate', index === workflow.current && 'font-semibold text-ink')}>{stepLabel(step)}</li>)}
       </ol>
     </div>

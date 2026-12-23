@@ -38,7 +38,7 @@ const DeliveryReviewPanel = React.lazy(() => import('./DeliveryReviewPanel'));
 
 const WorkbenchHeader = ({ id, title, description, action }: { id: string; title: string; description: string; action?: React.ReactNode }) => (
   <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-    <div><h2 id={id} className="text-xl font-semibold tracking-[-0.025em] text-ink">{title}</h2><p className="mt-1 max-w-[65ch] text-sm leading-6 text-muted">{description}</p></div>
+    <div><h2 id={id} className="text-xl font-semibold tracking-tight text-ink">{title}</h2><p className="mt-1 max-w-[65ch] text-sm leading-6 text-muted">{description}</p></div>
     {action}
   </div>
 );
@@ -47,14 +47,14 @@ const SpotlightMetric = ({ label, value, icon: Icon, detail, tone = 'accent' }: 
   <div className={`calm-raised min-h-44 border-l-2 p-5 sm:p-6 ${tone === 'danger' ? 'border-red-500' : 'border-accent'}`}>
     <div className="flex h-full flex-col justify-between gap-8">
       <div className="flex items-center justify-between gap-3"><p className="text-sm font-medium text-muted">{label}</p><span className={tone === 'danger' ? 'rounded-control bg-red-50 p-2 text-red-700' : 'rounded-control bg-accent-soft p-2 text-accent'}><Icon className="h-5 w-5" /></span></div>
-      <div><p className="calm-number text-4xl font-semibold tracking-[-0.055em] text-ink">{value}</p><p className="mt-2 text-xs leading-5 text-muted">{detail}</p></div>
+      <div><p className="calm-number text-4xl font-semibold tracking-tight text-ink">{value}</p><p className="mt-2 text-xs leading-5 text-muted">{detail}</p></div>
     </div>
   </div>
 );
 
 const CompactStat = ({ label, value, icon: Icon, tone = 'neutral' }: { label: string; value: React.ReactNode; icon: React.ComponentType<{ className?: string }>; tone?: 'neutral' | 'danger' | 'warning' | 'success' }) => {
   const toneClass = tone === 'danger' ? 'bg-red-50 text-red-700' : tone === 'warning' ? 'bg-amber-50 text-amber-700' : tone === 'success' ? 'bg-emerald-50 text-emerald-700' : 'bg-accent-soft text-accent';
-  return <div className="min-h-36 p-5"><div className={`inline-flex rounded-control p-2 ${toneClass}`}><Icon className="h-4 w-4" /></div><p className="calm-number mt-5 text-2xl font-semibold tracking-[-0.04em] text-ink">{value}</p><p className="mt-1 text-xs font-medium text-muted">{label}</p></div>;
+  return <div className="min-h-36 p-5"><div className={`inline-flex rounded-control p-2 ${toneClass}`}><Icon className="h-4 w-4" /></div><p className="calm-number mt-5 text-2xl font-semibold tracking-tight text-ink">{value}</p><p className="mt-1 text-xs font-medium text-muted">{label}</p></div>;
 };
 
 const paceDisplay: Record<CyclePace, { label: string; tone: 'emerald' | 'amber' | 'red' }> = {
@@ -344,7 +344,7 @@ const ServiceRoleDashboard = () => {
           <CountLabel>{plansAtRisk.length}</CountLabel>
         </div>
         <ul className="divide-y divide-line/60">{plansAtRisk.map(item => <li key={item.plan.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-          <Link to={`/clients/${encodeURIComponent(item.clientId)}`} className="min-w-0 truncate text-sm font-semibold text-ink hover:text-accent"><span data-i18n-skip>{item.clientName}</span></Link>
+          <Link to={`/clients/${encodeURIComponent(item.clientId)}`} className="min-h-6 min-w-0 truncate leading-6 text-sm font-semibold text-ink hover:text-accent"><span data-i18n-skip>{item.clientName}</span></Link>
           <span className="flex items-center gap-2 text-xs text-muted">{item.delivered}/{item.total} {t('Delivered')} {item.pace && <PaceChip pace={item.pace} />}</span>
         </li>)}</ul>
       </Surface>}
@@ -355,7 +355,7 @@ const ServiceRoleDashboard = () => {
         </div>
         <ul className="divide-y divide-line/60">{renewingSoon.map(({ plan, days }) => <li key={plan.id} className="flex items-start justify-between gap-3 px-5 py-3">
           <div className="min-w-0">
-            <Link to={`/clients/${encodeURIComponent(plan.clientId)}`} className="block truncate text-sm font-semibold text-ink hover:text-accent"><span data-i18n-skip>{plan.clientName} · {plan.name}</span></Link>
+            <Link to={`/clients/${encodeURIComponent(plan.clientId)}`} className="block min-h-6 truncate text-sm font-semibold leading-6 text-ink hover:text-accent"><span data-i18n-skip>{plan.clientName} · {plan.name}</span></Link>
             <RenewalSignals plan={plan} />
           </div>
           <StatusChip tone={days <= 7 ? 'red' : 'amber'}>{days === 0 ? t('Ends today') : `${days} ${t('days left')}`}</StatusChip>
@@ -388,7 +388,7 @@ const ServiceRoleDashboard = () => {
                   <span className="text-xs text-muted">{health.completedCount}/{health.taskCount} {t('tasks complete')}</span>
                 </div>
                 <ProgressBar label={`${t('Task progress')} ${health.progressPercent ?? 0}%`} value={health.progressPercent ?? 0} max={100} />
-                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
+                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
                   <span>{health.openCount} {t('open tasks')}</span>
                   {health.overdueCount > 0 && <span className="text-red-700">{health.overdueCount} {t('overdue')}</span>}
                   {health.pendingApprovalCount > 0 && <span>{health.pendingApprovalCount} {t('waiting review')}</span>}
@@ -399,8 +399,8 @@ const ServiceRoleDashboard = () => {
           {projectRows.length === 0 && <p className="px-5 py-8 text-center text-sm text-muted">{t('No projects are assigned to you yet.')}</p>}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 px-5 py-3 text-sm">
-          <Link to="/projects" className="font-semibold text-accent hover:underline">{projectRows.length > 6 ? `${t('View all projects')} (${projectRows.length})` : t('View companies and projects')}</Link>
-          <Link to="/clients" className="font-semibold text-accent hover:underline">{t('Monthly deliverables in Delivery tracker')}</Link>
+          <Link to="/projects" className="inline-flex min-h-11 items-center font-semibold text-accent hover:underline">{projectRows.length > 6 ? `${t('View all projects')} (${projectRows.length})` : t('View companies and projects')}</Link>
+          <Link to="/clients" className="inline-flex min-h-11 items-center font-semibold text-accent hover:underline">{t('Monthly deliverables in Delivery tracker')}</Link>
         </div>
       </Surface>
       <Surface variant="inset" className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><p className="text-sm font-semibold text-ink">{t('Commercial summary')}</p><p className="mt-0.5 text-xs text-muted">{activePlans.length} {t(activePlans.length === 1 ? 'active client package.' : 'active client packages.')}</p></div><p className="calm-number text-xl font-semibold text-ink">{canSeePrices ? formatMoney(contractedMonthly, 'MYR', locale) : t('Restricted')}</p></Surface>
@@ -433,14 +433,14 @@ const ServiceRoleDashboard = () => {
         {activeCompanies.map(item => (
           <div key={item.plan.id} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(200px,auto)] sm:items-center sm:px-5">
             <div className="min-w-0">
-              <Link to={`/clients/${encodeURIComponent(item.clientId)}`} data-i18n-skip className="truncate text-sm font-semibold text-ink hover:text-accent">{item.clientName}</Link>
+              <Link to={`/clients/${encodeURIComponent(item.clientId)}`} data-i18n-skip className="block min-h-6 truncate leading-6 text-sm font-semibold text-ink hover:text-accent">{item.clientName}</Link>
               <p className="mt-1 truncate text-xs text-muted"><span data-i18n-skip>{item.plan.name}</span>{item.currentCycle ? <> · {formatLocalizedDate(parseOptionalDate(item.currentCycle.periodStart)!, locale)} – {formatLocalizedDate(parseOptionalDate(item.currentCycle.periodEnd)!, locale)}</> : <> · {t(item.draftCycle ? 'Current month not started' : 'No month in progress')}</>}</p>
             </div>
             <div className="min-w-0">
               {item.currentCycle && item.total > 0 ? <>
               {item.pace && <div className="mb-1.5"><PaceChip pace={item.pace} /></div>}
               <ProgressBar className="mb-1.5" label={`${t('Done')} ${item.delivered + item.ready}/${item.total}`} value={item.delivered + item.ready} max={Math.max(item.total, 1)} />
-              <div className="flex flex-wrap gap-1.5 text-[11px] text-muted">
+              <div className="flex flex-wrap gap-1.5 text-xs text-muted">
                 <StatusChip tone="emerald">{item.delivered} {t('Delivered')}</StatusChip>
                 <StatusChip tone="blue">{item.ready} {t('Ready')}</StatusChip>
                 <StatusChip tone="indigo">{item.inProgress} {t('In Progress')}</StatusChip>

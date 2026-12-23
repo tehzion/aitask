@@ -19,7 +19,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
 import { useI18n } from '../components/I18nProvider';
 import { getClientKey, getVisibleClientNames, getVisibleProjects, getVisibleTasks, canCreateTasksFromAnywhere, isBossKoo } from '../lib/access';
-import { getClientDeliveryStageLabel, getClientDeliveryStageTone, getClientTaskTitle } from '../lib/clientPortal';
+import ClientDeliveries from '../components/ClientDeliveries';
 import TaskDetailsModal from '../components/TaskDetailsModal';
 import {
   buildClientDeliverySummaries,
@@ -81,7 +81,6 @@ const DeliveryTracker: React.FC = () => {
     users: state.users,
     setCreateTaskModalOpen: state.setCreateTaskModalOpen,
   })));
-  const isClientView = currentUser?.role === 'Client';
   const [searchParams, setSearchParams] = useSearchParams();
   const routeSearch = searchParams.get('search') || '';
   const routeClient = searchParams.get('client') || '';
@@ -116,7 +115,6 @@ const DeliveryTracker: React.FC = () => {
   );
   const visibleClientNames = React.useMemo(() => {
     const names = getVisibleClientNames(currentUser, allTasks, projects, rolePermissions, { clients, projects });
-    if (currentUser?.role === 'Client' && currentUser.companyName) names.push(currentUser.companyName);
     return Array.from(new Map(names.filter(Boolean).map(name => [name.trim().toLowerCase(), name.trim()])).values())
       .sort((left, right) => left.localeCompare(right));
   }, [allTasks, clients, currentUser, projects, rolePermissions]);
@@ -166,10 +164,9 @@ const DeliveryTracker: React.FC = () => {
     users,
     period,
     range,
-    clientView: isClientView,
     today,
     searchQuery: deferredSearch,
-  }), [deferredSearch, deliverables, deliveryClientRefs, isClientView, period, range, serviceCycles, today, users, visibleClientKeys, visibleClientNames, visibleTasks]);
+  }), [deferredSearch, deliverables, deliveryClientRefs, period, range, serviceCycles, today, users, visibleClientKeys, visibleClientNames, visibleTasks]);
 
   const filteredSummaries = React.useMemo(() => {
     const query = deferredSearch.trim().toLowerCase();
@@ -226,18 +223,15 @@ const DeliveryTracker: React.FC = () => {
     });
   };
 
-  // Clients see the agency as one team, never internal member names.
-  const assigneeNames = (ids: string[]) => isClientView
-    ? (ids.length > 0 ? [t('Agency team')] : [])
-    : ids
-      .map(id => users.find(user => user.id === id)?.name)
-      .filter((name): name is string => Boolean(name));
+  const assigneeNames = (ids: string[]) => ids
+    .map(id => users.find(user => user.id === id)?.name)
+    .filter((name): name is string => Boolean(name));
 
   return (
     <div className={pageShell}>
       <PageHeader
-        title={t(isClientView ? 'Deliveries' : 'Delivery tracker')}
-        description={t(isClientView ? 'Your deliverables, their progress, and what needs your review.' : 'Track tasks, deliverables, deadlines, and completion by client.')}
+        title={t('Delivery tracker')}
+        description={t('Track tasks, deliverables, deadlines, and completion by client.')}
         onboardingTarget="clients-overview"
         meta={<><span>{range.label}</span><span aria-hidden="true">·</span><span>{filteredSummaries.length} {t(filteredSummaries.length === 1 ? 'client shown' : 'clients shown')}</span></>}
         action={(
@@ -260,7 +254,7 @@ const DeliveryTracker: React.FC = () => {
               <p className="mt-1 text-sm text-muted">{t('Open overdue work carries forward until it is completed.')}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <SegmentedTabs items={PERIOD_TABS} value={period} onChange={value => { setPeriod(value); setAnchor(new Date()); updateQuery({ period: value === 'week' ? null : value }); }} label={t('Tracker period')} idPrefix="delivery-period" />
+              <SegmentedTabs items={PERIOD_TABS.map(tab => ({ ...tab, label: t(tab.label) }))} value={period} onChange={value => { setPeriod(value); setAnchor(new Date()); updateQuery({ period: value === 'week' ? null : value }); }} label={t('Tracker period')} idPrefix="delivery-period" />
               {period !== 'all' && <div className="flex items-center rounded-control bg-surface ring-1 ring-line">
                 <button type="button" onClick={() => setAnchor(current => moveDeliveryPeriod(period, current, -1))} className="flex h-11 w-11 items-center justify-center rounded-l-control text-muted hover:bg-inset hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35" aria-label={t('Previous period')}><ChevronLeft className="h-4 w-4" /></button>
                 <button type="button" onClick={() => setAnchor(new Date())} className="min-h-11 border-x border-line px-3 text-sm font-semibold text-ink hover:bg-inset focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">{t('Today')}</button>
@@ -289,7 +283,7 @@ const DeliveryTracker: React.FC = () => {
               )}
             </div>
             <div className="flex flex-wrap gap-2" aria-label={t('Filter tracker status')}>
-              {STATUS_FILTERS.map(filter => <button key={filter.id} type="button" aria-pressed={statusFilter === filter.id} onClick={() => setStatusFilter(filter.id)} className={cn('min-h-10 rounded-full border px-3 text-xs font-semibold transition-colors duration-160 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40', statusFilter === filter.id ? 'border-ink bg-ink text-canvas' : 'border-line bg-surface text-muted hover:text-ink')}>{t(filter.label)}</button>)}
+              {STATUS_FILTERS.map(filter => <button key={filter.id} type="button" aria-pressed={statusFilter === filter.id} onClick={() => setStatusFilter(filter.id)} className={cn('min-h-10 rounded-full border px-3 text-sm font-semibold transition-colors duration-160 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40', statusFilter === filter.id ? 'border-ink bg-ink text-canvas' : 'border-line bg-surface text-muted hover:text-ink')}>{t(filter.label)}</button>)}
             </div>
           </div>
         </div>
@@ -306,17 +300,17 @@ const DeliveryTracker: React.FC = () => {
                   </div>
                   <div>
                     <div className="flex flex-wrap gap-1.5"><StatusChip tone={summary.overdue ? 'red' : 'blue'}>{summary.open} {t('open')}</StatusChip>{summary.overdue > 0 && <StatusChip tone="red">{summary.overdue} {t('overdue')}</StatusChip>}{summary.notStarted > 0 && <StatusChip tone="amber">{summary.notStarted} {t(summary.notStarted === 1 ? 'deliverable not started' : 'deliverables not started')}</StatusChip>}<StatusChip tone="emerald">{summary.completed} {t('completed')}</StatusChip></div>
-                    <p className="mt-2 text-xs text-muted">{summary.inProgress} {t('in progress')} · {summary.review} {t('in review')}</p>
+                    <p className="mt-2 text-sm text-muted">{summary.inProgress} {t('in progress')} · {summary.review} {t('in review')}</p>
                   </div>
                   <div>
                     <ProgressBar value={summary.progress} label={t('Work progress')} />
-                    <p className="mt-2 text-xs text-muted">{summary.included > 0
+                    <p className="mt-2 text-sm text-muted">{summary.included > 0
                       ? <>{summary.delivered}/{summary.included} {t('deliverables completed')}{summary.completed > 0 && <> · {summary.completed} {t('tasks done')}</>}</>
                       : <>{summary.completed}/{summary.open + summary.completed} {t('tasks completed')}</>}</p>
                   </div>
                   <div className="min-w-0">
                     <p className="inline-flex items-center gap-1.5 text-sm font-medium text-ink"><CalendarDays className="h-4 w-4 text-accent" />{readableDate(summary.nextDeadline, locale, t)}</p>
-                    <p className="mt-2 truncate text-xs text-muted"><UsersRound className="mr-1 inline h-3.5 w-3.5" />{team.length ? team.join(', ') : t('No team in this period')}</p>
+                    <p className="mt-2 truncate text-sm text-muted"><UsersRound className="mr-1 inline h-3.5 w-3.5" />{team.length ? team.join(', ') : t('No team in this period')}</p>
                   </div>
                   <Button variant="secondary" aria-expanded={expanded} onClick={() => toggleExpanded(deliverySummaryKey(summary))} className="w-full xl:w-auto">{expanded ? t('Hide work') : t('View work')}{expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</Button>
                 </div>
@@ -327,7 +321,7 @@ const DeliveryTracker: React.FC = () => {
                       <section aria-labelledby={`${deliverySummaryKey(summary)}-tasks`}>
                         <h4 id={`${deliverySummaryKey(summary)}-tasks`} className="text-sm font-semibold text-ink">{t('Tasks')}</h4>
                         <div className="mt-3 space-y-2">
-                          {summary.tasks.map(task => <button key={task.id} type="button" onClick={() => setSelectedTaskId(task.id)} className="grid w-full gap-2 rounded-control bg-surface px-3 py-3 text-left ring-1 ring-line/70 transition-colors hover:bg-accent-soft/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div className="min-w-0"><p data-i18n-skip className="truncate text-sm font-semibold text-ink">{isClientView ? getClientTaskTitle(task) : task.title}</p><p className="mt-1 text-xs text-muted">{task.serviceType} · {t('due')} {readableDate(task.dueDate, locale, t)}</p></div><Badge tone={isClientView ? getClientDeliveryStageTone(task) : task.isCompleted || task.status === 'Completed' ? 'emerald' : task.status === 'Waiting Approval' ? 'amber' : 'slate'}>{t(isClientView ? getClientDeliveryStageLabel(task) : task.status)}</Badge></button>)}
+                          {summary.tasks.map(task => <button key={task.id} type="button" onClick={() => setSelectedTaskId(task.id)} className="grid w-full gap-2 rounded-control bg-surface px-3 py-3 text-left ring-1 ring-line/70 transition-colors hover:bg-accent-soft/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div className="min-w-0"><p data-i18n-skip className="truncate text-sm font-semibold text-ink">{task.title}</p><p className="mt-1 text-xs text-muted">{task.serviceType} · {t('due')} {readableDate(task.dueDate, locale, t)}</p></div><Badge tone={task.isCompleted || task.status === 'Completed' ? 'emerald' : task.status === 'Waiting Approval' ? 'amber' : 'slate'}>{t(task.status)}</Badge></button>)}
                           {summary.tasks.length === 0 && <p className="rounded-control bg-surface px-3 py-4 text-sm text-muted ring-1 ring-line/70">{t('No tasks in this period.')}</p>}
                         </div>
                       </section>
@@ -352,4 +346,10 @@ const DeliveryTracker: React.FC = () => {
   );
 };
 
-export default DeliveryTracker;
+/** Clients get their own deliveries page; the tracker compares companies and is for the team. */
+const DeliveryTrackerPage: React.FC = () => {
+  const isClient = useStore(state => state.currentUser?.role === 'Client');
+  return isClient ? <ClientDeliveries /> : <DeliveryTracker />;
+};
+
+export default DeliveryTrackerPage;

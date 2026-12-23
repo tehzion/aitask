@@ -120,7 +120,7 @@ const RegistrationReviewPanel: React.FC<RegistrationReviewPanelProps> = ({
             <Badge tone="amber">{t('Pending')}</Badge>
             {waitingDays >= 7 && <Badge tone="red">{waitingDays}d {t('waiting')}</Badge>}
           </div>
-          <h2 id={`approval-review-title-${registration.id}`} className="mt-2 truncate text-xl font-semibold tracking-[-0.025em] text-ink sm:text-2xl">{registration.name}</h2>
+          <h2 id={`approval-review-title-${registration.id}`} className="mt-2 truncate text-xl font-semibold tracking-tight text-ink sm:text-2xl">{registration.name}</h2>
           <p id={descriptionId} className="mt-1 text-sm leading-6 text-muted">{t('Review identity, requested access, and onboarding before approving this account.')}</p>
         </div>
         <IconButton label={t('approval.closeReview')} onClick={onClose} disabled={isSaving} className="shrink-0">
@@ -1211,7 +1211,7 @@ const Approvals: React.FC = () => {
             <div>
               <h2 id="approvals-access-denied-title" className="font-semibold">{t('Access denied')}</h2>
               <p className="mt-1 text-sm leading-6">{t('Only Boss Koo can review registrations, change member roles, or edit role permissions.')}</p>
-              <Link to="/tasks" className="mt-4 inline-flex min-h-11 items-center rounded-control bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">{t('Return to work')}</Link>
+              <Link to="/tasks" className="mt-4 inline-flex min-h-11 items-center rounded-control bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">{t('Return to work')}</Link>
             </div>
           </div>
         </section>
@@ -1468,7 +1468,7 @@ const Approvals: React.FC = () => {
                       <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
                         {t({ id: 'approval.appliedColon', values: { date: formatLocalizedDate(new Date(reg.createdAt), locale) } })}
                         {days >= 7 && (
-                        <span className="rounded-md bg-red-100 px-1.5 py-0.5 text-[11px] font-bold text-red-700">{days}d {t('pending')}</span>
+                        <span className="rounded-md bg-red-100 px-1.5 py-0.5 text-xs font-bold text-red-700">{days}d {t('pending')}</span>
                         )}
                       </div>
                     </td>
@@ -2185,13 +2185,13 @@ const Approvals: React.FC = () => {
               </div>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
-                  <p className="text-[11px] font-semibold tracking-wide text-emerald-700">{t('Added')}</p>
+                  <p className="text-xs font-semibold tracking-wide text-emerald-700">{t('Added')}</p>
                   <p className="mt-1 text-xs leading-5 text-slate-600">
                     {addedMemberPermissions.length > 0 ? addedMemberPermissions.map(key => t(permissionLabels[key])).join(', ') : t('No additions')}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold tracking-wide text-red-700">{t('Removed')}</p>
+                  <p className="text-xs font-semibold tracking-wide text-red-700">{t('Removed')}</p>
                   <p className="mt-1 text-xs leading-5 text-slate-600">
                     {removedMemberPermissions.length > 0 ? removedMemberPermissions.map(key => t(permissionLabels[key])).join(', ') : t('No removals')}
                   </p>

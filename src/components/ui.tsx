@@ -23,7 +23,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({ title, description, acti
     {/* The title keeps a readable minimum; the actions wrap instead of squeezing it to zero width. */}
     <div className="min-w-0 lg:min-w-[14rem] lg:flex-1">
       {breadcrumb && <div className="mb-2 text-xs font-medium text-muted">{breadcrumb}</div>}
-      <h1 className={cn('app-page-title text-balance font-semibold text-ink', compact ? 'text-2xl leading-8' : 'text-[1.75rem] leading-9 sm:text-[2rem] sm:leading-10')}>{title}</h1>
+      <h1 className={cn('app-page-title text-balance font-semibold text-ink', compact ? 'text-2xl leading-8' : 'text-2xl leading-9 sm:leading-10')}>{title}</h1>
       {description && <p className={cn('mt-1.5 max-w-[65ch] text-pretty text-sm leading-6 text-muted', hideDescriptionOnMobile && 'hidden sm:block')}>{description}</p>}
       {meta && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">{meta}</div>}
     </div>
@@ -44,7 +44,7 @@ export const Button: React.FC<ButtonProps> = ({ className, variant = 'primary', 
       buttonBase,
       'min-h-11 px-4 py-2.5',
       ariaBusy && 'disabled:cursor-wait',
-      variant === 'primary'   && 'bg-accent text-white shadow-[0_5px_12px_-10px_rgb(7_22_18/0.8)] hover:bg-accent/90 dark:text-[rgb(var(--calm-accent-ink))]',
+      variant === 'primary'   && 'bg-brand text-white shadow-[0_5px_12px_-10px_rgb(7_22_18/0.8)] hover:bg-brand/90 dark:text-[rgb(var(--calm-accent-ink))]',
       variant === 'secondary' && 'border border-line bg-surface text-ink hover:border-accent/35 hover:bg-inset',
       variant === 'ghost'     && 'text-muted hover:bg-inset hover:text-ink',
       variant === 'quiet'     && 'px-2 text-accent hover:bg-accent-soft',
@@ -91,7 +91,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({ title, value, icon: Icon
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="text-sm font-medium leading-5 text-muted">{title}</p>
-        <div className="calm-number mt-1.5 text-2xl font-semibold leading-8 tracking-[-0.035em] text-ink">{value}</div>
+        <div className="calm-number mt-1.5 text-2xl font-semibold leading-8 tracking-tight text-ink">{value}</div>
       </div>
       {/* The value carries the meaning; the icon stays a quiet, neutral marker. */}
       {Icon && <Icon className={cn('mt-0.5 h-[18px] w-[18px] shrink-0', tone === 'red' ? 'text-red-600 dark:text-red-300' : 'text-muted')} aria-hidden="true" />}
@@ -175,7 +175,7 @@ export const MetricStrip = ({ label, items }: { label: string; items: StripMetri
       // Valid dl structure (div > dt + dd); a stretched link keeps the whole cell clickable.
       return <div key={item.label} className={`relative bg-surface px-4 py-3 shadow-[inset_-1px_-1px_0_rgb(var(--calm-line)/0.7)] ${to ? 'transition-colors hover:bg-inset focus-within:ring-2 focus-within:ring-inset focus-within:ring-accent/40' : ''}`}>
         <dt className="text-xs font-medium text-muted">{item.label}</dt>
-        <dd className={`calm-number mt-1 text-2xl font-semibold tracking-[-0.04em] ${toneClass}`}>
+        <dd className={`calm-number mt-1 text-2xl font-semibold tracking-tight ${toneClass}`}>
           {to ? <Link to={to} aria-label={`${item.label}: ${item.value}`} className="after:absolute after:inset-0 focus:outline-none">{item.value}</Link> : item.value}
           {isClear && <Check aria-hidden="true" className="ml-1.5 inline h-4 w-4 align-baseline text-emerald-600" />}
         </dd>
@@ -188,7 +188,7 @@ export const StatGroup: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ clas
   <div className={cn('calm-surface grid divide-y divide-line/70 overflow-hidden ring-1 ring-line/70 sm:divide-x sm:divide-y-0', className)} {...props} />
 );
 
-// Active states use the ink tone; the red accent is kept for selection and risk.
+// Active states use the ink tone; red is kept for main buttons (brand) and risk (danger).
 export const StatusChip: React.FC<React.HTMLAttributes<HTMLSpanElement> & { tone?: BadgeProps['tone']; dot?: boolean }> = ({ tone = 'slate', dot = false, className, children, ...props }) => (
   <span className={cn('inline-flex items-center gap-1.5 border-l-2 pl-2 text-xs font-semibold leading-5', tone === 'emerald' ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300' : tone === 'amber' || tone === 'orange' ? 'border-amber-500 text-amber-700 dark:text-amber-300' : tone === 'red' ? 'border-red-500 text-red-700 dark:text-red-300' : tone === 'blue' || tone === 'purple' || tone === 'pink' || tone === 'indigo' ? 'border-ink/70 text-ink' : 'border-line text-muted', className)} {...props}>
     {dot && <span className="h-1.5 w-1.5 rounded-full bg-current opacity-75" aria-hidden="true" />}

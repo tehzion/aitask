@@ -74,8 +74,8 @@ const AttentionDigest: React.FC<AttentionDigestProps> = ({ digest, readyToDelive
           {digest.top.length > 0 && <ul className="mt-3 divide-y divide-line/60" aria-label={t('Most urgent')}>
             {digest.top.map(task => (
               <li key={task.id}>
-                <button type="button" onClick={() => onOpen(task.id)} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-control text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
-                  <span data-i18n-skip className="min-w-0 truncate font-medium text-ink">{task.title}</span>
+                <button type="button" onClick={() => onOpen(task.id)} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-control py-1.5 text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
+                  <span data-i18n-skip className="line-clamp-2 min-w-0 font-medium text-ink">{task.title}</span>
                   <span data-i18n-skip className="shrink-0 text-xs text-muted">{task.clientName}</span>
                 </button>
               </li>

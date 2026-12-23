@@ -92,7 +92,7 @@ const WorkloadSignal = ({ summary }: { summary: TeamWorkloadSummary }) => {
 
 const Metric = ({ label, value, danger = false }: { label: string; value: number; danger?: boolean }) => (
   <div className="min-w-0">
-    <p className="text-[11px] font-medium text-slate-500">{label}</p>
+    <p className="text-xs font-medium text-slate-500">{label}</p>
     <p className={cn('mt-0.5 text-lg font-bold text-slate-900', danger && value > 0 && 'text-red-700')}>{value}</p>
   </div>
 );
@@ -139,7 +139,7 @@ const TaskGroup = ({
               <p className="mt-1 truncate text-xs text-slate-500"><span data-i18n-skip>{task.clientName}</span> · {getLocalizedStatus(task.status, locale)}</p>
             </div>
             <div className="flex items-center justify-between gap-3 sm:justify-end">
-              <span className={cn('rounded-md px-2 py-1 text-[11px] font-semibold', priorityClasses[task.priority])}>{getLocalizedPriority(task.priority, locale)}</span>
+              <span className={cn('rounded-md px-2 py-1 text-xs font-semibold', priorityClasses[task.priority])}>{getLocalizedPriority(task.priority, locale)}</span>
               <span className="text-xs font-medium text-slate-500">
                 {formatTaskDate(task.startDate, locale, noDateLabel)} - {formatTaskDate(task.dueDate, locale, noDateLabel)}
               </span>
@@ -325,7 +325,7 @@ const TeamWorkload: React.FC<TeamWorkloadProps> = ({ tasks, users, onCreateTaskF
                   <td className="px-3 py-3 text-center font-semibold text-slate-700">{summary.dueThisWeek}</td>
                   <td className="px-3 py-3 text-center font-semibold text-slate-700">
                     {summary.open}
-                    {Boolean(summary.effortHours) && <span className="block text-[11px] font-medium text-muted">{t('record.hours', { hours: summary.effortHours })}</span>}
+                    {Boolean(summary.effortHours) && <span className="block text-xs font-medium text-muted">{t('record.hours', { hours: summary.effortHours })}</span>}
                   </td>
                   <td className={cn('px-3 py-3 text-center font-semibold text-slate-700', summary.overdue > 0 && 'text-red-700')}>{summary.overdue}</td>
                   <td className={cn('px-3 py-3 text-center font-semibold text-slate-700', summary.waitingApproval > 0 && 'text-amber-700')}>{summary.waitingApproval}</td>

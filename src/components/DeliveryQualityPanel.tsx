@@ -19,7 +19,7 @@ const formatHours = (hours: number | undefined, t: (key: MessageId, params?: Rec
 const Stat: React.FC<{ label: string; value: string; hint?: string }> = ({ label, value, hint }) => (
   <div className="px-4 py-3">
     <dt className="text-xs font-medium text-muted">{label}</dt>
-    <dd className="calm-number mt-1 text-2xl font-semibold tracking-[-0.04em] text-ink">{value}</dd>
+    <dd className="calm-number mt-1 text-2xl font-semibold tracking-tight text-ink">{value}</dd>
     {hint && <dd className="mt-0.5 text-xs text-muted">{hint}</dd>}
   </div>
 );
@@ -87,13 +87,13 @@ const DeliveryQualityPanel: React.FC = () => {
                 const weekRate = onTimeRate(point);
                 return (
                   <div key={point.weekStart.getTime()} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${formatLocalizedDate(point.weekStart, locale)}: ${point.completed}${weekRate === undefined ? '' : ` · ${weekRate}%`}`}>
-                    <span className="calm-number text-[11px] font-semibold text-ink">{point.completed || ''}</span>
+                    <span className="calm-number text-xs font-semibold text-ink">{point.completed || ''}</span>
                     <span aria-hidden="true" className={`w-full rounded-t ${point.completed ? 'bg-accent' : 'bg-line'}`} style={{ height: `${point.completed ? Math.max(6, (point.completed / peak) * 56) : 3}px` }} />
                   </div>
                 );
               })}
             </div>
-            <div aria-hidden="true" className="mt-1 flex gap-2 text-[10px] text-muted">
+            <div aria-hidden="true" className="mt-1 flex gap-2 text-xs text-muted">
               {trend.map(point => <span key={point.weekStart.getTime()} className="min-w-0 flex-1 text-center">{point.weekStart.getDate()}/{point.weekStart.getMonth() + 1}</span>)}
             </div>
           </Surface>

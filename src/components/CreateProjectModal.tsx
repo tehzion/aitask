@@ -755,7 +755,7 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
           <button
             type="submit" form="create-project-form"
             disabled={isSubmitting || pendingResolution || deletePending}
-            className="px-5 py-2.5 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-5 py-2.5 text-sm font-medium text-white bg-brand rounded-lg hover:bg-brand/90 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
           >
         {isSubmitting ? t('Saving...') : pendingProjectId ? t('Retry saving') : isEditing ? t('Save changes') : t('Create project')}
           </button>

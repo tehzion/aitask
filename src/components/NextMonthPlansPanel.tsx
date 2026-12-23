@@ -61,7 +61,7 @@ const NextMonthPlansPanel = () => {
       {shown.map(row => (
         <li key={row.plan.id} className="flex items-start justify-between gap-3 px-5 py-3">
           <div className="min-w-0">
-            <Link to={`/clients/${encodeURIComponent(row.plan.clientId)}?tab=plan`} className="block truncate text-sm font-semibold text-ink hover:text-accent">
+            <Link to={`/clients/${encodeURIComponent(row.plan.clientId)}?tab=plan`} className="block min-h-6 truncate text-sm font-semibold leading-6 text-ink hover:text-accent">
               <span data-i18n-skip>{row.plan.clientName}</span>
             </Link>
             <p className="truncate text-xs text-muted">

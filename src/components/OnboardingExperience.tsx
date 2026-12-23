@@ -203,7 +203,7 @@ const OnboardingExperience: React.FC = () => {
           </div>
           <div className="min-w-0 flex-1">
             <p className="calm-eyebrow">{isTour ? `${ui.step} ${stepIndex + 1} ${ui.of} ${activeSteps.length}` : welcome.eyebrow}</p>
-            <h2 className="mt-1 text-lg font-semibold tracking-[-0.025em] text-ink">{isTour ? activeStepTitle : welcome.title}</h2>
+            <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">{isTour ? activeStepTitle : welcome.title}</h2>
           </div>
           <button type="button" onClick={() => closeAndRemember('skipped')} aria-label={ui.close} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover:bg-inset hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
             <X className="h-4 w-4" aria-hidden="true" />
@@ -222,7 +222,7 @@ const OnboardingExperience: React.FC = () => {
                   <button type="button" onClick={() => setStepIndex(value => Math.max(0, value - 1))} disabled={stepIndex === 0} className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-line px-3 text-sm font-semibold text-ink transition-colors hover:bg-inset disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />{ui.back}
                   </button>
-                  <button ref={actionRef} type="button" onClick={() => { if (stepIndex >= activeSteps.length - 1) closeAndRemember('completed'); else setStepIndex(value => value + 1); }} className="inline-flex min-h-11 items-center gap-1.5 rounded-control bg-accent px-4 text-sm font-semibold text-white transition-colors hover:bg-accent/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 dark:text-[rgb(var(--calm-accent-ink))]">
+                  <button ref={actionRef} type="button" onClick={() => { if (stepIndex >= activeSteps.length - 1) closeAndRemember('completed'); else setStepIndex(value => value + 1); }} className="inline-flex min-h-11 items-center gap-1.5 rounded-control bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 dark:text-[rgb(var(--calm-accent-ink))]">
                     {stepIndex >= activeSteps.length - 1 ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
                     {stepIndex >= activeSteps.length - 1 ? ui.finish : ui.next}
                   </button>
@@ -232,7 +232,7 @@ const OnboardingExperience: React.FC = () => {
           ) : (
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button type="button" onClick={() => closeAndRemember('skipped')} className="min-h-11 rounded-control px-3 text-sm font-semibold text-muted transition-colors hover:bg-inset hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">{welcome.explore}</button>
-              <button ref={actionRef} type="button" onClick={startTour} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-accent px-4 text-sm font-semibold text-white transition-colors hover:bg-accent/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 dark:text-[rgb(var(--calm-accent-ink))]">
+              <button ref={actionRef} type="button" onClick={startTour} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 dark:text-[rgb(var(--calm-accent-ink))]">
                 <BookOpen className="h-4 w-4" aria-hidden="true" />{welcome.start}
               </button>
             </div>

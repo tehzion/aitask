@@ -17,7 +17,7 @@ registerUiTranslations({
   "Return this task for revision before changing its output files.": "请先将此任务退回修改，再更改成果文件。",
   "The output file has not been confirmed. Retry the save.": "成果文件尚未确认保存，请重试。",
   "Upload output": "上传成果",
-  "PDF or image, up to 100 MB. This file becomes task output for review.": "PDF或图片，最大100 MB。此文件将作为任务成果供审核。",
+  "PDF, image or video, up to 100 MB. This file becomes task output for review.": "PDF、图片或视频，最大100 MB。此文件将作为任务成果供审核。",
   "Uploading and saving output…": "正在上传并保存成果…",
   "Output file saved for review.": "成果文件已保存，可提交审核。",
   "Retry output save": "重试保存成果",
