@@ -5,7 +5,7 @@
   "immutable": false,
   "capturedAt": "2026-12-25T00:00:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: production needs 20261224100000_hod_edit_after_reassign, then 20261225100000_save_refusal_fixes (202 entries recorded after 20261223100000; 204 after apply). It names the rule in refused task, project and company saves, lets a company rename reach tasks in closed projects, lets an HOD correct their own month comment, and keeps a project editable after a team member leaves or changes role.",
+  "status": "PENDING: production needs 20261225100000_save_refusal_fixes (203 entries recorded after 20261224100000; 204 after apply). It names the rule in refused task, project and company saves, lets a company rename reach tasks in closed projects, lets an HOD correct their own month comment, and keeps a project editable after a team member leaves or changes role.",
   "validatedMigrationTail": [
     "20261102150000_task_assigned_at_format",
     "20261102160000_company_rename_with_projects",
@@ -80,16 +80,15 @@
     "20261225100000_save_refusal_fixes"
   ],
   "pendingProductionMigrations": [
-    "20261224100000_hod_edit_after_reassign",
     "20261225100000_save_refusal_fixes"
   ],
   "productionVerification": {
     "historyAligned": false,
-    "historyThrough": "20261223100000_month_price_terms",
-    "latestAppliedMigration": "20261223100000_month_price_terms",
-    "historyCount": 202,
+    "historyThrough": "20261224100000_hod_edit_after_reassign",
+    "latestAppliedMigration": "20261224100000_hod_edit_after_reassign",
+    "historyCount": 203,
     "productionOnlyMigrations": [],
     "checks": "Pending. CI database suite: hod_edit_after_reassign.test.sql, client_events.test.sql, save_refusal_fixes.test.sql, hod_service_execution.test.sql.",
-    "beforeHistoryCount": 202
+    "beforeHistoryCount": 203
   }
 }
