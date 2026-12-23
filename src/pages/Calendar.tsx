@@ -61,6 +61,7 @@ import {
   getCalendarTasks,
   type CalendarFilter,
 } from '../lib/calendarMetrics';
+import { clearCalendarView, readCalendarView, saveCalendarView } from '../lib/calendarView';
 import { isPendingMutationResolution, useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
 import type { Task } from '../types';
@@ -191,14 +192,17 @@ const Calendar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const taskLinkState = taskReturnState(location.pathname, location.search);
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState(new Date());
-  const [viewMode, setViewMode] = useState<'month' | 'week'>('month');
-  const [showHolidays, setShowHolidays] = useState(true);
-  const [calendarFilter, setCalendarFilter] = useState<CalendarFilter>('all');
-  const [companyFilter, setCompanyFilter] = useState('');
-  const [assigneeFilter, setAssigneeFilter] = useState('');
-  const [showTeamTasks, setShowTeamTasks] = useState(true);
+  // Opening a task or another page and coming back keeps the person, company and month.
+  const [savedView] = useState(() => readCalendarView(currentUser?.id, format(today, 'yyyy-MM-dd')));
+  const [currentDate, setCurrentDate] = useState(() => savedView?.date ? parseISO(savedView.date) : new Date());
+  const [selectedDate, setSelectedDate] = useState(() => savedView?.selectedDate ? parseISO(savedView.selectedDate) : new Date());
+  const [viewMode, setViewMode] = useState<'month' | 'week'>(savedView?.mode || 'month');
+  const [showHolidays, setShowHolidays] = useState(savedView?.showHolidays ?? true);
+  const [calendarFilter, setCalendarFilter] = useState<CalendarFilter>(savedView?.filter || 'all');
+  const [companyFilter, setCompanyFilter] = useState(savedView?.companyKey || '');
+  const [companyFilterName, setCompanyFilterName] = useState(savedView?.companyName || '');
+  const [assigneeFilter, setAssigneeFilter] = useState(savedView?.assigneeId || '');
+  const [showTeamTasks, setShowTeamTasks] = useState(savedView?.showTeamTasks ?? true);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [serverTeamRows, setServerTeamRows] = useState<PmTeamCalendarRow[]>([]);
   const [dragState, setDragState] = useState<TaskDragState | null>(null);
@@ -226,6 +230,7 @@ const Calendar: React.FC = () => {
       setSavingTaskId(null); setEditingTaskId(null); setDateDraft(null);
       setPendingDateAttempt(null); setDateDraftError(''); setSyncError(''); setDropSuccess(null);
       setCompanyFilter(''); setAssigneeFilter(''); setCalendarFilter('all');
+      clearCalendarView();
       dateBaseline.current = null;
       markDatesPristine();
     };
@@ -233,6 +238,15 @@ const Calendar: React.FC = () => {
     const generation = operationGeneration;
     return () => { unsubscribe(); generation.current++; };
   }, [markDatesPristine]);
+
+  const viewerId = currentUser?.id;
+  useEffect(() => {
+    if (!viewerId) return;
+    saveCalendarView(viewerId, format(today, 'yyyy-MM-dd'), {
+      assigneeId: assigneeFilter, companyKey: companyFilter, companyName: companyFilterName, filter: calendarFilter, mode: viewMode,
+      showTeamTasks, showHolidays, date: format(currentDate, 'yyyy-MM-dd'), selectedDate: format(selectedDate, 'yyyy-MM-dd'),
+    });
+  }, [assigneeFilter, calendarFilter, companyFilter, companyFilterName, currentDate, selectedDate, showHolidays, showTeamTasks, today, viewMode, viewerId]);
 
   useEffect(() => () => {
     if (successTimer.current) window.clearTimeout(successTimer.current);
@@ -279,10 +293,15 @@ const Calendar: React.FC = () => {
   const assignees = useMemo(() => {
     if (!canUseAssignmentFilters) return [];
     const assignedIds = new Set(visibleTasks.flatMap(getTaskAssigneeIds));
-    return users.filter(user => assignedIds.has(user.id));
-  }, [canUseAssignmentFilters, visibleTasks, users]);
-  const activeCompany = companyNames.has(companyFilter) ? companyFilter : '';
+    // Other PMs' tasks are loaded a month at a time, so the chosen person can
+    // have none in the next month. They stay chosen; it must not jump to everyone.
+    return users.filter(user => assignedIds.has(user.id) || user.id === assigneeFilter);
+  }, [assigneeFilter, canUseAssignmentFilters, visibleTasks, users]);
+  const activeCompany = canUseAssignmentFilters && (companyNames.has(companyFilter) || companyFilterName) ? companyFilter : '';
   const activeAssignee = assignees.some(user => user.id === assigneeFilter) ? assigneeFilter : '';
+  const companyOptions = useMemo(() => (
+    activeCompany && !companyNames.has(activeCompany) ? new Map(companyNames).set(activeCompany, companyFilterName) : companyNames
+  ), [activeCompany, companyFilterName, companyNames]);
   const hasScopeFilter = Boolean(activeCompany || activeAssignee);
   const scopedTasks = useMemo(
     () => hasScopeFilter ? visibleTasks.filter(task =>
@@ -783,6 +802,11 @@ const Calendar: React.FC = () => {
     'no-due-date': t('No due date'),
   };
   const activeFilterLabel = filterLabels[calendarFilter];
+  const scopeNames = [activeAssignee && getUserName(activeAssignee), activeCompany && companyOptions.get(activeCompany)].filter(Boolean) as string[];
+  const nothingInPeriod = hasTaskFilter && !tasks.some(task => {
+    const range = rangeByTaskId.get(task.id);
+    return Boolean(range && !isAfter(range.start, lastWeekEnd) && !isBefore(range.end, firstWeekStart));
+  });
 
   return (
     <div className={pageShell}>
@@ -896,17 +920,20 @@ const Calendar: React.FC = () => {
 
         {canUseAssignmentFilters && filtersOpen && (
           <div id="calendar-filters-panel" role="group" aria-label={t('Task filters')} className="flex flex-wrap items-end gap-3 rounded-panel border border-line bg-surface p-4">
-            {(companyNames.size > 0 || assignees.length > 0) && (
+            {(companyOptions.size > 0 || assignees.length > 0) && (
               <>
           <label className="w-full min-w-0 sm:w-60">
             <span className={fieldLabel}>{t('Company')}</span>
             <select
               className={clsx(inputBase, 'h-11 w-full px-3')}
               value={activeCompany}
-              onChange={event => setCompanyFilter(event.target.value)}
+              onChange={event => {
+                setCompanyFilter(event.target.value);
+                setCompanyFilterName(companyOptions.get(event.target.value) || '');
+              }}
             >
               <option value="">{t('All companies')}</option>
-              {Array.from(companyNames).sort(([, a], [, b]) => a.localeCompare(b, locale)).map(([key, name]) => (
+              {Array.from(companyOptions).sort(([, a], [, b]) => a.localeCompare(b, locale)).map(([key, name]) => (
                 <option key={key} value={key} data-i18n-skip>{name}</option>
               ))}
             </select>
@@ -991,16 +1018,20 @@ const Calendar: React.FC = () => {
       <div className="flex min-w-0 flex-col gap-4 xl:flex-row">
         <div className={clsx(cardBase, 'min-w-0 flex-1 overflow-hidden')} aria-describedby="calendar-drag-hint">
           <h2 id="calendar-grid-title" className="sr-only">{t('Calendar')}</h2>
-            {calendarFilter !== 'all' && (
-              <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 text-sm text-muted">
-                <span>{t('Showing')}: <span className="font-semibold text-ink">{activeFilterLabel}</span></span>
-                <button
+            {hasTaskFilter && (
+              <div data-calendar-showing className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 text-sm text-muted">
+                <span>{t('Showing')}: <span className="font-semibold text-ink">
+                  {scopeNames.length > 0 && <span data-i18n-skip>{scopeNames.join(' · ')}</span>}
+                  {scopeNames.length > 0 && calendarFilter !== 'all' && ' · '}
+                  {calendarFilter !== 'all' && activeFilterLabel}
+                </span>{nothingInPeriod && <span role="status"> · {t(viewMode === 'month' ? 'No tasks this month' : 'No tasks this week')}</span>}</span>
+                {calendarFilter !== 'all' && <button
                   type="button"
                   onClick={() => setCalendarFilter('all')}
                   className="inline-flex min-h-11 items-center rounded-control px-2 font-semibold text-accent transition-colors hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 >
                   {t('Clear filter')}
-                </button>
+                </button>}
               </div>
             )}
           <div className="grid grid-cols-7 border-b border-line bg-inset">

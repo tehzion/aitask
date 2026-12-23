@@ -530,6 +530,8 @@ const zhCopyExtras: Record<string, string> = {
   'Clear filter': '清除筛选',
   'Same date': '同一天',
   'Showing': '显示',
+  'No tasks this month': '本月没有任务',
+  'No tasks this week': '本周没有任务',
   'Public Holiday': '公共假日',
   'Select date': '选择日期',
   'Starts': '开始于',
