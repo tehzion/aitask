@@ -199,7 +199,7 @@ const CreateClientProfileModal: React.FC<Props> = ({ onClose, onCreated, onCreat
           )}
           <div className={modalFooter}>
             <Button type="button" variant="secondary" onClick={requestClose}>{t('Cancel')}</Button>
-            <Button type="submit" disabled={busy || pendingResolution}>{saving ? t('Saving…') : syncBusy && pendingClientId ? t('Waiting for sync…') : pendingClientId ? t('Retry save') : t('Save company')}</Button>
+            <Button type="submit" disabled={busy || pendingResolution}>{saving ? t('Saving…') : syncBusy && pendingClientId ? t('Waiting to be saved…') : pendingClientId ? t('Retry save') : t('Save company')}</Button>
           </div>
         </form>
       )}

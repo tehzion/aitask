@@ -165,7 +165,7 @@ const RegistrationReviewPanel: React.FC<RegistrationReviewPanelProps> = ({
                   onChange={event => onRoleChange(event.target.value as Role)}
                   disabled={isSaving}
                 >
-                  {ROLES.map(option => <option key={option} value={option}>{option}</option>)}
+                  {ROLES.map(option => <option key={option} value={option}>{t(option)}</option>)}
                 </select>
                 <p className="mt-1 text-xs leading-5 text-muted">{t('Requested role:')} <span data-i18n-skip className="font-medium text-ink">{registration.requestedRole}</span></p>
               </div>
@@ -578,7 +578,7 @@ const Approvals: React.FC = () => {
           : msg('approval.bulkApproveNone', { names }),
         'error',
       );
-      setActionError(`Unable to approve: ${names}${failures.length > 3 ? '…' : ''}`);
+      setActionError(`Unable to approve: ${names}${failures.length > 3 ? '…' : ''}. Try them again one at a time.`);
     };
     if (secureAccounts) {
       const actorId = useStore.getState().currentUser?.id;
@@ -1253,6 +1253,8 @@ const Approvals: React.FC = () => {
       <SegmentedTabs
         items={(superAdmin ? approvalTabItems : approvalTabItems.filter(item => item.id === 'members')).map(item => ({
           ...item,
+          label: t(item.label),
+          compactLabel: t(item.compactLabel),
           count: item.id === 'registrations' ? pendingRegs.length : item.id === 'members' ? activeMemberCount : item.id === 'history' ? historyRegs.length : undefined,
         }))}
         value={activeTab}
@@ -1755,7 +1757,7 @@ const Approvals: React.FC = () => {
                         <p data-i18n-skip className="truncate font-semibold text-ink">{reg.name}</p>
                         <p data-i18n-skip className="mt-1 break-words text-xs text-muted">{reg.email}</p>
                       </div>
-                      <Badge tone={reg.status === 'Approved' ? 'emerald' : 'red'}>{reg.status}</Badge>
+                      <Badge tone={reg.status === 'Approved' ? 'emerald' : 'red'}>{t(reg.status)}</Badge>
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                       <span>{reg.requestedRole}</span>
@@ -1775,7 +1777,7 @@ const Approvals: React.FC = () => {
                       <tr key={reg.id} className="hover:bg-inset/40">
                         <td data-i18n-skip className="px-5 py-4 font-medium text-ink"><span className="block">{reg.name}</span><span data-i18n-skip className="mt-1 block text-xs font-normal text-muted">{reg.email}</span></td>
                         <td className="px-5 py-4 text-muted">{reg.requestedRole} · {reg.jobPosition || t('Position not specified')}</td>
-                        <td className="px-5 py-4"><Badge tone={reg.status === 'Approved' ? 'emerald' : 'red'}>{reg.status}</Badge></td>
+                        <td className="px-5 py-4"><Badge tone={reg.status === 'Approved' ? 'emerald' : 'red'}>{t(reg.status)}</Badge></td>
                         <td className="px-5 py-4 text-muted">{formatLocalizedDate(new Date(reg.createdAt), locale)}</td>
                       </tr>
                     ))}
@@ -1815,7 +1817,7 @@ const Approvals: React.FC = () => {
             className={cn(inputBase, 'px-3 py-2 text-sm')}
           >
             <option value="All">{t('All roles')}</option>
-            {ROLES.map(role => <option key={role} value={role}>{role}</option>)}
+            {ROLES.map(role => <option key={role} value={role}>{t(role)}</option>)}
           </select>
         </div>
         {memberDepartmentFilter && <div className="flex flex-wrap items-center gap-2 border-b border-line/80 px-4 py-3 text-sm sm:px-5">
@@ -2515,7 +2517,7 @@ const Approvals: React.FC = () => {
       {confirmation && (
         <ConfirmDialog
           labelledBy={confirmationTitleId}
-          title={confirmation.title}
+          title={t(confirmation.title)}
           description={confirmation.description}
           confirmLabel={confirmation.confirmLabel}
           tone={confirmation.tone}

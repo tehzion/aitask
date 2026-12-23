@@ -1,0 +1,228 @@
+import { registerUiTranslations } from './i18n';
+import { registerServerMessages } from './userFacingMessage';
+
+/**
+ * How each refusal from the database or the account service reads on screen.
+ * The stored text stays as it is: refusal codes are made from it. Loaded with
+ * the pages through pageCopy.ts, so it stays out of the startup bundle.
+ * serverMessageCopy.test.ts fails when a new rule has no Chinese here.
+ */
+type Copy = [en: string, zh: string];
+
+// Rules that only describe the inside of the system share one plain message.
+const shared: Array<[Copy, string[]]> = [
+  [['AiTask could not process this change. Refresh the page and try again. If it keeps failing, contact your workspace administrator.', 'AiTask 无法处理此更改。请刷新页面后重试；若问题持续，请联系工作区管理员。'], [
+    'A command ID is required.', 'A command, member, and expected version are required.', 'A command, member, role, and expected version are required.',
+    'A company deletion operation is required.', 'A generated workflow keeps its frozen deliverable identity.', 'A generated workflow keeps its frozen service items.',
+    'AiTask entities cannot contain secret-like fields', 'Attachment and object scope could not be verified.', 'Choose between 1 and 500 notifications.',
+    'Client notification audience must match the task client.', 'Client notifications must reference a task.', 'Client notifications require a client-visible task.', 'Client notifications require an existing task.',
+    'Commands require between 1 and 500 operations.', 'Comment attachments must be an array.', 'Company deletion contains an invalid operation.', 'Cycle comment scope is invalid.',
+    'Entity history is append-only', 'Existing tasks cannot be promoted into a frozen workflow.', 'Internal tasks cannot notify clients.', 'Invalid cycle status.', 'Invalid deliverable status.',
+    'Invalid feedback rate-limit parameters.', 'Invalid generated workflow task.', 'Invalid member update command.', 'Invalid notification query.', 'Invalid notification update.',
+    'Invalid onboarding command', 'Invalid onboarding payload', 'Invalid receipt operation.', 'Invalid service command.', 'Invalid workflow predecessors.',
+    'Malformed command operation.', 'Malformed command operations.', 'Malformed service operation.', 'Mark all supports read state only.', 'Milestone identifiers must be unique.',
+    'Notifications cannot target the Client role.', 'Notifications require one approved audience.', 'Onboarding command belongs to another request', 'One payment operation is required.',
+    'Only cycle publication fields may be changed.', 'Operational add-on rows cannot contain pricing.', 'Operational service rows cannot contain pricing.',
+    'Payments must be recorded or voided through the payment command.', 'Platforms must be a list.', 'Project Manager assignments must be a list.', 'Project membership assignments must be lists.',
+    'Project team and milestone data is invalid.', 'Service command does not match entity type.', 'Service role required.', 'Staff client notifications require a visible task for that client.',
+    'Staff notifications must belong to the task changed by this command.', 'Staff notifications require an editable task.', 'Staff notifications require one approved audience.',
+    'Staff role notifications may target Admin only.', 'Staff role notifications may target Project Manager only.',
+    'Staff user notifications may target the assignee, the owning Project Manager, an accountable task contact, or a super admin.',
+    'Staff user notifications may target the assignee, the owning Project Manager, an authorized HOD task contact, or a super admin.',
+    'Staff user notifications may target the assignee, the owning Project Manager, or a super admin.', 'Staff user notifications may target the task assignee only.',
+    'Task review evidence is managed by the server.', 'The closure requirement must be true or false.', 'The company version is required.', 'The frozen workflow step already exists.',
+    'The task workflow is not valid.', 'This Staff notification is not permitted.', 'This client feedback command is not allowed.', 'This command was explicitly discarded.', 'This request has no valid date.',
+    'Unknown release notice.', 'Unsupported command type.', 'Unsupported entity type.', 'Unsupported notification category.', 'Use the secure account service for identity or permission changes.',
+    'Use the secure account service to add or remove members.', 'Workflow task does not match its frozen step.', 'Method not allowed', 'Origin not allowed', 'Unsupported account action',
+    'A valid member and request identifier are required.', 'aitask_app_state cannot store password, token, secret, api key, or service-role fields',
+    'Feedback payload must be valid JSON',
+  ]],
+  [['This change could not be accepted. Review the fields and try again.', '此更改无法接受。请检查填写的内容后重试。'], [
+    'The command contains invalid data.', 'The company deletion contains invalid data.', 'The service command contains invalid data.',
+  ]],
+  [['Someone else changed this record. Refresh to see the latest version, then try again.', '此记录已被他人更改。请刷新查看最新版本后重试。'], [
+    'A newer company record is available.', 'A newer member record is available.', 'A newer record is available.', 'A newer version of this record is available.',
+  ]],
+  [['This record already exists. Refresh to see it.', '此记录已存在，请刷新查看。'], ['The record already exists.', 'Receipt already exists.']],
+  [['This record is no longer available. Refresh to see the latest data.', '此记录已不可用，请刷新查看最新数据。'], ['The record no longer exists.', 'Receipt does not exist.']],
+  [['This company is no longer available. Refresh to see the latest list.', '此公司已不可用，请刷新查看最新列表。'], ['The company no longer exists.']],
+  [['This member is no longer available. Refresh to see the latest list.', '此成员已不可用，请刷新查看最新列表。'], ['The member no longer exists.', 'Member account was not found.', 'Member account not found', 'Member not found', 'Member record not found', 'Linked member not found']],
+  [['Sign in again to continue.', '请重新登录以继续。'], ['Authentication is required.', 'Authentication required.', 'Authentication required', 'Invalid session', 'Reviewer session is invalid']],
+  [['Your account is not part of this workspace. Ask your workspace administrator to check your access.', '您的账号不属于此工作区，请让工作区管理员检查您的访问权限。'], [
+    'Workspace membership is required.', 'Workspace membership required.', 'Workspace membership was not found.', 'Workspace was not found.', 'Service workspace membership required.', 'Client workspace membership required.',
+  ]],
+  [['Your account is not linked to a company. Ask your project manager to check it.', '您的账号尚未关联公司，请让项目经理检查。'], ['Client account is not linked to a company.']],
+  [['We could not match your account to one company. Ask your project manager to check it.', '无法将您的账号对应到唯一的公司，请让项目经理检查。'], ['Client workspace mapping is unavailable.']],
+  [['Your account cannot manage service plans. Ask your workspace administrator to check your access.', '您的账号不能管理服务方案，请让工作区管理员检查您的访问权限。'], ['Client plan management is required.', 'The required service capability is missing.', 'Staff cannot create or delete service-management records.']],
+  [['Your account cannot manage packages. Ask your workspace administrator to check your access.', '您的账号不能管理配套，请让工作区管理员检查您的访问权限。'], ['Service catalog management is required.']],
+  [['Your account cannot manage workflows. Ask your workspace administrator to check your access.', '您的账号不能管理工作流，请让工作区管理员检查您的访问权限。'], ['Task template management is required.', 'Workflow generation permission is required.']],
+  [['Your account cannot see prices. Ask your workspace administrator to check your access.', '您的账号不能查看价格，请让工作区管理员检查您的访问权限。'], ['Service price access is required.']],
+  [['Your account cannot record payments. Ask your workspace administrator to check your access.', '您的账号不能记录付款，请让工作区管理员检查您的访问权限。'], ['Payment management and price access are required.']],
+  [['Only the Super Admin can do this.', '只有超级管理员可以执行此操作。'], [
+    'Super-admin approval required.', 'Member security fields require administrator access.', 'Only administrators can manage another member.', 'Only the Super Admin can manage another member.', 'Only Boss Koo can manage another member.',
+    'Boss Koo Super Admin access is required. Sign in with the Boss Koo account.',
+  ]],
+  [['Only the Super Admin holds these permissions. They cannot be given to anyone else.', '这些权限仅限超级管理员，不能授予他人。'], [
+    'Protected Boss Koo permissions cannot be delegated.', 'Protected custom-role permissions are reserved for Boss Koo.', 'Protected member permissions are reserved for Boss Koo.',
+    'Protected account-management and global-report permissions are reserved for Boss Koo',
+  ]],
+  [['Built-in roles cannot be changed or deleted. Create a custom role instead.', '内置角色不能更改或删除，请改为创建自定义角色。'], [
+    'Built-in role templates cannot be deleted.', 'Built-in role templates must keep their canonical identity.', 'The protected HOD identity cannot be changed.', 'The protected HOD role cannot be changed.', 'The built-in HOD role must remain an editable department-scoped HOD template.',
+  ]],
+  [['Choose a custom role that matches this member’s role.', '请选择与此成员角色相符的自定义角色。'], [
+    'Built-in roles cannot be assigned as custom member roles.', 'Custom role base role must match the member role.', 'This role can only be assigned to a matching editable custom role.', 'This role can only be assigned to a matching member role.',
+  ]],
+  [['This custom role is no longer available. Choose another role.', '此自定义角色已不可用，请选择其他角色。'], ['Custom role not found']],
+  [['Choose a valid role.', '请选择有效的角色。'], ['Choose a valid system role.', 'Invalid member role']],
+  [['Choose at least one valid department.', '请至少选择一个有效的部门。'], ['Internal members have an invalid department set.', 'Internal members require at least one valid department.', 'Invalid internal department.', 'Duplicate departments are not allowed.', 'Choose at least one valid department']],
+  [['Another member already uses this email. Use a different one.', '其他成员已使用此邮箱，请换一个。'], ['Email already belongs to another member', 'Auth user is already linked to another member', 'Another account already uses this email address', 'Another user already uses that email.']],
+  [['The company of an existing record cannot be changed.', '现有记录所属的公司不能更改。'], ['Service company identity cannot be changed.', 'Service records must belong to the same company as their parent.']],
+  [['Only the Super Admin can change who owns a company.', '只有超级管理员可以更改公司负责人。'], ['Company ownership cannot be changed', 'Company ownership cannot be changed.']],
+  [['The prices of a started month cannot be changed. Edit the plan or add an add-on instead.', '已开始月份的价格不能更改，请改为编辑方案或添加附加项。'], ['A published service cycle keeps its frozen pricing snapshot.', 'A service cycle pricing snapshot cannot be changed after creation.']],
+  [['A recorded payment cannot be edited. Void it and record a new one.', '已记录的付款不能编辑，请作废后重新记录。'], ['Receipts are immutable; void and replace.']],
+  [['Project Managers on a project must be active Project Manager accounts.', '项目的项目经理必须是启用中的项目经理账号。'], ['Project Managers must be active non-Super-Admin Project Manager accounts.']],
+  [['Department leads on a project must be active HOD accounts.', '项目的部门负责人必须是启用中的部门主管账号。'], ['Project department leads must be HOD accounts.', 'Project department leads must be active HOD accounts.']],
+  [['Staff on a project must be active Staff accounts.', '项目的员工必须是启用中的员工账号。'], ['Project staff assignments must reference active Staff accounts.', 'Project staff must be active Staff accounts.']],
+  [['You can only change your own comments.', '您只能更改自己的评论。'], ['Comments must belong to the signed-in member.', 'Staff comments must be valid and owned by the signed-in member.']],
+  [['Only Project Managers can rename companies.', '只有项目经理可以重命名公司。'], ['Only Project Managers can rename clients', 'Only admins can rename clients']],
+  [['This company is outside your portfolio.', '该公司不在您的管理范围内。'], ['This client is outside your assigned scope.', 'This company is outside your portfolio']],
+  [['Enter a name and a valid email address.', '请输入姓名和有效的邮箱地址。'], ['A verified Auth user, name, and email are required', 'Linked member and valid email required.', 'A valid email and name are required']],
+  [['Enter a valid email address.', '请输入有效的邮箱地址。'], ['Valid email required', 'Enter a valid email address', 'The Auth account does not have an email address']],
+  [['Choose the client’s company.', '请选择客户所属的公司。'], ['Client company is required']],
+  [['The invitation could not be sent. Your draft is kept. Try again.', '无法发送邀请。您的草稿已保留，请重试。'], [
+    'Invitation confirmation is pending. Keep this draft and retry; the prepared login has been retained.', 'Invitation delivery is not confirmed. Keep this draft and retry.', 'Onboarding could not be reserved. Keep this draft and retry after the backend is available.',
+    'Another onboarding request for this email is pending. Retry the original request', 'Unable to prepare the Auth user',
+  ]],
+  [['This registration does not match the sign-in account. Ask the person to register again.', '此注册与登录账号不符，请让对方重新注册。'], ['An unrelated Auth account cannot be adopted', 'Auth account does not match onboarding', 'Registration email does not match the Auth user']],
+  [['This registration is no longer waiting. Refresh to see the latest list.', '此注册申请已不在等待中，请刷新查看最新列表。'], ['Pending Staff registration not found', 'Only Staff registrations can be approved']],
+  [['Super Admin accounts are protected and cannot be changed here.', '超级管理员账号受保护，不能在此更改。'], ['Protected Super Admin accounts cannot be changed through member onboarding', 'Protected Super Admin accounts cannot be deleted', 'Protected member cannot be deleted']],
+  [['This service is temporarily unavailable. Try again later.', '此服务暂时不可用，请稍后重试。'], [
+    'Function configuration is incomplete', 'The public AiTask URL is not configured', 'Unexpected server error. Please retry.', 'Auth user list exceeded the pagination safety limit', 'Email changes are temporarily unavailable. Please try again later.', 'Email confirmation is temporarily unavailable.',
+    'Feedback service is temporarily unavailable. Please try again later.', 'Feedback service is unavailable',
+  ]],
+  [['We could not check this account. Try again in a moment.', '无法核实此账号，请稍后重试。'], ['Unable to verify Super Admin access. Please try again.', 'Unable to verify the Auth user', 'Unable to verify the member account', 'Unable to verify the new email address', 'Unable to activate the Staff login', 'Unable to delete the Auth account', 'Unable to update the login email']],
+  [['There have been too many attempts. Wait a moment and try again.', '尝试次数过多，请稍后再试。'], ['Too many requests. Please try again later.', 'Too many submissions. Please try again later.']],
+  [['This Staff member must confirm their email before you can approve them.', '该员工必须先验证邮箱，您才能批准。'], ['The Staff member has not verified their email yet', 'The Staff member must verify their signup email before approval']],
+];
+
+// One rule, one message: [server text, English shown, Chinese shown].
+const single: Array<[string, string, string]> = [
+  ['A Project Manager cannot assign a project to another Project Manager.', 'Only the Super Admin can give a project to another Project Manager.', '只有超级管理员可以将项目交给其他项目经理。'],
+  ['A member with this name already exists', 'A member with this name already exists. Use a different name.', '已有同名成员，请使用其他姓名。'],
+  ['A next-month plan already exists for this service plan.', 'Next month is already planned for this service plan. Refresh to see it.', '此服务方案的下个月已安排，请刷新查看。'],
+  ['A project creator must own the new project.', 'You must be the Project Manager of a project you create.', '您创建的项目必须由您担任项目经理。'],
+  ['A project milestone is invalid.', 'Check the milestone name, date and responsible person.', '请检查里程碑的名称、日期和负责人。'],
+  ['A rating needs a number of stars from 1 to 5.', 'Choose a rating from 1 to 5 stars.', '请选择 1 至 5 星的评分。'],
+  ['A selected project is outside your authority.', 'You do not manage one of the selected projects. Remove it and try again.', '您不负责所选的其中一个项目，请移除后重试。'],
+  ['Add an output link or upload a deliverable file before sending this linked task for review or completing it.', 'Add an output link or upload a deliverable file before sending this linked task for review or completing it.', '送审或完成此任务前，请添加产出链接或上传文件。'],
+  ['An abandoned attachment cannot be referenced. Upload it again.', 'This file is no longer available. Upload it again.', '此文件已不可用，请重新上传。'],
+  ['Ask the HOD or project manager to return approved work for revision.', 'Ask the HOD or project manager to return approved work for revision.', '此工作已批准。请让部门主管或项目经理将其退回修订。'],
+  ['Assigned Project Manager access is required.', 'Only a Project Manager of this project can do this.', '只有此项目的项目经理可以执行此操作。'],
+  ['Choose HOD or Staff and at least one project.', 'Choose HOD or Staff, and at least one project.', '请选择部门主管或员工，并至少选择一个项目。'],
+  ['Choose a calendar range of up to 120 days.', 'Choose a calendar range of up to 120 days.', '请选择不超过 120 天的日历范围。'],
+  ['Choose a tax rate from 0 to 100%.', 'Choose a tax rate from 0 to 100%.', '请选择 0 至 100% 的税率。'],
+  ['Choose a valid project approval default.', 'Choose a valid approval setting for this project.', '请为此项目选择有效的审批设置。'],
+  ['Choose a valid project status.', 'Choose a valid project status.', '请选择有效的项目状态。'],
+  ['Choose a valid task approval workflow.', 'Choose a valid approval setting for this task.', '请为此任务选择有效的审批设置。'],
+  ['Choose another month to keep.', 'Choose a different month to keep.', '请选择另一个要保留的月份。'],
+  ['Client creation is not permitted.', 'Your account cannot add companies. Ask your workspace administrator to check your access.', '您的账号不能添加公司，请让工作区管理员检查您的访问权限。'],
+  ['Client members must belong only to Client.', 'Client accounts cannot belong to an internal department.', '客户账号不能属于内部部门。'],
+  ['Comment attachments must be uploaded by the signed-in member for this month.', 'You can only attach files you uploaded for this month. Upload the file again.', '您只能附加自己为本月上传的文件，请重新上传。'],
+  ['Email change requires a current-password check.', 'Enter your current password to change your email.', '更改邮箱前请输入当前密码。'],
+  ['Every required workflow step and internal review must be approved before delivery.', 'Finish every required step and internal review before delivery.', '交付前请完成所有必需步骤和内部审核。'],
+  ['HOD permissions must remain department-scoped and cannot manage services or approvals.', 'An HOD role cannot manage service plans or registrations.', '部门主管角色不能管理服务方案或注册审批。'],
+  ['Invalid amount or future payment date.', 'Enter a valid amount and a payment date that is not in the future.', '请输入有效的金额，付款日期不能晚于今天。'],
+  ['Invalid amount.', 'Enter a valid amount.', '请输入有效的金额。'],
+  ['Members may update only their own name, email, avatar, and password-reset completion', 'You can only change your own name, email and photo.', '您只能更改自己的姓名、邮箱和照片。'],
+  ['Milestone responsibility must stay within the project team.', 'The person responsible for a milestone must be on the project team. Choose someone else for the milestone first.', '里程碑负责人必须在项目团队中，请先为里程碑选择其他负责人。'],
+  ['One or more notifications are unavailable.', 'Some notifications are no longer available. Refresh and try again.', '部分通知已不可用，请刷新后重试。'],
+  ['Only Boss Koo can create members.', 'Only the Super Admin can create members.', '只有超级管理员可以创建成员。'],
+  ['Only Boss Koo can manage every task.', 'Only the Super Admin can manage every task.', '只有超级管理员可以管理所有任务。'],
+  ['Only Boss Koo or a Project Manager creating their own project can add a project.', 'Only the Super Admin or a Project Manager can add a project.', '只有超级管理员或项目经理可以添加项目。'],
+  ['Only Boss Koo or an assigned Project Manager can change HOD project membership.', 'Only the Super Admin or a Project Manager of this project can change its HODs.', '只有超级管理员或此项目的项目经理可以更改项目的部门主管。'],
+  ['Only Boss Koo or an assigned Project Manager can change project status.', 'Only the Super Admin or a Project Manager of this project can change its status.', '只有超级管理员或此项目的项目经理可以更改项目状态。'],
+  ['Only a Project Manager can write the client brief.', 'Only a Project Manager can write the client brief.', '只有项目经理可以填写客户简报。'],
+  ['Only a Project Manager or the client can rate a delivery.', 'Only a Project Manager or the client can rate a delivery.', '只有项目经理或客户可以评价交付内容。'],
+  ['Only a project manager can confirm completion after HOD approval.', 'Only a Project Manager can confirm completion after the HOD approves.', '部门主管批准后，只有项目经理可以确认最终完成。'],
+  ['Only a project manager can confirm completion after internal approval.', 'Only a Project Manager can confirm completion after internal review.', '内部审核通过后，只有项目经理可以确认最终完成。'],
+  ['Only deliverable execution fields may be changed.', 'You can update the progress of this deliverable, but not its other details.', '您可以更新此交付物的进度，但不能更改其他内容。'],
+  ['Staff may update deliverable execution fields only.', 'You can update the progress of this deliverable, but not its other details.', '您可以更新此交付物的进度，但不能更改其他内容。'],
+  ['Staff may update attachments on their own cycle comments only.', 'On month comments, you can only change files on your own comments.', '在月份评论中，您只能更改自己评论的文件。'],
+  ['Only project managers can see the team calendar.', 'Only Project Managers can see the team calendar.', '只有项目经理可以查看团队日历。'],
+  ['Only super admins can dismiss crash reports.', 'Only the Super Admin can dismiss crash reports.', '只有超级管理员可以关闭崩溃报告。'],
+  ['Only super admins can view crash reports.', 'Only the Super Admin can view crash reports.', '只有超级管理员可以查看崩溃报告。'],
+  ['Only team members can read workspace changes.', 'Only team members can see workspace changes.', '只有团队成员可以查看工作区更改。'],
+  ['Only the Super Admin can change worker type.', 'Only the Super Admin can change worker type.', '只有超级管理员可以更改员工类型。'],
+  ['Only the assigned Staff member can complete a task without internal approval.', 'Only the assigned Staff member can complete a task that needs no internal review.', '无需内部审核的任务，只能由被分配的员工完成。'],
+  ['Only the assigned executor or responsible Project Manager can submit this task for review.', 'Only the assignee or the Project Manager can send this task for review.', '只有任务负责人或项目经理可以将此任务送审。'],
+  ['Only the client can answer this request.', 'Only the client can answer this request.', '只有客户可以回复此请求。'],
+  ['Only the client can record customer acceptance before final completion.', 'The client must approve this work before it can be completed.', '客户批准后，此工作才能完成。'],
+  ['Only the department HOD, responsible Project Manager or Boss Koo can approve internal review.', 'Only the department HOD, the Project Manager or the Super Admin can approve this review.', '只有部门主管、项目经理或超级管理员可以通过此审核。'],
+  ['Only the responsible project manager can change the approval requirement.', 'Only the Project Manager can change whether this task needs approval.', '只有项目经理可以更改此任务是否需要审批。'],
+  ["Reassign this member's tasks before deleting the account", 'Give this member’s tasks to someone else before deleting the account.', '删除账号前，请先将此成员的任务分配给其他人。'],
+  ['Receipt changed or missing void reason.', 'This payment changed, or the reason for voiding it is missing. Refresh, enter a reason and try again.', '此付款已更改，或缺少作废原因。请刷新、填写原因后重试。'],
+  ['Reopen the closed project before modifying its tasks.', 'This project is closed. Reopen it before changing its tasks.', '此项目已关闭，请重新开启后再更改任务。'],
+  ['Resolve the required closure checklist before closing this project.', 'Finish the closing checklist before closing this project.', '关闭项目前请先完成关闭清单。'],
+  ['Service items must have unique identities.', 'A service item is listed twice. Remove the duplicate and try again.', '有重复的服务项目，请移除重复项后重试。'],
+  ['Staff task ownership is immutable.', 'You cannot change who created or owns this task.', '您不能更改此任务的创建人或负责人。'],
+  ['The completed member no longer exists. Start a new invitation', 'This member was removed. Start a new invitation.', '此成员已被移除，请重新发送邀请。'],
+  ['The member already exists.', 'This member already exists. Refresh to see them.', '此成员已存在，请刷新查看。'],
+  ['The member is outside your assigned project scope.', 'This member is not on any project you manage.', '此成员不在您负责的任何项目中。'],
+  ['The selected milestone does not belong to this project.', 'Choose a milestone from this project.', '请选择此项目的里程碑。'],
+  ['The workspace changed. Refresh before recording payment.', 'The saved data changed. Refresh before recording this payment.', '已保存的数据有更改，请刷新后再记录此付款。'],
+  ['This account cannot be deactivated by a Project Manager.', 'Only the Super Admin can deactivate this account.', '只有超级管理员可以停用此账号。'],
+  ['This cycle is outside your client access.', 'This month belongs to a company outside your access.', '此月份所属的公司不在您的访问范围内。'],
+  ['This existing account cannot be assigned by a Project Manager.', 'Only the Super Admin can add this existing account.', '只有超级管理员可以添加此现有账号。'],
+  ['This project is outside your assigned scope.', 'You do not have access to this project. Ask its Project Manager to add you.', '您无权访问此项目，请让其项目经理将您加入。'],
+  ['This project still has linked tasks. Unlink them before deleting the project.', 'This project still has tasks. Move or unlink them before deleting it.', '此项目仍有任务，请先移动或取消关联后再删除。'],
+  ['This source plan is outside your access.', 'You do not have access to this plan.', '您无权访问此方案。'],
+  ['This work is already finished.', 'This work is already finished.', '此工作已完成。'],
+  ['Use the Active, Completed, and Closed project lifecycle in order.', 'Change the project status in order: Active, Completed, then Closed.', '请按“进行中、已完成、已关闭”的顺序更改项目状态。'],
+  ['Use the available task action for this workflow stage.', 'This task is not at that step yet. Refresh and use the button shown on the task.', '此任务尚未到该步骤，请刷新后使用任务上显示的按钮。'],
+  ['You cannot delete this company.', 'You cannot delete this company. Ask its owner or the Super Admin.', '您不能删除此公司，请联系其负责人或超级管理员。'],
+  ['You cannot update this task.', 'You cannot change this task. Ask its Project Manager to check your access.', '您不能更改此任务，请让项目经理检查您的访问权限。'],
+  ['You do not have permission to manage this member.', 'Your account cannot manage this member.', '您的账号不能管理此成员。'],
+  ['Your role cannot create projects.', 'Your role cannot create projects. Ask a Project Manager.', '您的角色不能创建项目，请联系项目经理。'],
+  // Account service (supabase/functions)
+  ['A different member account is required', 'You cannot do this to your own account.', '您不能对自己的账号执行此操作。'],
+  ['A temporary password of at least 12 characters is required', 'Enter a temporary password of at least 12 characters.', '请输入至少 12 个字符的临时密码。'],
+  ['An Auth account already exists for this email. Use its pending registration instead.', 'This email already has an account. Approve its waiting registration instead.', '此邮箱已有账号，请改为批准其等待中的注册申请。'],
+  ['Choose at least one authorised project.', 'Choose at least one project you manage.', '请至少选择一个您负责的项目。'],
+  ['Current password is incorrect', 'The current password is incorrect. Try again.', '当前密码不正确，请重试。'],
+  ['Current password is required', 'Enter your current password.', '请输入当前密码。'],
+  ['Only Boss Koo can assign custom account roles.', 'Only the Super Admin can assign custom roles.', '只有超级管理员可以分配自定义角色。'],
+  ['Project Managers cannot approve workspace registrations.', 'Only the Super Admin can approve registrations.', '只有超级管理员可以批准注册申请。'],
+  ['Project Managers may only create HOD and Staff accounts.', 'Project Managers can only add HOD and Staff accounts.', '项目经理只能添加部门主管和员工账号。'],
+  ['Reload AiTask, restore your draft, then retry this invitation.', 'Reload AiTask, restore your draft, then send the invitation again.', '请重新加载 AiTask、恢复草稿，然后重新发送邀请。'],
+  ['This signed-in account is not linked to an AiTask member. Sign out and sign in again.', 'This account is not linked to an AiTask member. Sign out and sign in again.', '此账号未关联 AiTask 成员，请退出后重新登录。'],
+  ['Unable to request account deactivation.', 'Unable to request account deactivation.', '无法申请停用账号。'],
+  ['Feedback for this email has already been submitted', 'Feedback for this email has already been submitted.', '此邮箱已提交过反馈。'],
+  ['Feedback payload is too large', 'Your feedback is too long. Shorten it and try again.', '反馈内容过长，请缩短后重试。'],
+  ['Feedback reviewer access required', 'Your account cannot view feedback results.', '您的账号不能查看反馈结果。'],
+  ['Please answer every checklist item', 'Answer every checklist item.', '请完成所有检查项目。'],
+  ['Please complete the ratings', 'Complete the ratings.', '请完成评分。'],
+  ['Please complete the required fields', 'Complete the required fields.', '请填写必填项。'],
+  ['Please explain every item marked as an issue', 'Explain every item marked as an issue.', '请说明每个标记为有问题的项目。'],
+  ['Reviewer login required', 'Sign in to view the feedback results.', '请登录以查看反馈结果。'],
+  ['Unable to load feedback results', 'The feedback results could not be loaded. Try again.', '无法加载反馈结果，请重试。'],
+  ['Unable to save feedback. Please try again.', 'Your feedback could not be saved. Try again.', '无法保存您的反馈，请重试。'],
+  // Sign-in service (Supabase Auth)
+  ['New password should be different from the old password.', 'Choose a password you have not used for this account.', '新密码不能与旧密码相同。'],
+  ['Password is known to be weak and easy to guess, please choose a different one.', 'This password is easy to guess. Choose a different one.', '此密码容易被猜到，请换一个。'],
+  ['Email rate limit exceeded', 'Too many emails were requested. Wait a few minutes and try again.', '请求邮件次数过多，请几分钟后再试。'],
+  ['email rate limit exceeded', 'Too many emails were requested. Wait a few minutes and try again.', '请求邮件次数过多，请几分钟后再试。'],
+];
+
+const shown: Record<string, string> = {};
+const chinese: Record<string, string> = {};
+for (const [[en, zh], messages] of shared) {
+  chinese[en] = zh;
+  for (const message of messages) shown[message] = en;
+}
+for (const [message, en, zh] of single) {
+  chinese[en] = zh;
+  shown[message] = en;
+}
+
+registerServerMessages(shown);
+registerUiTranslations(chinese);

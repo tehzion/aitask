@@ -40,8 +40,8 @@ const WorkflowTemplateManager = () => {
     }),
     findRecord: id => useStore.getState().serviceWorkflowTemplates.find(template => template.id === id),
     persist: (value, id) => saveWorkflowTemplate({ ...value, id }), remove: deleteWorkflowTemplate,
-    command: 'service_workflow.manage', savedMessage: 'Workflow saved. Existing client and month snapshots were not changed.',
-    deletedMessage: 'Workflow template deleted. Frozen copies in plans remain unchanged.',
+    command: 'service_workflow.manage', savedMessage: 'Workflow saved. Existing client plans and months were not changed.',
+    deletedMessage: 'Workflow template deleted. Plans that already use it were not changed.',
   });
   const [templateToDelete, setTemplateToDelete] = React.useState<ServiceWorkflowTemplate | null>(null);
 
@@ -67,7 +67,7 @@ const WorkflowTemplateManager = () => {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-5">
         <div>
           <h2 id="workflow-templates-title" className="font-semibold text-slate-950">{t('Task Workflow Templates')}</h2>
-          <p className="mt-1 text-sm text-slate-500">{t('Reusable internal task chains that are frozen with each client plan.')}</p>
+          <p className="mt-1 text-sm text-slate-500">{t('Reusable internal task chains. Each client plan keeps the version it started with.')}</p>
         </div>
         <Button variant="secondary" onClick={() => edit()} disabled={saving || hasPending}><Workflow className="h-4 w-4" />{t('New workflow')}</Button>
       </div>
@@ -137,7 +137,7 @@ const WorkflowTemplateManager = () => {
         <ConfirmDialog
           labelledBy="delete-workflow-template-title"
           title={t(`Delete the "${templateToDelete.name}" workflow template?`)}
-          description={t('Plans that already froze this workflow keep their copy.')}
+          description={t('Plans that already use this workflow are not affected.')}
           confirmLabel={t('Delete workflow')}
           busy={saving}
           onClose={() => setTemplateToDelete(null)}

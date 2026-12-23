@@ -44,12 +44,15 @@ export const I18nProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       }
       return formatMessage({ ...descriptor, values: localized }, locale);
     }
+    // Look the sentence up before filling it in. Once "{count}" is a number the
+    // sentence no longer matches its translation and would stay in English.
+    const template = values ? translateUiText(safeValue, locale) : safeValue;
     const resolvedValue = values
-      ? safeValue.replace(/\{(\w+)\}/g, (match, key: string) => (
+      ? template.replace(/\{(\w+)\}/g, (match, key: string) => (
         Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match
       ))
       : safeValue;
-    return translateUiText(resolvedValue, locale);
+    return template !== safeValue ? resolvedValue : translateUiText(resolvedValue, locale);
   }, [locale]);
 
   React.useEffect(() => {

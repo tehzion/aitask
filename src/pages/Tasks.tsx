@@ -33,7 +33,7 @@ import { useTaskNextStep } from '../hooks/useTaskNextStep';
 import { countTasksByStageFilter, isTaskInStageFilter, parseTaskStageFilter, type TaskStageFilter } from '../lib/taskStage';
 import TaskStageFilterBar from '../components/TaskStageFilterBar';
 import { buildStaffWorkQueue, isStaffGuidedActionEnabled } from '../lib/staffWorkspace';
-import { formatLocalizedDate } from '../lib/i18n';
+import { formatLocalizedDate, formatLocalizedDateRange } from '../lib/i18n';
 import StaffAllWork from '../components/StaffAllWork';
 import ClientDeliveries from '../components/ClientDeliveries';
 import { useImeSafeInput } from '../hooks/useImeSafeInput';
@@ -422,8 +422,8 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
     activeClient ? `Client: ${activeClient}` : filterClient !== 'All' && filterClient,
     filterStatus !== 'All' && filterStatus,
     filterPriority !== 'All' && filterPriority,
-    dateFrom && `From ${dateFrom}`,
-    dateTo && `To ${dateTo}`,
+    dateFrom && `From ${formatLocalizedDateRange(dateFrom, undefined, 'en')}`,
+    dateTo && `To ${formatLocalizedDateRange(dateTo, undefined, 'en')}`,
     activeProject && activeProject.projectName,
     taskIdFilter && taskIdFilter,
     routeFocus === 'overdue' && 'Overdue',

@@ -184,7 +184,7 @@ test('Client 2.0 is approval-first, mobile-safe, and fails closed', async ({ pag
   await expect(page.getByRole('link', { name: '全部交付内容' })).toBeVisible();
   if (seeded.clientId) {
     await page.getByRole('tab', { name: '概览' }).click();
-    await expect(page.getByText('等待 PM 确认完成', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('等待项目经理确认完成', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Needs your review', { exact: true })).toHaveCount(0);
   }
   const axe = await new AxeBuilder({ page }).include('main').analyze();

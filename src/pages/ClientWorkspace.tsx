@@ -891,7 +891,7 @@ const OperationsClientWorkspace = () => {
                                 : "slate"
                             }
                           >
-                            {deliverable.status}
+                            {t(deliverable.status)}
                           </Badge>
                         ) : (
                           <div>
@@ -1034,7 +1034,7 @@ const OperationsClientWorkspace = () => {
                           : "slate"
                     }
                   >
-                    {displayPlan.status}
+                    {t(planStatusLabel(displayPlan.status))}
                   </Badge>
                 )}
                 {activePlan && !selectedCycle && activePlan.status === "Draft" && canManagePlans && (
@@ -1334,7 +1334,7 @@ const OperationsClientWorkspace = () => {
               }}
               className="mt-2 block min-h-11 w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-muted file:mr-3 file:rounded-control file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:font-semibold file:text-accent focus:outline-none focus:ring-2 focus:ring-accent/35"
             />
-            <p id="activity-file-help" className="mt-1 text-xs leading-5 text-muted">{t("Optional private PDF, image or video. Uploads require the secure workspace backend.")}</p>
+            <p id="activity-file-help" className="mt-1 text-xs leading-5 text-muted">{t("Optional private PDF, image or video. Uploads work only in the live workspace.")}</p>
             {file && (
               <div id="activity-file-selection" className="mt-3 flex items-center justify-between gap-3 rounded-control border border-line bg-inset px-3 py-2.5 text-sm" role="status">
                 <div className="min-w-0">

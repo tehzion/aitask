@@ -1106,8 +1106,8 @@ const Calendar: React.FC = () => {
                             {dayHolidays.length > 0 && inMonth && (
                               <span
                                 role="img"
-                                title={dayHolidays.map(holiday => holiday.name).join(', ')}
-                                aria-label={t('calendar.holiday', { names: dayHolidays.map(holiday => holiday.name).join(', ') })}
+                                title={dayHolidays.map(holiday => t(holiday.name)).join(', ')}
+                                aria-label={t('calendar.holiday', { names: dayHolidays.map(holiday => t(holiday.name)).join(', ') })}
                               >
                                 <Flag className={clsx('h-3 w-3', HOLIDAY_COLORS[primaryHoliday.category].text)} aria-hidden="true" />
                               </span>
@@ -1138,9 +1138,9 @@ const Calendar: React.FC = () => {
                               'mx-1 hidden truncate rounded px-1 py-0.5 text-xs font-semibold leading-tight md:block',
                               HOLIDAY_COLORS[primaryHoliday.category].badge,
                             )}
-                            title={dayHolidays.map(holiday => holiday.name).join(' · ')}
+                            title={dayHolidays.map(holiday => t(holiday.name)).join(' · ')}
                           >
-                            {primaryHoliday.name}
+                            {t(primaryHoliday.name)}
                           </div>
                         )}
 
@@ -1310,7 +1310,7 @@ const Calendar: React.FC = () => {
                     )}
                   >
                     <span className={clsx('h-2 w-2 shrink-0 rounded-full', HOLIDAY_COLORS[holiday.category].dot)} />
-                    {holiday.name}
+                    {t(holiday.name)}
                   </div>
                 ))}
               </div>
@@ -1637,7 +1637,7 @@ const Calendar: React.FC = () => {
                 </div>
               ) : hasBlockedMutation && (
                 <div className="rounded-control border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-medium text-amber-800" role="alert">
-                  <p>{t('Resolve the current sync issue with Retry or Discard before changing these dates.')}</p>
+                  <p>{t('Choose Retry or Discard for the unsaved change before changing these dates.')}</p>
                   <BackendFreshness compact className="mt-3" />
                 </div>
               )}

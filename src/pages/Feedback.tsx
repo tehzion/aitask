@@ -5,6 +5,7 @@ import { CheckCircle2, ClipboardCheck, Languages, Send } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/ui';
 import { inputBase } from '../components/uiTokens';
+import { getLocalizedRole } from '../lib/localeLabels';
 import {
   FEEDBACK_CAMPAIGN,
   FEEDBACK_DEADLINE_EN,
@@ -179,9 +180,9 @@ const Feedback: React.FC = () => {
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">{t.name}<input required maxLength={100} className={cn(inputBase, 'mt-2 px-3 py-2.5')} value={name} onChange={event => setName(event.target.value)} /></label>
             <label className="text-sm font-medium text-slate-700">{t.email}<input required type="email" maxLength={254} className={cn(inputBase, 'mt-2 px-3 py-2.5')} value={email} onChange={event => setEmail(event.target.value)} /></label>
-            <label className="text-sm font-medium text-slate-700">{t.role}<select className={cn(inputBase, 'mt-2 px-3 py-2.5')} value={role} onChange={event => setRole(event.target.value as FeedbackRole)}>{roles.map(item => <option key={item}>{item}</option>)}</select></label>
+            <label className="text-sm font-medium text-slate-700">{t.role}<select className={cn(inputBase, 'mt-2 px-3 py-2.5')} value={role} onChange={event => setRole(event.target.value as FeedbackRole)}>{roles.map(item => <option key={item} value={item}>{getLocalizedRole(item, language)}</option>)}</select></label>
             <label className="text-sm font-medium text-slate-700">{t.organization}<input maxLength={120} className={cn(inputBase, 'mt-2 px-3 py-2.5')} value={organization} onChange={event => setOrganization(event.target.value)} /></label>
-            <label className="text-sm font-medium text-slate-700 sm:col-span-2">{t.device}<select required className={cn(inputBase, 'mt-2 px-3 py-2.5')} value={device} onChange={event => setDevice(event.target.value)}><option value="">-</option>{devices.map(item => <option key={item}>{item}</option>)}</select></label>
+            <label className="text-sm font-medium text-slate-700 sm:col-span-2">{t.device}<select required className={cn(inputBase, 'mt-2 px-3 py-2.5')} value={device} onChange={event => setDevice(event.target.value)}><option value="">-</option>{devices.map(item => <option key={item} value={item}>{getLocalizedRole(item, language)}</option>)}</select></label>
           </div>
           <label className="absolute -left-[9999px]" aria-hidden="true">{formT('feedback.formEmail')}<input tabIndex={-1} autoComplete="off" value={website} onChange={event => setWebsite(event.target.value)} /></label>
         </section>

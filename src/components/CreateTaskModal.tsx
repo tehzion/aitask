@@ -397,7 +397,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
         pendingTaskRecord.current = null;
         setPendingTaskId('');
       }
-      setFormError(result.error || 'The task is waiting to be saved. Review the sync status and retry.');
+      setFormError(result.error || 'The task is waiting to be saved. Check the save status and retry.');
       return;
     }
     const submitted = pendingTaskRecord.current;
@@ -815,7 +815,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                       value={priority} onChange={e => setPriority(e.target.value as Priority)}
                       className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 pr-10 outline-none shadow-sm cursor-pointer appearance-none"
                     >
-                      {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
+                      {PRIORITIES.map(p => <option key={p} value={p}>{t(p)}</option>)}
                     </select>
                     <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-60 text-slate-500" />
                   </div>

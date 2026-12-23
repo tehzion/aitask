@@ -250,7 +250,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
         }
         setPendingSave({ ...submitted, failed: true, rejected });
         observedResolution.current = isPendingMutationResolution(useStore.getState().backend);
-        setError(result.error || 'This update is waiting to sync. Use the workspace retry controls to continue.');
+        setError(result.error || 'This update is waiting to be saved. Use Retry at the top of the page to continue.');
       }
     } catch (failure) {
       if (isCurrent()) {

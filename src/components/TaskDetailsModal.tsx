@@ -1439,7 +1439,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
         {confirmation && (
           <ConfirmDialog
             labelledBy={confirmationTitleId}
-            title={confirmation.title}
+            title={t(confirmation.title)}
             description={confirmation.description}
             confirmLabel={confirmation.confirmLabel}
             tone={confirmation.tone}

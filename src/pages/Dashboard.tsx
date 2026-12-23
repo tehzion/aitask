@@ -1,4 +1,5 @@
 import '../lib/pageCopy';
+import { getLocalizedTaskStatus } from '../lib/localeLabels';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
@@ -457,7 +458,7 @@ const Dashboard: React.FC = () => {
               return (
                 <Link key={task.id} to={`/tasks?taskId=${encodeURIComponent(task.id)}`} className="min-w-0 rounded-control bg-inset/70 p-3 transition-colors hover:bg-inset">
                   <p data-i18n-skip className={cn('truncate text-sm font-semibold text-slate-900', isOverdue && 'text-red-700')}>{task.title}</p>
-                  <p data-i18n-skip className="mt-1 truncate text-xs text-slate-500">{task.clientName} - {task.projectName || 'Independent'}</p>
+                  <p data-i18n-skip className="mt-1 truncate text-xs text-slate-500">{task.clientName} - {task.projectName || t('Independent task')}</p>
                   <div className="mt-3 flex items-center justify-between gap-2 text-xs">
                     <span className={cn('truncate text-slate-500', isOverdue && 'font-semibold text-red-600')}>
                       {getRelativeDueDateString(task.dueDate, task.isCompleted, task.status, locale)}
@@ -469,7 +470,7 @@ const Dashboard: React.FC = () => {
                       (task.status === 'Pending' || task.status === 'Waiting Approval') && 'bg-amber-50 text-amber-700',
                       task.status === 'Cancelled' && 'bg-red-50 text-red-700'
                     )}>
-                      {task.status}
+                      {getLocalizedTaskStatus(task.status, locale)}
                     </span>
                   </div>
                 </Link>

@@ -52,7 +52,7 @@ describe('Chinese UI translations', () => {
     expect(translateUiText('Delete "Launch film" ? This removes the task from the workspace.', 'zh')).toBe('Delete "Launch film" ? This removes the task from the workspace.');
     expect(translateUiText('Delete "Launch film"? This removes the task from the workspace.', 'zh')).toBe('确定删除“Launch film”？该任务将从工作区移除。');
     expect(translateUiText('Delete "Acme"? Existing tasks will be kept and unlinked from this company.', 'zh')).toBe('确定删除“Acme”？现有任务将保留并解除与该公司的关联。');
-    expect(translateUiText('Pause the "Growth Plan" plan? The current cycle stays unchanged and future cycles stop generating.', 'zh')).toBe('确定暂停“Growth Plan”方案？当前周期保持不变，后续周期将停止生成。');
+    expect(translateUiText('Pause the "Growth Plan" plan? The current cycle stays unchanged and future cycles stop generating.', 'zh')).toBe('确定暂停“Growth Plan”方案？本月保持不变，后续月份将停止生成。');
   });
 
   it('translates static toast messages', () => {
@@ -71,7 +71,7 @@ describe('Chinese UI translations', () => {
     expect(translateUiText('3 shown from 10 total, 4 linked tasks', 'zh')).toBe('显示 3 / 10 个，共关联 4 个任务');
     expect(translateUiText('Open delivery file', 'zh')).toBe('打开交付文件');
     expect(translateUiText('1 active revision', 'zh')).toBe('1 个进行中的版本');
-    expect(translateUiText('Your visible work, ordered by what needs attention first.', 'zh')).toBe('你可查看的工作，优先显示需要关注的事项。');
+    expect(translateUiText('Your visible work, ordered by what needs attention first.', 'zh')).toBe('您可查看的工作，优先显示需要关注的事项。');
     expect(translateUiText('Filter visible work', 'zh')).toBe('筛选可查看工作');
     expect(translateUiText('Website reference', 'zh')).toBe('网站参考');
     expect(translateUiText('The recovery service could not be reached. Please try again.', 'zh')).toBe('无法连接密码恢复服务，请重试。');
@@ -85,9 +85,9 @@ describe('Chinese UI translations', () => {
 
   it('translates client portal chrome in whole and split-node forms', () => {
     expect(translateUiText('services ·', 'zh')).toBe('项服务 ·');
-    expect(translateUiText('published cycle(s)', 'zh')).toBe('个已发布周期');
+    expect(translateUiText('published cycle(s)', 'zh')).toBe('个已开始月份');
     expect(translateUiText('linked task(s)', 'zh')).toBe('个关联任务');
-    expect(translateUiText('1 services · 1 published cycle(s)', 'zh')).toBe('1 项服务 · 1 个已发布周期');
+    expect(translateUiText('1 services · 1 published cycle(s)', 'zh')).toBe('1 项服务 · 1 个已开始月份');
     expect(translateUiText('3 linked task(s) · Short Video Production', 'zh')).toBe('3 个关联任务 · Short Video Production');
     expect(translateUiText('· Due 18 Aug 2026', 'zh')).toBe('· 截止 2026年8月18日');
     expect(translateUiText('75% of work approved', 'zh')).toBe('75% 的工作已批准');
