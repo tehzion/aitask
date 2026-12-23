@@ -4,6 +4,7 @@ export default defineConfig({
   testMatch: 'localdb.spec.ts',
   workers: 1,
   timeout: 120_000,
+  retries: process.env.CI ? 2 : 0,
   reporter: 'line',
-  use: { ...devices['Desktop Chrome'], baseURL: `http://127.0.0.1:${process.env.LOCALDB_PORT || '4320'}`, serviceWorkers: 'block', trace: 'off' },
+  use: { ...devices['Desktop Chrome'], baseURL: `http://127.0.0.1:${process.env.LOCALDB_PORT || '4320'}`, channel: process.env.CI ? undefined : 'chrome', serviceWorkers: 'block', trace: 'off' },
 });

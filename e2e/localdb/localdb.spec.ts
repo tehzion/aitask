@@ -1,12 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 
-const DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const DB = `postgresql://postgres:postgres@127.0.0.1:${Number(process.env.AITASK_LOCALDB_DB_PORT || 54322)}/postgres`;
 const sql = (query: string) => execFileSync('psql', [DB, '-Atc', query]).toString().trim();
 const PASSWORD = 'LocalQa-2026!';
 
 // This resets the local QA workspace before each scenario. It must never run
-// against a hosted database; DB above is intentionally fixed to loopback.
+// against a hosted database; DB above is intentionally fixed to loopback, and
+// only its port can be chosen.
 test.beforeEach(() => {
   if (process.env.AITASK_LOCALDB_ALLOW_RESET !== 'yes') throw new Error('Local QA reset deletes workspace entities; use a dedicated local stack and set AITASK_LOCALDB_ALLOW_RESET=yes.');
   execFileSync('psql', [DB, '-f', new URL('./local_reset.sql', import.meta.url).pathname], { stdio: 'pipe' });
