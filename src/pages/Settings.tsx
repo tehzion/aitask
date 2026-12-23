@@ -35,6 +35,7 @@ import { getRetainedSecureCommand } from '../lib/secureWorkspace';
 import ServicePackageManager from '../components/ServicePackageManager';
 import WorkflowTemplateManager from '../components/WorkflowTemplateManager';
 import { isLocalServiceDemoEnabled } from '../mock/localServiceDemo';
+import { getLocalizedDepartment, getLocalizedRole, getLocalizedTaskStatus } from '../lib/localeLabels';
 import ConfirmDialog from '../components/ConfirmDialog';
 
 type SettingsView = 'account' | 'services' | 'workspace';
@@ -770,8 +771,8 @@ const Settings: React.FC = () => {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-muted">{t('Role')}</label>
-                  <p className="font-semibold text-ink">{effectiveRoleName}</p>
-                  {currentUser?.customRoleId && <p className="mt-1 text-xs text-muted">{t('Base role')}: {getRoleDisplayName(currentUser.role)}</p>}
+                  <p className="font-semibold text-ink">{getLocalizedRole(effectiveRoleName, locale)}</p>
+                  {currentUser?.customRoleId && <p className="mt-1 text-xs text-muted">{t('Base role')}: {getLocalizedRole(getRoleDisplayName(currentUser.role), locale)}</p>}
                 </div>
                 {/* Clients see their company, never the agency's internal departments. */}
                 {isClientUser ? (
@@ -783,7 +784,7 @@ const Settings: React.FC = () => {
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-muted">{t('Department')}</label>
                     <p className="font-semibold text-ink">
-                      {currentUser ? getMemberDepartments(currentUser).join(', ') : t('Not assigned')}
+                      {currentUser ? getMemberDepartments(currentUser).map(item => getLocalizedDepartment(item, locale)).join(', ') : t('Not assigned')}
                     </p>
                   </div>
                 )}
@@ -1032,7 +1033,7 @@ const Settings: React.FC = () => {
                           status === 'Cancelled' ? 'bg-red-500' :
                           'bg-slate-400'
                         }`} />
-                        <span className="text-sm font-semibold text-slate-700 truncate">{t(status)}</span>
+                        <span className="text-sm font-semibold text-slate-700 truncate">{getLocalizedTaskStatus(status, locale)}</span>
                         {isDefault ? (
                           <span className="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold tracking-wide shrink-0">
                             <Lock className="w-2.5 h-2.5" /> {t('System')}

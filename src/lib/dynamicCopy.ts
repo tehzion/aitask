@@ -38,6 +38,7 @@ registerUiTranslations({
   service: '项服务', 'linked task': '个关联任务', 'historical completed task': '个历史已完成任务', 'historical completed tasks': '个历史已完成任务',
   'Track your company work, review deliverables, and share feedback.': '跟踪贵公司的工作、审阅交付物并分享反馈。',
   'This member can no longer sign in, but could not be removed. Try removing them again.': '此成员已无法登录，但尚未移除。请再次尝试移除。',
+  'Asia/Kuala Lumpur': '马来西亚时间', 'Manage months and deliverables': '管理月份与交付物',
   Yesterday: '昨天', Earlier: '更早', Assignments: '任务分配', Deadlines: '截止日期', Reviews: '审核', Feedback: '反馈', 'Status updates': '状态更新',
   // Months were called cycles before; these read in the current wording.
   'Choose a deliverable from this client and month.': '请选择属于此客户和月份的交付物。',

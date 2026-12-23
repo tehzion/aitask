@@ -98,7 +98,9 @@ describe('text shown in Chinese', () => {
     const raw: string[] = [];
     for (const { name, tree } of sources.filter(item => item.name.endsWith('.tsx'))) visit(tree, node => {
       if (!ts.isJsxExpression(node) || !node.expression || ts.isJsxAttribute(node.parent)) return;
-      if (!/(?:^|\.)(?:status|role|priority|department|service)$/.test(node.expression.getText()) ) return;
+      const text = node.expression.getText();
+      const unnamed = /(?:getEffectiveRoleName|getRoleDisplayName|getMemberDepartments)\(/.test(text) && !/getLocalized|\bt\(/.test(text) && text.length < 200;
+      if (!unnamed && !/(?:^|\.)(?:status|role|priority|department|service)$/.test(text)) return;
       for (let parent: ts.Node | undefined = node.parent; parent; parent = parent.parent) {
         if (ts.isJsxElement(parent) && /data-i18n-skip/.test(parent.openingElement.getText())) return;
       }

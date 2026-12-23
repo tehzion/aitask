@@ -20,6 +20,7 @@ import { LanguageSwitcher, useI18n } from './I18nProvider';
 import { useImeSafeInput } from '../hooks/useImeSafeInput';
 import GlobalSearchResults from './GlobalSearchResults';
 import UserAvatar from './UserAvatar';
+import { getLocalizedDepartment, getLocalizedRole } from '../lib/localeLabels';
 import ShortcutKey from './ShortcutKey';
 
 const NotificationPreviewText = React.lazy(() => import('../modules/notifications/components/NotificationPreviewText'));
@@ -73,7 +74,7 @@ const Navbar: React.FC<NavbarProps> = ({
   const mobileSearchRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
 
   useEffect(() => {
     const handleSoundPreference = (event: Event) => {
@@ -389,7 +390,7 @@ const Navbar: React.FC<NavbarProps> = ({
           <div className="hidden flex-col items-end whitespace-nowrap lg:flex">
             <span data-i18n-skip className="text-sm font-semibold leading-tight text-slate-950">{currentUser.name}</span>
             <span className="text-xs text-slate-500">
-              {getEffectiveRoleName(currentUser, rolePermissions)} - {getMemberDepartments(currentUser).join(', ')}
+              {getLocalizedRole(getEffectiveRoleName(currentUser, rolePermissions), locale)} - {getMemberDepartments(currentUser).map(item => getLocalizedDepartment(item, locale)).join(', ')}
             </span>
           </div>
           <UserAvatar src={currentUser.avatar} name={currentUser.name} className="h-9 w-9 rounded-control ring-1 ring-line" />

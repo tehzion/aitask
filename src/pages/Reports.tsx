@@ -166,7 +166,7 @@ const Reports: React.FC = () => {
             <span>{t('Scope')}: {t(isClientUser ? 'Client workspace' : currentUser?.role === 'Project Manager' && !currentUser?.isSuperAdmin ? 'Your companies' : 'Internal workspace')}</span>
             {view === 'weeks' && <><span aria-hidden="true">•</span><span>{reportRangeLabel}</span></>}
             <span aria-hidden="true">•</span>
-            <span>{t('Local time')}: {timezone}</span>
+            <span>{t('Local time')}: {t(timezone.replace(/_/g, ' '))}</span>
           </>
         )}
         action={(

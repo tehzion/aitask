@@ -43,7 +43,7 @@ export const workflowGuides: WorkflowGuide[] = [
       { id: 'update', role: copy('Staff', '员工'), title: copy('Update and resubmit', '更新并重新提交'), action: copy('Address the note, update the work, and submit it again.', '处理说明、更新工作并再次提交。'), outcome: copy('The reviewer receives a new, traceable submission.', '审核人收到新的、可追踪的提交。'), tutorialId: 'respond-to-revision-requests' },
       { id: 'review-again', role: copy('Reviewer', '审核人'), title: copy('Review again', '再次审核'), action: copy('Check the new evidence and approve or request another focused revision.', '检查新证据，批准或再次请求明确修订。'), outcome: copy('The task moves forward only through an allowed workflow transition.', '任务只通过允许的工作流程转换继续前进。'), tutorialId: 'review-submitted-work' },
     ],
-    rules: [copy('Revision is permission- and workflow-dependent. Waiting Approval, Approved, Completed, and Cancelled are not presented as generally reopenable.', '修订取决于权限和工作流程。“待审核”“审核已通过”“已完成”和“已取消”不会被描述为可以普遍重新打开。')],
+    rules: [copy('Revision is permission- and workflow-dependent. Waiting for review, Review approved, Completed, and Cancelled are not presented as generally reopenable.', '修订取决于权限和工作流程。“待审核”“审核已通过”“已完成”和“已取消”不会被描述为可以普遍重新打开。')],
   },
   {
     id: 'task-reassignment',
@@ -54,7 +54,7 @@ export const workflowGuides: WorkflowGuide[] = [
       { id: 'eligibility', role: copy('HOD', '部门主管'), title: copy('Check eligibility', '检查资格'), action: copy('Confirm the department and choose an eligible staff member.', '确认部门并选择符合条件的员工。'), outcome: copy('The next owner is valid for the department and workflow.', '下一位负责人符合部门和工作流程要求。'), tutorialId: 'change-assigned-staff' },
       { id: 'reassign', role: copy('HOD', '部门主管'), title: copy('Reassign and confirm', '重新分配并确认'), action: copy('Save the reassignment, then confirm the assignment and notification.', '保存重新分配，然后确认负责人和通知。'), outcome: copy('The task has one clear accountable owner.', '任务有明确的负责人。'), tutorialId: 'delegate-task-to-staff' },
     ],
-    rules: [copy('Assignment is allowed in Pending, In Progress, and Revision. It is locked in Waiting Approval, Approved, Completed, and Cancelled.', '“待处理”“进行中”和“修订”允许分配；“待审核”“审核已通过”“已完成”和“已取消”锁定分配。')],
+    rules: [copy('Assignment is allowed in Pending, In Progress, and Revision. It is locked in Waiting for review, Review approved, Completed, and Cancelled.', '“待处理”“进行中”和“修订”允许分配；“待审核”“审核已通过”“已完成”和“已取消”锁定分配。')],
   },
 ];
 

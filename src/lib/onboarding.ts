@@ -210,7 +210,7 @@ const stepsByPersona: Record<OnboardingPersona, Array<[string, string, string, s
   hod: [
     ['dashboard', 'dashboard-overview', 'Start with department work', '从部门工作开始', 'Your dashboard focuses on work assigned to you and work visible in your departments.', '您的仪表板聚焦于分配给您的工作和您部门可见的工作。'],
     ['tasks', 'tasks-overview', 'Read the handoff before assigning', '分配前先阅读交接内容', 'In Department tasks, open a task to check its requirement, deadline, department, and the context supplied by the Project Manager.', '在部门任务中打开任务，检查项目经理提供的要求、截止日期、部门和背景。'],
-    ['assign', 'tasks-overview', 'Assign only eligible staff', '只分配给符合条件的员工', 'You can assign while a task is Pending, In Progress, or Revision. Assignment is locked for Waiting Approval, Approved, Completed, and Cancelled.', '任务处于待处理、进行中或修订状态时可以分配。待审核、审核已通过、已完成和已取消时不能重新分配。'],
+    ['assign', 'tasks-overview', 'Assign only eligible staff', '只分配给符合条件的员工', 'You can assign while a task is Pending, In Progress, or Revision. Assignment is locked for Waiting for review, Review approved, Completed, and Cancelled.', '任务处于待处理、进行中或修订状态时可以分配。待审核、审核已通过、已完成和已取消时不能重新分配。'],
     ['review', 'tasks-overview', 'Review submitted deliverables', '审核已提交的交付物', 'When staff submit work, check the files and comments. Request a revision only when the current workflow and your permissions allow it.', '员工提交工作后，检查文件和评论。只有当前流程和您的权限允许时，才能请求修订。'],
     ['workflow', 'help-overview', 'Use Help for status rules', '使用帮助中心查看状态规则', 'The Help Centre explains your review gate, revision path, and the handoff to client review.', '帮助中心说明您的审核关卡、修订路径以及交接到客户审核的流程。'],
   ],
@@ -293,15 +293,15 @@ export const getStatusCopy = (locale: AppLocale) => locale === 'zh'
   ? {
       title: '任务状态和分配限制',
       intro: '状态决定任务下一步可以由谁处理。',
-      assignable: { title: '可以分配', items: ['Pending · 待处理', 'In Progress · 进行中', 'Revision · 修订'] },
-      locked: { title: '锁定分配', items: ['Waiting for review · 待审核', 'Approved · 已批准', 'Completed · 已完成', 'Cancelled · 已取消'] },
-      note: '只有当前工作流程和用户权限允许时，才会显示 Request Revision（请求修订）。',
+      assignable: { title: '可以分配', items: ['待处理', '进行中', '修订'] },
+      locked: { title: '锁定分配', items: ['待审核', '审核已通过', '已完成', '已取消'] },
+      note: '只有当前工作流程和用户权限允许时，才会显示“请求修订”。',
     }
   : {
       title: 'Task statuses and assignment restrictions',
       intro: 'The current status tells AiTask which handoff is allowed next.',
       assignable: { title: 'Assignment allowed', items: ['Pending', 'In Progress', 'Revision'] },
-      locked: { title: 'Assignment locked', items: ['Waiting Approval', 'Approved', 'Completed', 'Cancelled'] },
+      locked: { title: 'Assignment locked', items: ['Waiting for review', 'Review approved', 'Completed', 'Cancelled'] },
       note: 'Request Revision appears only when the current workflow and the user’s permissions allow it.',
     };
 

@@ -830,7 +830,7 @@ const OperationsClientWorkspace = () => {
                             {deliverable.title}
                           </p>
                           <p className="mt-1 text-xs text-muted">
-                            {linkedTasks.length} {t("linked task(s)")}
+                            {linkedTasks.length} {t(linkedTasks.length === 1 ? "linked task" : "linked tasks")}
                             {serviceItem?.workflow
                               ? <> · <span data-i18n-skip>{serviceItem.workflow.name}</span></>
                               : ""}

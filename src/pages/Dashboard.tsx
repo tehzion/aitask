@@ -1,5 +1,5 @@
 import '../lib/pageCopy';
-import { getLocalizedTaskStatus } from '../lib/localeLabels';
+import { getLocalizedTaskStatus, getLocalizedDepartment } from '../lib/localeLabels';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
@@ -311,16 +311,16 @@ const Dashboard: React.FC = () => {
     tasks.forEach(t => {
       counts[t.department] = (counts[t.department] || 0) + 1;
     });
-    return Object.entries(counts).map(([name, value]) => ({ name, value }));
-  }, [tasks]);
+    return Object.entries(counts).map(([name, value]) => ({ name: getLocalizedDepartment(name, locale), value }));
+  }, [locale, tasks]);
 
   const tasksByStatusData = useMemo(() => {
     const counts: Record<string, number> = {};
     tasks.forEach(t => {
       counts[t.status] = (counts[t.status] || 0) + 1;
     });
-    return Object.entries(counts).map(([name, value]) => ({ name, value }));
-  }, [tasks]);
+    return Object.entries(counts).map(([name, value]) => ({ name: getLocalizedTaskStatus(name, locale), value }));
+  }, [locale, tasks]);
 
   const monthlyData = useMemo(() => getTrackedMonthlyCompletions(tasks, today, 6, locale), [locale, tasks, today]);
   const hasTrackedCompletionData = monthlyData.some(month => month.completed > 0);
