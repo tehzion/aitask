@@ -11,7 +11,7 @@ import Sidebar from './Sidebar';
 import Navbar from './Navbar';
 import { clearWorkspaceSession, isPendingMutationResolution, useStore } from '../store';
 import { useNotificationReadActions } from '../modules/notifications/hooks/useNotificationReadActions';
-import { canAccessPath, getUnreadNotifications, canCreateTasksFromAnywhere } from '../lib/access';
+import { canAccessPath, getUnreadNotifications, canCreateTasksFromAnywhere, isPortfolioHomeUser } from '../lib/access';
 import { getBackendStatus } from '../lib/backend';
 import { X, AlertCircle, RefreshCw, RotateCcw, Menu } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -408,7 +408,7 @@ const Layout: React.FC = () => {
         >
           {/* A boundary of its own per page: the menu answers a click at once,
               and only this area waits for the page's code. */}
-          <React.Suspense key={pageKind} fallback={<PageSkeleton kind={pageKind} />}>
+          <React.Suspense key={pageKind} fallback={<PageSkeleton kind={pageKind} portfolio={isPortfolioHomeUser(currentUser)} />}>
             <Outlet context={{ notificationReadActions }} />
           </React.Suspense>
         </main>
