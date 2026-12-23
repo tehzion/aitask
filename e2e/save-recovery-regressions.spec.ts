@@ -65,7 +65,7 @@ async function openMilestones(page: Page) {
         startDate: '2026-10-01', deadline: '2026-11-30', projectManagerIds: [actor.id], status: 'Active', milestones: [] }] });
   });
   await page.goto('/projects');
-  const card = page.locator('main div.bg-surface.p-5').filter({ has: page.getByRole('heading', { name: 'Audit company', exact: true }) });
+  const card = page.getByTestId('company-card').filter({ has: page.getByRole('heading', { name: 'Audit company', exact: true }) });
   await card.getByRole('button', { name: 'Details', exact: true }).click();
   await page.getByRole('button', { name: 'Open project', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Audit project', exact: true });

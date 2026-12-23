@@ -60,7 +60,7 @@ export default function PersonalTaskViews({ storageKey, supportsBoard = false }:
     setMessage(restored.removed ? 'Some saved filters are no longer available and were removed.' : '');
   };
   // A quiet disclosure under the page title; it opens into a panel only on request.
-  return <details className="group/views w-full">
+  return <details className="group/views open:w-full">
     <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-muted hover:text-ink">{t('Personal views')}</summary>
     <div className="mt-1 flex flex-wrap items-end gap-3 rounded-panel border border-line bg-surface p-4">
       <label className="min-w-0 flex-1 text-sm text-ink">{t('Choose a saved view')}

@@ -22,7 +22,7 @@ test('project deletion cancels safely and retries without restaging or deleting 
   await expect(create.getByRole('button', { name: 'Delete project', exact: true })).toHaveCount(0);
   await create.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.goto('/projects');
-  await page.locator('div.bg-surface.p-5').filter({ has: page.getByText('Delete company', { exact: true }) }).getByRole('button', { name: 'Details', exact: true }).click();
+  await page.getByTestId('company-card').filter({ has: page.getByText('Delete company', { exact: true }) }).getByRole('button', { name: 'Details', exact: true }).click();
   await page.getByRole('button', { name: 'Edit project', exact: true }).click();
   // Navigation reloads the store; inject the failure after opening the real editor.
   await page.evaluate(async () => {
@@ -74,7 +74,7 @@ test('project deletion stays unavailable while the dialog explains why', async (
     });
   });
   await page.goto('/projects');
-  await page.locator('div.bg-surface.p-5').filter({ has: page.getByText('Blocked company', { exact: true }) }).getByRole('button', { name: 'Details', exact: true }).click();
+  await page.getByTestId('company-card').filter({ has: page.getByText('Blocked company', { exact: true }) }).getByRole('button', { name: 'Details', exact: true }).click();
   await page.getByRole('button', { name: 'Edit project', exact: true }).click();
   // Navigation reloads the store; close the project and link a task after opening the editor.
   await page.evaluate(async () => {

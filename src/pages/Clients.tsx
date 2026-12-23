@@ -830,29 +830,27 @@ const Clients: React.FC = () => {
         title={isClientUser ? t('Company profile') : t('Companies')}
         description={isClientUser ? t('Review your company details, services, contacts, and linked work.') : canSeeAllClients ? t('The complete client database for company details, contacts, accounts, services, and linked work.') : t('Companies in your portfolio.')}
         onboardingTarget="projects-overview"
-        meta={<><span>{clients.length} {t(clients.length === 1 ? 'visible company' : 'visible companies')}</span><span aria-hidden="true">·</span><span>{totalTasks} {t(totalTasks === 1 ? 'linked task' : 'linked tasks')}</span></>}
+        meta={<div role="group" aria-label={t('Client summary')} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {(isClientUser
+            ? [[t('Company'), clients.length], [t('Saved profile'), savedProfiles], [t('Open tasks'), openTasks], [t('Team accounts'), linkedAccounts]]
+            : [[t('Companies'), clients.length], [t('Saved profiles'), savedProfiles], [t('Open tasks'), openTasks], [t('Client accounts'), linkedAccounts]]
+          ).map(([label, value]) => <span key={String(label)} className="inline-flex items-baseline gap-1.5"><strong className="calm-number text-ink">{value}</strong><span>{label}</span></span>)}
+        </div>}
         action={<div className="flex flex-wrap gap-2">
-          {canAddProjects && <ContextualTutorialLink tutorialId="create-project" label={t('Need help creating a project?')} />}
+          {canAddProjects && <span className="order-last lg:order-none"><ContextualTutorialLink tutorialId="create-project" label={t('Need help creating a project?')} /></span>}
           {canCreateClientProfiles(currentUser, rolePermissions) && <Button data-onboarding-target="create-company" onClick={() => { clearSearch(); setIsCreateClientOpen(true); }} disabled={upgradeRequired}><Building2 className="h-4 w-4" />{t('New client')}</Button>}
           {canAddProjects && <Button data-onboarding-target="create-project" variant="secondary" onClick={() => openProjectEditor(null)}><Plus className="h-4 w-4" />{t('New project')}</Button>}
         </div>}
       />
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-line/70 py-3 text-sm" aria-label={t('Client summary')}>
-        {(isClientUser
-          ? [[t('Company'), clients.length], [t('Saved profile'), savedProfiles], [t('Open tasks'), openTasks], [t('Team accounts'), linkedAccounts]]
-          : [[t('Companies'), clients.length], [t('Saved profiles'), savedProfiles], [t('Open tasks'), openTasks], [t('Client accounts'), linkedAccounts]]
-        ).map(([label, value]) => <span key={String(label)} className="inline-flex items-baseline gap-1.5"><strong className="calm-number text-base text-ink">{value}</strong><span className="text-muted">{label}</span></span>)}
-      </div>
-
       <UnpaidMonthsPanel rows={unpaidMonths} />
 
       <div className={tableShell}>
-        <div className="flex flex-col gap-3 border-b border-line bg-inset/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <p className="text-sm text-slate-500">
+        {filteredClients.length !== clients.length && <div className="border-b border-line bg-inset/70 px-4 py-3 sm:px-5">
+          <p className="text-sm text-muted" role="status">
             {filteredClients.length} {t('shown from')} {clients.length} {t('total')}, {totalTasks} {t(totalTasks === 1 ? 'linked task' : 'linked tasks')}
           </p>
-        </div>
+        </div>}
 
         <div className="hidden overflow-x-auto 2xl:block">
           <table className="w-full min-w-[1180px] text-left text-sm">
@@ -1017,7 +1015,7 @@ const Clients: React.FC = () => {
               .filter(Boolean);
 
             return (
-              <div key={client.name} className={cn('bg-surface p-5', filteredClients.length % 2 === 1 && index === filteredClients.length - 1 && 'md:col-span-2')}>
+              <div key={client.name} data-testid="company-card" className={cn('bg-surface p-4 sm:p-5', filteredClients.length % 2 === 1 && index === filteredClients.length - 1 && 'md:col-span-2')}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 data-i18n-skip className="truncate font-semibold text-slate-950">{client.name}</h2>
@@ -1028,7 +1026,7 @@ const Clients: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="mt-5 grid gap-5 border-t border-line/70 pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,1fr)]">
+                <div className="mt-3 space-y-4 border-t border-line/70 pt-3">
                   <div className="min-w-0 space-y-2">
                     {renderContactSummary(client)}
                     <p className="text-xs text-muted">{t('Owner')}: {ownerNameFor(client.profile)}</p>
@@ -1038,8 +1036,8 @@ const Clients: React.FC = () => {
                     {client.projectNames.size > 0 && <p className="text-xs text-muted">{t('Projects')}: {Array.from(client.projectNames).join(', ')}</p>}
                   </div>
 
-                  <div className="flex min-w-0 flex-col gap-4 lg:items-end">
-                    <div className="flex flex-wrap gap-1.5 lg:justify-end">
+                  <div className="flex min-w-0 flex-col gap-3">
+                    <div className="flex flex-wrap gap-1.5">
                       {Array.from(client.services).slice(0, 3).map(service => (
                         <Badge key={service} tone="slate" className="text-xs">
                           {service}
@@ -1048,7 +1046,7 @@ const Clients: React.FC = () => {
                       {client.services.size > 3 && <Badge tone="slate">+{client.services.size - 3}</Badge>}
                     </div>
 
-                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
+                    <div className="flex flex-wrap gap-2">
                       {client.profile && canOpenServiceClient(currentUser, client.name, allTasks, rolePermissions, clientProfiles, allProjects, client.profile?.id) && <Link to={`/clients/${encodeURIComponent(client.profile.id)}`} className={cn(buttonBase, 'min-h-10 border border-line bg-surface px-3 py-2 text-sm text-ink hover:bg-inset')}>{t('Workspace')} <ArrowRight className="h-4 w-4" /></Link>}
                       <Link to={`/tasks?client=${encodeURIComponent(client.name)}`} className={cn(buttonBase, 'min-h-10 border border-line bg-surface px-3 py-2 text-sm text-ink hover:bg-inset')}>
                         {t('View tasks')} <ArrowRight className="h-4 w-4" />

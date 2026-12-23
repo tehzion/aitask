@@ -81,6 +81,7 @@ test.describe('Calendar overview and navigation', () => {
       ] });
     });
 
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
     const company = page.getByRole('combobox', { name: 'Company' });
     const assignee = page.getByRole('combobox', { name: 'Assignee' });
     const overall = page.locator('[data-calendar-filter="all"]');
@@ -99,6 +100,9 @@ test.describe('Calendar overview and navigation', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expectNoHorizontalOverflow(page, 'PM Calendar filters');
     await expect(assignee).toBeVisible();
+    // A chosen filter stays visible in the button after the panel is closed.
+    await page.getByRole('button', { name: 'Filters · 2', exact: true }).click();
+    await expect(assignee).toHaveCount(0);
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(overall).toHaveAttribute('aria-label', 'Overall: 3');
   });
@@ -158,9 +162,15 @@ test.describe('Calendar overview and navigation', () => {
           }, Boolean(role.teamCalendar));
           await expect(page.locator('[data-calendar-filter="all"]')).toHaveAttribute('aria-label', 'Overall: 1');
           // Team members (PMs, HODs, staff) can narrow the calendar to a company or assignee.
-          if (!role.client) await expect(page.getByRole('group', { name: 'Task filters', exact: true })).toHaveCount(1);
+          if (!role.client) {
+            const filters = page.getByRole('button', { name: 'Filters', exact: true });
+            await filters.click();
+            await expect(page.getByRole('group', { name: 'Task filters', exact: true })).toHaveCount(1);
+            await filters.click();
+            await expect(page.getByRole('group', { name: 'Task filters', exact: true })).toHaveCount(0);
+          }
         }
-        if (role.client) await expect(page.getByRole('group', { name: 'Task filters', exact: true })).toHaveCount(0);
+        if (role.client) await expect(page.getByRole('button', { name: 'Filters', exact: true })).toHaveCount(0);
         await expect(page.locator('[data-calendar-filter]')).toHaveCount(6);
         await expect(page.locator('[data-calendar-filter="all"]')).toHaveAttribute('aria-pressed', 'true');
         await expect(page.locator('main span[role="button"]')).toHaveCount(0);
@@ -180,7 +190,9 @@ test.describe('Calendar overview and navigation', () => {
         if (viewport.width < 768) {
           const selectedDayBox = await page.locator('#calendar-selected-day-title').boundingBox();
           const calendarGridBox = await page.locator('#calendar-grid-title').boundingBox();
-          expect(selectedDayBox?.y ?? Infinity).toBeLessThan(calendarGridBox?.y ?? -Infinity);
+          // The calendar comes first on phones, on the first screen, with the selected day right under it.
+          expect(calendarGridBox?.y ?? Infinity).toBeLessThan(viewport.height * 0.6);
+          expect(calendarGridBox?.y ?? Infinity).toBeLessThan(selectedDayBox?.y ?? -Infinity);
         }
 
         const axeResults = await new AxeBuilder({ page }).include('main').analyze();
