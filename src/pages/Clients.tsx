@@ -74,7 +74,7 @@ type ClientSummary = {
   lastActivity?: string;
   addedAt?: string;
   /** Set when the company has an explicit "Client since" date, which then wins
-   *  over older task/project start dates for the "Client Added" column. */
+   *  over older task/project start dates for the "Company added" date. */
   addedAtPinned?: boolean;
   latestTaskDate?: string;
 };
@@ -699,7 +699,7 @@ const Clients: React.FC = () => {
       : { kind: 'profile' as const, form: { ...profileFormRef.current }, name: selectedClient.name };
     if (!pendingClientChange) {
       const result = upsertClientProfile(submitted.name, submitted.form);
-      if (!result.ok) { setProfileError(result.error || 'Unable to save client details.'); return; }
+      if (!result.ok) { setProfileError(result.error || 'Unable to save company details.'); return; }
     }
     setPendingClientChange(submitted);
     setIsSavingClient(true);
@@ -707,7 +707,7 @@ const Clients: React.FC = () => {
     try {
       const saved = await commitClientChange();
       if (!isClientChangeConfirmed(saved)) {
-        setProfileError(getClientSaveError(saved, 'The client details are waiting to be saved.'));
+        setProfileError(getClientSaveError(saved, 'The company details are waiting to be saved.'));
         return;
       }
       setPendingClientChange(null);
@@ -715,7 +715,7 @@ const Clients: React.FC = () => {
       setIsEditingProfile(JSON.stringify(profileFormRef.current) !== JSON.stringify(submitted.form));
       useToastStore.getState().addToast(msg('client.detailsSaved', { name: submitted.name }), 'success');
     } catch (error) {
-      setProfileError(error instanceof Error ? error.message : 'Unable to save client details.');
+      setProfileError(error instanceof Error ? error.message : 'Unable to save company details.');
     } finally {
       setIsSavingClient(false);
     }
@@ -728,7 +728,7 @@ const Clients: React.FC = () => {
       : { kind: 'rename' as const, name: renameValue.trim() };
     if (!pendingClientChange) {
       const result = renameClient(selectedClient.name, submitted.name);
-      if (!result.ok) { setRenameError(result.error || 'Unable to rename this client.'); return; }
+      if (!result.ok) { setRenameError(result.error || 'Unable to rename this company.'); return; }
     }
     setPendingClientChange(submitted);
     setIsSavingClient(true);
@@ -736,7 +736,7 @@ const Clients: React.FC = () => {
     try {
       const saved = await commitClientChange();
       if (!isClientChangeConfirmed(saved)) {
-        setRenameError(getClientSaveError(saved, 'The client rename is waiting to be saved.'));
+        setRenameError(getClientSaveError(saved, 'The new company name is waiting to be saved.'));
         return;
       }
       setPendingClientChange(null);
@@ -745,7 +745,7 @@ const Clients: React.FC = () => {
       setIsRenamingClient(renameValueRef.current.trim() !== submitted.name);
       useToastStore.getState().addToast(msg('client.renamed', { name: submitted.name }), 'success');
     } catch (error) {
-      setRenameError(error instanceof Error ? error.message : 'Unable to rename this client.');
+      setRenameError(error instanceof Error ? error.message : 'Unable to rename this company.');
     } finally {
       setIsSavingClient(false);
     }
@@ -828,9 +828,9 @@ const Clients: React.FC = () => {
     <div className={pageShell}>
       <PageHeader
         title={isClientUser ? t('Company profile') : t('Companies')}
-        description={isClientUser ? t('Review your company details, services, contacts, and linked work.') : canSeeAllClients ? t('The complete client database for company details, contacts, accounts, services, and linked work.') : t('Companies in your portfolio.')}
+        description={isClientUser ? t('Review your company details, services, contacts, and linked work.') : canSeeAllClients ? t('Every company, with its details, contacts, accounts, services and linked work.') : t('Companies in your portfolio.')}
         onboardingTarget="projects-overview"
-        meta={<div role="group" aria-label={t('Client summary')} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        meta={<div role="group" aria-label={t('Company summary')} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {(isClientUser
             ? [[t('Company'), clients.length], [t('Saved profile'), savedProfiles], [t('Open tasks'), openTasks], [t('Team accounts'), linkedAccounts]]
             : [[t('Companies'), clients.length], [t('Saved profiles'), savedProfiles], [t('Open tasks'), openTasks], [t('Client accounts'), linkedAccounts]]
@@ -838,7 +838,7 @@ const Clients: React.FC = () => {
         </div>}
         action={<div className="flex flex-wrap gap-2">
           {canAddProjects && <span className="order-last lg:order-none"><ContextualTutorialLink tutorialId="create-project" label={t('Need help creating a project?')} /></span>}
-          {canCreateClientProfiles(currentUser, rolePermissions) && <Button data-onboarding-target="create-company" onClick={() => { clearSearch(); setIsCreateClientOpen(true); }} disabled={upgradeRequired}><Building2 className="h-4 w-4" />{t('New client')}</Button>}
+          {canCreateClientProfiles(currentUser, rolePermissions) && <Button data-onboarding-target="create-company" onClick={() => { clearSearch(); setIsCreateClientOpen(true); }} disabled={upgradeRequired}><Building2 className="h-4 w-4" />{t('New company')}</Button>}
           {canAddProjects && <Button data-onboarding-target="create-project" variant="secondary" onClick={() => openProjectEditor(null)}><Plus className="h-4 w-4" />{t('New project')}</Button>}
         </div>}
       />
@@ -856,7 +856,7 @@ const Clients: React.FC = () => {
           <table className="w-full min-w-[1180px] text-left text-sm">
             <thead className="sticky top-0 z-[1] border-b border-line bg-inset text-xs text-muted">
               <tr>
-                <th className="px-5 py-4 font-semibold">{t('Company / Client')}</th>
+                <th className="px-5 py-4 font-semibold">{t('Company')}</th>
                 <th className="px-5 py-4 font-semibold">{t('Contact')}</th>
                 <th className="px-5 py-4 font-semibold">{t('Services')}</th>
                 <th className="px-5 py-4 font-semibold">{t('Tasks')}</th>
@@ -971,7 +971,7 @@ const Clients: React.FC = () => {
                               ref={clientMenuRef}
                               id={clientMenuId}
                               role="menu"
-                              aria-label={t('Client actions')}
+                              aria-label={t('Company actions')}
                               className="fixed z-40 w-44 overflow-y-auto rounded-panel bg-surface p-1.5 shadow-float ring-1 ring-line"
                               style={{ ...clientMenuPosition, visibility: clientMenuPosition ? 'visible' : 'hidden' }}
                               onKeyDown={event => {
@@ -1076,7 +1076,7 @@ const Clients: React.FC = () => {
           <div className="px-4 py-12 text-center">
             <p className="text-sm font-semibold text-slate-700">{t('No companies found')}</p>
             <p className="mt-1 text-sm text-slate-500">
-              {t('Create a client profile and service plan, or clear the current search.')}
+              {t('Create a company and service plan, or clear the current search.')}
             </p>
           </div>
         )}
@@ -1101,7 +1101,7 @@ const Clients: React.FC = () => {
                 onClick={() => requestDiscard(closeClientPanel)}
                 disabled={isSavingClient}
                 className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                aria-label={t('Close client details')}
+                aria-label={t('Close company details')}
                 title={t('Close')}
               >
                 <X className="h-5 w-5" />
@@ -1127,10 +1127,10 @@ const Clients: React.FC = () => {
               {isRenamingClient && (
                 <section className="mb-5 rounded-lg border border-blue-200 bg-blue-50 p-4">
                   <label htmlFor="client-rename" className="block text-xs font-medium text-blue-700">
-                    {t('Rename client / brand')}
+                    {t('Rename company')}
                   </label>
                   <p className="mt-1 text-xs leading-5 text-blue-700/80">
-                    {t('This updates the client name across linked tasks, companies, client accounts, and notifications.')}
+                    {t('This updates the company name across linked tasks, projects, client accounts, and notifications.')}
                   </p>
                   <input
                     id="client-rename"
@@ -1240,7 +1240,7 @@ const Clients: React.FC = () => {
                             id={`${contactFieldId}-notes`}
                             value={profileForm.notes}
                             onChange={e => updateProfileField('notes', e.target.value)}
-                            placeholder={t('Notes about contact or client details...')}
+                            placeholder={t('Notes about the contact or company...')}
                           />
                         </div>
                       </div>
@@ -1278,7 +1278,7 @@ const Clients: React.FC = () => {
                       </p>
                     )}
                     <p>
-                      <span className="font-semibold text-slate-500">{t('Client Added:')}</span>{' '}
+                      <span className="font-semibold text-slate-500">{t('Company added:')}</span>{' '}
                       <strong className="text-slate-950">
                         {selectedClient.addedAt ? formatLocalizedDate(new Date(getActivityTime(selectedClient.addedAt)), locale) : t('No date recorded')}
                       </strong>

@@ -412,14 +412,14 @@ const ServiceRoleDashboard = () => {
     <WorkbenchHeader id="management-workbench-title" title={t('Company operations')} description={t("Contract value and this month's delivery for each company with a running plan.")} />
     <MetricStrip label={t('Company operations')} items={[
       { label: t('Contracted monthly value'), value: formatMoney(contractedMonthly, 'MYR', locale) },
-      { label: t('Active clients'), value: activePlans.length, to: '/clients' },
+      { label: t('Active companies'), value: activePlans.length, to: '/clients' },
       { label: t('Delivered outputs'), value: delivered.length, to: '/clients' },
       { label: t('Plans at risk this month'), value: plansAtRisk.length, to: '/clients', tone: plansAtRisk.length ? 'danger' : undefined },
       { label: t('Monthly contract value at risk'), value: !canSeePrices ? t('Restricted') : riskValueKnown ? formatMoney(riskValue, 'MYR', locale) : t('Unavailable') },
       { label: t('Months to tidy up'), value: monthsToTidy.length, to: '/clients', tone: monthsToTidy.length ? 'warning' : undefined },
     ]} />
     {store.currentUser?.isSuperAdmin && <Surface className="overflow-hidden" aria-labelledby="company-health-title">
-      <div className="border-b border-line/70 px-5 py-4"><h3 id="company-health-title" className="font-semibold text-ink">{t('Client health')}</h3><p className="mt-1 text-sm text-muted">{t('Open issues by client, as of now.')}</p></div>
+      <div className="border-b border-line/70 px-5 py-4"><h3 id="company-health-title" className="font-semibold text-ink">{t('Company health')}</h3><p className="mt-1 text-sm text-muted">{t('Open issues by company, as of now.')}</p></div>
       {clientHealth.length ? <ul className="divide-y divide-line/60">{clientHealth.map(({ item, overdueMonths, unpublished, missingHod, oldReviews }) => <li key={item.clientId} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"><Link to={`/clients/${encodeURIComponent(item.clientId)}`} data-i18n-skip className="font-semibold text-ink hover:text-accent">{item.clientName}</Link><span className="text-muted">{t('Overdue months')}: {overdueMonths} · {t('Never started')}: {unpublished} · {t('Projects without HOD')}: {missingHod} · {t('Reviews over 2 days')}: {oldReviews}</span></li>)}</ul> : <p className="px-5 py-4 text-sm text-muted">{t('No open issues.')}</p>}
     </Surface>}
     <MonthsToTidyPanel months={monthsToTidy} deliverables={store.deliverables} todayKey={getTodayInputDate(now)} canManage={canManageServiceCycles(store.currentUser, store.rolePermissions)} />

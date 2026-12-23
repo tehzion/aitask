@@ -164,11 +164,12 @@ export const getNavigationSections = (
         ...generalPrimary.filter(item => item.path !== '/' && item.path !== '/manage'),
       ]
       : isPortfolioHomeUser(user)
-        // Manage work is the PM home; it replaced the Portfolio landing page
-        // (owner decision, 19 Nov 2026) and the Portfolio list stays next to it.
+        // Manage work is the PM home; it replaced the portfolio landing page
+        // (owner decision, 19 Nov 2026) and the task list stays next to it, under the
+        // same "All work" name Staff see for that page.
         ? [
           { path: '/manage', label: 'Manage work', icon: KanbanSquare },
-          { path: '/tasks', label: 'Portfolio', icon: CheckSquare },
+          { path: '/tasks', label: 'All work', icon: CheckSquare },
           ...generalPrimary.filter(item => item.path !== '/' && item.path !== '/manage'),
         ]
         : generalPrimary,

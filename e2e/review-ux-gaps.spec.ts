@@ -71,7 +71,7 @@ test('a client sees their own deliveries page with the same progress as Home', a
   await expect(page.getByRole('heading', { name: 'Deliveries', level: 1 })).toBeVisible();
   const month = page.getByRole('region', { name: 'This month', exact: true });
   await expect(month.getByRole('progressbar')).toHaveAttribute('aria-valuenow', home!);
-  await expect(page.getByText(/clients? shown|All clients/)).toHaveCount(0);
+  await expect(page.getByText(/(?:clients?|companies) shown|All companies/)).toHaveCount(0);
 });
 
 test('a PM marks a finished delivery as delivered without leaving Manage work', async ({ page }) => {

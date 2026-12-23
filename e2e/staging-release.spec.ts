@@ -111,11 +111,11 @@ const stagingMemberVersion = async (page: Page, token: string, memberId: string)
 
 const advanceClientWizard = async (page: Page, clientName: string) => {
   await page.goto('/projects');
-  await page.getByRole('button', { name: 'New client' }).click();
-  const clientDialog = page.getByRole('dialog', { name: 'Add a client company' });
+  await page.getByRole('button', { name: 'New company' }).click();
+  const clientDialog = page.getByRole('dialog', { name: 'Add a company' });
   await clientDialog.getByLabel('Company name *').fill(clientName);
   await clientDialog.getByLabel('Email').fill('release-save-client@example.test');
-  await clientDialog.getByRole('button', { name: 'Save client' }).click();
+  await clientDialog.getByRole('button', { name: 'Save company' }).click();
   await clientDialog.getByRole('button', { name: 'Add service plan' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create service plan' });
   await dialog.getByRole('button', { name: 'Continue' }).click();
@@ -295,13 +295,13 @@ test('an interrupted client-profile save retries the same company without a fals
   const clientName = 'Release QA Profile Retry Client';
   await signIn(page, 'SUPER_ADMIN');
   await page.goto('/projects');
-  await page.getByRole('button', { name: 'New client' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a client company' });
+  await page.getByRole('button', { name: 'New company' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a company' });
   await dialog.getByLabel('Company name *').fill(clientName);
   await page.route('**/rest/v1/rpc/aitask_execute_command', route => route.abort('failed'), { times: 1 });
-  await dialog.getByRole('button', { name: 'Save client' }).click();
+  await dialog.getByRole('button', { name: 'Save company' }).click();
 
-  await expect(dialog.getByRole('heading', { name: 'Add a client company' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Add a company' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Create project' })).toHaveCount(0);
   await expect(dialog.getByRole('alert')).toContainText(/unable|failed|network|retry|save/i);
   await expect(dialog.getByRole('button', { name: 'Retry save' })).toBeVisible();
@@ -309,7 +309,7 @@ test('an interrupted client-profile save retries the same company without a fals
 
   await page.unroute('**/rest/v1/rpc/aitask_execute_command');
   await dialog.getByRole('button', { name: 'Retry save' }).click();
-  await expect(dialog.getByRole('heading', { name: 'Client added' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Company added' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Create project' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByText(clientName, { exact: true })).toHaveCount(1);

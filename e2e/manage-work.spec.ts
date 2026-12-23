@@ -114,7 +114,7 @@ test('the side panels show clients with their rating and the team pulse', async 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await seed(page, 'pm');
   await page.goto('/manage');
-  const side = page.getByRole('complementary', { name: 'Clients and team' });
+  const side = page.getByRole('complementary', { name: 'Companies and team' });
   await expect(side.getByText('Manage Co')).toBeVisible();
   // The client row and the team card both show the 5.0 average now.
   await expect(side.getByText('5.0')).toHaveCount(2);

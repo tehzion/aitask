@@ -595,7 +595,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
                 onClick={() => clearRouteFilter('client')}
                 className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700 shadow-sm transition-colors hover:bg-blue-100"
               >
-                <X className="h-4 w-4" /> {t('Clear client filter')}
+                <X className="h-4 w-4" /> {t('Clear company filter')}
               </button>
             </div>
           </div>
@@ -686,7 +686,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
                 data-onboarding-target="task-search"
                 aria-label={t('Filter tasks')}
                 className={cn(inputBase, 'block py-2 pl-10 pr-3')}
-                placeholder={isClientUser ? t('Search company tasks...') : t('Search tasks, clients, assignees...')}
+                placeholder={isClientUser ? t('Search company tasks...') : t('Search tasks, companies, assignees...')}
                 {...searchInput.inputProps}
               />
             </div>
@@ -1017,10 +1017,10 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
                   <ChevronDown className="w-4 h-4 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none opacity-60 text-slate-500" />
                 </div>}
                 {!isClientUser && <div className="relative">
-                  <select aria-label={t('Filter by client')} value={filterClient} onChange={(e) => {
+                  <select aria-label={t('Filter by company')} value={filterClient} onChange={(e) => {
                     setFilterClient(e.target.value);
                   }} className={cn(inputBase, 'p-2 pr-8 text-slate-700 appearance-none cursor-pointer')}>
-                    <option value="All">{t('All clients')}</option>
+                    <option value="All">{t('All companies')}</option>
                     {clientOptions.map(client => <option key={client} value={client}>{client}</option>)}
                   </select>
                   <ChevronDown className="w-4 h-4 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none opacity-60 text-slate-500" />

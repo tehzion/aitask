@@ -31,7 +31,7 @@ const expectSettled = async (page: Page) => {
     return `${b.pendingMutations}|${b.hasLocalChanges}|${b.status}`;
   }), { timeout: 15_000 }).toMatch(/^0\|false\|/);
   await expect(page.getByRole('button', { name: /Retry save|Retry my changes|Restore saved data/ })).toHaveCount(0);
-  await expect(page.getByText(/A change needs to be retried|Workspace connection needs attention|Sync conflict needs review|Workspace update required/)).toHaveCount(0);
+  await expect(page.getByText(/A change needs to be retried|Workspace connection needs attention|Your last change was not saved|Sync conflict needs review|Workspace update required/)).toHaveCount(0);
 };
 
 const timed = async <T>(label: string, run: () => Promise<T>) => {
