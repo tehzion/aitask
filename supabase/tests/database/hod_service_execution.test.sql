@@ -137,8 +137,8 @@ select is(
       'data', (select data || jsonb_build_object('text', 'Rewritten comment', 'updatedAt', now()) from public.aitask_entities where workspace_id = 'pgtap-hod-service' and entity_type = 'cycle_comment' and entity_id = 'pgtap-cycle-comment')
     )), null
   ) ->> 'ok')::boolean,
-  false,
-  'scoped HOD cannot rewrite an existing cycle comment'
+  true,
+  'scoped HOD can correct the text of their own cycle comment'
 );
 
 
