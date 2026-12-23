@@ -32,7 +32,7 @@ const shared: Array<[Copy, string[]]> = [
     'Staff user notifications may target the assignee, the owning Project Manager, or a super admin.', 'Staff user notifications may target the task assignee only.',
     'Task review evidence is managed by the server.', 'The closure requirement must be true or false.', 'The company version is required.', 'The frozen workflow step already exists.',
     'The task workflow is not valid.', 'This Staff notification is not permitted.', 'This client feedback command is not allowed.', 'This command was explicitly discarded.', 'This request has no valid date.',
-    'Unknown release notice.', 'Unsupported command type.', 'Unsupported entity type.', 'Unsupported notification category.', 'Use the secure account service for identity or permission changes.',
+    'Unknown client link action.', 'Unknown release notice.', 'Unsupported command type.', 'Unsupported entity type.', 'Unsupported notification category.', 'Use the secure account service for identity or permission changes.',
     'Use the secure account service to add or remove members.', 'Workflow task does not match its frozen step.', 'Method not allowed', 'Origin not allowed', 'Unsupported account action',
     'A valid member and request identifier are required.', 'aitask_app_state cannot store password, token, secret, api key, or service-role fields',
     'Feedback payload must be valid JSON',
@@ -206,6 +206,10 @@ const single: Array<[string, string, string]> = [
   ['Reviewer login required', 'Sign in to view the feedback results.', '请登录以查看反馈结果。'],
   ['Unable to load feedback results', 'The feedback results could not be loaded. Try again.', '无法加载反馈结果，请重试。'],
   ['Unable to save feedback. Please try again.', 'Your feedback could not be saved. Try again.', '无法保存您的反馈，请重试。'],
+  // Private client links
+  ["Only this company's Project Manager can cancel its client links.", "Only this company's Project Manager can cancel its client links.", '只有该公司的项目经理可以取消其客户链接。'],
+  ['A client link account cannot be edited.', 'This client signs in with a private link, so the account cannot be edited. Cancel the link instead.', '此客户使用专属链接登录，因此账号不能编辑。如需停用，请取消链接。'],
+  ['A client link account has no password or email sign-in.', 'This client signs in with a private link and has no email or password.', '此客户使用专属链接登录，没有邮箱或密码。'],
   // Sign-in service (Supabase Auth)
   ['New password should be different from the old password.', 'Choose a password you have not used for this account.', '新密码不能与旧密码相同。'],
   ['Password is known to be weak and easy to guess, please choose a different one.', 'This password is easy to guess. Choose a different one.', '此密码容易被猜到，请换一个。'],

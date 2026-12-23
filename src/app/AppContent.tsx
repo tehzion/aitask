@@ -8,6 +8,7 @@ import { RefreshCw, WifiOff } from 'lucide-react';
 import { useI18n } from '../components/I18nProvider';
 import { useAppLifecycle } from './useAppLifecycle';
 import { PrivateRoute, RoleRoute, RouteLoading } from './routeGuards';
+import { isClientLinkTab } from '../lib/clientLinkMember';
 import { hasUnsavedChanges } from '../lib/unsavedChanges';
 
 const Layout = React.lazy(() => import('../components/Layout'));
@@ -23,6 +24,7 @@ const Reports = React.lazy(() => import('../pages/Reports'));
 const Approvals = React.lazy(() => import('../pages/Approvals'));
 const Settings = React.lazy(() => import('../pages/Settings'));
 const AccountPassword = React.lazy(() => import('../pages/AccountPassword'));
+const ClientLink = React.lazy(() => import('../pages/ClientLink'));
 const Feedback = React.lazy(() => import('../pages/Feedback'));
 const FeedbackResults = React.lazy(() => import('../pages/FeedbackResults'));
 const Notifications = React.lazy(() => import('../modules/notifications/pages/Notifications'));
@@ -40,7 +42,9 @@ function AppContent() {
       <TaskEntryTracker />
       <React.Suspense fallback={<RouteLoading />}>
         <Routes>
-          <Route path="/login" element={<Login />} />
+          {/* A client who came in through a private link has no password to sign in with. */}
+          <Route path="/login" element={isClientLinkTab() ? <Navigate to="/client-link" replace /> : <Login />} />
+          <Route path="/client-link" element={<ClientLink />} />
           <Route path="/account/password" element={<AccountPassword />} />
           <Route path="/feedback" element={<Feedback />} />
           <Route path="/feedback/results" element={<FeedbackResults />} />

@@ -124,7 +124,8 @@ describe('messages from the database and account service', () => {
       }
     }
     expect(texts.size).toBeGreaterThan(200);
-    const missing = [...texts].filter(text => /[A-Za-z]{3}.*\s/.test(text) && !installOnly.test(text) && unfinished(text.replace(/%%/g, '%').replace(/%(?=[\s".,)]|$)(?<!\d%)/g, '3')));
+    // Text ending in a space is the start of a notice with a name in it; clientLink.test.ts reads that one whole.
+    const missing = [...texts].filter(text => /[A-Za-z]{3}.*\s/.test(text) && !text.endsWith(' ') && !installOnly.test(text) && unfinished(text.replace(/%%/g, '%').replace(/%(?=[\s".,)]|$)(?<!\d%)/g, '3')));
     expect(missing).toEqual([]);
   });
 

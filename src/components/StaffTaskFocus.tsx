@@ -32,6 +32,7 @@ import BackendFreshness from './BackendFreshness';
 import SessionRecoveryButton from './SessionRecoveryButton';
 import { useI18n } from './I18nProvider';
 import TaskRatingControl from './TaskRatingControl';
+import ClientLinkForDelivery from './ClientLinkForDelivery';
 import TaskBriefPanel from './TaskBriefPanel';
 import TaskTimeline from './TaskTimeline';
 import ReviewReplyChips from './ReviewReplyChips';
@@ -464,6 +465,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
         </section>
         {liveTask.status !== 'Cancelled' && <TaskWorkflowSteps task={liveTask} label={t('Task progress')} progress={taskProgress} />}
         <TaskBriefPanel task={liveTask} canEdit={currentUser?.role === 'Project Manager' && canEdit && isTaskOpen(liveTask)} />
+        <ClientLinkForDelivery task={liveTask} />
         {liveTask.visibility !== 'internal' && (liveTask.isCompleted || liveTask.status === 'Completed') && (
           <TaskRatingControl task={liveTask} canRate={currentUser?.role === 'Project Manager' && canEdit} />
         )}
