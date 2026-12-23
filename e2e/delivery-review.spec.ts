@@ -1,3 +1,4 @@
+import { answerAppQuestion } from './appQuestion';
 import { expect, test } from '@playwright/test';
 test.use({ timezoneId: 'Asia/Kuala_Lumpur' });
 const seedReview = async (page: import('@playwright/test').Page, locale: string) => {
@@ -50,8 +51,9 @@ for (const locale of ['en', 'zh']) test(`delivery review preserves pending actio
   await panel.getByRole('button', { name: locale === 'en' ? 'Link task' : '关联任务', exact: true }).nth(0).click();
   const retry = panel.getByRole('button', { name: locale === 'en' ? 'Retry pending save' : '重试待保存更改' });
   await expect(retry).toBeVisible();
+  // Leaving the tab with a change still waiting asks first; staying keeps the retry.
   await page.getByRole('tab', { name: locale === 'en' ? 'Activity / Files' : '动态 / 文件', exact: true }).click();
-  await page.getByRole('tab', { name: locale === 'en' ? 'Plan & delivery' : '方案与交付', exact: true }).click();
+  await answerAppQuestion(page, false);
   await expect(retry).toBeVisible();
   await retry.click();
   await expect(retry).toHaveCount(0);
