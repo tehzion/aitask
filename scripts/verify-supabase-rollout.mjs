@@ -163,6 +163,8 @@ try {
   // Startup output includes disposable service keys; never retain it in CI artifacts.
   console.log('[rollout] Disposable Supabase stack started.');
   supabase('migration', 'list', '--local');
+  // Before the tests, so the copy is compared with the migrations alone.
+  run(process.execPath, [join(projectRoot, 'scripts', 'export-db-current.mjs'), '--container', databaseContainer, '--check']);
   supabase('test', 'db', databaseTestPath, '--local');
   supabase('db', 'lint', '--local', '--level', 'warning', '--fail-on', 'error');
   supabase('db', 'advisors', '--local', '--type', 'all', '--level', 'info', '--fail-on', 'error');
