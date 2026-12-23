@@ -1,3 +1,4 @@
+import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import { msg } from '../lib/messages';
 import { acknowledgeActionFeedback, queueActionFeedback } from '../lib/actionFeedback';
@@ -45,7 +46,7 @@ const CreateClientProfileModal: React.FC<Props> = ({ onClose, onCreated, onCreat
   const markPristine = useUnsavedChanges(saving || formDirty);
   const recovery = useRecoverableForm('create-client-profile', form, formDirty, !createdClientId && !pendingClientId);
   const restoreDraft = () => { const value = recovery.restore(); if (value && typeof value.clientName === 'string') setForm(value); };
-  const requestClose = () => { if (pendingClientId) { void handleDiscard(); return; } if (!saving && (!formDirty || window.confirm(t('Discard unsaved changes?')))) { recovery.clear(); markPristine(); onClose(); } };
+  const requestClose = async () => { if (pendingClientId) { void handleDiscard(); return; } if (!saving && (!formDirty || await confirmDiscard(t))) { recovery.clear(); markPristine(); onClose(); } };
   const syncBusy = backend.isSaving || backend.isPulling;
   const busy = saving || syncBusy;
   const pendingResolution = isPendingMutationResolution(backend);

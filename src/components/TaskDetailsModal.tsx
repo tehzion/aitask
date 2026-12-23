@@ -1,3 +1,4 @@
+import { askConfirm, confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import { appendFileMark } from '../lib/fileMarks';
 import TaskOutputFiles, { type OutputUploadState } from './TaskOutputFiles';
@@ -230,13 +231,13 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
     if (formDirty) hadDraft.current = true;
     else if (hadDraft.current) { recovery.clear(); hadDraft.current = false; }
   }, [draftReady, formDirty, recovery]);
-  const requestClose = () => {
+  const requestClose = async () => {
     if (isSubmitting) return;
     if (ownsPendingMutation.current || isDeletingTask || (outputUpload.pending && backend.hasLocalChanges)) {
-      if (!window.confirm(t('Discard pending changes and reload the latest saved workspace?'))) return;
+      if (!await askConfirm({ title: t('Discard pending changes and reload the latest saved workspace?'), confirmLabel: 'Discard changes', cancelLabel: 'Keep editing' })) return;
       void resolvePendingMutation('latest', true); return;
     }
-    if (formDirty && !window.confirm(t('Discard unsaved changes?'))) return;
+    if (formDirty && !await confirmDiscard(t)) return;
     recovery.clear(); markPristine(); onClose();
   };
 
@@ -646,7 +647,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
     >
         <p id={descriptionId} className="sr-only">{t('Task details, status, dates, links and comments for')} <span data-i18n-skip>{task.title}</span>.</p>
         {recovery.storageFailed && <p role="alert" className="px-5 py-3 text-sm text-amber-800">{t('feedback.draftStorageFailed')}</p>}
-        {recovery.available && !formDirty && <DraftRecoveryNotice onDiscard={recovery.clear} onRestore={() => {
+        {recovery.available && !formDirty && <DraftRecoveryNotice onDiscard={recovery.clear} onRestore={async () => {
           const recovered = recovery.draft;
           if (!recovered) return;
           const latest = { title: task.title, description: task.description || '', clientName: task.clientName, serviceType: task.serviceType, department: task.department, assignedTo: task.assignedTo, secondaryAssigneeId: task.secondaryAssigneeId || '', priority: task.priority, startDate: task.startDate, dueDate: task.dueDate, postingDate: task.postingDate || '', effort: (task.effort || '') as '' | TaskEffort, notes: task.notes || '' };
@@ -666,7 +667,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
             const merged = mergeDraft(recovered.attachmentBaseline, { link: recovered.attachmentLink, name: recovered.attachmentName }, { link: task.attachmentLink || '', name: task.attachmentName || '' });
             restoredAttachment = merged.value; hasConflicts ||= merged.conflicts.length > 0;
           }
-          if (hasConflicts && !window.confirm(t('This recovered draft overlaps newer task changes. Restore your draft values for the conflicting fields?'))) return;
+          if (hasConflicts && !await askConfirm({ title: t('This recovered draft overlaps newer task changes. Restore your draft values for the conflicting fields?'), confirmLabel: 'Restore my draft', cancelLabel: 'Cancel', tone: 'primary' })) return;
           if (restoredDetails) { editBaseline.current = latest; setEditForm(restoredDetails); setIsEditingDetails(true); }
           if (restoredAttachment) { attachmentBaseline.current = { link: task.attachmentLink || '', name: task.attachmentName || '' }; setAttachmentLink(restoredAttachment.link); setAttachmentName(restoredAttachment.name); }
           const pending = recovered.pendingComment;
@@ -683,18 +684,18 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
           </div>
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
             {canEditTask && (
-                <button
+                <Button
                   type="button"
                   disabled={isSubmitting}
-                  onClick={() => {
-                    if (isEditingDetails && JSON.stringify(editForm) !== JSON.stringify(editBaseline.current) && !window.confirm(t('Discard unsaved changes?'))) return;
+                  onClick={async () => {
+                    if (isEditingDetails && JSON.stringify(editForm) !== JSON.stringify(editBaseline.current) && !await confirmDiscard(t)) return;
                     if (isEditingDetails) setEditForm(editBaseline.current);
                     setIsEditingDetails(value => !value);
                   }}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                  variant="secondary"
                 >
                   <Pencil className="h-3.5 w-3.5" /> {t(isEditingDetails ? 'Cancel Edit' : 'Edit')}
-                </button>
+                </Button>
             )}
             {canDeleteTask && (
                 <button
@@ -1052,9 +1053,9 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     </div>
                   )}
                   <div className="flex justify-end">
-                    <button type="submit" disabled={isSubmitting} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
+                    <Button type="submit" disabled={isSubmitting} variant="primary">
                       <Save className="h-4 w-4" /> {isSubmitting ? t('Saving...') : t('Save Changes')}
-                    </button>
+                    </Button>
                   </div>
                 </form>
               )}
@@ -1337,12 +1338,12 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     className="min-h-11 w-full bg-white border border-emerald-200 text-slate-900 text-sm rounded-lg focus:ring-emerald-500 focus:border-emerald-500 block p-3 outline-none shadow-sm resize-none"
                   />
                   <div className="flex gap-2">
-                    <button disabled={isSubmitting} onClick={() => handleClientReview('Approved')} type="button" className="min-h-11 flex-1 inline-flex justify-center items-center gap-1.5 px-3 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:cursor-not-allowed disabled:opacity-60">
+                    <Button disabled={isSubmitting} onClick={() => handleClientReview('Approved')} type="button" variant="primary" className="flex-1">
                       <CheckCircle2 className="w-4 h-4" /> {isSubmitting ? t('Saving...') : t('Approve')}
-                    </button>
-                    <button disabled={isSubmitting} onClick={() => handleClientReview('Rejected')} type="button" className="min-h-11 flex-1 inline-flex justify-center items-center gap-1.5 px-3 py-2 text-sm font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg disabled:cursor-not-allowed disabled:opacity-60">
+                    </Button>
+                    <Button disabled={isSubmitting} onClick={() => handleClientReview('Rejected')} type="button" variant="secondary" className="flex-1">
                       <XCircle className="w-4 h-4" /> {t('Request changes')}
-                    </button>
+                    </Button>
                   </div>
                   <ContextualTutorialLink tutorialId="review-client-deliverables" label={t('How does the approval process work?')} />
                 </div>

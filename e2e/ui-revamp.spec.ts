@@ -1,3 +1,4 @@
+import { confirmAppQuestions } from './appQuestion';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -16,6 +17,7 @@ type Actor = keyof typeof ACTORS;
 // One project in the PM's portfolio, with every task status the lists must handle.
 const seed = async (page: Page, actor: Actor, locale: 'en' | 'zh' = 'en') => {
   page.on('dialog', dialog => void dialog.accept());
+  await confirmAppQuestions(page);
   await page.goto('/login');
   await page.waitForFunction(() => Boolean(document.querySelector('form input')));
   await page.evaluate(async ({ actorId, locale }) => {

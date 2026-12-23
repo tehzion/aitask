@@ -1,3 +1,4 @@
+import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import React from 'react';
 import { readRecoveredDraft, removeRecoveredDraft, revisionDraftOf, writeRecoveredDraft } from '../lib/draftRecovery';
@@ -48,7 +49,7 @@ const RevisionRecoveryNotice = ({ plans, activePlan }: { plans: ClientServicePla
     <h2 className="font-semibold text-ink">{t('Unsaved plan edits were recovered')}</h2>
     <p className="mt-2 text-sm leading-6 text-muted">{t('The original revision is no longer editable. Your unsaved changes are still on this device and can be carried into the next month’s draft.')}</p>
     {error && <p role="alert" className="mt-2 text-sm text-ink"><SystemMessage message={error} /></p>}
-    <div className="mt-4 flex flex-wrap gap-2"><Button disabled={busy || activePlan?.status !== 'Active'} onClick={() => void carry()}>{t(busy ? 'Saving…' : 'Carry edits to next revision')}</Button><Button variant="secondary" disabled={busy} onClick={() => { if (window.confirm(t('Discard unsaved changes?'))) { removeRecoveredDraft(account, `service-plan:${recovered.plan.id}`, recovered.draft!.storageKey); refresh(); } }}>{t('Discard recovered draft')}</Button></div>
+    <div className="mt-4 flex flex-wrap gap-2"><Button disabled={busy || activePlan?.status !== 'Active'} onClick={() => void carry()}>{t(busy ? 'Saving…' : 'Carry edits to next revision')}</Button><Button variant="secondary" disabled={busy} onClick={async () => { if (await confirmDiscard(t)) { removeRecoveredDraft(account, `service-plan:${recovered.plan.id}`, recovered.draft!.storageKey); refresh(); } }}>{t('Discard recovered draft')}</Button></div>
   </section>;
 };
 export default RevisionRecoveryNotice;

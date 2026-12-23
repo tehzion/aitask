@@ -1,5 +1,6 @@
+import { confirmLeave } from '../lib/askConfirm';
 import { recordDiagnostic } from '../lib/diagnostics';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useBlocker, useLocation } from 'react-router-dom';
 import { useStore } from '../store';
 import { hasBlockingUnsavedChanges, hasUnsavedChanges } from '../lib/unsavedChanges';
@@ -23,11 +24,19 @@ export default function NavigationGuard() {
     || currentLocation.search !== nextLocation.search
     || currentLocation.hash !== nextLocation.hash
   ));
+  const asking = useRef(false);
+  const latest = useRef(blocker);
+  latest.current = blocker;
   useEffect(() => {
-    if (blocker.state !== 'blocked') return;
+    if (blocker.state !== 'blocked' || asking.current) return;
     if (hasBlockingUnsavedChanges()) { blocker.reset(); return; }
-    if (window.confirm(t('feedback.leaveUnsaved'))) blocker.proceed();
-    else blocker.reset();
+    asking.current = true;
+    void confirmLeave(t).then(leave => {
+      asking.current = false;
+      const held = latest.current;
+      if (held.state !== 'blocked') return;
+      if (leave) held.proceed(); else held.reset();
+    });
   }, [blocker, t]);
   return null;
 }

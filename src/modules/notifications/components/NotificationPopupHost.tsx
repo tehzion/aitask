@@ -1,3 +1,4 @@
+import { Button } from '../../../components/ui';
 import '../../../lib/pageCopy';
 import SystemMessage from '../../../components/SystemMessage';
 import type { MessageDescriptor } from '../../../lib/messages';
@@ -146,14 +147,14 @@ const NotificationPopupCard: React.FC<NotificationPopupCardProps> = ({
           <Check className="h-3.5 w-3.5" />
           {isMarkingRead || isReadUpdating ? t('Saving...') : t('Mark as read')}
         </button>
-        <button
+        <Button
           type="button"
           onClick={() => onView(notification)}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
+          variant="secondary"
         >
           <ExternalLink className="h-3.5 w-3.5" />
           {t('View')}
-        </button>
+        </Button>
       </div>
     </article>
   );

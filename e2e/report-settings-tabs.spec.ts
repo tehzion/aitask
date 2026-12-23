@@ -1,3 +1,4 @@
+import { answerAppQuestion } from './appQuestion';
 import { expect, test, type Page } from '@playwright/test';
 
 const signIn = async (page: Page, name: string) => {
@@ -61,10 +62,9 @@ test('settings keep an unfinished form while switching tabs', async ({ page }) =
   await page.getByRole('tab', { name: 'Account' }).click();
   await expect(page.locator('#profile-name')).toHaveValue('Unfinished name');
 
-  // Leaving Settings still warns; Playwright dismisses the prompt, so the page stays.
-  const prompt = page.waitForEvent('dialog');
+  // Leaving Settings still warns, and staying keeps the text.
   await page.getByRole('link', { name: 'Calendar', exact: true }).click();
-  await (await prompt).dismiss();
+  await answerAppQuestion(page, false, 'Leave with unsaved changes?');
   await expect(page.locator('#profile-name')).toHaveValue('Unfinished name');
 });
 

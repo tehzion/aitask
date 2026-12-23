@@ -1,3 +1,4 @@
+import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import React from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, CircleDot, Flag, FolderKanban, Settings2, Users, X } from 'lucide-react';
@@ -58,7 +59,7 @@ export default function ProjectManagementPanel({ projectId, onClose, onEdit }: {
     baseline.current = blank; setMilestone(blank);
   }, [projectId, state.currentUser?.id]);
   const [taskScope, setTaskScope] = React.useState<TaskListScope>('active');
-  const requestClose = () => { if (!busy && !hasPending && (!dirty || window.confirm(t('Discard unsaved changes?')))) onClose(); };
+  const requestClose = async () => { if (!busy && !hasPending && (!dirty || await confirmDiscard(t))) onClose(); };
 
   if (!state.project) return null;
   const project = state.project;
