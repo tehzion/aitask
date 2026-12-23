@@ -98,7 +98,7 @@ describe('Chinese UI translations', () => {
     expect(translateUiText('Request changes', 'zh')).toBe('请求修改');
     expect(translateUiText('Delivery Schedule', 'zh')).toBe('交付日程');
     expect(translateUiText('Company Tasks', 'zh')).toBe('公司任务');
-    expect(translateUiText('Awaiting review', 'zh')).toBe('待审阅');
+    expect(translateUiText('Awaiting review', 'zh')).toBe('待审核');
     expect(translateUiText('Approved', 'zh')).toBe('已批准');
     expect(translateUiText('Total tasks', 'zh')).toBe('任务总数');
   });

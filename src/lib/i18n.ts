@@ -141,7 +141,7 @@ const zhCopy: Record<string, string> = {
   'Workspace changed during loading. Please retry.': '加载期间工作区发生了更改。请重试。',
   'Discard unsaved changes?': '放弃未保存的更改？',
 
-  'AiTask - Marketing Agency Task Management': 'AiTask - 营销代理任务管理',
+  'AiTask - Marketing Agency Task Management': 'AiTask - 营销机构任务管理',
   'Workspace': '工作区',
   'Help': '帮助',
   'Welcome to AiTask': '欢迎使用 AiTask',
@@ -792,7 +792,7 @@ const zhCopyAdditions: Record<string, string> = {
   'Overdue ·': '已逾期 ·',
   'Recently updated work for your company.': '贵公司最近更新的工作。',
   'Updates will appear here as work progresses.': '随着工作推进，更新会显示在这里。',
-  'Agency team': '代理团队',
+  'Agency team': '机构团队',
   // Client tasks, calendar and workspace
   'Expected date': '预计日期',
   'Expected': '预计',
@@ -1047,7 +1047,7 @@ const zhCopyAdditions: Record<string, string> = {
   'Find deliveries': '查找交付',
   'Dismiss unavailable delivery': '关闭不可用的交付',
   'Try clearing a filter or searching for another service.': '请尝试清除筛选条件或搜索其他服务。',
-  'Your agency team will share scheduled work and review requests here.': '您的代理团队会在此处分享已排期的工作和审阅请求。',
+  'Your agency team will share scheduled work and review requests here.': '您的机构团队会在此处分享已排期的工作和审阅请求。',
   'Narrow this list without changing what your company can access.': '在不改变您公司可访问内容的前提下缩小列表范围。',
   // Client Delivery Focus
   'Saving…': '保存中…',
@@ -1064,7 +1064,7 @@ const zhCopyAdditions: Record<string, string> = {
   'No published deliverables yet': '暂无已发布的交付物',
   // Client Home
   'This delivery is ready for your decision.': '此交付等待您做出决定。',
-  'The agency team is preparing this delivery.': '代理团队正在准备此交付。',
+  'The agency team is preparing this delivery.': '机构团队正在准备此交付。',
   'The current expected date is': '当前预计日期为',
   'is your contact for timing.': '是您的进度联系人。',
   'New deliveries and review requests will appear here when the team shares them.': '团队分享后，新的交付与审阅请求将显示在此处。',

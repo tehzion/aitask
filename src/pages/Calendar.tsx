@@ -865,7 +865,7 @@ const Calendar: React.FC = () => {
                 viewMode === 'month' ? 'bg-accent text-white' : 'text-muted hover:bg-inset hover:text-ink',
               )}
             >
-              {t('Month')}
+              {t('calendar.monthView')}
             </button>
             <button
               type="button"

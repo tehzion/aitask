@@ -737,7 +737,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     >
                       <option value="">{t('Unassigned')}</option>
                       {filteredUsers.map(u => (
-                        <option key={u.id} data-i18n-skip value={u.id}>{formatTaskAssigneeName(u, rolePermissions)}</option>
+                        <option key={u.id} data-i18n-skip value={u.id}>{formatTaskAssigneeName(u, rolePermissions, t('HOD'))}</option>
                       ))}
                     </select>
                     <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-60 text-slate-500" />
@@ -757,7 +757,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     >
                       <option value="">{t('No second assignee')}</option>
                       {eligibleHodDelegationStaff(users, rolePermissions).filter(user => user.id !== assignedTo).map(user => (
-                        <option key={user.id} data-i18n-skip value={user.id}>{formatTaskAssigneeName(user, rolePermissions)}</option>
+                        <option key={user.id} data-i18n-skip value={user.id}>{formatTaskAssigneeName(user, rolePermissions, t('HOD'))}</option>
                       ))}
                     </select>
                   </label>

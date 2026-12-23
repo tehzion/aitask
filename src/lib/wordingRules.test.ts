@@ -100,8 +100,9 @@ describe('text shown in Chinese', () => {
       if (!ts.isJsxExpression(node) || !node.expression || ts.isJsxAttribute(node.parent)) return;
       const text = node.expression.getText();
       const unnamed = /(?:getEffectiveRoleName|getRoleDisplayName|getMemberDepartments)\(/.test(text) && !/getLocalized|\bt\(/.test(text) && text.length < 200;
-      if (!unnamed && !/(?:^|\.)(?:status|role|priority|department|service)$/.test(text)) return;
-      for (let parent: ts.Node | undefined = node.parent; parent; parent = parent.parent) {
+      if (!unnamed && !/(?:^|\.)(?:status|role|priority|department|service|serviceType)$/.test(text)) return;
+      // A service name is app wording, so marking it as a person's own text is also a miss.
+      if (!/serviceType$/.test(text)) for (let parent: ts.Node | undefined = node.parent; parent; parent = parent.parent) {
         if (ts.isJsxElement(parent) && /data-i18n-skip/.test(parent.openingElement.getText())) return;
       }
       raw.push(`${name}:${line(tree, node)} ${node.expression.getText()}`);

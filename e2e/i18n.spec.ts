@@ -166,7 +166,7 @@ test('client portal and workspace keep user-authored names untouched in Chinese 
   await expect(page.locator('main').getByText('交付进行中').first()).toBeVisible();
   await expect(page.locator('main').getByText('Dashboard').first()).toBeVisible();
   await expect(page.getByText('2026年8月18日', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('代理团队', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('机构团队', { exact: true }).first()).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
@@ -175,7 +175,7 @@ test('client portal and workspace keep user-authored names untouched in Chinese 
   const deliveryDialog = page.getByRole('dialog', { name: '交付详情' });
   await expect(deliveryDialog).toBeVisible();
   await expect(deliveryDialog.getByText('2026年8月18日', { exact: true })).toBeVisible();
-  await expect(deliveryDialog.getByText('代理团队', { exact: true })).toBeVisible();
+  await expect(deliveryDialog.getByText('机构团队', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '打开交付筛选' }).click();
   await expect(page.getByRole('dialog', { name: '筛选交付内容' })).toBeVisible();

@@ -407,7 +407,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
       onClose={() => requestExit(onClose)}
       closeDisabled={isSaving || isDiscarding || outputUpload.busy}
       title={liveTask.title}
-      description={`${liveTask.clientName} · ${liveTask.serviceType}`}
+      description={`${liveTask.clientName} · ${t(liveTask.serviceType)}`}
       titleIsUserContent
       descriptionIsUserContent
       className="w-full sm:max-w-xl"
