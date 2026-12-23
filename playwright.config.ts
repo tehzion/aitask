@@ -11,7 +11,9 @@ export default defineConfig({
   // CI retries absorb the rare timing flake that parallel load can cause.
   workers: process.env.CI ? 2 : 1,
   retries: process.env.CI ? 2 : 0,
-  reporter: 'list',
+  reporter: process.env.PLAYWRIGHT_JSON_REPORT
+    ? [['list'], ['json', { outputFile: process.env.PLAYWRIGHT_JSON_REPORT }]]
+    : 'list',
   use: {
     baseURL: `http://127.0.0.1:${e2ePort}`,
     actionTimeout: 10_000,
