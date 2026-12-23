@@ -35,9 +35,9 @@ Date: 23 December 2026. Branch `fix/wording-review`. No layout, business rule, s
 - The Settings backup and diagnostics files: they are read by the app or by support.
 - "SEO", which has no common Chinese name.
 
-## Needs a database migration
+## Database refusals
 
-- `aitask_execute_command_legacy` answers most broken rules with "The command contains invalid data.", so the app cannot show the real reason for ordinary saves. The unmerged branch `fix/database-refusals` already has a migration for this.
+- Ordinary refused saves used to answer only "The command contains invalid data." The migration `20261225100000_save_refusal_fixes.sql` is live, so the database now gives the real reason, and the app shows it in both languages.
 
 ## Glossary
 
@@ -62,23 +62,25 @@ Date: 23 December 2026. Branch `fix/wording-review`. No layout, business rule, s
 | Workspace | 工作区 | |
 | You | 您 | not 你 |
 
-## Needs your decision
+## Decided
 
-1. The menu says "Inbox" (收件箱) but the page is titled "Notifications" (通知). Suggested: "Inbox" for both.
-2. For Project Managers and Staff the menu says "All work", and the Project Manager's page is titled "Tasks". Suggested: "All work" for both.
+- **HOD** is 部门主管 in Chinese.
+- **Inbox** (收件箱) is the name of the page as well as the menu item. The bell in the header still opens a list called "Notifications" (通知).
+- **All work** (全部工作) is the title of the Project Manager's task page, the same as the menu.
+- Help says "the task list" (任务列表), because each role has its own menu name for it.
 
 ## Tested
 
 - Unit tests, types, lint, the strict translation check and the startup size limit pass.
-- Browser tests: everything in `e2e/*.spec.ts` ran except the installed-app (PWA) tests; the staging and local-database suites were not run. All pass except two that also fail on the original code:
-  - `report-settings-tabs.spec.ts` "settings keep an unfinished form": the test waits on its own pop-up.
-  - `calm-ui.spec.ts` "core operations screens": the saved Mac screenshots are out of date.
-- Pages were viewed for all five roles: Chinese on desktop and phone, English on phone. Sign-in, password and feedback pages were viewed in both languages on phone.
+- The three installed-app tests pass.
+- The due-work, monthly and workspace exports were downloaded and read in English and Chinese, and the client's monthly report page was read in both.
+- Pages were viewed for all five roles: Chinese and English, on desktop and phone. Sign-in, password and feedback pages were viewed in both languages on phone.
+- The full browser set was run by GitHub on `5399f27`. It found 7 failures, which are being fixed in the pull request.
 
 ## Left or not checked
 
-- Chart legends are read to screen readers as "… legend icon". The chart library adds this English text.
-- English desktop pages were covered by the browser tests, not looked through one by one.
-- Exported files were checked in the code, not opened.
+- The local-database tests were not run. They erase the database on port 54322, and that port held another project's database.
+- The staging tests were not run.
 - Database refusals were matched from the migration files, not triggered on the live database.
+- The feedback results export was checked in the code only, because it needs the live reviewer sign-in.
 - The Linux screenshots used by CI may need a refresh where wording changed.
