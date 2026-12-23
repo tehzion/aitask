@@ -1,5 +1,5 @@
 import { recordDiagnostic } from './diagnostics';
-import { withoutTaskCascadeNotificationDeletes } from './secureTaskDelete';
+import { taskCascadeKeys, withoutTaskCascadeDeletes } from './secureTaskDelete';
 import { assertWorkspaceSession, captureWorkspaceSession, isWorkspaceSessionCurrent, onWorkspaceSessionInvalidated } from './workspaceSession';
 import type { User } from '@supabase/supabase-js';
 import type {
@@ -1075,7 +1075,7 @@ export const buildOperations = (
 
   // Deliverable execution triggers cycle completion. Persist the child first
   // so a derived cycle update is validated against its completed deliveries.
-  return withoutTaskCascadeNotificationDeletes(operations, baseline).sort((left, right) =>
+  return withoutTaskCascadeDeletes(operations, baseline).sort((left, right) =>
     Number(left.entityType === 'service_cycle' && left.action === 'update')
     - Number(right.entityType === 'service_cycle' && right.action === 'update'));
 };
@@ -1317,6 +1317,7 @@ const applyCommandVersions = (command: SecureCommand, response: CommandResponse)
     const key = entityKey(operation.entityType, operation.entityId);
     if (operation.action === 'delete') {
       baseline.delete(key);
+      if (operation.entityType === 'task') taskCascadeKeys(operation.entityId, baseline).forEach(child => baseline.delete(child));
       return;
     }
     const changed = versions.get(key);

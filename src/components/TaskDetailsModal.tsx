@@ -1,4 +1,5 @@
 import '../lib/pageCopy';
+import { appendFileMark } from '../lib/fileMarks';
 import TaskOutputFiles, { type OutputUploadState } from './TaskOutputFiles';
 import { useReviewCoverExpiry } from '../hooks/useReviewCoverExpiry';
 import { getLocalizedTaskStatus } from '../lib/localeLabels';
@@ -1249,7 +1250,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                 </form>
               )}
 
-              <div data-onboarding-target="task-output"><TaskOutputFiles task={task} onUploadStateChange={setOutputUpload} /></div>
+              <div data-onboarding-target="task-output"><TaskOutputFiles task={task} onUploadStateChange={setOutputUpload} draftNote={commentText} onMark={canAddComment && !isSubmitting ? line => setCommentText(current => appendFileMark(current, line)) : undefined} /></div>
 
               {(task.facebookPage || task.website || task.attachmentLink || canEditTask) && (
                 <div className="pt-4 border-t border-slate-100">

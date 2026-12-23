@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
 import type { Task } from '../types';
 import { REJECTION_CODES, resolveQuickTaskAction } from '../hooks/useQuickTaskAction';
-import { Button, CountLabel, StatusChip, Surface } from './ui';
+import { Button, StatusChip, Surface } from './ui';
 import ConfirmDialog from './ConfirmDialog';
 import { useI18n } from './I18nProvider';
 
@@ -29,6 +29,8 @@ const BulkApprovePanel = ({ tasks, target = 'Approved' }: { tasks: readonly Task
     backend: store.backend,
   })));
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
+  // The same tasks are in the list below, so they are only repeated here on request.
+  const [open, setOpen] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [result, setResult] = React.useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
@@ -88,6 +90,7 @@ const BulkApprovePanel = ({ tasks, target = 'Approved' }: { tasks: readonly Task
     } finally {
       setBusy(false);
       setConfirming(false);
+      setOpen(false);
       setSelected(new Set());
     }
     const skippedNote = skipped > 0 ? ` ${t(skipped === 1 ? 'ui.approvalSkippedOne' : 'ui.approvalSkipped', { count: skipped })}` : '';
@@ -100,15 +103,16 @@ const BulkApprovePanel = ({ tasks, target = 'Approved' }: { tasks: readonly Task
   // mounted after a batch so its result message stays visible.
   if (tasks.length < 2 && !result && !confirming) return null;
 
+  const showChoices = open && approvable.length > 0;
   return <Surface className="overflow-hidden">
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 px-5 py-4">
-      <div>
-        <h3 id={titleId} className="font-semibold text-ink">{t(completing ? 'Complete several at once' : 'Approve several at once')}</h3>
-        <p className="mt-1 text-sm text-muted">{t(completing ? 'Approved work you can finish now. To return work with a note, open the task.' : 'Submitted work you can approve now. To return work with a note, open the task.')}</p>
+    <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+      <div className="min-w-0">
+        <h3 id={titleId} className="text-sm font-semibold text-ink">{t(completing ? 'Complete several at once' : 'Approve several at once')}</h3>
+        <p className="mt-0.5 text-sm text-muted">{showChoices ? t(completing ? 'Approved work you can finish now. To return work with a note, open the task.' : 'Submitted work you can approve now. To return work with a note, open the task.') : t(completing ? 'ui.canCompleteNow' : 'ui.canApproveNow', { count: approvable.length })}</p>
       </div>
-      <CountLabel>{approvable.length}</CountLabel>
+      {approvable.length > 1 && <Button variant="secondary" aria-expanded={showChoices} aria-describedby={titleId} disabled={busy} onClick={() => { setOpen(!open); setSelected(open ? new Set() : new Set(approvable.map(task => task.id))); }}>{t(open ? 'Close' : 'Choose tasks')}</Button>}
     </div>
-    {approvable.length > 0 && <div className="flex flex-wrap items-center gap-3 border-b border-line/70 px-5 py-3">
+    {showChoices && <div className="flex flex-wrap items-center gap-3 border-y border-line/70 px-5 py-3">
       <label className="inline-flex items-center gap-2 text-sm text-ink">
         <input type="checkbox" className="h-4 w-4" checked={allSelected} disabled={busy} onChange={() => setSelected(allSelected ? new Set() : new Set(approvable.map(task => task.id)))} />
         {t('Select all')}
@@ -117,8 +121,8 @@ const BulkApprovePanel = ({ tasks, target = 'Approved' }: { tasks: readonly Task
         {t(completing ? 'Complete selected' : 'Approve selected')}{chosen.length > 0 ? ` (${chosen.length})` : ''}
       </Button>
     </div>}
-    {result && <p role={result.tone === 'error' ? 'alert' : 'status'} className={`px-5 pt-3 text-sm ${result.tone === 'error' ? 'text-red-700 dark:text-red-300' : 'text-muted'}`}>{result.text}</p>}
-    <ul className="divide-y divide-line/70" aria-labelledby={titleId}>
+    {result && <p role={result.tone === 'error' ? 'alert' : 'status'} className={`px-5 pb-3 text-sm ${result.tone === 'error' ? 'text-red-700 dark:text-red-300' : 'text-muted'}`}>{result.text}</p>}
+    {showChoices && <ul className="divide-y divide-line/70" aria-labelledby={titleId}>
       {approvable.map(task => <li key={task.id} className="flex items-center gap-3 px-5 py-3">
         <input type="checkbox" className="h-4 w-4" checked={selected.has(task.id)} disabled={busy} aria-label={`${t('Select')}: ${task.title}`} onChange={() => toggle(task.id)} />
         <span className="min-w-0 flex-1 truncate text-sm">
@@ -127,7 +131,7 @@ const BulkApprovePanel = ({ tasks, target = 'Approved' }: { tasks: readonly Task
         </span>
         {task.workflowStepKind === 'client_approval' && <StatusChip tone="amber" className="shrink-0">{t('Sends to client')}</StatusChip>}
       </li>)}
-    </ul>
+    </ul>}
     {confirming && <ConfirmDialog
       labelledBy={`${titleId}-confirm`}
       title={t(completing ? 'ui.completeTasks' : 'ui.approveTasks', { count: chosen.length })}
