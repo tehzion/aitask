@@ -1015,7 +1015,7 @@ const Clients: React.FC = () => {
               .filter(Boolean);
 
             return (
-              <div key={client.name} className={cn('bg-surface p-4 sm:p-5', filteredClients.length % 2 === 1 && index === filteredClients.length - 1 && 'md:col-span-2')}>
+              <div key={client.name} data-testid="company-card" className={cn('bg-surface p-4 sm:p-5', filteredClients.length % 2 === 1 && index === filteredClients.length - 1 && 'md:col-span-2')}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 data-i18n-skip className="truncate font-semibold text-slate-950">{client.name}</h2>

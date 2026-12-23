@@ -306,7 +306,7 @@ export const SegmentedTabs = <T extends string,>({ items, value, onChange, label
           )}
         >
           {item.compactLabel ? <><span className="sm:hidden" aria-hidden="true">{item.compactLabel}</span><span className="hidden sm:inline">{item.label}</span></> : item.label}
-          {typeof item.count === 'number' && <span className="calm-number ml-1.5 text-xs opacity-70">{item.count}</span>}
+          {typeof item.count === 'number' && <span className="calm-number ml-1.5 text-xs">{item.count}</span>}
         </button>
       ))}
     </div>
