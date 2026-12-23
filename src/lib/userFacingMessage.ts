@@ -51,6 +51,7 @@ const renamedServerMessages = new Map<string, string>([
   ['Choose a cycle from this client plan.', 'Choose a month from this client plan.'],
   ['Staff cannot publish or manually change service cycles.', 'Staff cannot start or manually change months.'],
   ['Staff cannot administer service cycles.', 'Staff cannot manage months.'],
+  ['A published service cycle keeps its frozen price terms.', 'This month is already published, so its services and prices stay as they are. To change them, edit the plan or add an add-on.'],
 ]);
 
 /**
