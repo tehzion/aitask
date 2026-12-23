@@ -967,8 +967,8 @@ export const zhMessages: Record<keyof typeof enMessages, string> = {
   'clientLink.wrongDigits': '数字不匹配。剩余次数：{count}。',
   'clientLink.lastOpened': '{time}打开过',
   'clientLink.worksUntil': '有效期至 {date}',
-  'clientLink.message': '您好，这是查看和审核 {company} 工作的专属链接：{link}\n\n打开时请输入此电话号码的最后 6 位数字。链接有效期至 {date}，请勿转发。',
-  'clientLink.deliveryMessage': '您好，{company} 的“{delivery}”已可审核：{link}\n\n打开时请输入此电话号码的最后 6 位数字。链接有效期至 {date}，请勿转发。',
+  'clientLink.message': '您好，这是查看和审阅 {company} 工作的专属链接：{link}\n\n打开时请输入此电话号码的最后 6 位数字。链接有效期至 {date}，请勿转发。',
+  'clientLink.deliveryMessage': '您好，{company} 的“{delivery}”已可审阅：{link}\n\n打开时请输入此电话号码的最后 6 位数字。链接有效期至 {date}，请勿转发。',
 };
 
 export type MessageId = keyof typeof enMessages;

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openClientLink, type ClientLinkAdmin } from '../../supabase/functions/aitask-client-link/openLink';
 import { hasClientAccount } from './clientMessages';
+import { presentNotification } from '../modules/notifications/services/notificationPresentation';
+import type { AppNotification } from '../types';
 import { clientLinkTokenFromHash, clientLinkUrl, internationalPhoneDigits, lastPhoneDigits, whatsAppUrl } from './clientLink';
 
 const token = 'A'.repeat(43);
@@ -99,5 +101,14 @@ describe('openClientLink', () => {
     const { admin, deleted } = setup({ signInUser: 'stranger' });
     expect(await openClientLink(admin, token, '456789')).toEqual({ ok: false, reason: 'unavailable' });
     expect(deleted).toEqual(['stranger']);
+  });
+});
+
+describe('the notice that a link was locked', () => {
+  it('reads fully in Chinese apart from the company name', () => {
+    const notice = { id: 'n', title: 'Client Link Locked', message: 'The private link for Acme Co was locked after 5 wrong tries. Check the saved phone number and send a new link.', createdAt: '', isRead: false, route: { page: 'clients', entityId: 'c' } } as unknown as AppNotification;
+    const shown = presentNotification(notice, 'zh');
+    expect(shown.title).toBe('客户链接已锁定');
+    expect(shown.message.replace('Acme Co', '')).not.toMatch(/[A-Za-z]/);
   });
 });

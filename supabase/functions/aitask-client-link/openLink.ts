@@ -28,7 +28,7 @@ const sha256 = async (value: string) => {
 };
 
 /** Nothing logged here may contain the link, the digits or the sign-in token. */
-const logFailure = (step: string, error: Failure) => console.error('Client link sign-in failed', { step, message: error?.message || 'no result' });
+const logFailure = (step: string, error: Failure) => console.error('Client link sign-in failed', { step, reason: error?.message || 'no result' });
 
 /**
  * Check the private link together with the last 6 digits of the company's

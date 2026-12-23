@@ -2156,7 +2156,7 @@ registerUiTranslations({
   "The links couldn't be cancelled. Please try again.": "无法取消链接。请重试。",
   "Client link": "客户链接",
   "Client links couldn't be loaded.": "无法加载客户链接。",
-  "The client opens it, enters the last 6 digits of their phone number, and can review their work without a password.": "客户打开链接并输入其电话号码的最后 6 位数字，即可审核工作，无需密码。",
+  "The client opens it, enters the last 6 digits of their phone number, and can review their work without a password.": "客户打开链接并输入其电话号码的最后 6 位数字，即可审阅工作，无需密码。",
   "Add this company's phone number first. The client uses its last 6 digits to open the link.": "请先添加该公司的电话号码。客户需要用其最后 6 位数字打开链接。",
   "Not opened yet": "尚未打开",
   "Cancel links": "取消链接",
