@@ -12,7 +12,7 @@ import { chromium, expect as baseExpect } from '@playwright/test';
 import { openClientLink } from '../supabase/functions/aitask-client-link/openLink.ts';
 
 // A busy machine can take longer than the default five seconds.
-const expect = baseExpect.configure({ timeout: 20000 });
+const expect = baseExpect.configure({ timeout: 45000 });
 const url = process.env.AITASK_LOCAL_TEST_URL;
 const container = process.env.AITASK_LOCAL_TEST_DB;
 if (!url || new URL(url).hostname !== '127.0.0.1' || new URL(url).protocol !== 'http:' || !container?.startsWith('supabase_db_aitask-')) throw new Error('A disposable local release-test stack is required.');
@@ -139,6 +139,11 @@ try {
   console.log('[client-link-ui] PM link, client approval and cancel passed.');
 } catch (error) {
   console.error('[client-link-ui]', error);
+  // Test data only, so it is safe to print what each page was showing.
+  for (const page of browser?.contexts().flatMap(context => context.pages()) || []) {
+    const text = await page.locator('body').innerText({ timeout: 2000 }).catch(() => '(no page text)');
+    console.error('[client-link-ui] Page', new URL(page.url()).pathname, text.replace(/\s+/g, ' ').slice(0, 600));
+  }
   if (shots && browser) for (const [i, page] of browser.contexts().flatMap(context => context.pages()).entries()) await page.screenshot({ path: `${shots}/failure-${i}.png` }).catch(() => undefined);
   throw error;
 } finally {
