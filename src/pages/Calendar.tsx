@@ -20,7 +20,6 @@ import { subMonths } from 'date-fns/subMonths';
 import { subWeeks } from 'date-fns/subWeeks';
 import {
   ArrowRight,
-  Calendar as CalendarIcon,
   CalendarRange,
   CheckCircle2,
   ChevronLeft,
@@ -31,9 +30,9 @@ import {
   GripVertical,
   Loader2,
   Plus,
+  SlidersHorizontal,
   User,
   X,
-  type LucideIcon,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -65,6 +64,7 @@ import {
 import { isPendingMutationResolution, useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
 import type { Task } from '../types';
+import { getLocalizedPriority, getLocalizedDepartment, getLocalizedTaskStatus } from '../lib/localeLabels';
 import { useI18n } from '../components/I18nProvider';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { useLocalToday } from '../hooks/useLocalToday';
@@ -131,12 +131,11 @@ interface CalendarMetricButtonProps {
   filter: CalendarFilter;
   label: string;
   value: number;
-  icon: LucideIcon;
   active: boolean;
   onSelect: (filter: CalendarFilter) => void;
 }
 
-const CalendarMetricButton: React.FC<CalendarMetricButtonProps> = ({ filter, label, value, icon: Icon, active, onSelect }) => {
+const CalendarMetricButton: React.FC<CalendarMetricButtonProps> = ({ filter, label, value, active, onSelect }) => {
   const { t } = useI18n();
   return (
   <button
@@ -146,23 +145,15 @@ const CalendarMetricButton: React.FC<CalendarMetricButtonProps> = ({ filter, lab
     aria-label={t('calendar.metricCount', { label, count: value })}
     onClick={() => onSelect(filter)}
     className={clsx(
-      'flex min-h-20 min-w-0 items-center gap-3 rounded-panel border px-3 py-3 text-left transition-[background-color,border-color,box-shadow,color] duration-160',
-      'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
+      'inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold transition-colors duration-160 md:min-h-10',
+      'focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/45',
       active
-        ? 'border-accent bg-accent-soft text-ink ring-1 ring-accent/20'
-        : 'border-line bg-surface text-ink hover:border-accent/35 hover:bg-inset',
+        ? 'border-accent bg-accent-soft text-ink'
+        : 'border-line bg-surface text-muted hover:border-accent/35 hover:bg-inset hover:text-ink',
     )}
   >
-    <span className={clsx(
-      'hidden h-10 w-10 shrink-0 items-center justify-center rounded-control min-[400px]:flex md:hidden 2xl:flex',
-      active ? 'bg-accent text-white' : 'bg-inset text-muted',
-    )}>
-      <Icon className="h-4 w-4" aria-hidden="true" />
-    </span>
-    <span className="min-w-0">
-      <span className="block text-sm font-semibold leading-5 text-muted">{label}</span>
-      <span className="calm-number mt-1 block text-2xl font-semibold leading-7 text-ink">{value}</span>
-    </span>
+    {label}
+    <span className={clsx('calm-number', filter === 'overdue' && value > 0 ? 'text-red-700 dark:text-red-300' : 'text-ink')}>{value}</span>
   </button>
   );
 };
@@ -208,6 +199,7 @@ const Calendar: React.FC = () => {
   const [companyFilter, setCompanyFilter] = useState('');
   const [assigneeFilter, setAssigneeFilter] = useState('');
   const [showTeamTasks, setShowTeamTasks] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [serverTeamRows, setServerTeamRows] = useState<PmTeamCalendarRow[]>([]);
   const [dragState, setDragState] = useState<TaskDragState | null>(null);
   const [dropTargetDate, setDropTargetDate] = useState<string | null>(null);
@@ -770,6 +762,7 @@ const Calendar: React.FC = () => {
   const isClientUser = currentUser?.role === 'Client';
   const canAssignTask = canCreateTasksFromAnywhere(currentUser, rolePermissions);
   const hasTaskFilter = hasScopeFilter || calendarFilter !== 'all';
+  const scopeFilterCount = Number(Boolean(activeCompany)) + Number(Boolean(activeAssignee));
   const hasNoVisibleTasks = !visibleTasks.length && (backend.status === 'live' || backend.status === 'local');
   const localizedTaskDateLabel = (task: Task) => taskDateLabel(
     task,
@@ -793,48 +786,26 @@ const Calendar: React.FC = () => {
 
   return (
     <div className={pageShell}>
-      <div className="flex min-w-0 flex-col gap-5 2xl:flex-row 2xl:items-start 2xl:justify-between">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-3">
         <div className="min-w-0">
-          <p className="calm-eyebrow">{t('Schedule')}</p>
-          <h1 className="mt-1 text-2xl font-semibold text-ink">{t(isClientUser ? 'Delivery Schedule' : 'Team Calendar')}</h1>
-          <p className="mt-1.5 max-w-3xl text-sm leading-6 text-muted">
+          <h1 className="text-2xl font-semibold text-ink">{t(isClientUser ? 'Delivery Schedule' : 'Team Calendar')}</h1>
+          <p className="mt-1 hidden max-w-3xl text-sm leading-6 text-muted lg:block">
             {isClientUser
               ? t('See each deliverable from its start date to its due date.')
               : t('See each task from start to due date. Drag a range to move it, or adjust either edge.')}
           </p>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2" role="toolbar" aria-label={t('Calendar controls')}>
-          <Button variant="secondary" onClick={goToday} className="shrink-0">
-            <CalendarIcon className="h-4 w-4" aria-hidden="true" />
-            {t('Today')}
+        {canAssignTask && (
+          <Button onClick={() => handleAddTaskForDate(selectedDate)} className="shrink-0 px-3 sm:px-4">
+            <Plus className="h-4 w-4" aria-hidden="true" /> {t('Assign Task')}
           </Button>
+        )}
+      </div>
 
-          <div className="flex min-w-0 items-center rounded-control border border-line bg-surface p-1" role="group" aria-label={t('Calendar view')}>
-            <button
-              type="button"
-              aria-pressed={viewMode === 'month'}
-              onClick={() => setViewMode('month')}
-              className={clsx(
-                'min-h-11 rounded-tag px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                viewMode === 'month' ? 'bg-accent text-white' : 'text-muted hover:bg-inset hover:text-ink',
-              )}
-            >
-              {t('Month')}
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === 'week'}
-              onClick={() => setViewMode('week')}
-              className={clsx(
-                'min-h-11 rounded-tag px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                viewMode === 'week' ? 'bg-accent text-white' : 'text-muted hover:bg-inset hover:text-ink',
-              )}
-            >
-              {t('Week')}
-            </button>
-          </div>
-
-          <div className="flex min-w-0 items-center rounded-control border border-line bg-surface p-1">
+      {/* One row of controls, one row of counts, then the calendar. Everything used less often sits under Filters. */}
+      <div className="space-y-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2" role="toolbar" aria-label={t('Calendar controls')}>
+          <div className="flex min-h-11 w-full min-w-0 items-center justify-between rounded-control border border-line bg-surface sm:w-auto">
             <button
               type="button"
               onClick={prevPeriod}
@@ -844,7 +815,7 @@ const Calendar: React.FC = () => {
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
-            <div className="min-w-[8.5rem] px-2 text-center text-sm font-semibold text-ink" aria-live="polite">
+            <div className="whitespace-nowrap px-1 sm:min-w-[8.5rem] text-center text-sm font-semibold text-ink" aria-live="polite">
               {getPeriodLabel()}
             </div>
             <button
@@ -858,6 +829,46 @@ const Calendar: React.FC = () => {
             </button>
           </div>
 
+          <Button variant="secondary" onClick={goToday} className="shrink-0 px-2.5 sm:px-4">{t('Today')}</Button>
+
+          <div className="flex min-w-0 items-center min-h-11 rounded-control border border-line bg-surface p-1" role="group" aria-label={t('Calendar view')}>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'month'}
+              onClick={() => setViewMode('month')}
+              className={clsx(
+                'min-h-9 rounded-tag px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                viewMode === 'month' ? 'bg-accent text-white' : 'text-muted hover:bg-inset hover:text-ink',
+              )}
+            >
+              {t('Month')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'week'}
+              onClick={() => setViewMode('week')}
+              className={clsx(
+                'min-h-9 rounded-tag px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                viewMode === 'week' ? 'bg-accent text-white' : 'text-muted hover:bg-inset hover:text-ink',
+              )}
+            >
+              {t('Week')}
+            </button>
+          </div>
+
+          {canUseAssignmentFilters ? (
+            <Button
+              variant="secondary"
+              data-calendar-filters-toggle
+              aria-expanded={filtersOpen}
+              aria-controls="calendar-filters-panel"
+              onClick={() => setFiltersOpen(value => !value)}
+              className="shrink-0 px-2.5 sm:px-4"
+            >
+              <SlidersHorizontal className="hidden h-4 w-4 min-[360px]:block" aria-hidden="true" />
+              {t('Filters')}{scopeFilterCount > 0 ? ` · ${scopeFilterCount}` : ''}
+            </Button>
+          ) : (
           <button
             type="button"
             onClick={() => setShowHolidays(value => !value)}
@@ -869,37 +880,24 @@ const Calendar: React.FC = () => {
                 : 'border-line bg-surface text-muted hover:bg-inset hover:text-ink',
             )}
           >
-            <Flag className="h-4 w-4" aria-hidden="true" /> {t('MY Holidays')}
+            <Flag className="hidden h-4 w-4 sm:block" aria-hidden="true" /> {t('MY Holidays')}
           </button>
-
-          {teamCalendarViewer && (
-            <button
-              type="button"
-              data-calendar-team-toggle
-              onClick={() => setShowTeamTasks(value => !value)}
-              aria-pressed={showTeamTasks}
-              title={t('Show the other project managers’ tasks. View only.')}
-              className={clsx(
-                'inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-control border px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                showTeamTasks
-                  ? 'border-accent/30 bg-accent-soft text-ink hover:border-accent/50'
-                  : 'border-line bg-surface text-muted hover:bg-inset hover:text-ink',
-              )}
-            >
-              <User className="h-4 w-4" aria-hidden="true" /> {t('Other PMs’ tasks')}
-            </button>
           )}
-
-          {canAssignTask && (
-            <Button onClick={() => handleAddTaskForDate(selectedDate)} className="shrink-0">
-              <Plus className="h-4 w-4" aria-hidden="true" /> {t('Assign Task')}
+          {canUseAssignmentFilters && hasTaskFilter && (
+            <Button variant="secondary" onClick={() => {
+              setCompanyFilter('');
+              setAssigneeFilter('');
+              setCalendarFilter('all');
+            }}>
+              {t('Clear filters')}
             </Button>
           )}
         </div>
-      </div>
 
-      {canUseAssignmentFilters && (companyNames.size > 0 || assignees.length > 0) && (
-        <div role="group" aria-label={t('Task filters')} className="flex flex-wrap items-end gap-3">
+        {canUseAssignmentFilters && filtersOpen && (
+          <div id="calendar-filters-panel" role="group" aria-label={t('Task filters')} className="flex flex-wrap items-end gap-3 rounded-panel border border-line bg-surface p-4">
+            {(companyNames.size > 0 || assignees.length > 0) && (
+              <>
           <label className="w-full min-w-0 sm:w-60">
             <span className={fieldLabel}>{t('Company')}</span>
             <select
@@ -926,66 +924,52 @@ const Calendar: React.FC = () => {
               ))}
             </select>
           </label>
-          {hasTaskFilter && (
-            <Button variant="secondary" onClick={() => {
-              setCompanyFilter('');
-              setAssigneeFilter('');
-              setCalendarFilter('all');
-            }}>
-              {t('Clear filters')}
-            </Button>
-          )}
-        </div>
-      )}
-
-      <section aria-labelledby="calendar-overview-title" className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="calendar-overview-title" className="text-base font-semibold text-ink">{t('Overview')}</h2>
-            <p className="mt-0.5 text-sm text-muted">{t('Scan visible work, then select a metric to focus the calendar.')}</p>
-          </div>
-          {calendarFilter !== 'all' && (
+              </>
+            )}
+          <button
+            type="button"
+            onClick={() => setShowHolidays(value => !value)}
+            aria-pressed={showHolidays}
+            className={clsx(
+              'inline-flex min-h-11 items-center gap-2 rounded-control border px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+              showHolidays
+                ? 'border-accent/30 bg-accent-soft text-ink hover:border-accent/50'
+                : 'border-line bg-surface text-muted hover:bg-inset hover:text-ink',
+            )}
+          >
+            <Flag className="hidden h-4 w-4 sm:block" aria-hidden="true" /> {t('MY Holidays')}
+          </button>
+          {teamCalendarViewer && (
             <button
               type="button"
-              onClick={() => setCalendarFilter('all')}
-              className="inline-flex min-h-11 items-center gap-2 rounded-control px-3 text-sm font-semibold text-accent transition-colors hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              data-calendar-team-toggle
+              onClick={() => setShowTeamTasks(value => !value)}
+              aria-pressed={showTeamTasks}
+              title={t('Show the other project managers’ tasks. View only.')}
+              className={clsx(
+                'inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-control border px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                showTeamTasks
+                  ? 'border-accent/30 bg-accent-soft text-ink hover:border-accent/50'
+                  : 'border-line bg-surface text-muted hover:bg-inset hover:text-ink',
+              )}
             >
-              {t('Showing')}: {activeFilterLabel}
-              <X className="h-4 w-4" aria-hidden="true" />
-              <span className="sr-only">{t('Clear filter')}</span>
+              <User className="h-4 w-4" aria-hidden="true" /> {t('Other PMs’ tasks')}
             </button>
           )}
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-          <CalendarMetricButton filter="all" label={t('Overall')} value={overview.total} icon={CalendarRange} active={calendarFilter === 'all'} onSelect={setCalendarFilter} />
-          <CalendarMetricButton filter="open" label={t('Open tasks')} value={overview.open} icon={Clock} active={calendarFilter === 'open'} onSelect={setCalendarFilter} />
-          <CalendarMetricButton filter="due-today" label={t('Due today')} value={overview.dueToday} icon={CalendarIcon} active={calendarFilter === 'due-today'} onSelect={setCalendarFilter} />
-          <CalendarMetricButton filter="overdue" label={t('Overdue')} value={overview.overdue} icon={Clock} active={calendarFilter === 'overdue'} onSelect={setCalendarFilter} />
-          <CalendarMetricButton filter="completed" label={t('Completed')} value={overview.completed} icon={CheckCircle2} active={calendarFilter === 'completed'} onSelect={setCalendarFilter} />
-          <CalendarMetricButton filter="no-due-date" label={t('No due date')} value={overview.noDueDate} icon={CalendarRange} active={calendarFilter === 'no-due-date'} onSelect={setCalendarFilter} />
-        </div>
-      </section>
-
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-          {showHolidays && (
-            <>
-              <span className="font-semibold text-ink">{t('Malaysia holidays')}</span>
-              {(['national', 'religious', 'cultural', 'federal'] as const).map(category => (
-                <span key={category} className="flex items-center gap-1.5 capitalize">
-                  <span className={clsx('h-2.5 w-2.5 rounded-sm', HOLIDAY_COLORS[category].dot)} aria-hidden="true" />
-                  {t(category)}
-                </span>
-              ))}
-            </>
-          )}
-        </div>
-        {!isClientUser && (
-        <p id="calendar-drag-hint" className="hidden shrink-0 items-center gap-1.5 text-sm text-muted 2xl:flex">
-          <GripVertical className="h-3 w-3" aria-hidden="true" />
-          {t('Drag the bar to move · drag either edge to resize')}
-        </p>
+          </div>
         )}
+
+        <section aria-labelledby="calendar-overview-title">
+          <h2 id="calendar-overview-title" className="sr-only">{t('Overview')}</h2>
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible">
+          <CalendarMetricButton filter="all" label={t('Overall')} value={overview.total} active={calendarFilter === 'all'} onSelect={setCalendarFilter} />
+          <CalendarMetricButton filter="open" label={t('Open tasks')} value={overview.open} active={calendarFilter === 'open'} onSelect={setCalendarFilter} />
+          <CalendarMetricButton filter="due-today" label={t('Due today')} value={overview.dueToday} active={calendarFilter === 'due-today'} onSelect={setCalendarFilter} />
+          <CalendarMetricButton filter="overdue" label={t('Overdue')} value={overview.overdue} active={calendarFilter === 'overdue'} onSelect={setCalendarFilter} />
+          <CalendarMetricButton filter="completed" label={t('Completed')} value={overview.completed} active={calendarFilter === 'completed'} onSelect={setCalendarFilter} />
+          <CalendarMetricButton filter="no-due-date" label={t('No due date')} value={overview.noDueDate} active={calendarFilter === 'no-due-date'} onSelect={setCalendarFilter} />
+          </div>
+        </section>
       </div>
 
       {dropSuccess && (
@@ -1005,11 +989,10 @@ const Calendar: React.FC = () => {
       )}
 
       <div className="flex min-w-0 flex-col gap-4 xl:flex-row">
-        <div className={clsx(cardBase, 'order-2 min-w-0 flex-1 overflow-hidden xl:order-1')} aria-describedby="calendar-drag-hint">
-          <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-3">
-            <h2 id="calendar-grid-title" className="text-sm font-semibold text-ink">{t('Calendar')}</h2>
+        <div className={clsx(cardBase, 'min-w-0 flex-1 overflow-hidden')} aria-describedby="calendar-drag-hint">
+          <h2 id="calendar-grid-title" className="sr-only">{t('Calendar')}</h2>
             {calendarFilter !== 'all' && (
-              <div className="flex items-center gap-2 text-sm text-muted">
+              <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 text-sm text-muted">
                 <span>{t('Showing')}: <span className="font-semibold text-ink">{activeFilterLabel}</span></span>
                 <button
                   type="button"
@@ -1020,7 +1003,6 @@ const Calendar: React.FC = () => {
                 </button>
               </div>
             )}
-          </div>
           <div className="grid grid-cols-7 border-b border-line bg-inset">
             {WEEKDAYS.map(day => (
               <div key={day} className="py-2.5 text-center text-xs font-semibold text-muted">
@@ -1039,7 +1021,7 @@ const Calendar: React.FC = () => {
                 onDrop={event => handleWeekDrop(event, week.days)}
                 className={clsx(
                   'relative',
-                  viewMode === 'month' ? 'h-24 md:h-[154px]' : 'h-28 md:h-[230px]',
+                  viewMode === 'month' ? 'h-16 md:h-[154px]' : 'h-20 md:h-[230px]',
                 )}
               >
                 <div className="absolute inset-0 grid grid-cols-7 divide-x divide-line">
@@ -1259,7 +1241,7 @@ const Calendar: React.FC = () => {
         </div>
 
         <aside
-          className={clsx(cardBase, 'order-1 flex w-full max-h-[min(70dvh,42rem)] shrink-0 flex-col overflow-hidden xl:order-2 xl:w-80 xl:max-h-[calc(100dvh-10rem)]')}
+          className={clsx(cardBase, 'flex w-full max-h-[min(70dvh,42rem)] shrink-0 flex-col overflow-hidden xl:w-80 xl:max-h-[calc(100dvh-10rem)]')}
           aria-labelledby="calendar-selected-day-title"
         >
           <div className="flex items-center justify-between border-b border-line bg-inset px-4 py-3">
@@ -1414,7 +1396,7 @@ const Calendar: React.FC = () => {
                         </div>
                         {!isClientUser && !teamOwnerId && (
                         <Badge tone={task.isCompleted ? 'emerald' : task.priority === 'Urgent' ? 'red' : task.priority === 'High' ? 'amber' : 'slate'}>
-                          {task.priority}
+                          {getLocalizedPriority(task.priority, locale)}
                         </Badge>
                         )}
                       </div>
@@ -1422,7 +1404,7 @@ const Calendar: React.FC = () => {
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         {!isClientUser && (
                         <span className={clsx('rounded px-1.5 py-0.5 text-xs font-semibold', getDeptBadge(task.department))}>
-                          {task.department}
+                          {getLocalizedDepartment(task.department, locale)}
                         </span>
                         )}
                         {!isClientUser && (
@@ -1441,7 +1423,7 @@ const Calendar: React.FC = () => {
                         </span>
                         )}
                         <Badge tone={task.status === 'Completed' ? 'emerald' : task.status === 'Cancelled' ? 'slate' : 'blue'} className="px-1.5 py-0.5 text-xs">
-                          {task.status}
+                          {getLocalizedTaskStatus(task.status, locale)}
                         </Badge>
                       </div>
 
@@ -1492,6 +1474,28 @@ const Calendar: React.FC = () => {
             </div>
           </div>
         </aside>
+      </div>
+
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+          {showHolidays && (
+            <>
+              <span className="font-semibold text-ink">{t('Malaysia holidays')}</span>
+              {(['national', 'religious', 'cultural', 'federal'] as const).map(category => (
+                <span key={category} className="flex items-center gap-1.5 capitalize">
+                  <span className={clsx('h-2.5 w-2.5 rounded-sm', HOLIDAY_COLORS[category].dot)} aria-hidden="true" />
+                  {t(category)}
+                </span>
+              ))}
+            </>
+          )}
+        </div>
+        {!isClientUser && (
+        <p id="calendar-drag-hint" className="hidden shrink-0 items-center gap-1.5 text-sm text-muted 2xl:flex">
+          <GripVertical className="h-3 w-3" aria-hidden="true" />
+          {t('Drag the bar to move · drag either edge to resize')}
+        </p>
+        )}
       </div>
 
       {editingTask && dateDraft && (

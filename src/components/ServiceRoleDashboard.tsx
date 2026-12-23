@@ -309,7 +309,7 @@ const ServiceRoleDashboard = () => {
     const emptyMyDayTitles = myDayCandidates.filter(queue => queue.tasks.length === 0).map(queue => queue.title);
     return <section className="space-y-6" aria-labelledby="portfolio-workbench-title">
       <h2 id="portfolio-workbench-title" className="sr-only">{t('Portfolio delivery')}</h2>
-      <MetricStrip label={t('Portfolio summary')} items={[
+      <MetricStrip scrollOnPhone label={t('Portfolio summary')} items={[
         { label: t('Open tasks'), value: scopeTasks.filter(isTaskOpen).length, to: '/tasks' },
         { label: t('Overdue'), value: overdue.length, to: '/tasks?focus=overdue', tone: 'danger' },
         { label: t('Due today'), value: dueToday.length, to: '/tasks?period=today' },
