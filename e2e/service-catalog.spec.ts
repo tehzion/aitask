@@ -19,7 +19,7 @@ const setBoss = async (page: import('@playwright/test').Page) => {
 test('service catalog: template and package creation, frozen plan and delete guard', async ({ page }) => {
   test.setTimeout(90_000);
   await setBoss(page);
-  await page.goto('/settings');
+  await page.goto('/settings?view=services');
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
     useStore.setState({ servicePackages: [], serviceWorkflowTemplates: [] });

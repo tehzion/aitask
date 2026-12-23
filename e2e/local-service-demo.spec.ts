@@ -51,7 +51,7 @@ test('local service demo makes plans, delivery, files, roles, and price isolatio
   await page.getByRole('button', { name: 'UrbanEats-monthly-content-brief.txt' }).click();
   expect((await download).suggestedFilename()).toBe('UrbanEats-monthly-content-brief.txt');
 
-  await page.goto('/settings');
+  await page.goto('/settings?view=workspace');
   await expect(page.getByRole('button', { name: 'Reset sample workspace' })).toBeVisible();
 
   await setDemoUser(page, 'u-operation-demo-local');

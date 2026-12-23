@@ -17,7 +17,7 @@ test('Account reports include assigned work and exclude other departments', asyn
     localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${account.id}`, 'acknowledged');
   });
   await page.goto('/reports');
-  const reportHeading = page.getByRole('heading', { name: 'Four-Week Performance Report' });
+  const reportHeading = page.getByRole('heading', { name: 'Reports', exact: true });
   await expect(reportHeading).toBeVisible();
 
   await page.evaluate(async () => {
@@ -85,7 +85,7 @@ test('Account reports include assigned work and exclude other departments', asyn
   expect(desktopA11y.violations, desktopA11y.violations.map(item => item.id).join(', ')).toEqual([]);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole('heading', { name: 'Four-Week Performance Report' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByText('View weekly data table', { exact: true }).click();
   await expect(page.getByRole('table').first()).toBeVisible();
