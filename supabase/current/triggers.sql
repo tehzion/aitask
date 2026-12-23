@@ -44,6 +44,7 @@ CREATE TRIGGER aitask_guard_published_cycle_pricing BEFORE DELETE OR UPDATE ON p
 CREATE TRIGGER aitask_guard_service_command_entity_type BEFORE INSERT OR DELETE OR UPDATE ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_guard_service_command_entity_type();
 CREATE TRIGGER aitask_guard_service_status BEFORE UPDATE OF data ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_guard_service_status();
 CREATE TRIGGER aitask_guard_task_review_evidence BEFORE INSERT OR UPDATE ON public.aitask_entities FOR EACH ROW WHEN ((new.entity_type = 'task'::text)) EXECUTE FUNCTION private.aitask_guard_task_review_evidence();
+CREATE TRIGGER aitask_guard_unique_company_name BEFORE INSERT OR UPDATE ON public.aitask_entities FOR EACH ROW WHEN ((new.entity_type = 'client'::text)) EXECUTE FUNCTION private.aitask_guard_unique_company_name();
 CREATE TRIGGER aitask_guard_worker_type BEFORE UPDATE ON public.aitask_members FOR EACH ROW EXECUTE FUNCTION private.aitask_guard_worker_type();
 CREATE TRIGGER aitask_increment_entity_version BEFORE UPDATE ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_increment_entity_version();
 CREATE TRIGGER aitask_increment_member_version BEFORE UPDATE ON public.aitask_members FOR EACH ROW EXECUTE FUNCTION private.aitask_increment_member_version();
