@@ -53,7 +53,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, onOpen
     const sections = getNavigationSections(currentUser, rolePermissions);
     const navigation = [...sections.primary, ...sections.secondary, ...sections.footer];
     if (!navigation.some(item => item.path === '/tasks') && canAccessPath(currentUser, '/tasks', rolePermissions)) navigation.push({ path: '/tasks', label: 'Tasks', icon: CheckSquare });
-    if (!navigation.some(item => item.path === '/notifications')) navigation.push({ path: '/notifications', label: 'Notifications', icon: Bell });
+    if (!navigation.some(item => item.path === '/notifications')) navigation.push({ path: '/notifications', label: 'Inbox', icon: Bell });
     const actions: PaletteCommand[] = [];
     navigation.forEach(({ path, label, icon: Icon }) => {
       actions.push({ id: `nav:${path}`, label: t(label), icon: Icon, run: () => { navigate(path); onClose(); } });

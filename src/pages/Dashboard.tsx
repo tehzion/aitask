@@ -1,4 +1,5 @@
 import '../lib/pageCopy';
+import ChartLegend from '../components/ChartLegend';
 import { getLocalizedTaskStatus, getLocalizedDepartment } from '../lib/localeLabels';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
@@ -411,7 +412,7 @@ const Dashboard: React.FC = () => {
                       ))}
                     </Pie>
                     <Tooltip contentStyle={{ borderRadius: '8px', border: `1px solid ${chartColors.grid}`, boxShadow: '0 4px 12px rgb(15 23 42 / 0.08)' }} />
-                    <Legend iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
+                    <Legend iconType="circle" wrapperStyle={{ fontSize: '12px' }} content={<ChartLegend />} />
                   </PieChart>
                 </ResponsiveContainer>
               )}

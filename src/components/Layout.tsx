@@ -427,7 +427,7 @@ const Layout: React.FC = () => {
                 to={item.path}
                 {...(onboardingTarget ? { 'data-onboarding-target': onboardingTarget } : {})}
                 aria-label={item.path === '/notifications'
-                  ? `${t('Notifications')}${unreadCount > 0 ? `, ${t(`${unreadCount} unread`)}` : ''}`
+                  ? `${t(item.label)}${unreadCount > 0 ? `, ${t(`${unreadCount} unread`)}` : ''}`
                   : item.path === '/' && hodWaiting.total > 0 ? `${t(item.label)}, ${hodWaitingTitle}` : t(item.label)}
                 className={({ isActive }) => navClass(isActive)}
               >

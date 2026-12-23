@@ -417,10 +417,10 @@ test('first login reaches the app and critical responsive routes remain usable',
       })),
     });
   });
-  const mobileNotificationsButton = page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('link', { name: /Notifications, 6 unread/ });
+  const mobileNotificationsButton = page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('link', { name: /Inbox, 6 unread/ });
   await mobileNotificationsButton.click();
   await expect(page).toHaveURL(/\/notifications$/);
-  await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible();
   await expect(page.locator('main').getByText('Center QA 1', { exact: true })).toBeVisible();
 
   await page.setViewportSize({ width: 1536, height: 864 });

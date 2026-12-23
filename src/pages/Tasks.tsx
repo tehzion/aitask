@@ -18,7 +18,7 @@ import { resolveTaskReturnTo } from '../lib/taskReturn';
 import { Badge, Button, PageHeader } from '../components/ui';
 import { cardBase, inputBase, pageShell, tableShell } from '../components/uiTokens';
 import { cn, getRelativeDueDateString, parseOptionalDate } from '../lib/utils';
-import { canAssignTasksToOthers, canEditTask as canEditTaskByRole, getVisibleProjects, getVisibleTasks, isBossKoo, canCreateTasksFromAnywhere } from '../lib/access';
+import { canAssignTasksToOthers, canEditTask as canEditTaskByRole, getVisibleProjects, getVisibleTasks, isBossKoo, isPortfolioHomeUser, canCreateTasksFromAnywhere } from '../lib/access';
 import { SkeletonTableRow, SkeletonMobileCard } from '../components/SkeletonCard';
 import { safeHttpsUrl } from '../lib/security';
 import { DEPARTMENTS } from '../lib/departments';
@@ -490,7 +490,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
   return (
     <div className={pageShell}>
       <PageHeader
-        title={isClientUser ? t('Company Tasks') : isBossKoo(currentUser) ? t('All tasks') : t('Tasks')}
+        title={isClientUser ? t('Company Tasks') : isBossKoo(currentUser) ? t('All tasks') : isPortfolioHomeUser(currentUser) ? t('All work') : t('Tasks')}
         description={isClientUser
           ? t('Track your company work, review deliverables, and share feedback.')
           : t('Active assignments, reviews, and deadlines across the agency.')}
