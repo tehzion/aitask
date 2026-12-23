@@ -155,7 +155,10 @@ const commandErrorCode = (error: { code?: string; message?: string }): MutationE
   if (error.code === '42501' || /permission|(?:workspace membership|authentication|authorization)(?: is)? required|not permitted|forbidden/i.test(message)) {
     return 'FORBIDDEN';
   }
-  if (error.code === '23514' || error.code === '23503' || error.code === '23505') {
+  // Class 22 (bad value), class 23 (broken rule) and P0001 (a guard's own
+  // refusal) give the same answer every time. Keeping such a save for retry
+  // blocks every later save.
+  if (/^(?:22|23)...$|^P0001$/.test(error.code || '')) {
     return 'VALIDATION';
   }
   return 'RETRY_REQUIRED';
