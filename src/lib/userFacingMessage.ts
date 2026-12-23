@@ -54,6 +54,11 @@ const renamedServerMessages = new Map<string, string>([
   ['A published service cycle keeps its frozen price terms.', 'This month is already published, so its services and prices stay as they are. To change them, edit the plan or add an add-on.'],
 ]);
 
+/** Add plain wording for server messages; loaded with the pages (serverMessageCopy.ts). */
+export const registerServerMessages = (copy: Record<string, string>) => {
+  for (const [message, shown] of Object.entries(copy)) renamedServerMessages.set(message, shown);
+};
+
 /**
  * Presentation boundary for system feedback. Application validation and
  * workflow guidance are preserved, while transport, database, auth, and
@@ -69,6 +74,7 @@ export const userFacingMessage = (value: unknown): string | MessageDescriptor =>
   if (!text && (code || status)) return msg('errors.requestFailed');
   if (!text) return isRecord(value) ? msg('errors.requestFailed') : '';
   if (!text) return '';
+  if (/The login is already disabled; retry member removal\.$/.test(text)) return 'This member can no longer sign in, but could not be removed. Try removing them again.';
   const renamed = renamedServerMessages.get(text);
   if (renamed) return renamed;
   if (/^Complete every required predecessor before/.test(text)) return 'Complete the earlier workflow steps first.';
@@ -112,7 +118,7 @@ export const userFacingMessage = (value: unknown): string | MessageDescriptor =>
 export const userFacingText = (value: unknown, fallback: string | MessageDescriptor = msg('errors.requestFailed')) => {
   const metadata: ErrorLike = isRecord(value) ? value : {};
   const rawText = typeof value === 'string' ? value.trim() : errorText(metadata);
-  if (rawText && !isTechnicalErrorText(rawText)) return rawText;
+  if (rawText && (renamedServerMessages.has(rawText) || !isTechnicalErrorText(rawText))) return rawText;
   const resolved = userFacingMessage(value);
   if (resolved) return typeof resolved === 'string' ? resolved : formatMessage(resolved, 'en');
   return typeof fallback === 'string' ? fallback : formatMessage(fallback, 'en');

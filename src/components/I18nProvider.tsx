@@ -38,14 +38,21 @@ export const I18nProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       if (descriptor.id === 'task.statusUpdated' && typeof localized.status === 'string') localized.status = getLocalizedStatus(localized.status, locale);
       if (descriptor.id === 'task.priorityUpdated' && typeof localized.priority === 'string') localized.priority = getLocalizedPriority(localized.priority, locale);
       if (descriptor.id === 'errors.assigneeDepartment' && typeof localized.department === 'string') localized.department = getLocalizedDepartment(localized.department, locale);
+      if (descriptor.id === 'errors.refusedSaveReason' && typeof localized.reason === 'string') {
+        const reason = userFacingMessage(localized.reason);
+        localized.reason = typeof reason === 'string' ? translateUiText(reason, locale) : formatMessage(reason, locale);
+      }
       return formatMessage({ ...descriptor, values: localized }, locale);
     }
+    // Look the sentence up before filling it in. Once "{count}" is a number the
+    // sentence no longer matches its translation and would stay in English.
+    const template = values ? translateUiText(safeValue, locale) : safeValue;
     const resolvedValue = values
-      ? safeValue.replace(/\{(\w+)\}/g, (match, key: string) => (
+      ? template.replace(/\{(\w+)\}/g, (match, key: string) => (
         Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match
       ))
       : safeValue;
-    return translateUiText(resolvedValue, locale);
+    return template !== safeValue ? resolvedValue : translateUiText(resolvedValue, locale);
   }, [locale]);
 
   React.useEffect(() => {

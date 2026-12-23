@@ -919,7 +919,7 @@ const Clients: React.FC = () => {
                       <div className="flex max-w-[220px] flex-wrap gap-1.5">
                         {Array.from(client.services).slice(0, 4).map(service => (
                           <Badge key={service} tone="slate" className="text-xs">
-                            {service}
+                            {t(service)}
                           </Badge>
                         ))}
                         {client.services.size > 4 && <Badge tone="slate">+{client.services.size - 4}</Badge>}
@@ -1040,7 +1040,7 @@ const Clients: React.FC = () => {
                     <div className="flex flex-wrap gap-1.5">
                       {Array.from(client.services).slice(0, 3).map(service => (
                         <Badge key={service} tone="slate" className="text-xs">
-                          {service}
+                          {t(service)}
                         </Badge>
                       ))}
                       {client.services.size > 3 && <Badge tone="slate">+{client.services.size - 3}</Badge>}
@@ -1318,7 +1318,7 @@ const Clients: React.FC = () => {
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {Array.from(selectedClient.services).map(service => (
                       <Badge key={service} tone="slate" className="text-xs">
-                        {service}
+                        {t(service)}
                       </Badge>
                     ))}
                     {selectedClient.services.size === 0 && <span className="text-sm text-slate-400">{t('No services recorded yet.')}</span>}

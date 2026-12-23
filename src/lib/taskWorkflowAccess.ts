@@ -332,8 +332,8 @@ export const isReadyForMyCompletion = (
   && (task.status === 'Approved' || canCompleteWithoutInternalApproval(task, scope))
   && (isBossKoo(user) || (user.role === 'Project Manager' && canManageTaskReview(user, task, roles, scope))));
 
-export const formatTaskAssigneeName = (user: User, roles: CustomRole[] = []) =>
-  isHodUser(user, roles) ? `${user.name} (HOD)` : user.name;
+export const formatTaskAssigneeName = (user: User, roles: CustomRole[] = [], hodLabel = 'HOD') =>
+  isHodUser(user, roles) ? `${user.name} (${hodLabel})` : user.name;
 
 /**
  * Team feedback F4 (9 Nov 2026). A task can sit in `pending_hod` while the

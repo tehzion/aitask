@@ -916,7 +916,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                           className={cn(inputBase, 'appearance-none px-2.5 py-2.5 pr-10')}
                         >
                           {canAssignOthers && <option value="">{t('Unassigned')}</option>}
-                          {assigneeOptions.map(user => <option key={user.id} data-i18n-skip value={user.id}>{assigneeLabelWithLoad(formatTaskAssigneeName(user, rolePermissions), assigneeWorkload?.get(user.id), count => t('ui.openCount', { count }), count => t('ui.overdueCount', { count }))}</option>)}
+                          {assigneeOptions.map(user => <option key={user.id} data-i18n-skip value={user.id}>{assigneeLabelWithLoad(formatTaskAssigneeName(user, rolePermissions, t('HOD')), assigneeWorkload?.get(user.id), count => t('ui.openCount', { count }), count => t('ui.overdueCount', { count }))}</option>)}
                         </select>
                         <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-60 text-muted" />
                       </span>
@@ -932,7 +932,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                         >
                           <option value="">{t('No second assignee')}</option>
                           {eligibleHodDelegationStaff(users, rolePermissions).filter(user => user.id !== editForm.assignedTo).map(user => (
-                            <option key={user.id} value={user.id} data-i18n-skip>{formatTaskAssigneeName(user, rolePermissions)}</option>
+                            <option key={user.id} value={user.id} data-i18n-skip>{formatTaskAssigneeName(user, rolePermissions, t('HOD'))}</option>
                           ))}
                         </select>
                       </label>
@@ -1105,7 +1105,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                   <div className="grid grid-cols-2 gap-3 border-t border-blue-100 pt-3">
                     <div>
                       <p className="text-xs font-medium text-blue-700">{t('Service')}</p>
-                      <p className="mt-1 font-semibold text-blue-950">{task.serviceType}</p>
+                      <p className="mt-1 font-semibold text-blue-950">{t(task.serviceType)}</p>
                     </div>
                     <div>
                       <p className="text-xs font-medium text-blue-700">{t('Assigned contact')}</p>
@@ -1440,7 +1440,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
         {confirmation && (
           <ConfirmDialog
             labelledBy={confirmationTitleId}
-            title={confirmation.title}
+            title={t(confirmation.title)}
             description={confirmation.description}
             confirmLabel={confirmation.confirmLabel}
             tone={confirmation.tone}

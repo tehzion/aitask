@@ -1,3 +1,4 @@
+import { refusedSaveMessage } from '../lib/refusedSaveMessage';
 import '../lib/pageCopy';
 import { recordClientEvent, setClientTelemetryActor } from '../lib/clientTelemetry';
 import { useSaveAction } from '../hooks/useSaveAction';
@@ -18,7 +19,6 @@ import { shouldUseSecureSupabase } from '../lib/supabaseClient';
 import { useColorTheme } from '../hooks/useColorTheme';
 import { getNavigationShortcut, isEditableShortcutTarget } from '../lib/keyboard';
 import { useI18n } from './I18nProvider';
-import { msg } from '../lib/messages';
 import { useToastStore } from '../store/useToastStore';
 import { getMobileNavigation } from '../lib/navigation';
 import { useHodWaitingCounts } from '../hooks/useHodWaitingCounts';
@@ -97,9 +97,13 @@ const Layout: React.FC = () => {
   // workspace locked behind a banner. A session problem still needs a sign-in.
   const refusedSave = isRefusedSave(backend);
   const awaitingRestore = useRef(false);
+  const refusalReason = useRef<{ error?: string; code?: string }>({});
   useEffect(() => {
     if (!refusedSave) return;
     awaitingRestore.current = true;
+    // The restore clears the error, so keep the server's reason for the message.
+    const refused = useStore.getState().backend;
+    refusalReason.current = { error: refused.error, code: refused.errorCode };
     void useStore.getState().discardMutation().catch(() => undefined);
   }, [refusedSave]);
   // Say so once the screen matches the saved data again, whichever way the
@@ -109,7 +113,7 @@ const Layout: React.FC = () => {
     if (!awaitingRestore.current) return;
     if (backend.status === 'live' && !backend.hasLocalChanges && !backend.error) {
       awaitingRestore.current = false;
-      useToastStore.getState().addToast(msg('errors.refusedSaveRestored'), 'warning');
+      useToastStore.getState().addToast(refusedSaveMessage(refusalReason.current), 'warning');
     }
   }, [backend.status, backend.hasLocalChanges, backend.error]);
 
@@ -307,9 +311,10 @@ const Layout: React.FC = () => {
   }, [currentUser]);
   useEffect(() => {
     const key = syncNeedsAttention && currentUser ? `${currentUser.id}:${telemetryBanner}` : '';
-    if (key && key !== previousTelemetryBanner.current && currentUser) void recordClientEvent(currentUser, { type: 'banner_shown', banner: telemetryBanner });
+    // A refused save is already logged as save_failure; it is not a connection problem.
+    if (key && !refusedSave && key !== previousTelemetryBanner.current && currentUser) void recordClientEvent(currentUser, { type: 'banner_shown', banner: telemetryBanner });
     previousTelemetryBanner.current = key;
-  }, [syncNeedsAttention, currentUser, telemetryBanner]);
+  }, [syncNeedsAttention, currentUser, telemetryBanner, refusedSave]);
 
   return (
     <div className="app-frame relative flex h-[100dvh] overflow-hidden bg-canvas font-sans text-ink">
@@ -422,7 +427,7 @@ const Layout: React.FC = () => {
                 to={item.path}
                 {...(onboardingTarget ? { 'data-onboarding-target': onboardingTarget } : {})}
                 aria-label={item.path === '/notifications'
-                  ? `${t('Notifications')}${unreadCount > 0 ? `, ${t(`${unreadCount} unread`)}` : ''}`
+                  ? `${t(item.label)}${unreadCount > 0 ? `, ${t(`${unreadCount} unread`)}` : ''}`
                   : item.path === '/' && hodWaiting.total > 0 ? `${t(item.label)}, ${hodWaitingTitle}` : t(item.label)}
                 className={({ isActive }) => navClass(isActive)}
               >

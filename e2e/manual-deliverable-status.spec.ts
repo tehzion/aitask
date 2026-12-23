@@ -31,7 +31,7 @@ for (const locale of ['en', 'zh']) test(`a task-free management fee can be put i
   }, monthStart);
   await page.goto(`/clients/${clientId}`);
   await page.getByRole('tab', { name: locale === 'zh' ? '方案与交付' : 'Plan & delivery', exact: true }).click();
-  await expect(page.getByText(locale === 'zh' ? '0 个关联任务' : '0 linked task(s)', { exact: true })).toBeVisible();
+  await expect(page.getByText(locale === 'zh' ? '0 个关联任务' : '0 linked tasks', { exact: true })).toBeVisible();
   const cycle = page.locator('section').filter({ hasText: 'ADS Management Fee 1' });
   const status = cycle.getByRole('combobox');
   await expect(status).toHaveValue('Planned');
@@ -84,7 +84,7 @@ test('a frozen workflow exposes only statuses allowed by its required task progr
   await status.selectOption('In Progress');
   await expect(status).toHaveValue('In Progress');
   await page.getByRole('button', { name: 'Generate 10 tasks', exact: true }).click();
-  await expect(page.getByText('10 linked task(s) · Short Video Production', { exact: true })).toBeVisible();
+  await expect(page.getByText('10 linked tasks · Short Video Production', { exact: true })).toBeVisible();
   await expect(status).toHaveValue('Planned');
   await expect(status.getByRole('option', { name: 'In Progress', exact: true })).toBeDisabled();
   await expect(status.getByRole('option', { name: 'Delivered', exact: true })).toBeDisabled();

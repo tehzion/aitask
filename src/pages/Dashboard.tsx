@@ -1,4 +1,6 @@
 import '../lib/pageCopy';
+import ChartLegend from '../components/ChartLegend';
+import { getLocalizedTaskStatus, getLocalizedDepartment } from '../lib/localeLabels';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
@@ -310,16 +312,16 @@ const Dashboard: React.FC = () => {
     tasks.forEach(t => {
       counts[t.department] = (counts[t.department] || 0) + 1;
     });
-    return Object.entries(counts).map(([name, value]) => ({ name, value }));
-  }, [tasks]);
+    return Object.entries(counts).map(([name, value]) => ({ name: getLocalizedDepartment(name, locale), value }));
+  }, [locale, tasks]);
 
   const tasksByStatusData = useMemo(() => {
     const counts: Record<string, number> = {};
     tasks.forEach(t => {
       counts[t.status] = (counts[t.status] || 0) + 1;
     });
-    return Object.entries(counts).map(([name, value]) => ({ name, value }));
-  }, [tasks]);
+    return Object.entries(counts).map(([name, value]) => ({ name: getLocalizedTaskStatus(name, locale), value }));
+  }, [locale, tasks]);
 
   const monthlyData = useMemo(() => getTrackedMonthlyCompletions(tasks, today, 6, locale), [locale, tasks, today]);
   const hasTrackedCompletionData = monthlyData.some(month => month.completed > 0);
@@ -410,7 +412,7 @@ const Dashboard: React.FC = () => {
                       ))}
                     </Pie>
                     <Tooltip contentStyle={{ borderRadius: '8px', border: `1px solid ${chartColors.grid}`, boxShadow: '0 4px 12px rgb(15 23 42 / 0.08)' }} />
-                    <Legend iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
+                    <Legend iconType="circle" wrapperStyle={{ fontSize: '12px' }} content={<ChartLegend />} />
                   </PieChart>
                 </ResponsiveContainer>
               )}
@@ -457,7 +459,7 @@ const Dashboard: React.FC = () => {
               return (
                 <Link key={task.id} to={`/tasks?taskId=${encodeURIComponent(task.id)}`} className="min-w-0 rounded-control bg-inset/70 p-3 transition-colors hover:bg-inset">
                   <p data-i18n-skip className={cn('truncate text-sm font-semibold text-slate-900', isOverdue && 'text-red-700')}>{task.title}</p>
-                  <p data-i18n-skip className="mt-1 truncate text-xs text-slate-500">{task.clientName} - {task.projectName || 'Independent'}</p>
+                  <p data-i18n-skip className="mt-1 truncate text-xs text-slate-500">{task.clientName} - {task.projectName || t('Independent task')}</p>
                   <div className="mt-3 flex items-center justify-between gap-2 text-xs">
                     <span className={cn('truncate text-slate-500', isOverdue && 'font-semibold text-red-600')}>
                       {getRelativeDueDateString(task.dueDate, task.isCompleted, task.status, locale)}
@@ -469,7 +471,7 @@ const Dashboard: React.FC = () => {
                       (task.status === 'Pending' || task.status === 'Waiting Approval') && 'bg-amber-50 text-amber-700',
                       task.status === 'Cancelled' && 'bg-red-50 text-red-700'
                     )}>
-                      {task.status}
+                      {getLocalizedTaskStatus(task.status, locale)}
                     </span>
                   </div>
                 </Link>

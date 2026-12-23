@@ -60,7 +60,7 @@ test('Staff with no finished work see a friendly empty state, in Chinese too', a
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page, 'zh', false);
   await page.goto('/');
-  await expect(page.getByText('完成第一项任务后，这里会显示你的交付记录。')).toBeVisible();
+  await expect(page.getByText('完成第一项任务后，这里会显示您的交付记录。')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
 

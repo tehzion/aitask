@@ -98,6 +98,6 @@ test('an active guide remains usable after switching to Simplified Chinese', asy
 
   await page.getByRole('button', { name: '切换为中文' }).click();
   await expect(page.getByText('步骤 1 共 2', { exact: true })).toBeVisible();
-  await expect(page.getByText('打开任务', { exact: true })).toBeVisible();
+  await expect(page.getByText('打开任务列表', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '关闭教程', exact: true }).click();
 });

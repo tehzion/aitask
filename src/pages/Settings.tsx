@@ -25,7 +25,7 @@ import { cardBase, inputBase, pageShell } from '../components/uiTokens';
 import { canManageServiceCatalog, canManageTaskTemplates, getDefaultAccessiblePath, getEffectivePermissions, getEffectiveRoleName, getRoleDisplayName, getVisibleProjects, getVisibleTasks, isNotificationReadByUser, isNotificationVisible, permissionLabels, isBossKoo } from '../lib/access';
 import { getBackendStatus } from '../lib/backend';
 import { cn } from '../lib/utils';
-import { formatLocalizedDateTime } from '../lib/i18n';
+import { formatLocalizedDateTime, translateUiText } from '../lib/i18n';
 import BackendFreshness from '../components/BackendFreshness';
 import { getSoundEnabled, setSoundEnabled, SOUND_PREF_EVENT } from '../lib/sounds';
 import { canUsePasswordResetBypass, enablePasswordResetBypass, hasPasswordResetBypass } from '../lib/auth';
@@ -35,6 +35,7 @@ import { getRetainedSecureCommand } from '../lib/secureWorkspace';
 import ServicePackageManager from '../components/ServicePackageManager';
 import WorkflowTemplateManager from '../components/WorkflowTemplateManager';
 import { isLocalServiceDemoEnabled } from '../mock/localServiceDemo';
+import { getLocalizedDepartment, getLocalizedRole, getLocalizedTaskStatus } from '../lib/localeLabels';
 import ConfirmDialog from '../components/ConfirmDialog';
 
 type SettingsView = 'account' | 'services' | 'workspace';
@@ -255,7 +256,7 @@ const Settings: React.FC = () => {
   const unreadCount = shouldUseSecureSupabase() ? notificationUnreadCount : loadedUnreadCount;
   const scopeDescription = currentUser?.role === 'Client'
     ? `Manage your login details and review ${currentUser.companyName || 'your company'} account access.`
-    : 'Review your profile, workspace scope, and backend sync state.';
+    : 'Review your profile, your access and whether your work is saved.';
   const profileChanged = (
     profileName.trim() !== (currentUser?.name || '') ||
     profileEmail.trim() !== (currentUser?.email || '') ||
@@ -559,7 +560,7 @@ const Settings: React.FC = () => {
       <UploadRecoveryPanel />
       <PageHeader
         title={mustResetPassword ? t('Account Setup') : t('Settings')}
-        description={mustResetPassword ? t('Set your own password to unlock the workspace.') : scopeDescription}
+        description={mustResetPassword ? t('Set your own password to unlock the workspace.') : t(scopeDescription)}
         onboardingTarget="settings-overview"
       />
 
@@ -770,8 +771,8 @@ const Settings: React.FC = () => {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-muted">{t('Role')}</label>
-                  <p className="font-semibold text-ink">{effectiveRoleName}</p>
-                  {currentUser?.customRoleId && <p className="mt-1 text-xs text-muted">{t('Base role')}: {getRoleDisplayName(currentUser.role)}</p>}
+                  <p className="font-semibold text-ink">{getLocalizedRole(effectiveRoleName, locale)}</p>
+                  {currentUser?.customRoleId && <p className="mt-1 text-xs text-muted">{t('Base role')}: {getLocalizedRole(getRoleDisplayName(currentUser.role), locale)}</p>}
                 </div>
                 {/* Clients see their company, never the agency's internal departments. */}
                 {isClientUser ? (
@@ -783,7 +784,7 @@ const Settings: React.FC = () => {
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-muted">{t('Department')}</label>
                     <p className="font-semibold text-ink">
-                      {currentUser ? getMemberDepartments(currentUser).join(', ') : t('Not assigned')}
+                      {currentUser ? getMemberDepartments(currentUser).map(item => getLocalizedDepartment(item, locale)).join(', ') : t('Not assigned')}
                     </p>
                   </div>
                 )}
@@ -1032,7 +1033,7 @@ const Settings: React.FC = () => {
                           status === 'Cancelled' ? 'bg-red-500' :
                           'bg-slate-400'
                         }`} />
-                        <span className="text-sm font-semibold text-slate-700 truncate">{t(status)}</span>
+                        <span className="text-sm font-semibold text-slate-700 truncate">{getLocalizedTaskStatus(status, locale)}</span>
                         {isDefault ? (
                           <span className="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold tracking-wide shrink-0">
                             <Lock className="w-2.5 h-2.5" /> {t('System')}
@@ -1229,8 +1230,8 @@ const Settings: React.FC = () => {
                   <div key={item.label} className="flex items-start gap-2 border-t border-slate-100 pt-3">
                     <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', item.done ? 'text-emerald-600' : 'text-amber-500')} />
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-400">{item.label}</p>
-                      <p className="mt-1 break-words text-sm font-medium text-slate-800">{item.detail}</p>
+                      <p className="text-xs font-semibold text-slate-400">{translateUiText(item.label, locale)}</p>
+                      <p className="mt-1 break-words text-sm font-medium text-slate-800">{translateUiText(item.detail, locale)}</p>
                     </div>
                   </div>
                 );
@@ -1246,7 +1247,7 @@ const Settings: React.FC = () => {
             <div>
               <p className="calm-eyebrow">{t('Local development only')}</p>
               <h2 id="local-demo-title" className="mt-1 text-lg font-semibold text-slate-900">{t('Sample service workspace')}</h2>
-              <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">{t('UrbanEats, TechNova, and EcoLife demonstrate package modes, frozen plans, months, task chains, client-visible activity, revisions, and role-specific workbenches. This data stays in this browser.')}</p>
+              <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">{t('UrbanEats, TechNova, and EcoLife demonstrate package modes, plans, months, task chains, client-visible activity, revisions, and role-specific workbenches. This data stays in this browser.')}</p>
             </div>
             <Button type="button" variant="secondary" onClick={handleResetLocalDemo}>
               <Database className="h-4 w-4" />

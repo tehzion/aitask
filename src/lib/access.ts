@@ -154,7 +154,7 @@ export const permissionLabels: Record<RolePermissionKey, string> = {
   manageServiceCatalog: 'Manage service packages',
   manageTaskTemplates: 'Manage task workflow templates',
   manageClientPlans: 'Manage client service plans',
-  manageServiceCycles: 'Manage service cycles and deliverables',
+  manageServiceCycles: 'Manage months and deliverables',
   viewAllServiceClients: 'View all service clients',
   viewAssignedServiceClients: 'View assigned service clients',
   viewServicePrices: 'View internal service prices',

@@ -410,7 +410,7 @@ const Login: React.FC = () => {
                               </td>
                               <td className="px-3 py-2">
                                 <span className={cn('px-1.5 py-0.5 rounded text-xs font-semibold', account.badge)}>
-                                  {account.role}
+                                  {t(account.role)}
                                 </span>
                               </td>
                             </tr>

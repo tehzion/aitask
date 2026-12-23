@@ -203,28 +203,28 @@ const stepsByPersona: Record<OnboardingPersona, Array<[string, string, string, s
     ['dashboard', 'dashboard-overview', 'Read your portfolio at a glance', '快速了解您的项目组合', 'This page brings together deadlines, active companies, review risk, and commercial records in one place.', '此页面集中显示截止日期、活跃公司、审核风险和商业记录。'],
     ['company', 'projects-overview', 'Create the company and project', '创建公司和项目', 'Start with the client company, then add a project with a named owner, service scope, and deadline.', '先创建客户公司，再添加项目并填写负责人、服务范围和截止日期。'],
     ['task', 'create-task', 'Add tasks under the client project', '在客户项目下添加任务', 'Open the company, then use Add task on its project. Write the requirement, set the deadline and department, then choose the person.', '打开公司，在项目上点击添加任务。填写要求、截止日期和部门，然后选择负责人。'],
-    ['monitor', 'tasks-overview', 'Monitor delivery and review work', '监控交付和审核工作', 'Use Tasks to follow progress, open requirements, submitted work, and permitted revision requests without changing the underlying workflow.', '在任务页面跟进进度、要求、已提交成果，并在权限允许时请求修订，不改变既定工作流程。'],
+    ['monitor', 'tasks-overview', 'Monitor delivery and review work', '监控交付和审核工作', 'Use the task list to follow progress, open requirements, submitted work, and permitted revision requests without changing the underlying workflow.', '在任务页面跟进进度、要求、已提交成果，并在权限允许时请求修订，不改变既定工作流程。'],
     ['reports', 'reports-overview', 'Check reports and service plans', '查看报表和服务方案', 'Reports show delivery patterns; service plans and months keep recurring client work visible and scheduled.', '报表显示交付情况；服务方案和月份让持续性的客户工作保持清晰并按计划进行。'],
     ['workflow', 'help-overview', 'Keep the handoff sequence in mind', '记住交接顺序', 'The usual path is Project Manager → HOD → Staff → HOD review → Client review. Open Help any time for the status rules.', '通常的流程是项目经理 → 部门主管 → 员工 → 部门主管审核 → 客户审核。随时打开帮助中心查看状态规则。'],
   ],
   hod: [
     ['dashboard', 'dashboard-overview', 'Start with department work', '从部门工作开始', 'Your dashboard focuses on work assigned to you and work visible in your departments.', '您的仪表板聚焦于分配给您的工作和您部门可见的工作。'],
     ['tasks', 'tasks-overview', 'Read the handoff before assigning', '分配前先阅读交接内容', 'In Department tasks, open a task to check its requirement, deadline, department, and the context supplied by the Project Manager.', '在部门任务中打开任务，检查项目经理提供的要求、截止日期、部门和背景。'],
-    ['assign', 'tasks-overview', 'Assign only eligible staff', '只分配给符合条件的员工', 'You can assign while a task is Pending, In Progress, or Revision. Assignment is locked for Waiting Approval, Approved, Completed, and Cancelled.', '任务处于待处理、进行中或修订状态时可以分配。等待审批、已批准、已完成和已取消时不能重新分配。'],
-    ['review', 'tasks-overview', 'Review submitted deliverables', '审核已提交的交付成果', 'When staff submit work, check the files and comments. Request a revision only when the current workflow and your permissions allow it.', '员工提交工作后，检查文件和评论。只有当前流程和您的权限允许时，才能请求修订。'],
+    ['assign', 'tasks-overview', 'Assign only eligible staff', '只分配给符合条件的员工', 'You can assign while a task is Pending, In Progress, or Revision. Assignment is locked for Waiting for review, Review approved, Completed, and Cancelled.', '任务处于待处理、进行中或修订状态时可以分配。待审核、审核已通过、已完成和已取消时不能重新分配。'],
+    ['review', 'tasks-overview', 'Review submitted deliverables', '审核已提交的交付物', 'When staff submit work, check the files and comments. Request a revision only when the current workflow and your permissions allow it.', '员工提交工作后，检查文件和评论。只有当前流程和您的权限允许时，才能请求修订。'],
     ['workflow', 'help-overview', 'Use Help for status rules', '使用帮助中心查看状态规则', 'The Help Centre explains your review gate, revision path, and the handoff to client review.', '帮助中心说明您的审核关卡、修订路径以及交接到客户审核的流程。'],
   ],
   staff: [
     ['dashboard', 'dashboard-overview', 'See what needs your attention', '查看需要您处理的工作', 'Your dashboard shows assigned work, deadlines, revision requests, and completed items for your workspace.', '您的仪表板显示分配给您的工作、截止日期、修订请求和已完成事项。'],
     ['tasks', 'tasks-overview', 'Open the assigned task', '打开分配给您的任务', 'Open the task from My work or All work and read the requirement and deadline, then accept it or start work. Keep the task status and progress current as you work.', '从我的工作或全部工作中打开任务，阅读要求和截止日期后接受任务或直接开始工作。工作过程中及时更新任务状态和进度。'],
-    ['updates', 'tasks-overview', 'Keep the delivery record complete', '保持交付记录完整', 'Add comments, upload files or deliverables, and request assistance when context is missing. Select Send for review when the work is done.', '添加评论、上传文件或交付成果；缺少背景时请求协助。完成工作后选择“提交审核”。'],
+    ['updates', 'tasks-overview', 'Keep the delivery record complete', '保持交付记录完整', 'Add comments, upload files or deliverables, and request assistance when context is missing. Select Send for review when the work is done.', '添加评论、上传文件或交付物；缺少背景时请求协助。完成工作后选择“提交审核”。'],
     ['revision', 'tasks-overview', 'Respond to revision requests', '回应修订请求', 'A revision brings the work back into progress. Read the reviewer’s note, make the change, and submit the updated work again.', '修订会让工作回到进行中。阅读审核意见，完成修改，然后再次提交更新后的工作。'],
     ['workflow', 'help-overview', 'Use Help when a status is unclear', '不清楚状态时打开帮助中心', 'The Help Centre explains statuses, assignment boundaries, and how your work moves to department review.', '帮助中心说明任务状态、分配边界以及工作如何进入部门审核。'],
   ],
   client: [
-    ['dashboard', 'dashboard-overview', 'Start from your client workspace', '从客户工作区开始', 'Your home view is limited to client-visible projects, tasks, updates, and deliveries for your company.', '首页只显示您公司可见的项目、任务、更新和交付成果。'],
-    ['deliveries', 'clients-overview', 'Review visible deliveries', '查看可见的交付成果', 'Open Deliveries to see submitted work, expected dates, and the files the team has shared with you.', '打开交付页面查看已提交的工作、预计日期以及团队与您分享的文件。'],
-    ['feedback', 'delivery-search', 'Give clear feedback', '提供清晰的反馈', 'Open a shared delivery to add comments, approve a final deliverable, or request revisions when the result needs changes.', '打开共享交付成果后，可添加评论；成果完成时批准；需要修改时请求修订。'],
+    ['dashboard', 'dashboard-overview', 'Start from your client workspace', '从客户工作区开始', 'Your home view is limited to client-visible projects, tasks, updates, and deliveries for your company.', '首页只显示您公司可见的项目、任务、更新和交付物。'],
+    ['deliveries', 'clients-overview', 'Review visible deliveries', '查看可见的交付物', 'Open Deliveries to see submitted work, expected dates, and the files the team has shared with you.', '打开交付页面查看已提交的工作、预计日期以及团队与您分享的文件。'],
+    ['feedback', 'delivery-search', 'Give clear feedback', '提供清晰的反馈', 'Open a shared delivery to add comments, approve a final deliverable, or request revisions when the result needs changes.', '打开共享交付物后，可添加评论；成果完成时批准；需要修改时请求修订。'],
     ['visibility', 'help-overview', 'Keep internal work private', '保持内部工作私密', 'Client onboarding only covers client-visible information. Internal notes, assignments, and team-only workflow details stay with the operations team.', '客户引导只涵盖客户可见信息。内部备注、分配信息和团队内部流程仅供运营团队使用。'],
   ],
 };
@@ -258,9 +258,9 @@ export const getHelpCopy = (persona: OnboardingPersona, locale: AppLocale) => {
   const roleGuides: Record<OnboardingPersona, { title: string; intro: string; steps: string[] }> = {
     admin: { title: zh ? '超级管理员指南' : 'Super Admin guide', intro: zh ? '管理工作区、访问权限和运营节奏。' : 'Keep the workspace, access, and operating rhythm moving.', steps: zh ? ['查看运营仪表板和审批队列。', '创建公司、项目和任务，明确负责人和截止日期。', '在角色与权限中审核可用访问范围。', '使用报表和服务方案发现交付风险。'] : ['Read the operations dashboard and approval queue.', 'Create companies, projects, and tasks with clear owners and deadlines.', 'Review available access in Roles & Permissions.', 'Use reports and service plans to spot delivery risk.'] },
     projectManager: { title: zh ? '项目经理指南' : 'Project Manager guide', intro: zh ? '管理您负责的客户项目，从清晰的任务要求开始。' : 'Manage the client projects in your portfolio, starting with a clear brief.', steps: zh ? ['创建公司和项目，设置负责人、服务范围和截止日期。', '创建任务，选择部门，并指派活跃的内部成员。', '跟进任务进度、审核提交内容，并在允许时请求修订。', '从报表和服务方案查看项目组合健康度。'] : ['Create companies and projects with an owner, service scope, and deadline.', 'Create tasks, choose the department, and assign an active internal team member.', 'Monitor progress, review submissions, and request revisions when permitted.', 'Use reports and service plans to understand portfolio health.'] },
-    hod: { title: zh ? '部门主管指南' : 'HOD guide', intro: zh ? '把项目经理的要求转化为部门内清晰、可审核的工作。' : 'Turn the Project Manager handoff into clear, reviewable department work.', steps: zh ? ['查看项目经理分配的任务和要求。', '只在待处理、进行中或修订状态下分配给符合条件的部门员工。', '员工提交后审核交付成果，并在权限允许时请求修订。', '审核通过后，任务才会进入后续审批流程。'] : ['Open the tasks and requirements assigned by Project Managers.', 'Assign eligible department staff only in Pending, In Progress, or Revision.', 'Review submitted deliverables and request revisions when permitted.', 'Approve the work when it is ready for the next review stage.'] },
+    hod: { title: zh ? '部门主管指南' : 'HOD guide', intro: zh ? '把项目经理的要求转化为部门内清晰、可审核的工作。' : 'Turn the Project Manager handoff into clear, reviewable department work.', steps: zh ? ['查看项目经理分配的任务和要求。', '只在待处理、进行中或修订状态下分配给符合条件的部门员工。', '员工提交后审核交付物，并在权限允许时请求修订。', '审核通过后，任务才会进入后续审批流程。'] : ['Open the tasks and requirements assigned by Project Managers.', 'Assign eligible department staff only in Pending, In Progress, or Revision.', 'Review submitted deliverables and request revisions when permitted.', 'Approve the work when it is ready for the next review stage.'] },
     staff: { title: zh ? '员工指南' : 'Staff guide', intro: zh ? '把分配给您的任务推进到可审核的完成状态。' : 'Move assigned work to a complete, reviewable handoff.', steps: zh ? ['打开分配给您的任务，先阅读要求和截止日期。', '接受任务，更新进度，添加评论并上传成果。', '需要背景或资源时请求协助。', '完成后选择“提交审核”；收到修订请求时按意见更新并选择“重新提交审核”。'] : ['Open assigned tasks and read the requirements and deadlines first.', 'Accept the assignment, update progress, comment, and upload deliverables.', 'Request assistance when you need context or resources.', 'Select Send for review when done, then update and Resubmit for review when revisions are requested.'] },
-    client: { title: zh ? '客户指南' : 'Client guide', intro: zh ? '只查看您公司可见的项目和交付成果，并提供反馈。' : 'Review the projects and deliverables your company can see, then give feedback.', steps: zh ? ['从客户工作区查看项目和任务。', '检查已提交的文件、预计日期和评论。', '成果符合要求时批准；需要调整时请求修订。', '内部备注、团队分配和内部流程不会显示给您。'] : ['Use the client workspace to view visible projects and tasks.', 'Check submitted files, expected dates, and comments.', 'Approve work that is ready or request revisions when it needs changes.', 'Internal notes, team assignments, and internal workflow stay private.'] },
+    client: { title: zh ? '客户指南' : 'Client guide', intro: zh ? '只查看您公司可见的项目和交付物，并提供反馈。' : 'Review the projects and deliverables your company can see, then give feedback.', steps: zh ? ['从客户工作区查看项目和任务。', '检查已提交的文件、预计日期和评论。', '成果符合要求时批准；需要调整时请求修订。', '内部备注、团队分配和内部流程不会显示给您。'] : ['Use the client workspace to view visible projects and tasks.', 'Check submitted files, expected dates, and comments.', 'Approve work that is ready or request revisions when it needs changes.', 'Internal notes, team assignments, and internal workflow stay private.'] },
   };
   return roleGuides[persona];
 };
@@ -273,7 +273,7 @@ export const getWorkflowCopy = (locale: AppLocale) => locale === 'zh'
         ['项目经理', '创建公司、项目和任务，写清要求、截止日期和部门交接。'],
         ['部门主管', '查看要求，分配给本部门符合条件的员工，并审核提交内容。'],
         ['员工', '接受任务、推进工作、添加评论、上传成果并提交审批。'],
-        ['部门主管审核', '审核交付成果；需要修改时请求修订，准备好后批准。'],
+        ['部门主管审核', '审核交付物；需要修改时请求修订，准备好后批准。'],
         ['客户审核', '客户查看可见成果、评论、请求修订或批准最终交付。'],
       ] as [string, string][],
     }
@@ -293,15 +293,15 @@ export const getStatusCopy = (locale: AppLocale) => locale === 'zh'
   ? {
       title: '任务状态和分配限制',
       intro: '状态决定任务下一步可以由谁处理。',
-      assignable: { title: '可以分配', items: ['Pending · 待处理', 'In Progress · 进行中', 'Revision · 修订'] },
-      locked: { title: '锁定分配', items: ['Waiting Approval · 等待审批', 'Approved · 已批准', 'Completed · 已完成', 'Cancelled · 已取消'] },
-      note: '只有当前工作流程和用户权限允许时，才会显示 Request Revision（请求修订）。',
+      assignable: { title: '可以分配', items: ['待处理', '进行中', '修订'] },
+      locked: { title: '锁定分配', items: ['待审核', '审核已通过', '已完成', '已取消'] },
+      note: '只有当前工作流程和用户权限允许时，才会显示“请求修订”。',
     }
   : {
       title: 'Task statuses and assignment restrictions',
       intro: 'The current status tells AiTask which handoff is allowed next.',
       assignable: { title: 'Assignment allowed', items: ['Pending', 'In Progress', 'Revision'] },
-      locked: { title: 'Assignment locked', items: ['Waiting Approval', 'Approved', 'Completed', 'Cancelled'] },
+      locked: { title: 'Assignment locked', items: ['Waiting for review', 'Review approved', 'Completed', 'Cancelled'] },
       note: 'Request Revision appears only when the current workflow and the user’s permissions allow it.',
     };
 

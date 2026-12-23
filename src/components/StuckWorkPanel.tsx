@@ -78,7 +78,7 @@ const StuckRow = ({ task, mode }: { task: Task; mode: 'overdue' | 'unassigned' }
         <select value={assignee} onChange={event => setAssignee(event.target.value)} aria-label={t('ui.assignTitle', { title: label })}
           className="min-h-11 max-w-[14rem] rounded-control border border-line bg-surface px-3 text-sm text-ink">
           <option value="">{t('Choose a person')}</option>
-          {assignees.filter(user => user.id !== task.assignedTo).map(user => <option key={user.id} value={user.id} data-i18n-skip>{formatTaskAssigneeName(user, rolePermissions)}</option>)}
+          {assignees.filter(user => user.id !== task.assignedTo).map(user => <option key={user.id} value={user.id} data-i18n-skip>{formatTaskAssigneeName(user, rolePermissions, t('HOD'))}</option>)}
         </select>
         <Button variant="secondary" disabled={!assignee || saving} onClick={() => void run(() => updateTaskAssignee(task.id, assignee))}>{t('Assign')}</Button>
       </>}

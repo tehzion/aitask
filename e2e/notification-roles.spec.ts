@@ -51,7 +51,7 @@ test('the role-based notices read naturally in Chinese on a phone', async ({ pag
   await seed(page, 'zh');
   await expect(page.getByRole('button', { name: '未读 (4)', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '需要行动', exact: true }).click();
-  await expect(page.getByText('“Poster”已逾期（原定 12 Nov 2026 到期）。')).toBeVisible();
+  await expect(page.getByText('“Poster”已逾期（原定2026年11月12日到期）。')).toBeVisible();
   await expect(page.getByText('Acme Co已批准“Logo”，并评为 2/5 分。')).toBeVisible();
   await expect(page.getByText('任务已逾期').first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
