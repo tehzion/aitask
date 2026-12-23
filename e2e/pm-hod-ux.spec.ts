@@ -61,7 +61,7 @@ test('a PM sees at-risk work flagged early, filters to it, and reads each person
   await expect(panel).toContainText('Gone quiet');
   await expect(panel).not.toContainText('Plenty of time');
 
-  const team = page.getByRole('complementary', { name: 'Clients and team' });
+  const team = page.getByRole('complementary', { name: 'Companies and team' });
   await expect(team).toContainText('4 open');
   await expect(team).toContainText('2 at risk');
   const axe = await new AxeBuilder({ page }).include('main').analyze();
@@ -117,7 +117,7 @@ test('Chinese PM sees the at-risk wording and team load translated', async ({ pa
   await seed(page, 'pm', 'zh');
   await page.goto('/manage?tab=active');
   await expect(page.getByRole('tabpanel')).toContainText('有风险：尚未开始');
-  await expect(page.getByRole('complementary', { name: /客户|Clients/ })).toContainText('2 项有风险');
+  await expect(page.getByRole('complementary', { name: '公司和团队' })).toContainText('2 项有风险');
   await expect(page.getByRole('button', { name: /只看有风险的工作/ })).toBeVisible();
 });
 

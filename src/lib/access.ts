@@ -912,8 +912,8 @@ export const getCompaniesDashboardAction = (
   if (!user || user.role === 'Client' || !canAccessPath(user, '/projects', customRoles)) return null;
   const canCreateProfile = canCreateClientProfiles(user, customRoles);
   const canManagePlans = canManageClientPlans(user, customRoles);
-  if (canCreateProfile && canManagePlans) return 'Add client or plan';
-  if (canCreateProfile) return 'Add client';
+  if (canCreateProfile && canManagePlans) return 'Add company or plan';
+  if (canCreateProfile) return 'Add company';
   if (canManagePlans) return 'Manage client plans';
   return 'View companies';
 };

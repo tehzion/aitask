@@ -3800,7 +3800,7 @@ export const useStore = create<StoreState>()(
           : task.status;
 
         if (!title) return { ok: false, error: 'Task title is required.' };
-        if (!clientName) return { ok: false, error: 'Client or brand name is required.' };
+        if (!clientName) return { ok: false, error: 'Company name is required.' };
         if (!serviceType) return { ok: false, error: 'Service type is required.' };
         if (!isValidIsoDate(startDate) || (dueDate && !isValidIsoDate(dueDate))) {
           return { ok: false, error: 'Start date must be valid. Due date must be valid when provided.' };
@@ -4825,8 +4825,8 @@ export const useStore = create<StoreState>()(
         }
 
         const name = clientName.trim();
-        if (!name) return { ok: false, error: 'Client or brand name is required.' };
-        if (name.length > 240) return { ok: false, error: 'Client or brand name must be 240 characters or less.' };
+        if (!name) return { ok: false, error: 'Company name is required.' };
+        if (name.length > 240) return { ok: false, error: 'Company name must be 240 characters or less.' };
 
         const website = data.website?.trim() ? safeHttpsUrl(data.website) : undefined;
         const facebookPage = data.facebookPage?.trim() ? safeHttpsUrl(data.facebookPage) : undefined;
@@ -4872,10 +4872,10 @@ export const useStore = create<StoreState>()(
         const oldKey = normalizeClientKey(oldName);
         const nextKey = normalizeClientKey(nextName);
 
-        if (!oldName) return { ok: false, error: 'Choose a client to rename.' };
-        if (!nextName) return { ok: false, error: 'New client name is required.' };
-        if (nextName.length > 240) return { ok: false, error: 'Client name must be 240 characters or less.' };
-        if (oldKey === nextKey) return { ok: false, error: 'New client name must be different.' };
+        if (!oldName) return { ok: false, error: 'Choose a company to rename.' };
+        if (!nextName) return { ok: false, error: 'New company name is required.' };
+        if (nextName.length > 240) return { ok: false, error: 'Company name must be 240 characters or less.' };
+        if (oldKey === nextKey) return { ok: false, error: 'New company name must be different.' };
         if (!canRenameClient(currentUser, oldName, state.clients)) {
           return { ok: false, error: 'Only Project Managers can rename their own companies.' };
         }
@@ -4887,7 +4887,7 @@ export const useStore = create<StoreState>()(
           ...state.users.filter(user => user.role === 'Client').map(user => user.companyName || ''),
         ].some(name => normalizeClientKey(name) === nextKey);
         if (duplicateExists) {
-          return { ok: false, error: 'Another client already uses that name.' };
+          return { ok: false, error: 'Another company already uses that name.' };
         }
 
         const hasOldClient = [
@@ -4896,7 +4896,7 @@ export const useStore = create<StoreState>()(
           ...state.projects.map(project => project.clientName),
           ...state.users.filter(user => user.role === 'Client').map(user => user.companyName || ''),
         ].some(name => normalizeClientKey(name) === oldKey);
-        if (!hasOldClient) return { ok: false, error: 'Client was not found.' };
+        if (!hasOldClient) return { ok: false, error: 'Company was not found.' };
 
         const now = new Date().toISOString();
         const renamedProjectIds = new Set(
@@ -5185,9 +5185,9 @@ export const useStore = create<StoreState>()(
         const actor = state.currentUser;
         if (!canManageClientPlans(actor, state.rolePermissions)) return { ok: false, error: 'You cannot create client plans.' };
         const clientName = data.clientName.trim().slice(0, 240);
-        if (!clientName) return { ok: false, error: 'Client name is required.' };
+        if (!clientName) return { ok: false, error: 'Company name is required.' };
         if (state.clients.some(client => !client.discovered && normalizeClientKey(client.clientName) === normalizeClientKey(clientName))) {
-          return { ok: false, error: 'This client already exists. Open the client workspace to add a plan.' };
+          return { ok: false, error: 'This company already exists. Open its workspace to add a plan.' };
         }
         const serviceItems = data.serviceItems.map(item => ({
           ...item,
@@ -6510,7 +6510,7 @@ export const useStore = create<StoreState>()(
           return { ok: false, error: 'Custom initial passwords must be at least 12 characters.' };
         }
         if (data.role === 'Client' && !companyName) {
-          return { ok: false, error: 'Client company is required for Client users.' };
+          return { ok: false, error: 'A company is required for Client users.' };
         }
 
         const selectedCustomRole = data.customRoleId

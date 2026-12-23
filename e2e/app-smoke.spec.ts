@@ -134,9 +134,9 @@ test('first login reaches the app and critical responsive routes remain usable',
   await page.setViewportSize({ width: 1280, height: 800 });
   await switchDemoAccount(page, 'Project Manager Demo');
   await expect(page.getByRole('region', { name: 'Agency pulse' })).toHaveCount(0);
-  // Project Managers land on Manage work; the Portfolio list is one click away.
+  // Project Managers land on Manage work; the All work list is one click away.
   await expect(page.getByRole('heading', { name: 'Manage work', level: 1 })).toBeVisible();
-  await page.getByRole('link', { name: 'Portfolio', exact: true }).first().click();
+  await page.getByRole('link', { name: 'All work', exact: true }).first().click();
   await expect(page.getByRole('region', { name: 'Portfolio delivery' })).toBeVisible();
   await switchDemoAccount(page, 'Staff Demo');
   await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
@@ -638,9 +638,9 @@ test('first login reaches the app and critical responsive routes remain usable',
   await expect(deliveryTracker.getByRole('button', { name: 'Overdue' })).toHaveAttribute('aria-pressed', 'true');
 
   await page.goto('/projects');
-  const newClientButton = page.getByRole('button', { name: 'New client' });
+  const newClientButton = page.getByRole('button', { name: 'New company' });
   await newClientButton.click();
-  const createClientDialog = page.getByRole('dialog', { name: 'Add a client company' });
+  const createClientDialog = page.getByRole('dialog', { name: 'Add a company' });
   await expect(createClientDialog).toBeVisible();
   await expect(createClientDialog.getByRole('alert')).toHaveCount(0);
   await page.keyboard.press('Escape');

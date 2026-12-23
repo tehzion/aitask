@@ -45,7 +45,7 @@ const ClientSpecialNotes = ({ client }: { client: ClientProfile }) => {
       facebookPage: client.facebookPage,
       notes: draft,
     });
-    if (!result.ok) { setError(result.error || 'Unable to save client details.'); return; }
+    if (!result.ok) { setError(result.error || 'Unable to save company details.'); return; }
     setSaving(true);
     try {
       const store = useStore.getState();

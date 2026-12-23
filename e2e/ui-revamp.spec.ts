@@ -133,9 +133,9 @@ test.describe('review queues show only decisions the user can take', () => {
   test('PM sees PM-lane reviews as their own and follows HOD-lane reviews separately', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1200 });
     await seed(page, 'pm');
-    // Portfolio carries the Project Manager's review queues; Manage work is their landing page.
+    // All work carries the Project Manager's review queues; Manage work is their landing page.
     await page.goto('/tasks');
-    await expect(page.getByRole('heading', { name: 'Portfolio', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'All work', level: 1 })).toBeVisible();
     await expect(queue(page, 'Awaiting your review').getByRole('link', { name: 'RV PM-approval submission' })).toBeVisible();
     await expect(queue(page, 'Awaiting your review').getByRole('link', { name: 'RV department submission' })).toHaveCount(0);
     await expect(queue(page, 'With department review').getByRole('link', { name: 'RV department submission' })).toBeVisible();
@@ -157,7 +157,7 @@ test.describe('review queues show only decisions the user can take', () => {
     await expect(page.getByRole('heading', { name: 'Your projects' }).locator('../../..').getByText('2/6 tasks complete')).toBeVisible();
 
     await page.goto('/tasks');
-    await expect(page.getByRole('heading', { name: 'Portfolio', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'All work', exact: true })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Task stages' }).getByRole('button', { name: /^Active work \d+$/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(taskListText(page, 'RV approved poster')).toHaveCount(0);
     await page.getByRole('group', { name: 'Task stages' }).getByRole('button', { name: /^Completed \d+$/ }).click();
@@ -235,7 +235,7 @@ test('every role lands on pages whose headings match their navigation', async ({
     ['boss', '/tasks', 'All tasks'],
     ['pm', '/', 'Manage work'],
     ['pm', '/manage', 'Manage work'],
-    ['pm', '/tasks', 'Portfolio'],
+    ['pm', '/tasks', 'All work'],
     ['hod', '/', 'Department work'],
     ['hod', '/tasks', 'Department tasks'],
     ['staff', '/', 'My work'],

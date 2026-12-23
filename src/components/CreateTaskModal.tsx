@@ -658,7 +658,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
               <div>
                 <div>
                   <div className="mb-1 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
-                    <label htmlFor={clientSelectId} className="block text-sm font-medium text-slate-700">{t('Client / Brand Name')} <span className="text-red-500">*</span></label>
+                    <label htmlFor={clientSelectId} className="block text-sm font-medium text-slate-700">{t('Company name')} <span className="text-red-500">*</span></label>
                     {!isStaffTaskCreator && (
                       <button
                         type="button"

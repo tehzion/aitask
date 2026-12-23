@@ -317,9 +317,9 @@ const ManageWork: React.FC = () => {
           </>}
         </section>
 
-        <aside aria-label={t('Clients and team')} className="space-y-4">
+        <aside aria-label={t('Companies and team')} className="space-y-4">
           <Surface className="p-4">
-            <h2 className="text-sm font-semibold text-ink">{t('Clients')}</h2>
+            <h2 className="text-sm font-semibold text-ink">{t('Companies')}</h2>
             {clientRows.length === 0 ? <p className="mt-2 text-sm text-muted">{t('No client work yet.')}</p> : (
               <ul className="mt-2 divide-y divide-line/60">
                 {clientRows.map(row => (
