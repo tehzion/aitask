@@ -70,7 +70,7 @@ Date: 23 December 2026. Branch `fix/wording-review`. No layout, business rule, s
 ## Tested
 
 - Unit tests, types, lint, the strict translation check and the startup size limit pass.
-- Browser tests: every test ran. All pass except two that also fail on the original code:
+- Browser tests: everything in `e2e/*.spec.ts` ran except the installed-app (PWA) tests; the staging and local-database suites were not run. All pass except two that also fail on the original code:
   - `report-settings-tabs.spec.ts` "settings keep an unfinished form": the test waits on its own pop-up.
   - `calm-ui.spec.ts` "core operations screens": the saved Mac screenshots are out of date.
 - Pages were viewed for all five roles: Chinese on desktop and phone, English on phone. Sign-in, password and feedback pages were viewed in both languages on phone.
