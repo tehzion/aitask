@@ -38,6 +38,10 @@ export const I18nProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       if (descriptor.id === 'task.statusUpdated' && typeof localized.status === 'string') localized.status = getLocalizedStatus(localized.status, locale);
       if (descriptor.id === 'task.priorityUpdated' && typeof localized.priority === 'string') localized.priority = getLocalizedPriority(localized.priority, locale);
       if (descriptor.id === 'errors.assigneeDepartment' && typeof localized.department === 'string') localized.department = getLocalizedDepartment(localized.department, locale);
+      if (descriptor.id === 'errors.refusedSaveReason' && typeof localized.reason === 'string') {
+        const reason = userFacingMessage(localized.reason);
+        localized.reason = typeof reason === 'string' ? translateUiText(reason, locale) : formatMessage(reason, locale);
+      }
       return formatMessage({ ...descriptor, values: localized }, locale);
     }
     const resolvedValue = values
