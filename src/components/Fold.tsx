@@ -1,14 +1,16 @@
 import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { usePageMemory } from '../hooks/usePageMemory';
 
 /**
  * A part of a page that stays closed until someone needs it. `open` opens it
  * by itself, for something that needs attention or a link that points inside.
+ * `remember` names it, so it is still open after coming back from a task in it.
  */
-const Fold: React.FC<{ title: React.ReactNode; note?: React.ReactNode; open?: boolean; className?: string; summaryClassName?: string; children: React.ReactNode }> = ({ title, note, open = false, className, summaryClassName, children }) => {
-  const [isOpen, setIsOpen] = React.useState(open);
-  React.useEffect(() => { if (open) setIsOpen(true); }, [open]);
+const Fold: React.FC<{ title: React.ReactNode; note?: React.ReactNode; open?: boolean; remember?: string; className?: string; summaryClassName?: string; children: React.ReactNode }> = ({ title, note, open = false, remember, className, summaryClassName, children }) => {
+  const [isOpen, setIsOpen] = usePageMemory(remember, open);
+  React.useEffect(() => { if (open) setIsOpen(true); }, [open, setIsOpen]);
   return (
     <details open={isOpen} onToggle={event => { if (event.target === event.currentTarget) setIsOpen(event.currentTarget.open); }} className={className}>
       <summary className={cn('flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-control text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/45 [&::-webkit-details-marker]:hidden', summaryClassName)}>
