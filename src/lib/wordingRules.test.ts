@@ -67,6 +67,9 @@ const sample = (node: ts.Expression): string[] => {
 const line = (tree: ts.SourceFile, node: ts.Node) => tree.getLineAndCharacterOfPosition(node.getStart()).line + 1;
 const readable = (text: string) => !/\bbg-/.test(text) && /[A-Za-z]{3}/.test(text) && !/^[a-z]+[A-Z_.:/-]\S*$/.test(text) && !chinese.test(text);
 
+// These read every source file, which a busy computer does slowly.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe('text shown in Chinese', () => {
   it('translates every sentence given to t(), a message box or an error result', () => {
     const missing: string[] = [];

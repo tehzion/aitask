@@ -2,6 +2,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../test/chinese';
 import { translateUiText } from './i18n';
 import './pageCopy';
 import { formatMessage } from './messages';
