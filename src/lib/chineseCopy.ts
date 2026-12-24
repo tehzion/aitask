@@ -2072,7 +2072,7 @@ const zhCopyUiRevamp: Record<string, string> = {
   'Active work': '进行中的工作',
   'All tasks': '全部任务',
   'Assignment overview': '任务概览',
-  'Awaiting acceptance': '等待接受',
+  'Not accepted yet': '等待接受',
   'Blocked work': '受阻的工作',
   'Deliveries': '交付内容',
   'Department tasks': '部门任务',

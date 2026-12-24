@@ -57,7 +57,7 @@ test('local service demo makes plans, delivery, files, roles, and price isolatio
   await setDemoUser(page, 'u-operation-demo-local');
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Operation context' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My work at a glance' })).toBeVisible();
   await page.goto(urbanWorkspace);
   await page.getByRole('tab', { name: 'Plan & delivery', exact: true }).click();
   await expect(page.getByText('Internal monthly total')).toHaveCount(0);
@@ -65,7 +65,7 @@ test('local service demo makes plans, delivery, files, roles, and price isolatio
   await setDemoUser(page, 'u-account-demo-local');
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Account context' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My companies at a glance' })).toBeVisible();
   await expect(page.getByText('Monthly management value')).toHaveCount(0);
 
   await setDemoUser(page, 'u-client-urban');

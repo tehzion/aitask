@@ -13,7 +13,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
 import type { Task } from '../types';
 import { getDashboardPersona, getVisibleTasks, isDepartmentScopedUser, isHodUser, canCreateTasksFromAnywhere } from '../lib/access';
-import { buildStaffWorkQueue, getHodScopeTasks, getUnavailableTaskDependencyCount, type HodWorkScope, getStaffBucketLabel, getStaffFocusTask, isStaffGuidedActionEnabled, isTaskWaitingOnEarlierSteps, type StaffWorkBucketKey } from '../lib/staffWorkspace';
+import { buildStaffWorkQueue, getHodScopeTasks, getLatestRevisionNote, getUnavailableTaskDependencyCount, type HodWorkScope, getStaffBucketLabel, getStaffFocusTask, isStaffGuidedActionEnabled, isTaskWaitingOnEarlierSteps, type StaffWorkBucketKey } from '../lib/staffWorkspace';
 import { getMemberDepartments, isMemberInDepartment } from '../lib/departments';
 import { getTeamWorkloadSummaries, isTaskOpen } from '../lib/taskReporting';
 import { isTaskAwaitingAcceptance } from '../lib/taskCompletion';
@@ -139,6 +139,7 @@ const StaffMyWork: React.FC = () => {
   const focusTask = getStaffFocusTask(queue, isBlocked, task => isHod && (canReviewTask(task) || Boolean(task.workState?.blocker)
     || (task.assignedTo === currentUser?.id && isAwaitingHodAssignment(task))));
   const focusIsReview = Boolean(focusTask) && isHod && canReviewTask(focusTask!);
+  const focusRevisionNote = focusTask && !['Waiting Approval', 'Approved'].includes(focusTask.status) ? getLatestRevisionNote(focusTask) : undefined;
   const focusRevisionLabel = useRevisionAllowance(focusTask ?? { revisionCount: 0, projectId: undefined }).label;
   // Nothing is left to do while every waiting task waits for a colleague's help.
   const onlyWaitingForHelp = queue.waiting.length > 0 && queue.waiting.every(task => task.workState?.blocker?.openedBy === currentUser?.id);
@@ -161,10 +162,10 @@ const StaffMyWork: React.FC = () => {
   const roleInsight = isDepartmentLead
     ? undefined
     : persona === 'operation'
-    ? { title: t('Operation context'), values: [[t('Due today'), dueToday], [t('Waiting review'), waitingReview], [t('Blocked steps'), blockedCount]] as const }
+    ? { title: t('My work at a glance'), values: [[t('Due today'), dueToday], [t('Waiting review'), waitingReview], [t('Blocked tasks'), blockedCount]] as const }
     : persona === 'account'
-      ? { title: t('Account context'), values: [[t('Assigned companies'), assignedClientCount], [t('Running plans'), activePlanCount], [t('Renewals'), renewals]] as const }
-    : { title: t('Production context'), values: [[t('Linked outputs'), linkedOutputs], [t('Blocked steps'), blockedCount], [t('Revisions'), revisions]] as const };
+      ? { title: t('My companies at a glance'), values: [[t('Assigned companies'), assignedClientCount], [t('Running plans'), activePlanCount], [t('Renewals'), renewals]] as const }
+    : { title: t('My work at a glance'), values: [[t('Client deliveries'), linkedOutputs], [t('Blocked tasks'), blockedCount], [t('Revisions'), revisions]] as const };
 
   const openTask = (taskId: string) => {
     const params = new URLSearchParams({ taskId });
@@ -190,7 +191,7 @@ const StaffMyWork: React.FC = () => {
           [t('Active tasks'), tasks.filter(isTaskOpen).length, `/tasks${isHod ? `?scope=${scope}` : ''}`],
           [t('Needs action'), queue.needs_action.length, `/tasks?queue=needs_action${isHod ? `&scope=${scope}` : ''}`],
           [t('Help requested'), tasks.filter(task => isTaskOpen(task) && task.workState?.blocker).length, `/tasks?help=1${isHod ? `&scope=${scope}` : ''}`],
-          [t('Awaiting acceptance'), tasks.filter(isTaskAwaitingAcceptance).length, `/tasks?unaccepted=1${isHod ? `&scope=${scope}` : ''}`],
+          [t('Not accepted yet'), tasks.filter(isTaskAwaitingAcceptance).length, `/tasks?unaccepted=1${isHod ? `&scope=${scope}` : ''}`],
         ] as const).map(([label, value, to]) => (
           <Link key={to} to={to} className="min-h-11 bg-surface px-4 py-3 transition-colors hover:bg-inset focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40">
             <strong className="calm-number block text-xl font-semibold text-ink">{value}</strong>
@@ -231,13 +232,14 @@ const StaffMyWork: React.FC = () => {
             <div className="min-w-0">
               <p className="calm-eyebrow">{t(focusTask.workState?.blocker ? 'Help requested' : 'Do this next')}</p>
               <h2 data-i18n-skip id="staff-focus-title" className="mt-2 line-clamp-3 text-balance text-xl font-semibold tracking-tight text-ink sm:line-clamp-none sm:text-3xl">{focusTask.title}</h2>
-              <MetaLine className="mt-2"><span data-i18n-skip>{focusTask.clientName}{focusTask.projectName ? ` · ${focusTask.projectName}` : ''}</span> · {t('Assigned')}: <span data-i18n-skip>{users.find(member => member.id === focusTask.assignedTo)?.name || t('Unassigned')}</span></MetaLine>
+              <MetaLine className="mt-2"><span data-i18n-skip>{focusTask.clientName}{focusTask.projectName ? ` · ${focusTask.projectName}` : ''}</span>{focusTask.assignedTo !== currentUser?.id && <> · {t('Assigned')}: <span data-i18n-skip>{users.find(member => member.id === focusTask.assignedTo)?.name || t('Unassigned')}</span></>}</MetaLine>
               <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <StatusChip tone={focusTask.revisionCount > 0 ? 'amber' : focusTask.status === 'In Progress' ? 'blue' : 'slate'}>{focusTask.revisionCount > 0 ? focusRevisionLabel : getLocalizedTaskStatus(focusTask.status, locale)}</StatusChip>
                 <span className="calm-meta">{getTaskDueText(focusTask, locale)}</span>
                 <span className="calm-meta">{t('Priority')}: {t(focusTask.priority)}</span>
                 {isBlocked(focusTask) && <StatusChip tone="slate">{t('Waits on an earlier step')}</StatusChip>}
               </div>
+              {focusRevisionNote && <p className="mt-3 max-w-[60ch] text-sm leading-6 text-ink"><span className="font-semibold">{t('What to fix')}:</span> <span data-i18n-skip className="whitespace-pre-wrap">{focusRevisionNote}</span></p>}
               {focusTask.workState?.blocker?.reason && <p data-i18n-skip className="mt-3 max-w-[60ch] whitespace-pre-wrap text-sm leading-6 text-ink">{focusTask.workState.blocker.reason}</p>}
               {focusTask.status === 'In Progress' && (
                 <div className="mt-5 max-w-md">

@@ -88,8 +88,8 @@ test('staff accepts an assignment, requests help, resolves it, and sees attribut
   await expect(sheet.getByText('Need client assets and a handover from the previous designer', { exact: true })).toBeVisible();
   expect((await saved(page)).workState!.blocker!.openedBy).toBe((await saved(page)).assignedTo);
   await page.reload();
-  await sheet.getByRole('button', { name: 'Clear blocker' }).click();
-  await expect(sheet.getByRole('button', { name: 'Clear blocker' })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Mark as solved' }).click();
+  await expect(sheet.getByRole('button', { name: 'Mark as solved' })).toHaveCount(0);
   // Task history is collapsed by default in the task sheet.
   await sheet.locator('summary', { hasText: 'History' }).click();
   await expect(sheet.getByText('Help request changed', { exact: false }).first()).toBeVisible();

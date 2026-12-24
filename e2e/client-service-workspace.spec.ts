@@ -103,7 +103,7 @@ test('service plans, frozen workflow tasks and role workbenches remain isolated'
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Operation context' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My work at a glance' })).toBeVisible();
   await expect(page.getByText('Pricing is not shown.')).toHaveCount(0);
   await page.goto(`/clients/${seeded.clientId}`);
   await page.getByRole('tab', { name: 'Plan & delivery', exact: true }).click();
@@ -122,7 +122,7 @@ test('service plans, frozen workflow tasks and role workbenches remain isolated'
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Account context' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My companies at a glance' })).toBeVisible();
   await expect(page.getByText('Monthly management value')).toHaveCount(0);
   await expect(page.getByText('Invoice', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Outstanding', { exact: true })).toHaveCount(0);

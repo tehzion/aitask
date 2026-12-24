@@ -89,7 +89,8 @@ test('sending work back asks what to fix, and cancelling a task asks first', asy
   await note.fill('The logo is too small.');
   await panel.getByRole('button', { name: 'Send back' }).click();
   await expect.poll(status).toBe('In Progress');
-  await expect(panel.getByText('The logo is too small.').first()).toBeAttached();
+  // Whoever opens the work next sees what to fix without scrolling.
+  await expect(panel.getByRole('button', { name: 'Request revision' })).toHaveCount(0);
 
   // The list of statuses shows for a status with no usual next step.
   await page.evaluate(async () => {
@@ -126,12 +127,12 @@ test('an HOD hands work to Staff from the home page, and reviews come before Sta
   // The chosen tab is fully on screen, not cut off at the edge.
   await expect(page.getByRole('tab', { name: 'Department work' })).toBeInViewport({ ratio: 0.95 });
 
-  await page.getByRole('button', { name: /Work to hand out/ }).click();
+  await page.getByRole('button', { name: /Work to hand out/ }).first().click();
   const panel = page.getByRole('dialog', { name: 'Work to hand out' });
   await expect(panel.getByLabel('Assign to…: Work to hand out')).toBeVisible();
   await panel.getByRole('button', { name: 'Close Work to hand out' }).click();
   await page.goto('/');
-  await page.getByLabel('Assign to…: Work to hand out').selectOption('u-staff-demo-local');
+  await page.getByLabel('Assign to…: Work to hand out').first().selectOption('u-staff-demo-local');
   await expect(page.getByText('Tasks Awaiting Staff Assignment')).toHaveCount(0);
   await expect.poll(() => page.evaluate(async () => (await import('/src/store/index.ts')).useStore.getState().tasks.find(task => task.id === 'rx-hand')!.assignedTo)).toBe('u-staff-demo-local');
 });
@@ -145,4 +146,13 @@ test('a saved change on a long company page is confirmed where the person is wor
   await status.selectOption(next!);
   await expect(page.getByText('Changes saved.')).toBeInViewport();
   await expect.poll(async () => (await page.getByRole('tablist', { name: 'Client workspace' }).boundingBox())!.y).toBeLessThan(110);
+});
+
+test('Staff see what to fix first on work that was sent back', async ({ page }) => {
+  await openAs(page, 'Staff Demo');
+  await addTasks(page, 1, { assignedTo: 'u-staff-demo-local', department: 'Designer', status: 'In Progress', revisionCount: 1, dueDate: '2020-01-01', predecessorTaskIds: undefined, comments: [{ id: 'rx-note', userId: 'u-hod-demo-local', text: 'Revision requested: The logo is too small.', createdAt: new Date().toISOString(), visibility: 'internal' }] });
+  await page.goto('/tasks?taskId=rx-0');
+  const panel = page.getByRole('dialog', { name: 'Role check 1' });
+  await expect(panel.getByRole('region', { name: 'What to fix' })).toContainText('The logo is too small.');
+  await expect(panel.getByRole('region', { name: 'What to fix' })).toBeInViewport({ ratio: 1 });
 });

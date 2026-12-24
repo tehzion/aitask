@@ -22,7 +22,7 @@ import { CommentAudienceBadge, CommentAudiencePicker } from './CommentAudience';
 import { TeamExtensionControl } from './DeadlineExtension';
 import type { CommentAudience } from '../lib/clientMessages';
 import { WORK_FIELD_LABELS } from '../lib/taskTimeline';
-import { getStaffGuidedAction, getTaskBlockers, getUnavailableTaskDependencyCount } from '../lib/staffWorkspace';
+import { getLatestRevisionNote, getStaffGuidedAction, getTaskBlockers, getUnavailableTaskDependencyCount } from '../lib/staffWorkspace';
 import { safeHttpsUrl } from '../lib/security';
 import { inputBase } from './uiTokens';
 import { Button } from './ui';
@@ -360,6 +360,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
     await performSave({ taskId: liveTask.id, revisionRequest: true, revisionCount: updatedTask?.revisionCount, revisionNote: note });
   };
 
+  const reviewerNote = isTaskOpen(liveTask) && !['Waiting Approval', 'Approved'].includes(liveTask.status) ? getLatestRevisionNote(liveTask) : undefined;
   const writingRevision = revisionAvailable && revisionNoteOpen;
   const openRevisionNote = () => {
     setRevisionNoteOpen(true);
@@ -516,6 +517,11 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           <p className="mt-1 text-muted">{liveTask.internalReview ? t('ui.reviewedBy', { name: users.find(user => user.id === liveTask.internalReview?.reviewedBy)?.name || t('Team member') }) : t('Waiting for review')}</p>
           {!liveTask.internalReview && !canApproveInternalReview(currentUser, liveTask, rolePermissions, { users, clients, projects }) && <p className="mt-2 text-muted">{t(transitionError('Approved') || INTERNAL_REVIEW_PERMISSION_MESSAGE)}</p>}
         </section>}
+        {/* What to fix comes before everything else on work that was sent back. */}
+        {reviewerNote && <section aria-label={t('What to fix')} className="rounded-panel bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-amber-200 dark:bg-[#31240f] dark:text-[#fff2c2] dark:ring-[#765d22]">
+          <h3 className="font-semibold">{t('What to fix')}</h3>
+          <p data-i18n-skip className="mt-1 whitespace-pre-wrap break-words leading-6">{reviewerNote}</p>
+        </section>}
         <section aria-labelledby="staff-work-ownership" className="text-sm">
           <h3 id="staff-work-ownership" className="sr-only">{t('People')}</h3>
           {quickAssign && <div className="mb-4 flex"><QuickAssignSelect task={liveTask} quickAssign={quickAssign} workload={assigneeWorkload} className="min-h-11" /></div>}
@@ -533,7 +539,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
             {/* Only opens the form, so a background refresh must not swallow the click; sending still waits. */}
             {/* The reviewer does not need to chase themself. */}
             {!(liveTask.status === 'Waiting Approval' && (reviewAction || guidedAction.kind === 'advance')) && <Button variant="quiet" className="min-h-10" disabled={isSaving || Boolean(pendingSave) || backend.upgradeRequired === true} onClick={() => { setHelpMode(liveTask.status === 'Waiting Approval' ? 'review' : 'help'); setHelpOpen(true); }}>{t(liveTask.status === 'Waiting Approval' ? 'Request review update' : 'Request help or handover')}</Button>}
-            {liveTask.workState?.blocker && <Button variant="quiet" className="min-h-10" disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void saveWork({ kind: 'unblock' })}>{t('Clear blocker')}</Button>}
+            {liveTask.workState?.blocker && <Button variant="quiet" className="min-h-10" disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void saveWork({ kind: 'unblock' })}>{t('Mark as solved')}</Button>}
           </div>}
           {helpOpen && canEdit && <form className="mt-3" onSubmit={event => void submitHelp(event)}>
             <label className="block font-medium text-ink">{t(helpMode === 'review' ? 'feedback.reviewPrompt' : 'What do you need to continue?')}<textarea value={helpReason} onChange={event => setHelpReason(event.target.value)} maxLength={2000} rows={3} className={`${inputBase} mt-2 px-3 py-2`} /></label>

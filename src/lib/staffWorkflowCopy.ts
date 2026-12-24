@@ -22,7 +22,7 @@ registerUiTranslations({
   "Accept assignment": "接受任务分配",
   "Request review update": "询问审核进度",
   "Request help or handover": "请求协助或交接",
-  "Clear blocker": "清除阻碍",
+  "Mark as solved": "标记为已解决",
   "What do you need to continue?": "继续工作需要什么？",
   "Describe missing assets, unclear instructions, workload, or handover needs. The task team will be notified.": "请说明缺失素材、说明不清、工作量或交接需求。任务团队将收到通知。",
   "Send help request": "发送协助请求",
