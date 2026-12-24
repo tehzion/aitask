@@ -18,6 +18,34 @@ begin
     return jsonb_build_object('ok', false, 'code', 'FORBIDDEN');
   end if;
 
+  with visible as materialized (
+    select task.entity_id, task.data
+    from public.aitask_entities task
+    where task.workspace_id = p_workspace_id and task.entity_type = 'task'
+      and task.entity_id in (
+        select seen.entity_id from private.aitask_rls_visible_entities() seen
+        where seen.kind = 'task' and seen.workspace_id = p_workspace_id)
+  ),
+  -- The only fields aitask_review_member_can_lead reads. The people on a task
+  -- matter to it only when the task has no project.
+  keyed as materialized (
+    select visible.entity_id, visible.data,
+      jsonb_build_object(
+        'department', visible.data ->> 'department',
+        'projectId', visible.data ->> 'projectId',
+        'responsibleHodId', visible.data ->> 'responsibleHodId')
+      || case when nullif(btrim(visible.data ->> 'projectId'), '') is null then jsonb_build_object(
+        'createdBy', visible.data ->> 'createdBy',
+        'assignedTo', visible.data ->> 'assignedTo',
+        'assignedBy', visible.data ->> 'assignedBy',
+        'clientName', visible.data ->> 'clientName') else '{}'::jsonb end as lead_key
+    from visible
+  ),
+  leads as materialized (
+    select distinct_key.lead_key,
+      coalesce(private.aitask_review_member_can_lead(p_workspace_id, distinct_key.lead_key, v_actor), false) as can_lead
+    from (select distinct keyed.lead_key from keyed) distinct_key
+  )
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', task.entity_id,
     'reviewAccess', jsonb_build_object(
@@ -29,7 +57,7 @@ begin
       'actorId', v_actor,
       'attachments',
         case when deliverable.has_files then private.aitask_task_review_deliverable_files(p_workspace_id, task.data) else '[]'::jsonb end
-        || case when sign_off.can_sign or v_super then coalesce((
+        || case when (sign_off.can_sign or v_super) and coalesce(task.data -> 'outputAttachments', '[]'::jsonb) <> '[]'::jsonb then coalesce((
              select jsonb_agg(file)
              from jsonb_array_elements(coalesce(task.data -> 'outputAttachments', '[]'::jsonb)) file
              join storage.objects object on object.bucket_id = 'client-service-files' and object.name = file ->> 'path'
@@ -40,13 +68,15 @@ begin
     'workflowStepKind', step.kind,
     'workflowOutputVersion', case when task.data ->> 'generatedFromDeliverable' = 'true' or coalesce(task.data ->> 'workflowStepId', '') <> ''
       then coalesce((task.data ->> 'workflowOutputVersion')::bigint, 1) else null end,
-    'workflowDependenciesReady', private.aitask_workflow_dependencies_ready(p_workspace_id, task.data),
-    'internalReview', case when task.data ->> 'status' in ('Approved', 'Completed')
+    'workflowDependenciesReady', case when coalesce(task.data -> 'predecessorTaskIds', '[]'::jsonb) = '[]'::jsonb then true
+      else private.aitask_workflow_dependencies_ready(p_workspace_id, task.data) end,
+    'internalReview', case when task.data -> 'internalReview' is not null and task.data ->> 'status' in ('Approved', 'Completed')
       and private.aitask_workflow_task_satisfied(p_workspace_id, task.data || jsonb_build_object('status', 'Completed', 'isCompleted', true))
       then task.data -> 'internalReview' else null end
   ) order by task.entity_id), '[]'::jsonb)
   into v_tasks
-  from public.aitask_entities task
+  from keyed task
+  join leads on leads.lead_key = task.lead_key
   -- "offset 0" keeps each value computed once per task instead of being
   -- copied into every place it is used.
   cross join lateral (
@@ -61,9 +91,14 @@ begin
     offset 0
   ) inputs
   cross join lateral (
-    select case when v_role = 'Project Manager' and not v_super
-      then coalesce(private.aitask_review_member_can_lead(p_workspace_id, task.data, v_actor), false)
-        and v_actor is distinct from task.data ->> 'secondaryAssigneeId'
+    select case
+      when not leads.can_lead or v_actor is not distinct from task.data ->> 'secondaryAssigneeId' then false
+      when v_super then v_actor is distinct from task.data ->> 'assignedTo'
+        and v_actor is distinct from task.data -> 'workState' ->> 'reviewRequestedBy'
+      when v_role = 'Project Manager' then true
+      when coalesce(task.data -> 'reviewCover' ->> 'reviewerId', '') = '' then v_actor is distinct from task.data ->> 'assignedTo'
+        and v_actor is distinct from task.data -> 'workState' ->> 'reviewRequestedBy'
+        and coalesce(private.aitask_effective_task_approval_mode(p_workspace_id, task.data) = 'hod', false)
       else private.aitask_can_sign_task_review(p_workspace_id, task.data) end as can_sign
     offset 0
   ) sign_off
@@ -78,9 +113,7 @@ begin
         and jsonb_array_length(output.data -> 'attachments') > 0
     ) as has_files
     offset 0
-  ) deliverable
-  where task.workspace_id = p_workspace_id and task.entity_type = 'task'
-    and private.aitask_can_view_task(p_workspace_id, task.entity_id);
+  ) deliverable;
 
   return jsonb_build_object('ok', true, 'tasks', v_tasks);
 end;
