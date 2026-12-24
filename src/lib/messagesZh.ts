@@ -56,6 +56,7 @@ export const zhMessages: Record<keyof typeof enMessages, string> = {
   'past.cancelledCount': '已取消 {count} 项',
   'past.lastFinished': '最近完成于 {date}',
   'past.onTime': '{total} 项中 {onTime} 项准时',
+  'report.teamOnTime': '准时：{total} 项中 {onTime} 项。仅团队可见，不会打印。',
   'past.readyOne': '有 1 个项目的工作已全部完成，但仍处于进行中。',
   'past.readyMany': '有 {count} 个项目的工作已全部完成，但仍处于进行中。',
   'past.confirmOne': '将此项目标记为已完成？其任务保持不变，之后仍可重新打开。',

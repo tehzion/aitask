@@ -78,6 +78,7 @@ export const enMessages = {
   'past.cancelledCount': '{count} cancelled',
   'past.lastFinished': 'last finished {date}',
   'past.onTime': '{onTime} of {total} on time',
+  'report.teamOnTime': 'On time: {onTime} of {total}. Only your team sees this, and it is not printed.',
   'past.readyOne': '1 project has all its work finished but is still open.',
   'past.readyMany': '{count} projects have all their work finished but are still open.',
   'past.confirmOne': 'Mark this project completed? Its tasks stay as they are, and you can reopen it.',

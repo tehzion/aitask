@@ -83,7 +83,11 @@ const ClientMonthReport: React.FC = () => {
         </div>
       </div>
 
-      {!isClient && <p className="text-sm text-muted print:hidden">{t(closedMonths.includes(month) ? 'The client can open this report too.' : 'The client can open this report after the month is over and closed.')}</p>}
+      {/* On time is for the team: the printed copy goes to the client. */}
+      {!isClient && <div className="space-y-1 text-sm text-muted print:hidden">
+        <p>{t(closedMonths.includes(month) ? 'The client can open this report too.' : 'The client can open this report after the month is over and closed.')}</p>
+        {report.onTime.measured > 0 && <p>{t('report.teamOnTime', { onTime: report.onTime.onTime, total: report.onTime.measured })}</p>}
+      </div>}
 
       <header className="space-y-1" data-onboarding-target="reports-overview">
         <p className="text-sm font-medium text-muted">{t('Monthly report')}</p>
@@ -94,7 +98,6 @@ const ClientMonthReport: React.FC = () => {
       <MetricStrip label={t('Monthly report')} items={[
         { label: t('Delivered'), value: report.deliverables.planned ? `${report.deliverables.deliveredFromPlan} / ${report.deliverables.planned}` : report.deliverables.delivered.length },
         { label: t('Work completed'), value: report.completed.length },
-        { label: t('On time'), value: report.onTime.measured ? `${report.onTime.onTime} / ${report.onTime.measured}` : '–' },
         { label: t('Approved by you'), value: report.approvals },
         { label: t('Changes requested'), value: report.changesRequested },
         { label: t('Average rating'), value: report.rating ? `${report.rating.average.toFixed(1)} ★` : '–' },
