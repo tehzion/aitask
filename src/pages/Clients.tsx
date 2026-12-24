@@ -926,7 +926,6 @@ const Clients: React.FC = () => {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 data-i18n-skip className="truncate font-semibold text-slate-950">{client.name}</h2>
-                    
                   </div>
                   <span className="shrink-0 text-xs text-muted">{t('company.openTasks', { count: client.openTaskCount })}</span>
                 </div>
