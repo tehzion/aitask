@@ -11,6 +11,10 @@ import { getCurrentPlanCycle } from '../lib/dashboardData';
 import { getTodayInputDate, parseOptionalDate } from '../lib/utils';
 import { cycleStatusLabel } from '../lib/serviceStatusLabels';
 import { Button, StatusChip } from './ui';
+import Fold from './Fold';
+import { useStore } from '../store';
+import { canViewServicePrices } from '../lib/access';
+import { getUnpaidMonths } from '../lib/unpaidMonths';
 
 const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManagePlans = false, canEditPlanDates = false, canManageCycles = false, busy = false, upcomingPlan, onEditDetails, onCreateNextPlan, onViewNextPlan, onViewCycle, onViewHistory, onSetCycleStatus, onEditMonth, isMonthLocked }: {
   plan: ClientServicePlan;
@@ -57,6 +61,16 @@ const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManage
     .sort((left, right) => right.periodStart.localeCompare(left.periodStart));
   const history = (cycle ? [cycle, ...otherMonths.slice(0, 5)] : otherMonths.slice(0, 6))
     .sort((left, right) => right.periodStart.localeCompare(left.periodStart));
+  const currentUser = useStore(state => state.currentUser);
+  const rolePermissions = useStore(state => state.rolePermissions);
+  const snapshots = useStore(state => state.servicePricingSnapshots);
+  const payments = useStore(state => state.serviceCyclePayments);
+  const seesPayments = currentUser?.role !== 'Client' && canViewServicePrices(currentUser, rolePermissions);
+  const unpaidCount = seesPayments ? getUnpaidMonths(history, snapshots, payments || [], todayKey).length : undefined;
+  // Closed until needed, but open for a payment link, a month that is waiting
+  // for a decision, and a client, who has no other view of past months.
+  const historyNeedsAttention = currentUser?.role === 'Client' || hash.startsWith('#payment-')
+    || history.some(item => getMonthHousekeeping(item, deliverables, todayKey).kind !== 'none');
   const dateLabel = (value: string) => {
     const date = parseOptionalDate(value);
     return date ? formatLocalizedDate(date, locale) : t('Not scheduled');
@@ -112,15 +126,14 @@ const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManage
     {!cycle && plan.status === 'Active' && <p className="mt-3 flex items-start gap-2 rounded-control bg-inset px-3 py-2 text-sm leading-6 text-muted"><CalendarClock aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-accent" />{t('This month has ended. Write and schedule next month’s plan to continue from')} {dateLabel(nextDate)}.</p>}
     {previousCycle && <p className="mt-3 text-sm text-muted">{t('Previous monthly plan')}: <span data-i18n-skip>{dateLabel(previousCycle.periodStart)} – {dateLabel(previousCycle.periodEnd)}</span> · {t('Ended')}{onEditMonth && previousCycle && !isMonthLocked?.(previousCycle) && <button type="button" className="ml-2 text-xs font-medium text-accent underline-offset-2 hover:underline" aria-label={`${t('Edit month')}: ${dateLabel(previousCycle.periodStart)}`} onClick={() => onEditMonth(previousCycle.id)}>{t('Edit')}</button>}</p>}
     {plan.billingDay > 28 && <p className="mt-3 text-xs leading-5 text-muted">{t('Shorter months use their last day, then return to your billing day the following month.')}</p>}
-    {history.length > 0 && <div className="mt-5 overflow-x-auto border-t border-line pt-4">
-      <h3 className="text-sm font-semibold text-ink">{t('Plan History')}</h3>
-      <table className="mt-3 w-full min-w-[520px] text-left text-sm">
+    {history.length > 0 && <Fold className="mt-4 border-t border-line pt-2" open={historyNeedsAttention} title={t(unpaidCount === undefined ? 'Plan History' : 'Plan history and payments')} note={unpaidCount ? t(unpaidCount === 1 ? 'company.unpaidOne' : 'company.unpaid', { count: unpaidCount }) : undefined}>
+      <div className="overflow-x-auto"><table className="mt-3 w-full min-w-[520px] text-left text-sm">
         <thead className="text-xs text-muted"><tr><th className="pb-2 font-medium">{t('Month')}</th><th className="pb-2 font-medium">{t('Period')}</th><th className="pb-2 font-medium">{t('Status')}</th><th className="pb-2 font-medium">{t('Payment')}</th><th className="pb-2 text-right font-medium">{t('Action')}</th></tr></thead>
         <tbody className="divide-y divide-line/70">{history.map(item => <tr key={item.id} id={`payment-${item.id}`} className="scroll-mt-24"><td className="py-3 font-medium text-ink">{dateLabel(item.periodStart)}</td><td className="py-3 text-muted">{dateLabel(item.periodStart)} – {dateLabel(item.periodEnd)}</td><td className="py-3">{monthStatus(item)}</td><td className="py-3"><CyclePaymentControl cycle={item} /></td><td className="py-3 text-right"><div className="flex justify-end gap-2">{onEditMonth && (isMonthLocked?.(item)
             ? <span className="self-center text-xs text-muted" title={t('Ended more than 7 days ago. Only a Project Manager can change it.')}>{t('Locked')}</span>
             : <Button variant="secondary" className="min-h-9 px-3 py-1.5" aria-label={`${t('Edit month')}: ${dateLabel(item.periodStart)}`} onClick={() => onEditMonth(item.id)}>{t('Edit')}</Button>)}<Button variant="secondary" className="min-h-9 px-3 py-1.5" onClick={() => onViewCycle?.(item.id)}>{t('View')}</Button></div></td></tr>)}</tbody>
-      </table>
-    </div>}
+      </table></div>
+    </Fold>}
   </section>;
 };
 

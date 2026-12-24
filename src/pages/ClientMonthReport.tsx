@@ -72,7 +72,7 @@ const ClientMonthReport: React.FC = () => {
         </Link>}
         <div className="flex items-center gap-2">
           <label className="flex items-center gap-2 text-sm text-muted">
-            <span>{t('Month')}</span>
+            <span className="shrink-0 whitespace-nowrap">{t('Month')}</span>
             {isClient
               ? <select value={month} onChange={event => changeMonth(event.target.value)} className={`${inputBase} min-h-11 px-2.5 py-2`}>
                 {closedMonths.map(item => <option key={item} value={item}>{formatLocalizedMonth(parseOptionalDate(`${item}-01`)!, locale)}</option>)}

@@ -2226,4 +2226,10 @@ registerUiTranslations({
   'Your first report appears here after your first month is finished and closed.': '第一个月结束并由团队确认完成后，报告会显示在这里。',
   'The client can open this report too.': '客户也可以查看这份报告。',
   'The client can open this report after the month is over and closed.': '该月份到期并点选“结束此月”后，客户才能查看这份报告。',
+  'This month is not started yet': '本月尚未开始',
+  'No month running': '目前没有进行中的月份',
+  'Now': '当前',
+  'Plan settings': '方案设置',
+  'Plan history and payments': '方案记录与付款',
+  'How each company is doing this month. Contacts and staff are under Details.': '查看各公司本月的进度。联系人和员工信息在“详情”中。',
 });

@@ -1,0 +1,50 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const signInAs = async (page: Page, change: { canSeePrices: boolean }) => {
+  await page.goto('/login');
+  await page.waitForFunction(() => Boolean(document.querySelector('form input, main')));
+  await page.evaluate(async ({ canSeePrices }) => {
+    const { useStore } = await import('/src/store/index.ts');
+    const { defaultRolePermissions } = await import('/src/lib/access.ts');
+    const state = useStore.getState();
+    const boss = state.users.find(user => user.id === 'u-boss')!;
+    const pm = state.users.find(user => user.role === 'Project Manager')!;
+    const user = canSeePrices ? boss : { ...pm, isSuperAdmin: false, permissions: { ...defaultRolePermissions['Project Manager'], viewServicePrices: false } };
+    localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${user.id}`, 'acknowledged');
+    const late = { ...state.tasks[0], id: 'health-late', title: 'Late poster', clientName: 'UrbanEats', status: 'In Progress' as const, isCompleted: false, dueDate: '2020-01-01', workState: undefined };
+    useStore.setState({ currentUser: { ...user, mustResetPassword: false }, tasks: [...state.tasks, late] });
+  }, change);
+  await page.goto('/projects');
+};
+
+test('Companies shows how each company is doing, with contacts and staff in Details', async ({ page }) => {
+  await signInAs(page, { canSeePrices: true });
+  const card = page.getByTestId('company-card').filter({ hasText: 'UrbanEats' });
+  await expect(card).toContainText('3 of 7 done');
+  await expect(card).toContainText('1 late');
+  await expect(card).toContainText('2 months unpaid');
+  for (const moved of ['Aisha Rahman', 'aisha@urbaneats.example', 'Owner:', 'Assigned staff']) await expect(card).not.toContainText(moved);
+  await card.getByRole('button', { name: 'Details', exact: true }).click();
+  const details = page.getByRole('dialog');
+  await expect(details).toContainText('Aisha Rahman');
+  await expect(details.getByRole('link', { name: 'Website' })).toHaveAttribute('href', 'https://urbaneats.example/');
+});
+
+test('someone without price access never learns that a company has not paid', async ({ page }) => {
+  await signInAs(page, { canSeePrices: false });
+  const card = page.getByTestId('company-card').filter({ hasText: 'UrbanEats' });
+  await expect(card).toContainText('3 of 7 done');
+  await expect(card).not.toContainText('unpaid');
+  await page.goto('/clients/demo-service-client-urban');
+  await expect(page.getByText('Plan History', { exact: true })).toBeVisible();
+  await expect(page.getByText(/months? unpaid/)).toHaveCount(0);
+});
+
+test('a payment link opens the folded payments and shows that month', async ({ page }) => {
+  await signInAs(page, { canSeePrices: true });
+  await page.getByText('Unpaid months', { exact: true }).click();
+  await page.locator('a[href*="#payment-"]').first().click();
+  const row = page.locator('tr[id^="payment-"]').first();
+  await expect(row).toBeVisible();
+  await expect(row).toBeInViewport();
+});

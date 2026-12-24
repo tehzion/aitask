@@ -50,6 +50,7 @@ test('a scheduled next-month plan starts on its billing date and previous months
   await page.reload();
   await page.getByRole('tab', { name: 'Plan & delivery', exact: true }).click();
   await expect(schedule.getByText('9 Nov 2026', { exact: true })).toBeVisible();
+  await page.getByText('Plan settings', { exact: true }).click();
   await page.getByRole('button', { name: 'Edit plan dates', exact: true }).click();
   await page.getByRole('spinbutton', { name: 'Monthly billing day', exact: true }).fill('20');
   await expect(page.getByText('Transition month').locator('..')).toContainText('2026-11-09 – 2026-11-19');

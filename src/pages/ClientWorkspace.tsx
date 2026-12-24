@@ -66,6 +66,7 @@ import {
 import { getMonthlyCycleCloseout } from "../lib/monthlyCloseout";
 import { getUnlinkedOpenTasks, rankLinkCandidates } from "../lib/deliveryLinks";
 import { isTaskOpen } from "../lib/taskReporting";
+import { isTaskCompleted } from "../lib/taskCompletion";
 import {
   canCreateManualTasks,
   canEditTask,
@@ -116,6 +117,7 @@ import { isMonthEditLocked, monthlyRecordLabel } from "../lib/monthlyRecords";
 import RevisionRecoveryNotice from "../components/RevisionRecoveryNotice";
 import ConfirmDialog from "../components/ConfirmDialog";
 import MonthlyPlanSchedule from "../components/MonthlyPlanSchedule";
+import Fold from "../components/Fold";
 import CorrectDeliverableName from "../components/CorrectDeliverableName";
 import ContextualTutorialLink from "../components/ContextualTutorialLink";
 import UploadProgress from '../components/UploadProgress';
@@ -839,7 +841,8 @@ const OperationsClientWorkspace = () => {
                               ? <> · <span data-i18n-skip>{serviceItem.workflow.name}</span></>
                               : ""}
                           </p>
-                          {linkedTasks.length > 0 && (
+                          {linkedTasks.length > 0 && (() => {
+                            const steps = (
                             <ol className="relative mt-4 space-y-0 border-l border-line pl-5">
                               {linkedTasks.map((task) => {
                                 const waiting = (
@@ -885,7 +888,12 @@ const OperationsClientWorkspace = () => {
                                 );
                               })}
                             </ol>
-                          )}
+                            );
+                            // A short list stays in view; a long chain says where it is and opens on request.
+                            if (linkedTasks.length <= 3) return steps;
+                            const currentStep = linkedTasks.find(task => isTaskOpen(task));
+                            return <Fold className="mt-2" title={t('clientPortal.doneOf', { done: linkedTasks.filter(isTaskCompleted).length, total: linkedTasks.length })} note={currentStep && <>{t('Now')}: <span data-i18n-skip>{getClientTaskTitle(currentStep)}</span></>}>{steps}</Fold>;
+                          })()}
                         </div>
                         {isClient ? (
                           <Badge
@@ -1109,6 +1117,7 @@ const OperationsClientWorkspace = () => {
                 </div>
               </div>
             )}
+            {((canEditPlanDates && activeOrPausedPlan && !historicalDatePlan) || (canEditPlans && activePlan) || (canManagePlans && activeOrPausedPlan?.status === "Active")) && <Fold title={t('Plan settings')} className="border-t border-line" summaryClassName="px-5 py-3">
             {canEditPlanDates && activeOrPausedPlan && !historicalDatePlan && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4"><p className="text-sm text-muted">{t('Plan settings apply to future months.')}</p><Button variant="secondary" onClick={() => setPlanDatesId(activeOrPausedPlan.id)}>{t('Edit plan dates')}</Button></div>}
             {canEditPlans && activePlan && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t p-4">
@@ -1146,6 +1155,7 @@ const OperationsClientWorkspace = () => {
                 </Button>
               </div>
             )}
+            </Fold>}
             {canManagePlans && activePlan?.status === "Paused" && (
               <div className="flex justify-end border-t p-4">
                 <Button
