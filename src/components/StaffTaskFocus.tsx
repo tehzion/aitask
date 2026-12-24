@@ -1,5 +1,6 @@
 import '../lib/pageCopy';
 import { appendFileMark } from '../lib/fileMarks';
+import { getTaskDueText } from '../lib/taskDueText';
 import TaskOutputFiles, { ReviewSettingsDisclosure, type OutputUploadState } from './TaskOutputFiles';
 import { formatLocalizedDateRange } from '../lib/i18n';
 import { useReviewCoverExpiry } from '../hooks/useReviewCoverExpiry';
@@ -23,7 +24,6 @@ import type { CommentAudience } from '../lib/clientMessages';
 import { WORK_FIELD_LABELS } from '../lib/taskTimeline';
 import { getStaffGuidedAction, getTaskBlockers, getUnavailableTaskDependencyCount } from '../lib/staffWorkspace';
 import { safeHttpsUrl } from '../lib/security';
-import { getRelativeDueDateString } from '../lib/utils';
 import { inputBase } from './uiTokens';
 import { Button } from './ui';
 import { TaskStatusBadges, TaskWorkflowSteps } from './TaskCard';
@@ -458,7 +458,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
             <TaskStatusBadges task={liveTask} />
             <span className="text-muted">{t(liveTask.priority)} {t('priority')}</span>
-            <span className={overdue ? 'font-semibold text-red-700 dark:text-red-300' : 'text-muted'}>{getRelativeDueDateString(liveTask.dueDate, liveTask.isCompleted, liveTask.status, locale)}</span>
+            <span className={overdue ? 'font-semibold text-red-700 dark:text-red-300' : 'text-muted'}>{getTaskDueText(liveTask, locale)}</span>
             {liveTask.revisionCount > 0 && <span className="font-medium text-amber-700">{revision.label}{revision.allowance.over ? ` · ${t('Beyond the revisions included in this project.')}` : ''}</span>}
           </div>
           <TeamExtensionControl task={liveTask} />

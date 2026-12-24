@@ -10,6 +10,14 @@ const SHOW_AGAIN_AFTER_MS = 200;
 const boot = typeof document === 'undefined' ? null : document.getElementById('boot');
 let holds = 0;
 let timer = 0;
+let latest = 0;
+
+/** Runs right after the current update. A timer could be paused or slowed, leaving the screen over the page. */
+const afterThisUpdate = (run: () => void) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => { port1.close(); run(); };
+  port2.postMessage(null);
+};
 
 const setBusy = (busy: boolean) => {
   const root = document.getElementById('root');
@@ -36,12 +44,14 @@ const leave = () => {
 export const settleBootScreen = () => {
   if (!boot) return;
   window.clearTimeout(timer);
+  latest += 1;
+  const turn = latest;
   const showing = boot.isConnected && boot.dataset.leaving === undefined;
   if (holds > 0) {
     if (!showing) timer = window.setTimeout(show, SHOW_AGAIN_AFTER_MS);
   } else if (boot.isConnected) {
     // The next step of the same load may take hold in this very update.
-    timer = window.setTimeout(leave, 0);
+    afterThisUpdate(() => { if (turn === latest) leave(); });
   }
 };
 

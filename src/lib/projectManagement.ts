@@ -11,6 +11,7 @@ import type {
 } from '../types';
 import { isAwaitingInternalReview } from './clientPortal';
 import { isTaskCompleted } from './taskCompletion';
+import { isTaskOverdue } from './taskReporting';
 import { parseOptionalDate } from './utils';
 
 export const projectStatus = (project: Project) => project.status || 'Active';
@@ -90,15 +91,11 @@ export const getProjectClosureWarnings = (
   tasks: readonly Task[],
   now = new Date(),
 ): Omit<ProjectClosureWarningSnapshot, 'confirmedAt'> => {
-  const today = startOfDay(now);
   const projectTasks = tasks.filter(task => task.projectId === project.id && task.status !== 'Cancelled');
   return {
     outstandingTasks: projectTasks.filter(task => !isTaskCompleted(task)).length,
     pendingApprovals: projectTasks.filter(isAwaitingInternalReview).length,
-    overdueTasks: projectTasks.filter(task => {
-      const due = parseOptionalDate(task.dueDate);
-      return !isTaskCompleted(task) && Boolean(due && isBefore(due, today));
-    }).length,
+    overdueTasks: projectTasks.filter(task => isTaskOverdue(task, now)).length,
     incompleteMilestones: (project.milestones || []).filter(milestone => (
       effectiveMilestoneStatus(milestone, projectTasks) !== 'Completed'
     )).length,

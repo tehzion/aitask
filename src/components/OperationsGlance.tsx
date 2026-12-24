@@ -10,7 +10,8 @@ import {
   isTaskOverdue,
   type CompletionSegment,
 } from '../lib/taskReporting';
-import { cn, getRelativeDueDateString, parseOptionalDate } from '../lib/utils';
+import { cn, parseOptionalDate } from '../lib/utils';
+import { getTaskDueText } from '../lib/taskDueText';
 import { cardBase } from './uiTokens';
 import { formatLocalizedDateTime, formatLocalizedWeekdayDate } from '../lib/i18n';
 import { useI18n } from './I18nProvider';
@@ -61,7 +62,7 @@ const TaskEntry = ({
   const timestamp = mode === 'completion' ? completedAt : dueDate;
   const timing = mode === 'completion'
     ? completedAt ? <>{t('Completed')} {formatLocalizedDateTime(completedAt, locale)}</> : t('Completion time unavailable')
-    : getRelativeDueDateString(task.dueDate, task.isCompleted, task.status, locale);
+    : getTaskDueText(task, locale);
   const context = scope === 'agency'
     ? <><span data-i18n-skip>{task.clientName}</span> · <span data-i18n-skip>{usersById.get(task.assignedTo)?.name || t('Unassigned')}</span> · <span>{getLocalizedDepartment(task.department, locale)}</span></>
     : <><span data-i18n-skip>{task.clientName}</span> · <span>{getLocalizedDepartment(task.department, locale)}</span> · <span>{getLocalizedStatus(task.status, locale)}</span></>;

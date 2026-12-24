@@ -127,7 +127,7 @@ const ManagementOverview: React.FC<{ part: ManagementOverviewPart }> = ({ part }
     <section className="space-y-3" aria-labelledby="management-overview-title">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <h2 id="management-overview-title" className="text-lg font-semibold text-ink">{t('Company at a glance')}</h2>
-        <Link to="/reports" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent hover:underline">
+        <Link to="/reports?view=monthly" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent hover:underline">
           {t('Open monthly report')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
@@ -141,7 +141,7 @@ const ManagementOverview: React.FC<{ part: ManagementOverviewPart }> = ({ part }
         { label: t('Approvals waiting 7+ days'), value: snapshot.staleApprovals, to: '/tasks?focus=stale', tone: 'danger' },
         { label: t('Ready to deliver'), value: snapshot.readyToDeliver, to: '/manage#ready-to-deliver', tone: 'warning' },
         { label: t('No due date'), value: snapshot.noDueDateTasks, to: '/tasks?focus=nodue', tone: 'warning' },
-        { label: t('Monthly renewals in 30 days'), value: snapshot.upcomingRenewals, to: '/clients', tone: 'warning' },
+        { label: t('Contracts ending in 30 days'), value: snapshot.upcomingRenewals, to: '/clients', tone: 'warning' },
         { label: t('Overdue deliverables'), value: snapshot.overdueDeliverables, to: '/clients', tone: 'danger' },
       ]} />
       <p className="text-xs leading-5 text-muted">{t('As of')} {formatLocalizedDate(now, locale)}. {t('Counts cover every project, task, plan and delivery.')}</p>

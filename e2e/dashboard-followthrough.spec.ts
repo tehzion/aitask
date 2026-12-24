@@ -42,7 +42,15 @@ const seedBoss = async (page: Page, time = '2026-10-07T07:00:00Z') => {
 };
 
 const expectReportMetric = async (page: Page, label: string, value: number) => {
-  await expect(page.getByText(label, { exact: true }).first().locator('..').getByText(String(value), { exact: true })).toBeVisible();
+  // The headline figures, then the column of the current week for the rest.
+  const figure = page.locator('dl[aria-label="Last 4 weeks"]').getByText(label, { exact: true });
+  if (label === 'Not due yet') {
+    const table = page.getByRole('region', { name: 'Week by week' });
+    const column = (await table.getByRole('columnheader').allTextContents()).indexOf(label);
+    await expect(table.getByRole('row').last().locator('th, td').nth(column)).toHaveText(String(value));
+    return;
+  }
+  await expect(figure.locator('..').locator('dd')).toHaveText(String(value));
 };
 
 test('dashboard overdue drilldown and task quick filters use the same task set', async ({ page }) => {
@@ -108,13 +116,11 @@ test('reports recalculate open and overdue outcomes at midnight without new task
   await seedBoss(page, '2026-10-07T16:59:50Z');
   await page.goto('/reports');
   await page.clock.runFor(500);
-  await expectReportMetric(page, 'Open today', 1);
-  await expectReportMetric(page, 'Overdue', 1);
-  await expectReportMetric(page, 'Upcoming', 2);
+  await expectReportMetric(page, 'Still late', 1);
+  await expectReportMetric(page, 'Not due yet', 3);
   await page.clock.fastForward(11_000);
-  await expectReportMetric(page, 'Open today', 2);
-  await expectReportMetric(page, 'Overdue', 2);
-  await expectReportMetric(page, 'Upcoming', 0);
+  await expectReportMetric(page, 'Still late', 2);
+  await expectReportMetric(page, 'Not due yet', 2);
 });
 
 test('the report cohort window advances on Monday', async ({ page }) => {
@@ -129,11 +135,11 @@ test('the report cohort window advances on Monday', async ({ page }) => {
   });
   await page.goto('/reports');
   await page.clock.runFor(500);
-  await expectReportMetric(page, 'Overdue', 1);
-  await expectReportMetric(page, 'Upcoming', 0);
+  await expectReportMetric(page, 'Still late', 1);
+  await expectReportMetric(page, 'Not due yet', 0);
   await page.clock.fastForward(11_000);
-  await expectReportMetric(page, 'Overdue', 0);
-  await expectReportMetric(page, 'Upcoming', 1);
+  await expectReportMetric(page, 'Still late', 0);
+  await expectReportMetric(page, 'Not due yet', 1);
 });
 
 test('historical completed tasks do not have overdue styling in recent completions', async ({ page }) => {

@@ -44,7 +44,7 @@ const AgencyDeliveryHealth: React.FC = () => {
           <h2 id="agency-delivery-health-title" className="font-semibold text-ink">{t('Delivery health')}</h2>
           <p className="mt-0.5 text-sm text-muted">{t('quality.lastDays', { count: DAYS })} · {t('Used to spot where support helps, not to rank people.')}</p>
         </div>
-        <Link to="/reports" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent hover:underline">
+        <Link to="/reports?view=quality" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent hover:underline">
           {t('See quality by person')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>

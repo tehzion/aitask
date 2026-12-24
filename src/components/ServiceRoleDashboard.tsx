@@ -8,6 +8,7 @@ import { useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
 import { canLinkTaskDelivery, canViewServicePrices, getClientKey, getDashboardPersona, getOwnedPortfolioClientKeys, getVisibleClientNames, getVisibleProjects, getVisibleTasks, isProjectAssignedToUser } from '../lib/access';
 import { formatMoney } from '../lib/serviceManagement';
+import { getBillingToday } from '../lib/monthlyRecords';
 import { getTodayInputDate, parseOptionalDate } from '../lib/utils';
 import { getRoleWorkSummary } from '../lib/roleWorkSummary';
 import { getMonthHousekeeping, getMonthsToTidy } from '../lib/monthHousekeeping';
@@ -189,6 +190,8 @@ const ServiceRoleDashboard = () => {
   const activePlans = store.clientPlans.filter(plan => plan.status === 'Active' && inCommercialScope(plan));
   const contractedMonthly = canSeePrices ? activePlans.reduce((sum, plan) => sum + (store.servicePricingSnapshots.find(item => item.parentType === 'client_plan' && item.parentId === plan.id)?.totalMinor || 0), 0) : 0;
   const delivered = store.deliverables.filter(item => item.status === 'Delivered' && inCommercialScope(item));
+  const monthKey = getTodayInputDate(now).slice(0, 7);
+  const deliveredThisMonth = delivered.filter(item => item.deliveredAt && getBillingToday(new Date(item.deliveredAt)).startsWith(monthKey)).length;
   const portfolioReviews = getPortfolioReviewQueues(scopeTasks);
   const waitingInternal = portfolioReviews.internal;
   const waitingClient = portfolioReviews.client;
@@ -413,7 +416,7 @@ const ServiceRoleDashboard = () => {
     <MetricStrip label={t('Company operations')} items={[
       { label: t('Contracted monthly value'), value: formatMoney(contractedMonthly, 'MYR', locale) },
       { label: t('Active companies'), value: activePlans.length, to: '/clients' },
-      { label: t('Delivered outputs'), value: delivered.length, to: '/clients' },
+      { label: t('Delivered this month'), value: deliveredThisMonth, to: '/clients' },
       { label: t('Plans at risk this month'), value: plansAtRisk.length, to: '/clients', tone: plansAtRisk.length ? 'danger' : undefined },
       { label: t('Monthly contract value at risk'), value: !canSeePrices ? t('Restricted') : riskValueKnown ? formatMoney(riskValue, 'MYR', locale) : t('Unavailable') },
       { label: t('Months to tidy up'), value: monthsToTidy.length, to: '/clients', tone: monthsToTidy.length ? 'warning' : undefined },

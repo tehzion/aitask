@@ -7,7 +7,7 @@ const statuses = new Set(['Pending', 'In Progress', 'Waiting Approval', 'Approve
 const roles = new Set(['Boss Koo', 'Super Admin', 'Project Manager', 'HOD', 'Staff', 'Client', 'Operation', 'Account', 'Finance', 'Designer', 'Video Shooting', 'Video Editor']);
 const departments = new Set(['Operation', 'Management', 'Designer', 'Video Shooting', 'Video Editor', 'Account', 'Finance', 'Client']);
 const priorities = new Set(['Urgent', 'High', 'Medium', 'Low']);
-const deliveryStages = new Set(['Needs your review', 'In delivery', 'Scheduled', 'Timing changed', 'Delivered', 'Cancelled', 'Awaiting final completion']);
+const deliveryStages = new Set(['Needs your review', 'In delivery', 'Scheduled', 'Running late', 'Timing changed', 'Delivered', 'Cancelled', 'Awaiting final completion']);
 const workflowKinds = new Set(['Task', 'Approval', 'Review', 'Delivery', 'Revision']);
 const devices = new Set(['Desktop', 'Mobile', 'Tablet', 'iOS', 'Android', 'Windows', 'macOS']);
 

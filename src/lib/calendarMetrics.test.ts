@@ -39,7 +39,7 @@ describe('calendar overview metrics and filters', () => {
     expect(getCalendarOverview(tasks, now)).toEqual({
       total: 5,
       open: 3,
-      dueToday: 2,
+      dueToday: 1,
       overdue: 1,
       completed: 1,
       noDueDate: 1,
@@ -52,7 +52,7 @@ describe('calendar overview metrics and filters', () => {
       'open-today', 'overdue', 'completed', 'cancelled', 'no-due-date',
     ]);
     expect(filterCalendarTasks(tasks, 'open', now).map(task => task.id)).toEqual(['open-today', 'overdue', 'no-due-date']);
-    expect(filterCalendarTasks(tasks, 'due-today', now).map(task => task.id)).toEqual(['open-today', 'completed']);
+    expect(filterCalendarTasks(tasks, 'due-today', now).map(task => task.id)).toEqual(['open-today']);
     expect(filterCalendarTasks(tasks, 'overdue', now).map(task => task.id)).toEqual(['overdue']);
     expect(filterCalendarTasks(tasks, 'completed', now).map(task => task.id)).toEqual(['completed']);
     expect(filterCalendarTasks(tasks, 'no-due-date', now).map(task => task.id)).toEqual(['no-due-date']);
