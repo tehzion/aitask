@@ -75,7 +75,7 @@ Date: 23 December 2026. Branch `fix/wording-review`. No layout, business rule, s
 - The three installed-app tests pass.
 - The due-work, monthly and workspace exports were downloaded and read in English and Chinese, and the client's monthly report page was read in both.
 - Pages were viewed for all five roles: Chinese and English, on desktop and phone. Sign-in, password and feedback pages were viewed in both languages on phone.
-- The full browser set was run by GitHub on `5399f27`. It found 7 failures, which are being fixed in the pull request.
+- The full browser set passes on GitHub. A first run found 7 failures; all were fixed before the pull request was merged.
 
 ## Left or not checked
 
