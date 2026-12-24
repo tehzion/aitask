@@ -300,7 +300,8 @@ test('A client opens the report of a closed month, and only that month', async (
   await expect(month.locator('option')).toHaveCount(1);
   const figures = page.locator('dl[aria-label="Monthly report"]');
   await expect(figures.getByText('Delivered', { exact: true }).locator('..')).toContainText('1 / 2');
-  await expect(figures.getByText('On time', { exact: true }).locator('..')).toContainText('1 / 2');
+  // How much was on time is for the team only.
+  await expect(page.getByText(/on time:|^on time$/i)).toHaveCount(0);
   await expect(page.getByText('Launch posters')).toBeVisible();
   for (const hidden of ['Internal cost check', 'Foreign work', 'PRIVATE STAFF IDENTITY', 'Back to company']) await expect(page.getByText(hidden)).toHaveCount(0);
   // An open month cannot be reached by typing its address.
@@ -317,4 +318,22 @@ test('A client opens the report of a closed month, and only that month', async (
     useStore.setState({ serviceCycles: useStore.getState().serviceCycles.filter(item => item.status !== 'Completed') });
   });
   await expect(page.getByText('Your first report appears here after your first month is finished and closed.')).toBeVisible();
+
+  // The team sees it on screen, but the copy they print for the client leaves it out.
+  const clientId = await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const state = useStore.getState();
+    const boss = state.users.find(user => user.id === 'u-boss')!;
+    localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${boss.id}`, 'acknowledged');
+    const clientName = state.currentUser!.companyName;
+    useStore.setState({ currentUser: { ...boss, mustResetPassword: false } });
+    return state.clients.find(item => item.clientName === clientName)!.id;
+  });
+  await page.goto(`/clients/${encodeURIComponent(clientId)}/report?month=${closed}`);
+  const teamOnly = page.getByText('On time: 1 of 2. Only your team sees this, and it is not printed.');
+  await expect(teamOnly).toBeVisible();
+  await expect(figures.getByText('On time', { exact: true })).toHaveCount(0);
+  await page.emulateMedia({ media: 'print' });
+  await expect(figures).toBeVisible();
+  await expect(teamOnly).toBeHidden();
 });
