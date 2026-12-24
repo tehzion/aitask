@@ -1,3 +1,4 @@
+import { answerAppQuestion } from './appQuestion';
 import { expect, test, type Page } from '@playwright/test';
 
 const seedBoss = async (page: Page) => {
@@ -34,7 +35,7 @@ const catalog = {
 for (const kind of ['package', 'workflow'] as const) {
   test(`${kind} acknowledgement preserves edits typed during saving`, async ({ page }) => {
     await seedBoss(page);
-    await page.goto('/settings');
+    await page.goto('/settings?view=services');
     const controls = catalog[kind];
     await page.getByLabel(controls.name, { exact: true }).fill('Submitted template');
     await page.getByLabel(controls.item, { exact: true }).first().fill('Design');
@@ -59,7 +60,7 @@ for (const kind of ['package', 'workflow'] as const) {
 
   test(`${kind} save exception leaves an error and usable retry`, async ({ page }) => {
     await seedBoss(page);
-    await page.goto('/settings');
+    await page.goto('/settings?view=services');
     const controls = catalog[kind];
     await page.getByLabel(controls.name, { exact: true }).fill('Recoverable template');
     await page.getByLabel(controls.item, { exact: true }).first().fill('Design');
@@ -74,7 +75,7 @@ for (const kind of ['package', 'workflow'] as const) {
 
   test(`${kind} retry confirms one record and saves newer input as its next revision`, async ({ page }) => {
     await seedBoss(page);
-    await page.goto('/settings');
+    await page.goto('/settings?view=services');
     const controls = catalog[kind];
     const section = page.locator(kind === 'package' ? 'section[aria-labelledby="service-packages-title"]' : 'section[aria-labelledby="workflow-templates-title"]');
     await page.getByLabel(controls.name, { exact: true }).fill('Original retry template');
@@ -103,20 +104,16 @@ for (const kind of ['package', 'workflow'] as const) {
 
   test(`${kind} switching editors asks before discarding a draft`, async ({ page }) => {
     await seedBoss(page);
-    await page.goto('/settings');
+    await page.goto('/settings?view=services');
     await page.getByLabel(catalog[kind].name, { exact: true }).fill('Unsaved catalog draft');
-    const dialog = page.waitForEvent('dialog');
-    const click = page.getByRole('button', { name: kind === 'package' ? 'New package' : 'New workflow', exact: true }).click();
-    const confirm = await dialog;
-    expect(confirm.message()).toBe('Discard unsaved changes?');
-    await confirm.dismiss();
-    await click;
+    await page.getByRole('button', { name: kind === 'package' ? 'New package' : 'New workflow', exact: true }).click();
+    await answerAppQuestion(page, false, 'Discard unsaved changes?');
     await expect(page.getByLabel(catalog[kind].name, { exact: true })).toHaveValue('Unsaved catalog draft');
   });
 
   test(`${kind} late acknowledgement cannot reset another account’s draft`, async ({ page }) => {
     await seedBoss(page);
-    await page.goto('/settings');
+    await page.goto('/settings?view=services');
     const controls = catalog[kind];
     await page.getByLabel(controls.name, { exact: true }).fill('First account submission');
     await page.getByLabel(controls.item, { exact: true }).first().fill('Design');
@@ -143,7 +140,7 @@ for (const kind of ['package', 'workflow'] as const) {
 
   test(`${kind} failed deletion retries without deleting the same record twice`, async ({ page }) => {
     await seedBoss(page);
-    await page.goto('/settings');
+    await page.goto('/settings?view=services');
     const controls = catalog[kind];
     await page.getByLabel(controls.name, { exact: true }).fill('Deletion retry template');
     await page.getByLabel(controls.item, { exact: true }).first().fill('Design');
@@ -164,7 +161,7 @@ for (const kind of ['package', 'workflow'] as const) {
     await page.getByRole('button', { name: 'Retry save', exact: true }).click();
     const editor = page.locator(kind === 'package' ? 'section[aria-labelledby="service-packages-title"]' : 'section[aria-labelledby="workflow-templates-title"]');
     await expect(editor.getByText(kind === 'package' ? 'Package deleted. Existing client plans remain unchanged.'
-      : 'Workflow template deleted. Frozen copies in plans remain unchanged.', { exact: true })).toBeVisible();
+      : 'Workflow template deleted. Plans that already use it were not changed.', { exact: true })).toBeVisible();
   });
 }
 

@@ -19,7 +19,7 @@ const setBoss = async (page: import('@playwright/test').Page) => {
 test('service catalog: template and package creation, frozen plan and delete guard', async ({ page }) => {
   test.setTimeout(90_000);
   await setBoss(page);
-  await page.goto('/settings');
+  await page.goto('/settings?view=services');
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
     useStore.setState({ servicePackages: [], serviceWorkflowTemplates: [] });
@@ -54,5 +54,5 @@ test('service catalog: template and package creation, frozen plan and delete gua
   const deleteDialog = page.getByRole('dialog', { name: /Delete the/ });
   await expect(deleteDialog).toBeVisible();
   await deleteDialog.getByRole('button', { name: 'Delete workflow' }).click();
-  await expect(page.getByText(/Deactivate it instead of deleting./)).toBeVisible();
+  await expect(page.getByText(/Turn it off instead\./)).toBeVisible();
 });

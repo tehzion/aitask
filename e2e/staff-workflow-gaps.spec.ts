@@ -1,3 +1,4 @@
+import { answerAppQuestion } from './appQuestion';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 const title = 'Staff workflow artwork';
@@ -220,12 +221,12 @@ test('Full edit recovery requires a choice for overlapping manager changes', asy
   await page.evaluate(async () => (await import('/src/store/index.ts')).useStore.setState(s => ({ tasks: s.tasks.map(task => ({ ...task, title: 'Manager updated title' })) })));
   await page.reload();
   await page.getByRole('button', { name: 'Edit task', exact: true }).click();
-  page.once('dialog', dialog => dialog.dismiss());
   await page.getByRole('button', { name: 'Restore draft' }).click();
+  await answerAppQuestion(page, false);
   await expect(page.getByLabel('Task Title', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Restore draft' })).toBeVisible();
-  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Restore draft' }).click();
+  await answerAppQuestion(page, true);
   await expect(page.getByLabel('Task Title', { exact: true })).toHaveValue('My recovered title');
 });
 

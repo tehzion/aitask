@@ -591,7 +591,7 @@
       "In Progress": ["boss", "hod", "pm"],
       "Waiting Approval": [],
       "Approved": [],
-      "Completed": ["boss"],
+      "Completed": ["boss", "hod"],
       "Revision": ["boss", "pm"]
     },
     "hod own work, pm review": {
@@ -609,7 +609,7 @@
       "In Progress": ["boss", "pm-other"],
       "Waiting Approval": ["boss", "pm-other"],
       "Approved": ["boss", "pm", "pm-other"],
-      "Completed": ["boss", "pm-other"],
+      "Completed": ["boss", "pm", "pm-other"],
       "Revision": ["boss", "pm-other"]
     },
     "hod on another project": {
@@ -649,34 +649,6 @@
       "why": "The database lets an HOD submit unassigned work for review; the app does not offer it."
     },
     {
-      "task": "waiting, outside hod named",
-      "action": "In Progress",
-      "members": ["hod-outside"],
-      "databaseAllows": false,
-      "why": "The app offers review to an HOD named on the task who is not in the project's HOD list; the database refuses."
-    },
-    {
-      "task": "waiting, outside hod named",
-      "action": "Approved",
-      "members": ["hod-outside"],
-      "databaseAllows": false,
-      "why": "The app offers review to an HOD named on the task who is not in the project's HOD list; the database refuses."
-    },
-    {
-      "task": "waiting, outside hod named",
-      "action": "Revision",
-      "members": ["hod-outside"],
-      "databaseAllows": false,
-      "why": "The app offers review to an HOD named on the task who is not in the project's HOD list; the database refuses."
-    },
-    {
-      "task": "hod own work, no review",
-      "action": "Completed",
-      "members": ["hod"],
-      "databaseAllows": true,
-      "why": "The database lets an HOD finish their own no-review work; the app does not offer it."
-    },
-    {
       "task": "pm on another pm project",
       "action": "In Progress",
       "members": ["pm"],
@@ -686,13 +658,6 @@
     {
       "task": "pm on another pm project",
       "action": "Waiting Approval",
-      "members": ["pm"],
-      "databaseAllows": true,
-      "why": "The database lets a PM move work assigned to them in another PM's project; the app does not offer it."
-    },
-    {
-      "task": "pm on another pm project",
-      "action": "Completed",
       "members": ["pm"],
       "databaseAllows": true,
       "why": "The database lets a PM move work assigned to them in another PM's project; the app does not offer it."

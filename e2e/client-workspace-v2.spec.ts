@@ -1,3 +1,4 @@
+import { answerAppQuestion } from './appQuestion';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -86,7 +87,7 @@ test('Client 2.0 is approval-first, mobile-safe, and fails closed', async ({ pag
   const mobileNav = page.getByRole('navigation', { name: 'Mobile navigation' });
   await expect(mobileNav.getByRole('link', { name: 'Home' })).toBeVisible();
   await expect(mobileNav.getByRole('link', { name: 'Deliveries' })).toBeVisible();
-  await expect(mobileNav.getByRole('link', { name: /^Notifications(?:, \d+ unread)?$/ })).toBeVisible();
+  await expect(mobileNav.getByRole('link', { name: /^Inbox(?:, \d+ unread)?$/ })).toBeVisible();
   await expect(mobileNav.getByRole('button', { name: 'Open more destinations' })).toBeVisible();
   const widths = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
   expect(widths.content).toBeLessThanOrEqual(widths.viewport);
@@ -115,8 +116,8 @@ test('Client 2.0 is approval-first, mobile-safe, and fails closed', async ({ pag
   const approvalFocus = page.getByRole('dialog', { name: 'Delivery details' });
   await expect(approvalFocus.getByText('Approve launch artwork', { exact: true })).toBeVisible();
   await approvalFocus.getByLabel('Decision note').fill('Recover my approval note.');
-  page.once('dialog', dialog => dialog.dismiss());
   await page.keyboard.press('Escape');
+  await answerAppQuestion(page, false);
   await expect(approvalFocus).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Restore draft' })).toBeVisible();
@@ -147,8 +148,8 @@ test('Client 2.0 is approval-first, mobile-safe, and fails closed', async ({ pag
   await expect(persistedApproval.getByRole('button', { name: 'Send feedback' })).toBeEnabled();
   await expect(persistedApproval.getByLabel('Share feedback', { exact: true })).toHaveValue('Keep this newer feedback draft.');
   await expect(persistedApproval.getByText('First feedback to save.', { exact: true })).toBeVisible();
-  page.once('dialog', dialog => dialog.accept());
   await persistedApproval.getByRole('button', { name: 'Close', exact: true }).click();
+  await answerAppQuestion(page, true);
 
   await page.goto('/clients?period=all&taskId=client-v2-approve');
   const trackerFocus = page.getByRole('dialog', { name: 'Delivery details' });
@@ -184,7 +185,7 @@ test('Client 2.0 is approval-first, mobile-safe, and fails closed', async ({ pag
   await expect(page.getByRole('link', { name: '全部交付内容' })).toBeVisible();
   if (seeded.clientId) {
     await page.getByRole('tab', { name: '概览' }).click();
-    await expect(page.getByText('等待 PM 确认完成', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('等待项目经理确认完成', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Needs your review', { exact: true })).toHaveCount(0);
   }
   const axe = await new AxeBuilder({ page }).include('main').analyze();

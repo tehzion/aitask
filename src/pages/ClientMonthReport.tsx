@@ -109,7 +109,7 @@ const ClientMonthReport: React.FC = () => {
           </ul>
         )}
       </Surface>
-      <p className="text-xs text-muted">{t('Prepared on')} {formatLocalizedDate(new Date(), locale)}.</p>
+      <p className="text-xs text-muted">{t('Prepared on')}{locale === 'zh' ? '：' : ' '}{formatLocalizedDate(new Date(), locale)}{locale === 'zh' ? '。' : '.'}</p>
     </div>
   );
 };

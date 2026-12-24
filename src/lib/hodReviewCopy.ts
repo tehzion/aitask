@@ -2,7 +2,7 @@ import { registerUiTranslations } from './i18n';
 
 registerUiTranslations({
   'Require internal approval': '需要内部审核批准',
-  'Turn off to let the responsible PM complete this task while it is waiting for review.': '关闭后，负责此任务的 PM 可在等待审核时直接完成任务。',
+  'Turn off to let the responsible PM complete this task while it is waiting for review.': '关闭后，负责此任务的项目经理可在等待审核时直接完成任务。',
   'Choose whether internal approval is required.': '请选择是否需要内部审核批准。',
   'Reopen the task before changing its approval requirement.': '更改审核要求前，请先重新开启任务。',
   'Internal review workflow steps always require approval.': '内部审核流程步骤必须经过批准。',
@@ -11,10 +11,10 @@ registerUiTranslations({
   "A task can contain at most 50 output files.": "每个任务最多可包含50个成果文件。",
   "Choose a department lead or responsible project manager.": "请选择部门主管或负责此任务的项目经理。",
   "Choose an independent reviewer and a cover expiry within 90 days.": "请选择独立审核人，并设置90天内的代审结束日期。",
-  "Choose an output file belonging to this task and cycle.": "请选择属于此任务和服务周期的成果文件。",
+  "Choose an output file belonging to this task and cycle.": "请选择属于此任务和月份的产出文件。",
   "Only the assigned worker or responsible project manager can upload output.": "只有受指派的执行人员或负责此任务的项目经理可以上传成果。",
   "Only the responsible project manager can configure review cover.": "只有负责此任务的项目经理可以设置代审。",
-  "Return this task for revision before changing its output files.": "请先将此任务退回修改，再更改成果文件。",
+  "Return this task for revision before changing its output files.": "请先将此任务退回修订，再更改成果文件。",
   "The output file has not been confirmed. Retry the save.": "成果文件尚未确认保存，请重试。",
   "Upload output": "上传成果",
   "PDF, image or video, up to 100 MB. This file becomes task output for review.": "PDF、图片或视频，最大100 MB。此文件将作为任务成果供审核。",

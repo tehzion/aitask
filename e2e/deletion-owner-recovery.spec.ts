@@ -1,3 +1,4 @@
+import { answerAppQuestion } from './appQuestion';
 import { expect, test, type Page } from '@playwright/test';
 
 const seed = async (page: Page) => {
@@ -132,8 +133,8 @@ test('closing a failed deletion confirms discard and closes after reloading save
   });
   await deleteTask(page);
   await expect(dialog.getByText('Injected uncertain deletion', { exact: true })).toBeVisible();
-  page.once('dialog', async prompt => { expect(prompt.message()).toBe('Discard pending changes and reload the latest saved workspace?'); await prompt.accept(); });
   await dialog.getByRole('button', { name: /Close.*Recovery QA Task/ }).click();
+  await answerAppQuestion(page, true, 'Discard pending changes and reload the latest saved workspace?');
   await expect(dialog).toBeHidden();
   expect(await page.evaluate(async () => (await import('/src/store/index.ts')).useStore.getState().tasks[0].id)).toBe('recovery-qa-task');
 });

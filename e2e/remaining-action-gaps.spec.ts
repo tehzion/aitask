@@ -91,7 +91,7 @@ test('profile save exception restores controls and retains the submitted draft',
 
 test('status save exception retries one status and keeps newer input', async ({ page }) => {
   await seedBoss(page);
-  await page.goto('/settings');
+  await page.goto('/settings?view=services');
   const input = page.getByPlaceholder('e.g. Under QA, Draft');
   await input.fill('Remaining status');
   await page.evaluate(async () => {

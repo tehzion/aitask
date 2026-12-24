@@ -1,3 +1,5 @@
+import { Button } from './ui';
+import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import { acknowledgeActionFeedback } from '../lib/actionFeedback';
 import SystemMessage from './SystemMessage';
@@ -232,7 +234,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
     recovery.clear(); markPristine(); setFormEdited(false); resetForm();
     onClose();
   };
-  const requestClose = () => { if (!isSubmitting && (!formEdited || window.confirm(t('Discard unsaved changes?')))) closeAndReset(); };
+  const requestClose = async () => { if (!isSubmitting && (!formEdited || await confirmDiscard(t))) closeAndReset(); };
 
   React.useEffect(() => {
     if (isOpen) {
@@ -397,7 +399,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
         pendingTaskRecord.current = null;
         setPendingTaskId('');
       }
-      setFormError(result.error || 'The task is waiting to be saved. Review the sync status and retry.');
+      setFormError(result.error || 'The task is waiting to be saved. Check the save status and retry.');
       return;
     }
     const submitted = pendingTaskRecord.current;
@@ -737,7 +739,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     >
                       <option value="">{t('Unassigned')}</option>
                       {filteredUsers.map(u => (
-                        <option key={u.id} data-i18n-skip value={u.id}>{formatTaskAssigneeName(u, rolePermissions)}</option>
+                        <option key={u.id} data-i18n-skip value={u.id}>{formatTaskAssigneeName(u, rolePermissions, t('HOD'))}</option>
                       ))}
                     </select>
                     <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-60 text-slate-500" />
@@ -757,7 +759,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     >
                       <option value="">{t('No second assignee')}</option>
                       {eligibleHodDelegationStaff(users, rolePermissions).filter(user => user.id !== assignedTo).map(user => (
-                        <option key={user.id} data-i18n-skip value={user.id}>{formatTaskAssigneeName(user, rolePermissions)}</option>
+                        <option key={user.id} data-i18n-skip value={user.id}>{formatTaskAssigneeName(user, rolePermissions, t('HOD'))}</option>
                       ))}
                     </select>
                   </label>
@@ -793,15 +795,15 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                         className="min-w-0 flex-1 bg-white border border-dashed border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block px-3 py-2 outline-none shadow-sm"
                         placeholder={t('Custom service')}
                       />
-                      <button
+                      <Button
                         type="button"
                         data-draft-control
                         onClick={addCustomService}
                         disabled={!customServiceInput.trim()}
-                        className="inline-flex items-center gap-1 px-3 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 shadow-sm"
+                        variant="secondary" className="shrink-0"
                       >
                         <Plus className="w-4 h-4" /> {t('Add')}
-                      </button>
+                      </Button>
                     </div>
                   )}
                   {customServiceError && (
@@ -815,7 +817,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                       value={priority} onChange={e => setPriority(e.target.value as Priority)}
                       className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 pr-10 outline-none shadow-sm cursor-pointer appearance-none"
                     >
-                      {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
+                      {PRIORITIES.map(p => <option key={p} value={p}>{t(p)}</option>)}
                     </select>
                     <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-60 text-slate-500" />
                   </div>

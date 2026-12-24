@@ -65,7 +65,7 @@ const ServicePackageManager = () => {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-5">
         <div>
           <h2 id="service-packages-title" className="font-semibold text-slate-950">{t('Service Packages')}</h2>
-          <p className="mt-1 text-sm text-slate-500">{t('Reusable plan templates. Saved client plans always keep their own snapshot.')}</p>
+          <p className="mt-1 text-sm text-slate-500">{t('Reusable plan templates. Saved client plans do not change when you edit a template.')}</p>
         </div>
         <Button variant="secondary" onClick={() => edit()} disabled={saving || hasPending}><PackagePlus className="h-4 w-4" />{t('New package')}</Button>
       </div>
@@ -134,7 +134,7 @@ const ServicePackageManager = () => {
         <ConfirmDialog
           labelledBy="delete-service-package-title"
           title={t(`Delete the "${packageToDelete.name}" package?`)}
-          description={t('Existing client plans keep their own snapshots and are unaffected.')}
+          description={t('Existing client plans are not affected.')}
           confirmLabel={t('Delete package')}
           busy={saving}
           onClose={() => setPackageToDelete(null)}

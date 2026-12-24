@@ -1,3 +1,4 @@
+import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import { getTaskAssigneeIds, isTaskAssignee } from '../lib/taskAssignees';
 import { acknowledgeActionFeedback, queueActionFeedback } from '../lib/actionFeedback';
@@ -489,7 +490,7 @@ const Calendar: React.FC = () => {
     }
   };
 
-  const openDateEditor = (task: Task) => {
+  const openDateEditor = async (task: Task) => {
     if (savingTaskIdRef.current) return;
     if (isTeamTask(task)) {
       // Another PM's task: show its day, nothing to open or edit.
@@ -497,7 +498,7 @@ const Calendar: React.FC = () => {
       if (start) setSelectedDate(start);
       return;
     }
-    if (dateDirty && !window.confirm(t('Discard unsaved changes?'))) return;
+    if (dateDirty && !await confirmDiscard(t)) return;
     if (!canEditTaskByRole(currentUser, task, rolePermissions, { clients: clientProfiles, projects }) || !canChangeTaskDates(currentUser, rolePermissions)) {
       navigate(`/tasks?taskId=${encodeURIComponent(task.id)}`, { state: taskLinkState });
       return;
@@ -514,9 +515,9 @@ const Calendar: React.FC = () => {
     markDatesPristine();
     setEditingTaskId(null); setDateDraft(null); setDateDraftError('');
   };
-  const closeDateEditor = () => {
+  const closeDateEditor = async () => {
     if (savingTaskIdRef.current) return false;
-    if (dateDirty && !pendingDateAttempt && !window.confirm(t('Discard unsaved changes?'))) return false;
+    if (dateDirty && !pendingDateAttempt && !await confirmDiscard(t)) return false;
     dateBaseline.current = null;
     setEditingTaskId(null);
     setDateDraft(null);
@@ -865,7 +866,7 @@ const Calendar: React.FC = () => {
                 viewMode === 'month' ? 'bg-accent text-white' : 'text-muted hover:bg-inset hover:text-ink',
               )}
             >
-              {t('Month')}
+              {t('calendar.monthView')}
             </button>
             <button
               type="button"
@@ -1106,8 +1107,8 @@ const Calendar: React.FC = () => {
                             {dayHolidays.length > 0 && inMonth && (
                               <span
                                 role="img"
-                                title={dayHolidays.map(holiday => holiday.name).join(', ')}
-                                aria-label={t('calendar.holiday', { names: dayHolidays.map(holiday => holiday.name).join(', ') })}
+                                title={dayHolidays.map(holiday => t(holiday.name)).join(', ')}
+                                aria-label={t('calendar.holiday', { names: dayHolidays.map(holiday => t(holiday.name)).join(', ') })}
                               >
                                 <Flag className={clsx('h-3 w-3', HOLIDAY_COLORS[primaryHoliday.category].text)} aria-hidden="true" />
                               </span>
@@ -1138,9 +1139,9 @@ const Calendar: React.FC = () => {
                               'mx-1 hidden truncate rounded px-1 py-0.5 text-xs font-semibold leading-tight md:block',
                               HOLIDAY_COLORS[primaryHoliday.category].badge,
                             )}
-                            title={dayHolidays.map(holiday => holiday.name).join(' · ')}
+                            title={dayHolidays.map(holiday => t(holiday.name)).join(' · ')}
                           >
-                            {primaryHoliday.name}
+                            {t(primaryHoliday.name)}
                           </div>
                         )}
 
@@ -1310,7 +1311,7 @@ const Calendar: React.FC = () => {
                     )}
                   >
                     <span className={clsx('h-2 w-2 shrink-0 rounded-full', HOLIDAY_COLORS[holiday.category].dot)} />
-                    {holiday.name}
+                    {t(holiday.name)}
                   </div>
                 ))}
               </div>
@@ -1637,7 +1638,7 @@ const Calendar: React.FC = () => {
                 </div>
               ) : hasBlockedMutation && (
                 <div className="rounded-control border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-medium text-amber-800" role="alert">
-                  <p>{t('Resolve the current sync issue with Retry or Discard before changing these dates.')}</p>
+                  <p>{t('Choose Retry or Discard for the unsaved change before changing these dates.')}</p>
                   <BackendFreshness compact className="mt-3" />
                 </div>
               )}
@@ -1648,7 +1649,11 @@ const Calendar: React.FC = () => {
                 to={`/tasks?taskId=${encodeURIComponent(editingTask.id)}`}
                 state={taskLinkState}
                 onClick={event => {
-                  if (editingPendingAttempt || savingTaskIdRef.current || !closeDateEditor()) event.preventDefault();
+                  if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                  event.preventDefault();
+                  if (editingPendingAttempt || savingTaskIdRef.current) return;
+                  const path = `/tasks?taskId=${encodeURIComponent(editingTask.id)}`;
+                  void closeDateEditor().then(closed => { if (closed) navigate(path, { state: taskLinkState }); });
                 }}
                 aria-disabled={Boolean(editingPendingAttempt) || Boolean(savingTaskId)}
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-3 text-sm font-semibold text-muted transition-colors hover:bg-inset hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"

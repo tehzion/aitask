@@ -292,5 +292,5 @@ test('the Today summary is calm when nothing needs attention, and translated', a
     useStore.setState(state => ({ tasks: state.tasks.filter(task => task.id === 'u-fine') }));
   });
   await page.goto('/manage?tab=active');
-  await expect(page.getByRole('region', { name: '今天' })).toContainText('今天没有需要你关注的事项。');
+  await expect(page.getByRole('region', { name: '今天' })).toContainText('今天没有需要您关注的事项。');
 });

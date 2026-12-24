@@ -13,11 +13,11 @@ The report below describes the system before these changes.
 | 2. Readable database rules | Built (pull request 120) |
 | 3. Faster checks | Built (pull request 119) |
 | 4. Shared rule examples | Built: `supabase/tests/shared/task_rules.json`. The app and the database must both agree with it. Nine known differences are listed there and need a decision |
-| 5. Company identity | Duplicate names are refused (pull request 120). Client logins now store their company's id and follow a rename (`20261228100000`). Reading is still by name |
+| 5. Company identity | Duplicate names are refused (pull request 120). Client logins now store their company's id and follow a rename (`20261231100000`). Reading is still by name |
 | 6. Saved copy after a save | Built in the app only: saved rows are read back, and the screen refreshes when the database stored something else |
 | 7. Chinese on demand | Built: startup is 251.2 KiB, from 296.9 |
 | 8. Split the store | 8a built as a test (`src/test/importRules.test.ts`). Catalogue and plan actions moved out of `src/store/index.ts`; the rest is still to do |
-| Event log details | Built (`20261227100000`), with a 90-day clean-up |
+| Event log details | Built (`20261230100000`), with a 90-day clean-up |
 | Real-database browser tests in CI | Built: `scripts/verify-localdb-ui.mjs`, the last step of the rollout check. The 11 tests had gone stale because nothing ran them; their dates now follow the current month |
 
 One more fault was found on the way and is fixed by step 5: when a Project Manager renamed a company, its client login kept the old name and was locked out of the portal.

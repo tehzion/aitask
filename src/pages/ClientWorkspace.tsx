@@ -1,3 +1,4 @@
+import { askConfirm } from '../lib/askConfirm';
 import { planStatusLabel, cycleStatusLabel } from '../lib/serviceStatusLabels';
 import '../lib/pageCopy';
 import ModalShell from '../components/ModalShell';
@@ -97,6 +98,7 @@ import {
 import DraftServicePlanEditor from "../components/DraftServicePlanEditor";
 import ClientSpecialNotes from "../components/ClientSpecialNotes";
 import ClientContactDetails from "../components/ClientContactDetails";
+import ClientLinkPanel from "../components/ClientLinkPanel";
 import SideSheet from "../components/SideSheet";
 import ClientServiceWorkspace from "../components/ClientServiceWorkspace";
 import CreateClientPlanModal from "../components/CreateClientPlanModal";
@@ -317,7 +319,7 @@ const OperationsClientWorkspace = () => {
   const monthOpenForAddons = Boolean(selectedCycle && (selectedCycle.status === 'Draft' || selectedCycle.status === 'Published'));
   const removeAddon = async (item: ServiceItem) => {
     if (!selectedCycle || serviceSaving) return;
-    if (!window.confirm(t('Remove this add-on and its deliveries from the month?'))) return;
+    if (!await askConfirm({ title: t('Remove this add-on and its deliveries from the month?'), confirmLabel: 'Remove' })) return;
     const result = await runServiceAction(() => store.removeMonthAddon(selectedCycle.id, item.id));
     if (!result) return;
     setMessage(result.ok ? t('Add-on removed.') : result.error || 'Unable to save this change.', result.ok ? 'success' : 'error');
@@ -717,7 +719,7 @@ const OperationsClientWorkspace = () => {
               draft={!isClient && allCycles.some(item => item.status === 'Draft' && parseOptionalDate(item.periodStart) && parseOptionalDate(item.periodEnd) && parseOptionalDate(item.periodStart)! <= today && today <= parseOptionalDate(item.periodEnd)!)} />
             {!isClient && <div id="delivery-review" className="scroll-mt-36"><React.Suspense fallback={null}><DeliveryReviewPanel clientId={client.id} includeOpenTasks /></React.Suspense></div>}
           </Surface>
-            {!isClient && <div className="space-y-5"><ClientContactDetails client={client} /><ClientSpecialNotes client={client} /></div>}
+            {!isClient && <div className="space-y-5"><ClientContactDetails client={client} /><ClientLinkPanel client={client} /><ClientSpecialNotes client={client} /></div>}
           </div>
           {activePlan && <MonthlyPlanSchedule plan={activePlan} cycles={cycles} deliverables={store.deliverables} today={today} canManagePlans={canManagePlans} canEditPlanDates={canEditPlanDates} canManageCycles={!isClient && canManageCycles} busy={serviceSaving} onSetCycleStatus={(id, status) => void setMonthStatus(id, status)} onEditDetails={activePlan.status !== 'Ended' || datesInSchedule ? () => void editDetails() : undefined} upcomingPlan={scheduledRevision} onCreateNextPlan={() => void createRevision()} onViewNextPlan={viewNextPlan} onViewCycle={id => selectMonth(id)} onViewHistory={() => selectMonth(null)} onEditMonth={canEditMonths ? setEditMonthId : undefined} isMonthLocked={isMonthLocked} />}
           {(selectedCycle ? [selectedCycle] : []).map((cycle) => {
@@ -830,7 +832,7 @@ const OperationsClientWorkspace = () => {
                             {deliverable.title}
                           </p>
                           <p className="mt-1 text-xs text-muted">
-                            {linkedTasks.length} {t("linked task(s)")}
+                            {linkedTasks.length} {t(linkedTasks.length === 1 ? "linked task" : "linked tasks")}
                             {serviceItem?.workflow
                               ? <> · <span data-i18n-skip>{serviceItem.workflow.name}</span></>
                               : ""}
@@ -891,7 +893,7 @@ const OperationsClientWorkspace = () => {
                                 : "slate"
                             }
                           >
-                            {deliverable.status}
+                            {t(deliverable.status)}
                           </Badge>
                         ) : (
                           <div>
@@ -1034,7 +1036,7 @@ const OperationsClientWorkspace = () => {
                           : "slate"
                     }
                   >
-                    {displayPlan.status}
+                    {t(planStatusLabel(displayPlan.status))}
                   </Badge>
                 )}
                 {activePlan && !selectedCycle && activePlan.status === "Draft" && canManagePlans && (
@@ -1334,7 +1336,7 @@ const OperationsClientWorkspace = () => {
               }}
               className="mt-2 block min-h-11 w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-muted file:mr-3 file:rounded-control file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:font-semibold file:text-accent focus:outline-none focus:ring-2 focus:ring-accent/35"
             />
-            <p id="activity-file-help" className="mt-1 text-xs leading-5 text-muted">{t("Optional private PDF, image or video. Uploads require the secure workspace backend.")}</p>
+            <p id="activity-file-help" className="mt-1 text-xs leading-5 text-muted">{t("Optional private PDF, image or video. Uploads work only in the live workspace.")}</p>
             {file && (
               <div id="activity-file-selection" className="mt-3 flex items-center justify-between gap-3 rounded-control border border-line bg-inset px-3 py-2.5 text-sm" role="status">
                 <div className="min-w-0">

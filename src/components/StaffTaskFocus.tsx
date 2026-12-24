@@ -32,6 +32,7 @@ import BackendFreshness from './BackendFreshness';
 import SessionRecoveryButton from './SessionRecoveryButton';
 import { useI18n } from './I18nProvider';
 import TaskRatingControl from './TaskRatingControl';
+import ClientLinkForDelivery from './ClientLinkForDelivery';
 import TaskBriefPanel from './TaskBriefPanel';
 import TaskTimeline from './TaskTimeline';
 import ReviewReplyChips from './ReviewReplyChips';
@@ -250,7 +251,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
         }
         setPendingSave({ ...submitted, failed: true, rejected });
         observedResolution.current = isPendingMutationResolution(useStore.getState().backend);
-        setError(result.error || 'This update is waiting to sync. Use the workspace retry controls to continue.');
+        setError(result.error || 'This update is waiting to be saved. Use Retry at the top of the page to continue.');
       }
     } catch (failure) {
       if (isCurrent()) {
@@ -407,7 +408,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
       onClose={() => requestExit(onClose)}
       closeDisabled={isSaving || isDiscarding || outputUpload.busy}
       title={liveTask.title}
-      description={`${liveTask.clientName} · ${liveTask.serviceType}`}
+      description={`${liveTask.clientName} · ${t(liveTask.serviceType)}`}
       titleIsUserContent
       descriptionIsUserContent
       className="w-full sm:max-w-xl"
@@ -464,6 +465,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
         </section>
         {liveTask.status !== 'Cancelled' && <TaskWorkflowSteps task={liveTask} label={t('Task progress')} progress={taskProgress} />}
         <TaskBriefPanel task={liveTask} canEdit={currentUser?.role === 'Project Manager' && canEdit && isTaskOpen(liveTask)} />
+        <ClientLinkForDelivery task={liveTask} />
         {liveTask.visibility !== 'internal' && (liveTask.isCompleted || liveTask.status === 'Completed') && (
           <TaskRatingControl task={liveTask} canRate={currentUser?.role === 'Project Manager' && canEdit} />
         )}

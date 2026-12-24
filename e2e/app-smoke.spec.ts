@@ -79,7 +79,7 @@ test('first login reaches the app and critical responsive routes remain usable',
 
   await page.goto('/account/password');
   await expect(page.getByRole('heading', { name: 'Link unavailable' })).toBeVisible();
-  await page.getByRole('button', { name: 'Return to Login' }).click();
+  await page.getByRole('button', { name: 'Return to sign in' }).click();
 
   await expect(page.getByRole('button', { name: 'Use Boss Koo' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Use Project Manager Demo' })).toBeVisible();
@@ -417,10 +417,10 @@ test('first login reaches the app and critical responsive routes remain usable',
       })),
     });
   });
-  const mobileNotificationsButton = page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('link', { name: /Notifications, 6 unread/ });
+  const mobileNotificationsButton = page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('link', { name: /Inbox, 6 unread/ });
   await mobileNotificationsButton.click();
   await expect(page).toHaveURL(/\/notifications$/);
-  await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible();
   await expect(page.locator('main').getByText('Center QA 1', { exact: true })).toBeVisible();
 
   await page.setViewportSize({ width: 1536, height: 864 });
@@ -833,7 +833,7 @@ test('first login reaches the app and critical responsive routes remain usable',
   await expect(page.getByRole('heading', { name: 'Access Denied' })).toBeVisible();
   const mobileNav = page.getByRole('navigation', { name: 'Mobile navigation' });
   await expect(mobileNav.getByText('Dashboard', { exact: true })).toHaveCount(0);
-  await expect(mobileNav.getByRole('link', { name: /^Notifications(?:, \d+ unread)?$/ })).toBeVisible();
+  await expect(mobileNav.getByRole('link', { name: /^Inbox(?:, \d+ unread)?$/ })).toBeVisible();
   await mobileNav.getByRole('button', { name: 'Open more destinations' }).click();
   await expect(page.getByRole('link', { name: 'All work' })).toBeVisible();
   await expect(mobileNav.getByText('Calendar', { exact: true })).toHaveCount(0);

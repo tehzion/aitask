@@ -1,3 +1,4 @@
+import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import SystemMessage from './SystemMessage';
 import TaskOutputFiles from './TaskOutputFiles';
@@ -101,7 +102,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
   };
   const requestClose = async () => {
     if (isSubmitting || backend.isSaving || isDiscarding) return;
-    if ((dirty || pendingSave) && !window.confirm(t('Discard unsaved changes?'))) return;
+    if ((dirty || pendingSave) && !await confirmDiscard(t)) return;
     if (pendingSave && !await discardPending()) return;
     recovery.clear(); markPristine(); onClose();
   };
@@ -238,7 +239,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
         <section aria-labelledby="delivery-outcome-title">
           <div className="flex flex-wrap items-center gap-2">
             <StatusChip tone={getClientDeliveryStageTone(displayTask)}>{t(getClientDeliveryStageLabel(displayTask))}</StatusChip>
-            <span data-i18n-skip className="text-xs font-medium text-muted">{task.serviceType}</span>
+            <span data-i18n-skip className="text-xs font-medium text-muted">{t(task.serviceType)}</span>
           </div>
           <h3 id="delivery-outcome-title" data-i18n-skip className="mt-4 text-2xl font-semibold tracking-tight text-ink text-pretty">{getClientTaskTitle(task)}</h3>
           <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-muted text-pretty">{task.description ? <span data-i18n-skip>{task.description}</span> : t('The requested outcome will appear here when the team adds a brief.')}</p>
@@ -359,9 +360,9 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
         {(error || pendingResolution || pendingSave?.failed) && (
           <div role="alert" aria-live="assertive" className="rounded-control border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-100">
             <p><SystemMessage message={error || t('Your change is waiting to be saved. Use Retry my changes in the workspace banner.')} /></p>
-            {pendingResolution && <BackendFreshness compact className="mt-3" onRetry={async () => { if (pendingSave && !isSaving) await performSave(pendingSave, true); else await useStore.getState().retryPendingSave(); }} onDiscard={() => { if (!isSaving && window.confirm(t('Discard unsaved changes?'))) void discardPending(); }} />}
+            {pendingResolution && <BackendFreshness compact className="mt-3" onRetry={async () => { if (pendingSave && !isSaving) await performSave(pendingSave, true); else await useStore.getState().retryPendingSave(); }} onDiscard={async () => { if (!isSaving && await confirmDiscard(t)) void discardPending(); }} />}
             {backend.errorCode === 'AUTH_REQUIRED' && <SessionRecoveryButton />}
-            {pendingSave?.failed && !pendingResolution && backend.errorCode !== 'AUTH_REQUIRED' && <div className="mt-3 flex gap-2"><Button variant="secondary" disabled={isSaving} onClick={() => void performSave(pendingSave, true)}>{t('Retry save')}</Button><Button variant="secondary" disabled={isSaving} onClick={() => { if (window.confirm(t('Discard unsaved changes?'))) void discardPending(); }}>{t('Restore saved data')}</Button></div>}
+            {pendingSave?.failed && !pendingResolution && backend.errorCode !== 'AUTH_REQUIRED' && <div className="mt-3 flex gap-2"><Button variant="secondary" disabled={isSaving} onClick={() => void performSave(pendingSave, true)}>{t('Retry save')}</Button><Button variant="secondary" disabled={isSaving} onClick={async () => { if (await confirmDiscard(t)) void discardPending(); }}>{t('Restore saved data')}</Button></div>}
           </div>
         )}
 

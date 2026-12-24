@@ -21,6 +21,8 @@ interface CommandPaletteProps {
 interface PaletteCommand {
   id: string;
   label: string;
+  /** Other words people search for; matched but not shown. */
+  keywords?: string;
   icon: React.ComponentType<{ className?: string }>;
   run: () => void;
 }
@@ -53,10 +55,11 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, onOpen
     const sections = getNavigationSections(currentUser, rolePermissions);
     const navigation = [...sections.primary, ...sections.secondary, ...sections.footer];
     if (!navigation.some(item => item.path === '/tasks') && canAccessPath(currentUser, '/tasks', rolePermissions)) navigation.push({ path: '/tasks', label: 'Tasks', icon: CheckSquare });
-    if (!navigation.some(item => item.path === '/notifications')) navigation.push({ path: '/notifications', label: 'Notifications', icon: Bell });
+    if (!navigation.some(item => item.path === '/notifications')) navigation.push({ path: '/notifications', label: 'Inbox', icon: Bell });
     const actions: PaletteCommand[] = [];
     navigation.forEach(({ path, label, icon: Icon }) => {
-      actions.push({ id: `nav:${path}`, label: t(label), icon: Icon, run: () => { navigate(path); onClose(); } });
+      // The Inbox page opens from the bell too, which is called Notifications.
+      actions.push({ id: `nav:${path}`, label: t(label), keywords: path === '/notifications' ? t('Notifications') : undefined, icon: Icon, run: () => { navigate(path); onClose(); } });
     });
     if (canCreateTasksFromAnywhere(currentUser, rolePermissions)) {
       actions.push({ id: 'action:create-task', label: t('New task'), icon: CheckSquare, run: () => { setCreateTaskModalOpen(true); onClose(); } });
@@ -75,7 +78,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, onOpen
   const filtered = React.useMemo(() => {
     const normalized = queryInput.value.trim().toLowerCase();
     if (!normalized) return commands;
-    return commands.filter(command => command.label.toLowerCase().includes(normalized));
+    return commands.filter(command => `${command.label}\n${command.keywords || ''}`.toLowerCase().includes(normalized));
   }, [commands, queryInput.value]);
 
   React.useEffect(() => {

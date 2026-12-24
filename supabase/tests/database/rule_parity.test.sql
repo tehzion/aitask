@@ -138,11 +138,11 @@ select is(pg_temp.allowed('waiting, pm review', 'Completed'), array['boss']::tex
 select is(pg_temp.allowed('waiting, pm review', 'Revision'), array['boss','pm']::text[], 'Revision: waiting, pm review');
 select is(pg_temp.allowed('waiting, outside hod named', 'view'), array['boss','hod','hod-outside','pm','staff']::text[], 'view: waiting, outside hod named');
 select is(pg_temp.allowed('waiting, outside hod named', 'delete'), array['boss','pm']::text[], 'delete: waiting, outside hod named');
-select is(pg_temp.allowed('waiting, outside hod named', 'In Progress'), array['boss','hod','pm']::text[], 'In Progress: waiting, outside hod named');
+select is(pg_temp.allowed('waiting, outside hod named', 'In Progress'), array['boss','hod','hod-outside','pm']::text[], 'In Progress: waiting, outside hod named');
 select is(pg_temp.allowed('waiting, outside hod named', 'Waiting Approval'), array['boss','hod','hod-outside','pm','staff']::text[], 'Waiting Approval: waiting, outside hod named');
-select is(pg_temp.allowed('waiting, outside hod named', 'Approved'), array['boss','hod','pm']::text[], 'Approved: waiting, outside hod named');
+select is(pg_temp.allowed('waiting, outside hod named', 'Approved'), array['boss','hod','hod-outside','pm']::text[], 'Approved: waiting, outside hod named');
 select is(pg_temp.allowed('waiting, outside hod named', 'Completed'), array['boss']::text[], 'Completed: waiting, outside hod named');
-select is(pg_temp.allowed('waiting, outside hod named', 'Revision'), array['boss','hod','pm']::text[], 'Revision: waiting, outside hod named');
+select is(pg_temp.allowed('waiting, outside hod named', 'Revision'), array['boss','hod','hod-outside','pm']::text[], 'Revision: waiting, outside hod named');
 select is(pg_temp.allowed('approved', 'view'), array['boss','hod','pm','staff']::text[], 'view: approved');
 select is(pg_temp.allowed('approved', 'delete'), array['boss','pm']::text[], 'delete: approved');
 select is(pg_temp.allowed('approved', 'In Progress'), array['boss','hod','pm']::text[], 'In Progress: approved');

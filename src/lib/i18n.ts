@@ -1,3 +1,4 @@
+import { lazyPatterns, type CopyPattern } from './inlineDate';
 import { getChinese } from './localeRuntime';
 
 export type AppLocale = 'en' | 'zh';
@@ -88,5 +89,8 @@ export const getInitialLocale = (): AppLocale => {
   }
   return window.navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en';
 };
+/** Sentences with a name, number or date in them; loaded with the pages like registerUiTranslations. */
+export const registerUiPatterns = (patterns: CopyPattern[]) => { lazyPatterns.push(...patterns); };
+export { translateInlineDate } from './inlineDate';
 /** Register copy with the lazy route that owns it, keeping optional workflow text out of startup. */
 export const registerUiTranslations = (copy: Record<string, string>) => { Object.assign(registeredCopy, copy); };
