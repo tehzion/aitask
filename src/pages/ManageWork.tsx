@@ -165,6 +165,7 @@ const ManageWork: React.FC = () => {
     <div className={`${pageShell} max-w-6xl`}>
       <PageHeader
         compact
+        onboardingTarget="dashboard-overview"
         title={t('Manage work')}
         action={(
           <div className="flex flex-wrap items-center gap-2.5">
