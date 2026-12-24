@@ -231,7 +231,6 @@ const DeliveryTracker: React.FC = () => {
     <div className={pageShell}>
       <PageHeader
         title={t('Delivery tracker')}
-        description={t('Track tasks, deliverables, deadlines, and completion by company.')}
         onboardingTarget="clients-overview"
         meta={<><span>{range.label}</span><span aria-hidden="true">·</span><span>{filteredSummaries.length} {t(filteredSummaries.length === 1 ? 'company shown' : 'companies shown')}</span></>}
         action={(

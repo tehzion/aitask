@@ -6,7 +6,6 @@ registerUiTranslations({
   'View deleted.': '视图已删除。',
   'View mode': '视图模式',
   'Workspace search results': '工作区搜索结果',
-  'Search across your workspace': '搜索整个工作区',
   'No accessible records match your search.': '没有与搜索匹配的可访问记录。',
   'Additional details': '更多详情',
   'Personal views': '个人视图',

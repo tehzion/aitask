@@ -1,3 +1,4 @@
+import { hasStoredSignIn, isConnectionFailure, withSignInLimit } from '../lib/startupConnection';
 import { nextDateChange } from '../lib/dateChange';
 import { dateChangeNoticeMessage, isLowClientRating, isRoutineWorkingMove, withoutBossOversightNotice, withoutRoutineBossNotice } from '../lib/notificationRules';
 import { normalizeIncludedRevisions } from '../lib/revisionAllowance';
@@ -207,6 +208,8 @@ interface BackendRuntimeState {
   hasLocalChanges: boolean;
   pendingMutations: number;
   pendingCommandType?: SecureCommandType;
+  /** Opening the workspace failed on the connection; the person is still signed in. */
+  startupUnreachable?: boolean;
   upgradeRequired?: boolean;
   conflict?: MutationConflict;
   errorCode?: MutationErrorCode;
@@ -1485,6 +1488,8 @@ export const useStore = create<StoreState>()(
             hasLocalChanges: false,
             pendingMutations: 0,
             upgradeRequired: false,
+            // Stay on the "cannot reach" page while an automatic try is running.
+            startupUnreachable: get().backend.startupUnreachable,
             message: status.message,
             error: status.ready ? undefined : status.message,
           }
@@ -1494,7 +1499,9 @@ export const useStore = create<StoreState>()(
 
         try {
           if (shouldUseSecureSupabase()) {
-            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            // Without a connection the sign-in check only waits, so say so at once.
+            if (isOffline() && hasStoredSignIn()) throw new Error('Failed to fetch');
+            const { data: { session }, error: sessionError } = await withSignInLimit(supabase.auth.getSession());
             if (!isWorkspaceSessionCurrent(sessionToken)) return;
             if (sessionError) throw sessionError;
             if (!session?.user) {
@@ -1503,6 +1510,7 @@ export const useStore = create<StoreState>()(
                 backend: {
                   ...state.backend,
                   status: 'live',
+                  startupUnreachable: false,
                   isLoading: false,
                   message: 'Sign in to load your secure workspace.',
                 },
@@ -1510,7 +1518,7 @@ export const useStore = create<StoreState>()(
               return;
             }
 
-            const { data: { user: verifiedUser }, error: userError } = await supabase.auth.getUser();
+            const { data: { user: verifiedUser }, error: userError } = await withSignInLimit(supabase.auth.getUser());
             if (!isWorkspaceSessionCurrent(sessionToken)) return;
             if (userError) throw userError;
             if (!verifiedUser) throw new Error('Your session has expired. Sign in again.');
@@ -1542,6 +1550,7 @@ export const useStore = create<StoreState>()(
               notificationUnreadCount: secure.notificationFeed.unreadCount,
               backend: {
                 ...state.backend,
+                startupUnreachable: false,
                 status: compatibility.compatible
                   ? (hasRetainedChange ? 'retry_required' : 'live')
                   : compatibility.retryable ? 'retry_required' : 'upgrade_required',
@@ -1585,6 +1594,7 @@ export const useStore = create<StoreState>()(
               hasLocalChanges: hasRetainedChange,
               pendingMutations: hasRetainedChange ? 1 : 0,
               pendingCommandType: retainedCommand?.type,
+              startupUnreachable: !get().currentUser && hasStoredSignIn() && isConnectionFailure(error),
               message: hasRetainedChange
                 ? "We couldn't reach the server. Your unsaved change is kept here — please retry it."
                 : "We couldn't reach the server. You can keep working; changes will sync when you're back online.",
@@ -7065,7 +7075,7 @@ export const clearWorkspaceSession = (options: { discardPending?: boolean } = {}
       deletedUserIds: [], deletedRoleIds: [], deletedTaskStatuses: [], deletedClientIds: [],
     } : {}),
     isCreateTaskModalOpen: false,
-    backend: { ...state.backend, isLoading: false, isSaving: false, isPulling: false, isRestoring: false, hasLocalChanges: false, hasRemoteUpdate: false, pendingMutations: 0, pendingCommandType: undefined, conflict: undefined, status: shouldUseSupabase() ? 'live' : 'local' },
+    backend: { ...state.backend, startupUnreachable: false, isLoading: false, isSaving: false, isPulling: false, isRestoring: false, hasLocalChanges: false, hasRemoteUpdate: false, pendingMutations: 0, pendingCommandType: undefined, conflict: undefined, status: shouldUseSupabase() ? 'live' : 'local' },
   }));
 };
 

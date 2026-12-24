@@ -11,6 +11,7 @@ import { PrivateRoute, RoleRoute } from './routeGuards';
 import BootScreen from '../components/BootScreen';
 import { getPageKind, type PageKind } from '../lib/pageKind';
 import { isClientLinkTab } from '../lib/clientLinkMember';
+import { useStore } from '../store';
 import { hasUnsavedChanges } from '../lib/unsavedChanges';
 
 const loadLayout = () => import('../components/Layout');
@@ -67,6 +68,8 @@ preloadOpeningPage();
 function AppContent() {
   const { t } = useI18n();
   const { hasDrafts, isOnline, isUpdateReady } = useAppLifecycle();
+  const isStartupUnreachable = useStore(state => !state.currentUser && Boolean(state.backend.startupUnreachable));
+  const isSignedIn = useStore(state => Boolean(state.currentUser));
 
   return (
     <>
@@ -108,7 +111,7 @@ function AppContent() {
         </Routes>
       </React.Suspense>
 
-      {!isOnline && (
+      {!isOnline && !isStartupUnreachable && (
         <div
           role="status"
           aria-live="polite"
@@ -117,7 +120,7 @@ function AppContent() {
           <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-sky-300" />
           <div>
             <p className="text-sm font-semibold">{t('shell.offlineTitle')}</p>
-            <p className="mt-0.5 text-xs leading-5 text-slate-300">{t('shell.offlineDescription')}</p>
+            <p className="mt-0.5 text-xs leading-5 text-slate-300">{t(isSignedIn ? 'shell.offlineDescription' : 'shell.offlineSignedOut')}</p>
           </div>
         </div>
       )}

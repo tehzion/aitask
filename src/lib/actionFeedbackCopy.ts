@@ -28,7 +28,6 @@ registerUiTranslations({
   "Restore draft": "恢复草稿",
   "Discard draft": "放弃草稿",
   "It may have been removed or your access may have changed.": "此工作可能已被移除，或您的访问权限已更改。",
-  "Choose which work to show.": "选择要显示的工作。",
   "New assignments will appear here. You can review completed work in All work.": "新任务会显示在这里。您可以在“全部工作”中查看已完成任务。",
   "File sharing is unavailable in this workspace. Ask your workspace administrator to enable it.": "此工作区暂时无法共享文件。请让工作区管理员启用此功能。",
   "The upload could not be confirmed. The file has been kept for another check.": "尚未确认上传结果。文件已保留，以便再次检查。",

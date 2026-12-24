@@ -108,7 +108,7 @@ const StuckWorkPanel = ({ tasks }: { tasks: Task[] }) => {
   const { overdueLong, unassigned } = React.useMemo(() => getStuckWork(tasks, today), [tasks, today]);
   if (overdueLong.length === 0 && unassigned.length === 0) return null;
   return <section aria-labelledby="pm-stuck-title" className="space-y-3">
-    <div><h2 id="pm-stuck-title" className="text-lg font-semibold text-ink">{t('Stuck work')}</h2><p className="mt-1 text-sm text-muted">{t('Re-date or reassign work that has stalled so the team knows what is current.')}</p></div>
+    <div><h2 id="pm-stuck-title" className="text-lg font-semibold text-ink">{t('Stuck work')}</h2></div>
     <div className="grid gap-4 xl:grid-cols-2">
       <StuckList title={t('Overdue more than 7 days')} description={t('Oldest first.')} tasks={overdueLong} mode="overdue" empty={t('Nothing is more than a week overdue.')} />
       <StuckList title={t('Unassigned')} description={t('Open work with nobody responsible yet.')} tasks={unassigned} mode="unassigned" empty={t('All open work has someone responsible.')} />
