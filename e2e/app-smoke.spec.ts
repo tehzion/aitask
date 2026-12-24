@@ -100,7 +100,7 @@ test('first login reaches the app and critical responsive routes remain usable',
   await releaseNotice.getByRole('button', { name: 'Happy working' }).click();
 
   await expect(page.getByRole('heading', { name: 'Company at a glance' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Needs my attention' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Waiting for you' })).toBeVisible();
   await page.getByRole('tab', { name: 'Portfolio', exact: true }).click();
   await expect(page.getByRole('region', { name: /Company operations/ })).toBeVisible();
   await expect(page.getByText('Contracted monthly value', { exact: true })).toBeVisible();
