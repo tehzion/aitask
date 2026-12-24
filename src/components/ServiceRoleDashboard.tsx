@@ -415,6 +415,8 @@ const ServiceRoleDashboard = () => {
   const behindShown = showAllBehind ? behind : behind.slice(0, FIRST_ROWS);
   const moreBehind = behind.length - behindShown.length;
   const notBehind = activeCompanies.filter(item => !plansAtRisk.includes(item));
+  // A short list is read in one look, so nothing in it is folded.
+  const fewCompanies = activeCompanies.length <= FIRST_ROWS;
   const withoutMonth = notBehind.filter(item => !item.currentCycle).length;
   const monthRow = (item: typeof activeCompanies[number]) => (
     <div key={item.plan.id} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(200px,auto)] sm:items-center sm:px-5">
@@ -471,7 +473,7 @@ const ServiceRoleDashboard = () => {
           <button type="button" className="min-h-11 text-sm font-semibold text-accent hover:underline" onClick={() => setShowAllBehind(true)}>{t('ui.showMore', { count: moreBehind })}</button>
         </div>}
         {activeCompanies.length > 0 && behind.length === 0 && <p className="px-5 py-4 text-sm text-muted">{t('No company is behind this month.')}</p>}
-        {notBehind.length > 0 && <Fold title={t('Other companies')} note={<>{notBehind.length}{withoutMonth > 0 && ` (${t('No month in progress')}: ${withoutMonth})`}</>} remember="other-companies" summaryClassName="px-5 py-2">
+        {fewCompanies ? notBehind.map(monthRow) : notBehind.length > 0 && <Fold title={t('Other companies')} note={<>{notBehind.length}{withoutMonth > 0 && ` (${t('No month in progress')}: ${withoutMonth})`}</>} remember="other-companies" summaryClassName="px-5 py-2">
           <div className="divide-y divide-line/60 border-t border-line/60">{notBehind.map(monthRow)}</div>
         </Fold>}
         {activeCompanies.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">{t('No active companies yet.')}</p>}
