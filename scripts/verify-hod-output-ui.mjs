@@ -43,7 +43,8 @@ try {
   context = await browser.newContext({ acceptDownloads: true, serviceWorkers: 'block' });
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
-  await page.goto(`${base}login`);
+  // The first load compiles the app.
+  await page.goto(`${base}login`, { timeout: 60_000 });
   const login = async id => {
     const account = accounts.find(a => a.id===id);
     // Let the app finish starting before signing in through its store.

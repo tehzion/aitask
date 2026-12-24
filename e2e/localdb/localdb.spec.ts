@@ -166,7 +166,9 @@ test('a save whose response is lost is retried without duplicating it', async ({
   console.log('[info] comments', sql(`select count(*) from aitask_entities where entity_type='cycle_comment'`), sql(`select string_agg(command_type, ',' order by created_at) from aitask_command_receipts`));
   expect(dropped).toBe(1);
   expect(sql(`select data->>'title' from aitask_entities where entity_id='DEL-qa-nov-1'`)).toBe('Posts 1 (launch)');
-  expect(sql(`select count(*) from aitask_entities where entity_type='cycle_comment' and data->>'text' like '%Launch naming'`)).toBe('1');
+  // The note is a second save that starts once the new name is confirmed.
+  await expect.poll(() => sql(`select count(*) from aitask_entities where entity_type='cycle_comment' and data->>'text' like '%Launch naming'`)).toBe('1');
+  await expectSettled(page);
   expect(sql(`select count(*) from aitask_command_receipts where command_type='deliverable.manage'`)).not.toBe('0');
 });
 
