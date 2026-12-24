@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task, User } from '../types';
-import { buildStaffWorkQueue, getLatestRevisionNote, getStaffFocusTask, getStaffGuidedAction, getTaskBlockers, getHodScopeTasks, getUnavailableTaskDependencyCount, isStaffGuidedActionEnabled, isTaskWaitingOnEarlierSteps } from './staffWorkspace';
+import { buildStaffWorkQueue, getLatestRevisionNote, getRevisionNoteAt, getStaffFocusTask, getStaffGuidedAction, getTaskBlockers, getHodScopeTasks, getUnavailableTaskDependencyCount, isStaffGuidedActionEnabled, isTaskWaitingOnEarlierSteps } from './staffWorkspace';
 import { getTaskStatusControls } from './taskStatusControls';
 
 const task = (overrides: Partial<Task>): Task => ({
@@ -274,5 +274,21 @@ describe('work waiting on earlier steps (role audit, 10 Nov 2026)', () => {
     expect(asker.waiting.map(item => item.id)).toEqual(['stuck']);
     expect(getStaffFocusTask(asker)).toBeUndefined();
     expect(buildStaffWorkQueue([stuck], '2026-08-26', { actorId: 'hod-1' }).needs_action.map(item => item.id)).toEqual(['stuck']);
+  });
+});
+
+describe('getRevisionNoteAt', () => {
+  const comment = (text: string, createdAt: string) => ({ id: createdAt, userId: 'pm', text, createdAt });
+  const sentBackTwice = task({ revisionCount: 2, comments: [
+    comment('Revision requested: Fix the logo', '2026-12-01T09:00:00Z'),
+    comment('Revision requested: Change the price', '2026-12-03T09:00:00Z'),
+  ] });
+  it('gives each notice the reason from its own request', () => {
+    expect(getRevisionNoteAt(sentBackTwice, '2026-12-01T09:00:05Z')).toBe('Fix the logo');
+    expect(getRevisionNoteAt(sentBackTwice, '2026-12-03T08:59:58Z')).toBe('Change the price');
+  });
+  it('says nothing when that request had no note or the task is not loaded', () => {
+    expect(getRevisionNoteAt(sentBackTwice, '2026-12-02T09:00:00Z')).toBeUndefined();
+    expect(getRevisionNoteAt(undefined, '2026-12-01T09:00:00Z')).toBeUndefined();
   });
 });

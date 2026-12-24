@@ -44,6 +44,7 @@ import BossOverview from '../components/BossOverview';
 import RenewalSignals from '../components/RenewalSignals';
 import { useI18n } from '../components/I18nProvider';
 import { isLocalServiceDemoEnabled, LOCAL_SERVICE_DEMO_URBAN_CLIENT_ID } from '../mock/localServiceDemo';
+import PhoneFold from '../components/PhoneFold';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { getContractDaysRemaining } from '../lib/dashboardData';
 import { getDueWeekRange } from '../lib/workWeek';
@@ -626,10 +627,11 @@ const Dashboard: React.FC = () => {
                 <ManagementOverview />
                 <ServiceRoleDashboard />
 
+                <PhoneFold title={t('Company & project monitor')} note={filteredPortfolioRows.length} remember="portfolio-monitor">
                 <section className={cn(cardBase, 'overflow-hidden')} aria-labelledby="portfolio-monitor-title">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 px-5 py-4">
                     <div>
-                      <h2 id="portfolio-monitor-title" className="text-base font-semibold text-ink">{t('Company & project monitor')}</h2>
+                      <h2 id="portfolio-monitor-title" className="text-base font-semibold text-ink max-sm:sr-only">{t('Company & project monitor')}</h2>
                     </div>
                     <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                       <label className="flex items-center gap-2 text-sm text-muted">
@@ -704,6 +706,7 @@ const Dashboard: React.FC = () => {
                     </div>
                   )}
                 </section>
+                </PhoneFold>
 
                 {bossBriefing && bossBriefing.renewals.length > 0 && (
                   <section className={cn(cardBase, 'overflow-hidden')} aria-labelledby="renewals-title">

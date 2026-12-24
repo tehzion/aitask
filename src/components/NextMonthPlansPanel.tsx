@@ -11,6 +11,7 @@ import { cn, parseOptionalDate } from '../lib/utils';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { useI18n } from './I18nProvider';
 import { CountLabel, Surface } from './ui';
+import PhoneFold from './PhoneFold';
 
 const VISIBLE_ROWS = 10;
 
@@ -46,16 +47,16 @@ const NextMonthPlansPanel = ({ embedded = false }: { embedded?: boolean }) => {
     const date = parseOptionalDate(value);
     return date ? formatLocalizedDate(date, locale) : value;
   };
-  return <Surface className="overflow-hidden" aria-labelledby="next-month-plans-title" data-next-month-plans>
+  const panel = <Surface className="overflow-hidden" aria-labelledby="next-month-plans-title" data-next-month-plans>
     <div className="flex items-start justify-between gap-3 border-b border-line/70 px-5 py-4">
       <div>
-        <h2 id="next-month-plans-title" className={embedded ? 'sr-only' : 'text-base font-semibold text-ink'}>{t('Next month’s plans needed')}</h2>
+        <h2 id="next-month-plans-title" className={embedded ? 'sr-only' : 'text-base font-semibold text-ink max-sm:sr-only'}>{t('Next month’s plans needed')}</h2>
         <p className="mt-1 text-sm text-muted">
           {t('Running plans due in the next {days} days with no next month scheduled. A month starts only after its plan is scheduled.').replace('{days}', String(NEXT_MONTH_PLAN_HORIZON_DAYS))}
         </p>
         {missed > 0 && <p className="mt-1 text-sm font-semibold text-red-700">{missed} {t(missed === 1 ? 'company has not started its month.' : 'companies have not started their month.')}</p>}
       </div>
-      {!embedded && <CountLabel>{rows.length}</CountLabel>}
+      {!embedded && <CountLabel className="max-sm:hidden">{rows.length}</CountLabel>}
     </div>
     <ul className="divide-y divide-line/60">
       {shown.map(row => (
@@ -85,6 +86,12 @@ const NextMonthPlansPanel = ({ embedded = false }: { embedded?: boolean }) => {
       </button>
     )}
   </Surface>;
+  if (embedded) return panel;
+  return <PhoneFold
+    title={t('Next month’s plans needed')}
+    note={missed > 0 ? <span className="font-medium text-red-700">{missed} {t(missed === 1 ? 'company has not started its month.' : 'companies have not started their month.')}</span> : rows.length}
+    remember="next-month-plans"
+  >{panel}</PhoneFold>;
 };
 
 export default NextMonthPlansPanel;

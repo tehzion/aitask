@@ -41,7 +41,7 @@ const patterns: [RegExp, (...values: string[]) => string][] = [
   [/^([\s\S]+) commented on (?:your task )?"([\s\S]+)"\.$/, (name, title) => `${name}在“${title}”中添加了评论。`],
   [/^You have a new comment on "([\s\S]+)"\.$/, title => `“${title}”有新评论。`],
   [/^([\s\S]+) posted an update on "([\s\S]+)"\.$/, (name, title) => `${name}在“${title}”中发布了更新。`],
-  [/^([\s\S]+) requested a revision on "([\s\S]+)"\.$/, (name, title) => `${name}请求修订“${title}”。`],
+  [/^([\s\S]+?) requested a revision on "([\s\S]+?)"\.(?: Reason: ([\s\S]+))?$/, (name, title, reason) => `${name}请求修订“${title}”。${reason ? `原因：${reason}` : ''}`],
   [/^([\s\S]+) (approved|rejected) "([\s\S]+)"(?:\. |: |\.)([\s\S]*)$/, (name, decision, title, note) => `${name}${decision === 'approved' ? '批准' : '请求修订'}了“${title}”${note ? `：${note}` : '。'}`],
   [/^"([\s\S]+)": assignment accepted by ([\s\S]+)\.$/, (title, name) => `${name}已接受“${title}”的任务分配。`],
   [/^"([\s\S]+)": help requested by ([\s\S]+)\.$/, (title, name) => `${name}为“${title}”请求协助。`],

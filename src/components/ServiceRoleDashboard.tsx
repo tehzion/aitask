@@ -20,6 +20,7 @@ import MonthsToTidyPanel from './MonthsToTidyPanel';
 import StaffingGapsPanel from './StaffingGapsPanel';
 import { isTaskCompleted } from '../lib/taskCompletion';
 import { isTaskInRevision, isTaskOpen } from '../lib/taskReporting';
+import Fold from './Fold';
 import { CountLabel, DataRow, MetricStrip, ProgressBar, StatGroup, StatusChip, Surface } from './ui';
 import { formatLocalizedDate } from '../lib/i18n';
 import { useI18n } from './I18nProvider';
@@ -117,9 +118,11 @@ const CompanyTaskActivity = ({ activity }: { activity: ReturnType<typeof getComp
     </details>}
     {activity.unassignedOpen > 0 && <p className="mt-1">{t('Unassigned open tasks')}: {activity.unassignedOpen}</p>}
     {activity.handlers.length === 0 && activity.unassignedOpen === 0 && <p className="mt-1">{t('No open company tasks')}</p>}
-    <p className="mt-2">{t('Company-wide task activity; separate from plan delivery progress.')}</p>
   </div>;
 };
+
+/** How many companies a list names before the rest wait behind "Show more". */
+const FIRST_ROWS = 5;
 
 const ServiceRoleDashboard = () => {
   const store = useStore(useShallow(state => ({
@@ -136,6 +139,8 @@ const ServiceRoleDashboard = () => {
   })));
   const { locale, t } = useI18n();
   const [showPortfolio, setShowPortfolio] = usePageMemory('portfolio', false);
+  const [showAllBehind, setShowAllBehind] = usePageMemory('all-behind', false);
+  const [showAllHealth, setShowAllHealth] = usePageMemory('all-health', false);
   const persona = getDashboardPersona(store.currentUser);
   const canSeePrices = canViewServicePrices(store.currentUser, store.rolePermissions);
   const now = useLocalToday();
@@ -250,7 +255,9 @@ const ServiceRoleDashboard = () => {
         const missingHod = visibleProjects.filter(project => project.clientId === item.clientId && projectStatus(project) === 'Active' && projectHasNoHod(project)).length;
         const oldReviews = visibleTasks.filter(task => task.clientId === item.clientId && task.status === 'Waiting Approval' && task.workState?.reviewRequestedAt && Date.parse(task.workState.reviewRequestedAt) < Date.now() - 2 * 86400000).length;
         return { item, overdueMonths, unpublished, missingHod, oldReviews };
-  }).filter(row => row.overdueMonths || row.unpublished || row.missingHod || row.oldReviews) : [];
+  }).filter(row => row.overdueMonths || row.unpublished || row.missingHod || row.oldReviews)
+    // A late month or an old review waits on someone now; a project without an HOD can still move.
+    .sort((left, right) => (right.overdueMonths + right.oldReviews) - (left.overdueMonths + left.oldReviews)) : [];
   if (persona === 'client') return null;
 
   if (persona === 'production') {
@@ -403,6 +410,38 @@ const ServiceRoleDashboard = () => {
     </section>;
   }
 
+  // Months that are behind come first; the rest wait in one closed row.
+  const behind = [...plansAtRisk].sort((left, right) => Number(right.pace === 'missed') - Number(left.pace === 'missed'));
+  const behindShown = showAllBehind ? behind : behind.slice(0, FIRST_ROWS);
+  const moreBehind = behind.length - behindShown.length;
+  const notBehind = activeCompanies.filter(item => !plansAtRisk.includes(item));
+  const withoutMonth = notBehind.filter(item => !item.currentCycle).length;
+  const monthRow = (item: typeof activeCompanies[number]) => (
+    <div key={item.plan.id} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(200px,auto)] sm:items-center sm:px-5">
+      <div className="min-w-0">
+        <Link to={`/clients/${encodeURIComponent(item.clientId)}`} data-i18n-skip className="block min-h-6 truncate leading-6 text-sm font-semibold text-ink hover:text-accent">{item.clientName}</Link>
+        <p className="mt-1 truncate text-xs text-muted"><span data-i18n-skip>{item.plan.name}</span>{item.currentCycle ? <> · {formatLocalizedDate(parseOptionalDate(item.currentCycle.periodStart)!, locale)} – {formatLocalizedDate(parseOptionalDate(item.currentCycle.periodEnd)!, locale)}</> : <> · {t(item.draftCycle ? 'Current month not started' : 'No month in progress')}</>}</p>
+      </div>
+      <div className="min-w-0">
+        {item.currentCycle && item.total > 0 ? <>
+        {item.pace && <div className="mb-1.5"><PaceChip pace={item.pace} /></div>}
+        <ProgressBar className="mb-1.5" label={`${t('Done')} ${item.delivered + item.ready}/${item.total}`} value={item.delivered + item.ready} max={Math.max(item.total, 1)} />
+        <div className="flex flex-wrap gap-1.5 text-xs text-muted">
+          {item.delivered > 0 && <StatusChip tone="emerald">{item.delivered} {t('Delivered')}</StatusChip>}
+          {item.ready > 0 && <StatusChip tone="blue">{item.ready} {t('Ready')}</StatusChip>}
+          {item.inProgress > 0 && <StatusChip tone="indigo">{item.inProgress} {t('In Progress')}</StatusChip>}
+          {item.planned > 0 && <StatusChip tone="slate">{item.planned} {t('Planned')}</StatusChip>}
+        </div>
+        </> : <StatusChip tone="slate">{t(item.draftCycle
+          ? 'Not started yet'
+          : item.currentCycle ? 'No deliverables this month' : 'No month in progress')}</StatusChip>}
+        <CompanyTaskActivity activity={item.taskActivity} />
+      </div>
+    </div>
+  );
+  const healthShown = showAllHealth ? clientHealth : clientHealth.slice(0, FIRST_ROWS);
+  const moreHealth = clientHealth.length - healthShown.length;
+
   return <section className="space-y-4" aria-labelledby="management-workbench-title">
     <WorkbenchHeader id="management-workbench-title" title={t('Company operations')} />
     <MetricStrip label={t('Company operations')} items={[
@@ -415,42 +454,26 @@ const ServiceRoleDashboard = () => {
     ]} />
     {store.currentUser?.isSuperAdmin && <Surface className="overflow-hidden" aria-labelledby="company-health-title">
       <div className="border-b border-line/70 px-5 py-4"><h3 id="company-health-title" className="font-semibold text-ink">{t('Company health')}</h3></div>
-      {clientHealth.length ? <ul className="divide-y divide-line/60">{clientHealth.map(({ item, overdueMonths, unpublished, missingHod, oldReviews }) => <li key={item.clientId} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"><Link to={`/clients/${encodeURIComponent(item.clientId)}`} data-i18n-skip className="font-semibold text-ink hover:text-accent">{item.clientName}</Link><span className="text-muted">{t('Overdue months')}: {overdueMonths} · {t('Never started')}: {unpublished} · {t('Projects without HOD')}: {missingHod} · {t('Reviews over 2 days')}: {oldReviews}</span></li>)}</ul> : <p className="px-5 py-4 text-sm text-muted">{t('No open issues.')}</p>}
+      {clientHealth.length ? <ul className="divide-y divide-line/60">{healthShown.map(({ item, overdueMonths, unpublished, missingHod, oldReviews }) => <li key={item.clientId} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"><Link to={`/clients/${encodeURIComponent(item.clientId)}`} data-i18n-skip className="font-semibold text-ink hover:text-accent">{item.clientName}</Link><span className="text-muted">{([['Overdue months', overdueMonths], ['Never started', unpublished], ['Projects without HOD', missingHod], ['Reviews over 2 days', oldReviews]] as const).filter(([, count]) => count > 0).map(([label, count]) => `${t(label)}: ${count}`).join(' · ')}</span></li>)}
+        {moreHealth > 0 && <li className="px-5 py-2"><button type="button" className="min-h-11 text-sm font-semibold text-accent hover:underline" onClick={() => setShowAllHealth(true)}>{t('ui.showMore', { count: moreHealth })}</button></li>}
+      </ul> : <p className="px-5 py-4 text-sm text-muted">{t('No open issues.')}</p>}
     </Surface>}
     <MonthsToTidyPanel months={monthsToTidy} deliverables={store.deliverables} todayKey={getTodayInputDate(now)} canManage={canManageServiceCycles(store.currentUser, store.rolePermissions)} />
     {store.currentUser?.isSuperAdmin && <StaffingGapsPanel users={store.users} projects={store.projects} tasks={store.tasks} />}
     <Surface className="overflow-hidden">
       <div className="flex items-center justify-between border-b border-line/70 px-5 py-4">
-        <div><h3 className="font-semibold text-ink">{t('Monthly deliverables')}</h3></div>
+        <div><h3 className="font-semibold text-ink">{t('Monthly deliverables')}</h3>{activeCompanies.length > 0 && <p className="mt-1 text-sm text-muted">{t('Progress counts completed work.')} {t('Company-wide task activity; separate from plan delivery progress.')}</p>}</div>
         <CountLabel>{activeCompanies.length}</CountLabel>
       </div>
       <div className="divide-y divide-line/60">
-        {activeCompanies.map(item => (
-          <div key={item.plan.id} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(200px,auto)] sm:items-center sm:px-5">
-            <div className="min-w-0">
-              <Link to={`/clients/${encodeURIComponent(item.clientId)}`} data-i18n-skip className="block min-h-6 truncate leading-6 text-sm font-semibold text-ink hover:text-accent">{item.clientName}</Link>
-              <p className="mt-1 truncate text-xs text-muted"><span data-i18n-skip>{item.plan.name}</span>{item.currentCycle ? <> · {formatLocalizedDate(parseOptionalDate(item.currentCycle.periodStart)!, locale)} – {formatLocalizedDate(parseOptionalDate(item.currentCycle.periodEnd)!, locale)}</> : <> · {t(item.draftCycle ? 'Current month not started' : 'No month in progress')}</>}</p>
-            </div>
-            <div className="min-w-0">
-              {item.currentCycle && item.total > 0 ? <>
-              {item.pace && <div className="mb-1.5"><PaceChip pace={item.pace} /></div>}
-              <ProgressBar className="mb-1.5" label={`${t('Done')} ${item.delivered + item.ready}/${item.total}`} value={item.delivered + item.ready} max={Math.max(item.total, 1)} />
-              <div className="flex flex-wrap gap-1.5 text-xs text-muted">
-                <StatusChip tone="emerald">{item.delivered} {t('Delivered')}</StatusChip>
-                <StatusChip tone="blue">{item.ready} {t('Ready')}</StatusChip>
-                <StatusChip tone="indigo">{item.inProgress} {t('In Progress')}</StatusChip>
-                <StatusChip tone="slate">{item.planned} {t('Planned')}</StatusChip>
-              </div>
-              </> : <StatusChip tone="slate">{t(item.draftCycle
-                ? 'Not started yet'
-                : item.currentCycle ? 'No deliverables this month' : 'No month in progress')}</StatusChip>}
-              <CompanyTaskActivity activity={item.taskActivity} />
-              {item.currentCycle && item.total > 0 && <p className="mt-2 text-xs text-muted">
-                {t('Progress counts completed work.')}
-              </p>}
-            </div>
-          </div>
-        ))}
+        {behindShown.map(monthRow)}
+        {moreBehind > 0 && <div className="px-5 py-2">
+          <button type="button" className="min-h-11 text-sm font-semibold text-accent hover:underline" onClick={() => setShowAllBehind(true)}>{t('ui.showMore', { count: moreBehind })}</button>
+        </div>}
+        {activeCompanies.length > 0 && behind.length === 0 && <p className="px-5 py-4 text-sm text-muted">{t('No company is behind this month.')}</p>}
+        {notBehind.length > 0 && <Fold title={t('Other companies')} note={<>{notBehind.length}{withoutMonth > 0 && ` (${t('No month in progress')}: ${withoutMonth})`}</>} remember="other-companies" summaryClassName="px-5 py-2">
+          <div className="divide-y divide-line/60 border-t border-line/60">{notBehind.map(monthRow)}</div>
+        </Fold>}
         {activeCompanies.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">{t('No active companies yet.')}</p>}
       </div>
     </Surface>
