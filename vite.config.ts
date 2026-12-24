@@ -47,10 +47,15 @@ const paintBootScreenFirst = () => ({
   name: 'aitask-paint-boot-screen-first',
   transformIndexHtml: {
     order: 'post' as const,
-    handler: (html: string) => {
+    handler: (html: string, { bundle }: { bundle?: Record<string, { type: string; fileName: string; name?: string }> }) => {
+      // Fetch the app and sign-in page with the first files, not one after the other.
+      const preloads = Object.values(bundle || {})
+        .filter(file => file.type === 'chunk' && (file.name === 'AppContent' || file.name === 'Login'))
+        .map(file => `    <link rel="modulepreload" crossorigin href="/${file.fileName}">\n`)
+        .join('');
       const styles = html.match(/[ \t]*<link rel="stylesheet"[^>]*>\n?/g) || [];
       const withoutStyles = styles.reduce((page, tag) => page.replace(tag, ''), html);
-      return withoutStyles.replace('    <div id="root"', () => `${styles.join('')}    <div id="root"`);
+      return withoutStyles.replace('    <div id="root"', () => `${styles.join('')}${preloads}    <div id="root"`);
     },
   },
 });
@@ -128,7 +133,7 @@ export default defineConfig(({ mode }) => {
           // State, localization, and class merging load at startup. Share one chunk to
           // reduce request and compression overhead in the eager graph.
           workspaceRuntime: ['./src/store/index.ts', './src/lib/i18n.ts', 'tailwind-merge', 'clsx'],
-          // Page-only Chinese copy: shared by many lazy pages, so give it its own
+          // Server and sentence copy: shared by many lazy pages, so give it its own
           // chunk instead of letting it fall into the startup entry.
           pageCopy: ['./src/lib/pageCopy.ts'],
         },

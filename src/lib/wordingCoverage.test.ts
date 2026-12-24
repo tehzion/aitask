@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { translateUiText } from './i18n';
 import { refusedSaveMessage } from './refusedSaveMessage';
+import '../test/chinese';
 import './pageCopy';
 
 const labels = [

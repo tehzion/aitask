@@ -9,6 +9,7 @@ import { I18nProvider } from './components/I18nProvider'
 import { registerPwaUpdates } from './lib/pwaUpdates'
 import { registerChunkRecovery } from './lib/chunkRecovery'
 import { registerErrorReporting } from './lib/errorReporting'
+import { watchInstallPrompt } from './lib/installApp'
 import { getInitialLocale } from './lib/i18n'
 import { loadChinese } from './lib/localeRuntime'
 import { initializeTheme } from './lib/theme'
@@ -19,6 +20,7 @@ initializeTheme()
 registerChunkRecovery()
 registerErrorReporting()
 registerPwaUpdates()
+watchInstallPrompt()
 
 const wantsChinese = getInitialLocale() === 'zh' || new URLSearchParams(window.location.search).get('lang') === 'zh'
 

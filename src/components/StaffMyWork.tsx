@@ -146,10 +146,10 @@ const StaffMyWork: React.FC = () => {
   const roleInsight = isDepartmentLead
     ? undefined
     : persona === 'operation'
-    ? { title: t('Operation context'), description: t('Your assigned delivery and review queue.'), values: [[t('Due today'), dueToday], [t('Waiting review'), waitingReview], [t('Blocked steps'), blockedCount]] as const }
+    ? { title: t('Operation context'), values: [[t('Due today'), dueToday], [t('Waiting review'), waitingReview], [t('Blocked steps'), blockedCount]] as const }
     : persona === 'account'
-      ? { title: t('Account context'), description: t('Companies and plans connected to your assigned work.'), values: [[t('Assigned companies'), assignedClientCount], [t('Running plans'), activePlanCount], [t('Renewals'), renewals]] as const }
-    : { title: t('Production context'), description: t('Output, blockers, and revision work linked to your assignments.'), values: [[t('Linked outputs'), linkedOutputs], [t('Blocked steps'), blockedCount], [t('Revisions'), revisions]] as const };
+      ? { title: t('Account context'), values: [[t('Assigned companies'), assignedClientCount], [t('Running plans'), activePlanCount], [t('Renewals'), renewals]] as const }
+    : { title: t('Production context'), values: [[t('Linked outputs'), linkedOutputs], [t('Blocked steps'), blockedCount], [t('Revisions'), revisions]] as const };
 
   const openTask = (taskId: string) => {
     const params = new URLSearchParams({ taskId });
@@ -163,7 +163,6 @@ const StaffMyWork: React.FC = () => {
         <div>
           <p className="calm-eyebrow">{formatLocalizedWeekdayDate(todayDate, locale)}</p>
           <h1 className="mt-1 text-2xl font-semibold leading-9 tracking-tight text-ink sm:text-4xl">{isDepartmentLead ? t('Department work') : t('My work')}</h1>
-          <p className="mt-1 max-w-[55ch] text-sm leading-6 text-muted">{isDepartmentLead ? t('Assignments to delegate, team progress, and reviews waiting on you.') : t('What to work on next, ordered by revisions and deadlines.')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-col sm:items-end">
           {canCreateTask && <Button data-onboarding-target="create-task" aria-keyshortcuts="N" onClick={() => setCreateTaskModalOpen(true)}><Plus className="h-4 w-4" />{t('New task')}<ShortcutKey className="ml-1">N</ShortcutKey></Button>}
@@ -204,7 +203,7 @@ const StaffMyWork: React.FC = () => {
       <div id="hod-dashboard-work" role={isHod ? 'tabpanel' : undefined} aria-labelledby={isHod ? `hod-dashboard-scope-tab-${scope}` : undefined} tabIndex={isHod ? 0 : undefined} className="space-y-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
       {isHod && awaitingStaffAssignment.length > 0 && <section aria-labelledby="hod-awaiting-staff-title">
         <div className="flex items-end justify-between gap-3">
-          <div><h2 id="hod-awaiting-staff-title" className="text-xl font-semibold tracking-tight text-ink">{t('Tasks Awaiting Staff Assignment')}</h2><p className="mt-1 text-sm text-muted">{t('Review each task and assign an eligible Staff member.')}</p></div>
+          <div><h2 id="hod-awaiting-staff-title" className="text-xl font-semibold tracking-tight text-ink">{t('Tasks Awaiting Staff Assignment')}</h2></div>
           <StatusChip tone="amber">{awaitingStaffAssignment.length}</StatusChip>
         </div>
         <Surface className="mt-4 divide-y divide-line/70 overflow-hidden">
@@ -250,7 +249,7 @@ const StaffMyWork: React.FC = () => {
 
       {!(isHod && bucketOrder.every(bucket => queue[bucket].length === 0)) && <section aria-labelledby="staff-queue-title">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div><h2 id="staff-queue-title" className="text-xl font-semibold tracking-tight text-ink">{isHod && scope === 'department' ? t('Department queue') : isHod && scope === 'delegated' ? t('Delegated by me') : t('Assigned queue')}</h2><p className="mt-1 text-sm text-muted">{t('Work is ordered by revision, deadline, state, and priority.')}</p></div>
+          <div><h2 id="staff-queue-title" className="text-xl font-semibold tracking-tight text-ink">{isHod && scope === 'department' ? t('Department queue') : isHod && scope === 'delegated' ? t('Delegated by me') : t('Assigned queue')}</h2></div>
           <Link to={isHod ? `/tasks?scope=${scope}` : "/tasks?period=all"} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink hover:text-accent hover:underline">{t(isDepartmentLead ? 'Department tasks' : 'All work')} <ArrowRight className="h-4 w-4" /></Link>
         </div>
         <div className="mt-4">
@@ -276,7 +275,7 @@ const StaffMyWork: React.FC = () => {
       </div>
 
       {roleInsight && <Surface variant="inset" className="overflow-hidden" aria-labelledby="staff-role-context">
-        <div className="px-5 py-4"><h2 id="staff-role-context" className="font-semibold text-ink">{roleInsight.title}</h2><p className="mt-0.5 text-sm text-muted">{roleInsight.description}</p></div>
+        <div className="px-5 py-4"><h2 id="staff-role-context" className="font-semibold text-ink">{roleInsight.title}</h2></div>
         <div className="grid grid-cols-3 divide-x divide-line border-t border-line bg-surface/60">
           {roleInsight.values.map(([label, value]) => <div key={label} className="px-3 py-4 sm:px-5"><p className="calm-number text-xl font-semibold text-ink">{value}</p><p className="mt-1 text-xs leading-4 text-muted">{label}</p></div>)}
         </div>

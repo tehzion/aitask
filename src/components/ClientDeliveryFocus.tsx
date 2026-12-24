@@ -229,7 +229,6 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
       onClose={() => void requestClose()}
       closeDisabled={isSaving}
       title={t('Delivery details')}
-      description={t('Review the outcome, timing, files, and conversation in one place.')}
       className="max-w-2xl"
       footer={footer}
     >

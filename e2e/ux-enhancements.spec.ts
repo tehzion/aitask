@@ -149,7 +149,6 @@ test('My work and All work explain distinct responsibilities and reuse existing 
   await login(page, 'Staff Demo');
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
-  await expect(page.getByText('What to work on next, ordered by revisions and deadlines.')).toBeVisible();
   // One summary row replaces the duplicated Action Centre panel; its counts still link into the queues.
   const overview = page.getByRole('navigation', { name: 'Assignment overview' });
   await expect(overview.getByRole('link')).toHaveCount(4);

@@ -429,7 +429,6 @@ const TeamWorkload: React.FC<TeamWorkloadProps> = ({ tasks, users, onCreateTaskF
               <div className="px-6 py-16 text-center">
                 <CheckCircle2 className="mx-auto h-7 w-7 text-emerald-600" aria-hidden="true" />
                 <p className="mt-3 text-sm font-semibold text-slate-800">{t('No current or recently completed tasks')}</p>
-                <p className="mt-1 text-xs leading-5 text-slate-500">{t('Create a task or view this member’s full assignment history.')}</p>
               </div>
             ) : (
               <>

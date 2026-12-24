@@ -101,9 +101,6 @@ const Reports: React.FC = () => {
     <div className={pageShell}>
       <PageHeader
         title={t(isClientUser ? 'Four-Week Performance Report' : 'Reports')}
-        description={t(isClientUser
-          ? 'Review delivery timing across the latest four weeks.'
-          : 'Due work, monthly totals and delivery quality for the work you can see.')}
         onboardingTarget="reports-overview"
         meta={(
           <>

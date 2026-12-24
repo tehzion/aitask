@@ -13,11 +13,10 @@ const range = (count: number) => Array.from({ length: count }, (_, index) => ind
 const Block: React.FC<{ className?: string }> = ({ className }) => <div className={cn('rounded-control bg-line/70', className)} />;
 
 /** Matches PageHeader line for line, so the page's own header lands in the same place. */
-const Header: React.FC<{ description?: boolean; meta?: boolean; action?: boolean; compact?: boolean; className?: string }> = ({ description = true, meta, action, compact, className }) => (
+const Header: React.FC<{ meta?: boolean; action?: boolean; compact?: boolean; className?: string }> = ({ meta, action, compact, className }) => (
   <div className={cn('flex flex-col gap-5 border-b border-line/70 lg:flex-row lg:items-end lg:justify-between', compact ? 'pb-4' : 'pb-6', className)}>
     <div className="min-w-0 lg:flex-1">
       <div className="flex h-[34px] items-center sm:h-10"><Block className="h-6 w-44" /></div>
-      {description && <div className="mt-1.5 flex h-12 flex-col justify-around sm:h-6"><Block className="h-3 w-full max-w-md" /><Block className="h-3 w-1/2 sm:hidden" /></div>}
       {meta && <div className="mt-3 flex h-4 items-center"><Block className="h-3 w-56" /></div>}
     </div>
     {action && <Block className="h-11 w-36 shrink-0" />}
@@ -63,7 +62,7 @@ const withAside = (main: React.ReactNode, aside: React.ReactNode) => (
 
 const layouts: Record<PageKind, (portfolio: boolean) => React.ReactNode> = {
   home: () => <><Header /><Metrics count={4} /><Rows count={4} /></>,
-  tasks: portfolio => <><Header description={false} meta action className="min-h-[171px] lg:min-h-[137px]" />{portfolio
+  tasks: portfolio => <><Header meta action className="min-h-[171px] lg:min-h-[137px]" />{portfolio
     ? <><div className={cn(cardBase, 'flex h-20 items-center gap-8 overflow-hidden px-5')}>{range(6).map(index => <Block key={index} className="h-8 w-24 shrink-0" />)}</div>{range(4).map(index => <Card key={index} className="h-28" lines={1} />)}</>
     : <><Block className="h-11 w-full" /><Rows count={7} /></>}</>,
   manage: () => <><Header compact action />{withAside(<><Card className="h-24" lines={1} /><Tabs count={5} /><Block className="h-11 w-full" /><Rows count={4} /></>, <><Card className="h-24" lines={1} /><Card className="h-24" lines={1} /></>)}</>,

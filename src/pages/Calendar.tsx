@@ -819,11 +819,7 @@ const Calendar: React.FC = () => {
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold text-ink">{t(isClientUser ? 'Delivery Schedule' : 'Team Calendar')}</h1>
-          <p className="mt-1 hidden max-w-3xl text-sm leading-6 text-muted lg:block">
-            {isClientUser
-              ? t('See each deliverable from its start date to its due date.')
-              : t('See each task from start to due date. Drag a range to move it, or adjust either edge.')}
-          </p>
+          {!isClientUser && <p className="mt-1 hidden max-w-3xl text-sm leading-6 text-muted lg:block">{t('Drag a task to move it, or drag either end to change its dates.')}</p>}
         </div>
         {canAssignTask && (
           <Button onClick={() => handleAddTaskForDate(selectedDate)} className="shrink-0 px-3 sm:px-4">

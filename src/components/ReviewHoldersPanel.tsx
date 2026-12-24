@@ -11,7 +11,6 @@ const ReviewHoldersPanel: React.FC<{ holders: ReviewHolder[] }> = ({ holders }) 
     <Surface as="section" aria-labelledby="review-holders-title" className="overflow-hidden">
       <div className="border-b border-line/70 px-5 py-4">
         <h2 id="review-holders-title" className="text-base font-semibold text-ink">{t('Who is holding reviews')}</h2>
-        <p className="mt-1 text-sm text-muted">{t('Internal reviews waiting now, by the people who can approve them.')}</p>
       </div>
       {holders.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-muted">{t('No internal reviews are waiting.')}</p>
