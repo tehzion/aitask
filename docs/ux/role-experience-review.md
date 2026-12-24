@@ -55,7 +55,7 @@ The two roles have the same screens and the same choices, so this section covers
 | 3 | Team workload, laptop | The column that says who is overloaded was cut off. | It fits at 1280. | Fixed |
 | 4 | Home, Portfolio, phone | About 13 screens long. Many company rows are all zeros and one sentence repeats 14 times. | Companies with a problem first, the rest folded. | Not fixed |
 | 5 | Home, Agency pulse, phone | Key table columns are hidden, some chart labels are missing, and the "Pending" colour is nearly invisible. | Readable without turning the phone. | Not fixed |
-| 6 | Team workload | "Available" is shown beside people with 5 or 6 late tasks. | See question 2. | Question |
+| 6 | Team workload | "Available" was shown beside people with 5 or 6 late tasks. | The three with the most late work keep "Attention". Everyone else with late work shows the number, for example "2 overdue". | Fixed (decision 2) |
 | 7 | All tasks | The first tasks shown are not the most urgent. | Late and urgent first. | Not fixed |
 | 8 | Projects without a PM | An empty bar was shown, and "1 open tasks". | No empty bar. "1 open task". | Fixed |
 
@@ -84,7 +84,7 @@ The two roles have the same screens and the same choices, so this section covers
 | 8 | Company page | "Delete next month's plan" is always a large red button. | Place it somewhere quieter. | Not fixed |
 | 9 | Calendar, phone | Task names under the chosen day were too thin to tap easily. | A full height tap area. | Fixed |
 | 10 | Calendar, phone | Busy days are hard to read and "+24 more" overlaps. | One clear count per day. | Not fixed |
-| 11 | Reports | "100% on time" can sit beside a number of late tasks. | See question 4. | Question |
+| 11 | Reports | "100% on time" could sit beside a number of late tasks. | The label now says "Finished work on time". The figure is the same. | Fixed (decision 4) |
 | 12 | Team members | Role badges appear twice. | Once. | Not fixed |
 
 ## HOD
@@ -125,7 +125,7 @@ The two roles have the same screens and the same choices, so this section covers
 | 2 | Home | Labels such as "Production context", "Linked outputs" and "Clear blocker" needed explaining. | Plain words, for example "At a glance" and "Mark as solved". | Fixed |
 | 3 | Task panel | Adding a file took guessing. | A button named "Add a file or link". | Fixed |
 | 4 | Home | The next task is shown again as the first row of the list. | Show it once. | Not fixed |
-| 5 | Task panel | "Accept assignment" and "Start work" are both offered. | Starting could also accept. This is a workflow rule. | Question 5 |
+| 5 | Task panel | "Accept assignment" and "Start work" are both offered, with no word on how they relate. | Starting also accepts, and the panel says so. The history shows both in one line. | Fixed (decision 5) |
 | 6 | Inbox | A "sent back" notice does not include the reason. | Show the reason. | Not fixed |
 
 **Operation:** "Nothing can start yet" is clear when a task waits for an earlier step.
@@ -153,17 +153,28 @@ The two roles have the same screens and the same choices, so this section covers
 | 5 | Home, phone | A long delivery name ran off the right edge. | It wraps. | Fixed |
 | 6 | Delivery panel | Progress was shown twice. The Chinese Close button broke into two lines. | Shown once. One line. | Fixed |
 | 7 | Menu | On one of the two addresses of the Deliveries page, no menu item was marked as current. | The menu always shows where you are. | Fixed |
-| 8 | Deliveries | Internal step names such as "Client approval" and "Posting" appear as deliveries. | Show the delivery, not the step. | Not fixed. See question 6 |
+| 8 | Deliveries | Internal step names such as "Client approval" and "Posting" appear as deliveries. | Show the delivery, not the step. | Fixed (decision 6) |
 | 9 | Delivery panel | There are two text boxes, one for the decision and one for messages. | One clear place to write. | Not fixed |
 
-## Questions for the owner
+## Decisions by the owner (24 December 2026)
 
-1. **Sending work back now takes two taps** instead of one, so there is a moment to write the reason. The old one-tap version was chosen on purpose in October. Keep the new way? If yes, should the reason be required?
-2. **"Available" beside people with late work.** It was built this way on purpose. Should late work change the label?
-3. **What should Account staff see?** Today they see no companies unless they are given work there. This is a permission rule.
-4. **"100% on time" beside late tasks.** The figure counts only finished work. Should it say so, or include late unfinished work?
-5. **Should "Start work" also accept the task?** This would save Staff one tap on each task.
-6. **Should clients see internal steps** as separate deliveries, or only the finished item?
+1. **Sending work back takes two taps, and the reason is optional.** Yes, keep it. No change.
+2. **"Available" beside people with late work.** No. Anyone with late work now shows how much is late. One rule in `src/lib/taskReporting.ts` serves people and departments. The lists for choosing an assignee already showed late work.
+3. **Account staff see more companies.** No. Permissions stay as they are.
+4. **"100% on time" says it counts only finished work.** Yes. The label changed wherever the team sees it. The figure did not change, and clients still do not see it.
+5. **"Start work" also accepts the task.** Yes, when the person starting is the assignee. The app and the database already saved both together; the screen now says so. Someone else starting the work does not accept it for the assignee. "Accept assignment" stays for people who want to accept first.
+6. **Clients see internal steps as separate deliveries.** No. Each deliverable is one row with its own name.
+
+### How decision 6 works
+
+- One rule, `src/lib/clientDeliveries.ts`, builds the list. Home, Deliveries, the services page, the calendar, search, the inbox and the monthly report all use it.
+- When a step needs the client's answer, the deliverable moves to the top and opens on that request.
+- The date is the date of the last shared step. The deliverable is finished when the team marks it Ready or Delivered, not when one step is done.
+- A link to any step, also an old one, opens the deliverable.
+- Files, comments and answers from every shared step are together in one panel.
+- Client work outside a deliverable is still its own row.
+- An approval request says what to check through the brief and files of that step. If the brief is empty, the client only sees the files.
+- A step without a deliverable the client can see is still shown under its own name, so nothing disappears.
 
 ## Suggested next
 
