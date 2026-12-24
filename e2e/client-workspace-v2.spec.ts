@@ -106,7 +106,7 @@ test('Client 2.0 is approval-first, mobile-safe, and fails closed', async ({ pag
   await decisionNote.fill('Please use the approved headline and reduce the logo size.');
   await focus.getByRole('button', { name: 'Request changes' }).click();
   await expect(focus.getByRole('button', { name: 'Request changes' })).toHaveCount(0);
-  await expect(focus.getByText('Review actions will appear when the delivery is ready.')).toBeVisible();
+  await expect(focus.getByText('The team is working on your changes. You can review again when they are ready.')).toBeVisible();
   await expect(focus.getByText('Decision history')).toBeVisible();
   await expect(focus.getByText('requested changes', { exact: false })).toBeVisible();
   await focus.getByRole('button', { name: 'Close', exact: true }).click();

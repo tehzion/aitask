@@ -123,7 +123,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
     } else {
       if (values.decisionNote === submitted.text && !values.commentText.trim()) recoveryRef.current.clear();
       setDecisionNote(value => value === submitted.text ? '' : value);
-      useToastStore.getState().addToast(submitted.status === 'Approved' ? 'Task approved successfully' : 'Revision request submitted', submitted.status === 'Approved' ? 'success' : 'warning');
+      useToastStore.getState().addToast(submitted.status === 'Approved' ? 'Thank you. The delivery is approved.' : 'Your changes were sent to the team.', 'success');
     }
     setPendingSave(null); setError(''); observedResolution.current = false;
   }, []);
@@ -207,18 +207,21 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
     await performSave({ taskId: task.id, command: 'comment.add', text: commentText, commentId: localResult.id });
   };
 
+  // While a change is being written, Approve must not be the button that stands out.
+  const askingForChanges = Boolean(decisionError) || CHANGE_REASONS.some(reason => decisionNote.includes(`${t(reason)}:`));
+  const teamIsChangingIt = task.clientApprovalStatus === 'Rejected' && !['delivered', 'cancelled'].includes(stage);
   const footer = canReview ? (
     <div className="grid gap-2 sm:grid-cols-2">
-      <Button aria-busy={isSaving} disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void submitDecision('Approved')} className="min-h-12">
+      <Button aria-busy={isSaving} disabled={isSaving || Boolean(pendingSave) || mutationLocked} variant={askingForChanges || decisionNote.trim() ? 'secondary' : 'primary'} onClick={() => void submitDecision('Approved')} className="min-h-12">
         <CheckCircle2 className="h-4 w-4" />{isSaving ? t('Saving…') : t('Approve delivery')}
       </Button>
-      <Button disabled={isSaving || Boolean(pendingSave) || mutationLocked} variant="secondary" onClick={() => void submitDecision('Rejected')} className="min-h-12 border-red-200 text-red-700 hover:bg-red-50">
+      <Button disabled={isSaving || Boolean(pendingSave) || mutationLocked} variant={askingForChanges ? 'primary' : 'secondary'} onClick={() => void submitDecision('Rejected')} className={cn('min-h-12', !askingForChanges && 'border-red-200 text-red-700 hover:bg-red-50')}>
         <XCircle className="h-4 w-4" />{t('Request changes')}
       </Button>
     </div>
   ) : (
     <div className="flex items-center justify-between gap-4">
-      <p className="text-sm text-muted">{pendingSave?.command === 'approval.review' ? t('Your change is waiting to be saved. Use Retry my changes in the workspace banner.') : task.status === 'Approved' && task.clientApprovalStatus === 'Approved' ? t('Client approved. Awaiting PM final completion.') : stage === 'delivered' ? t('This delivery is approved.') : stage === 'cancelled' ? t('This delivery was cancelled.') : t('Review actions will appear when the delivery is ready.')}</p>
+      <p className="text-sm text-muted">{pendingSave?.command === 'approval.review' ? t('Your change is waiting to be saved. Use Retry my changes in the workspace banner.') : task.status === 'Approved' && task.clientApprovalStatus === 'Approved' ? t('Client approved. Awaiting PM final completion.') : stage === 'delivered' ? t('This delivery is approved.') : stage === 'cancelled' ? t('This delivery was cancelled.') : t(teamIsChangingIt ? 'The team is working on your changes. You can review again when they are ready.' : 'You can approve this or ask for changes when it is ready.')}</p>
       <Button variant="secondary" disabled={isSaving} onClick={() => void requestClose()}>{t('Close')}</Button>
     </div>
   );
@@ -245,10 +248,9 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
         </section>
 
         <section className="rounded-panel bg-inset p-4 sm:p-5" aria-label={t('Delivery timing and progress')}>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div><p className="text-xs font-medium text-muted">{t('Expected date')}</p><p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-ink"><CalendarDays className="h-4 w-4 text-accent" />{dueDate ? formatLocalizedDate(dueDate, locale) : t('To be confirmed')}</p></div>
             <div><p className="text-xs font-medium text-muted">{t('Agency contact')}</p><p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-ink"><UserRound className="h-4 w-4 text-accent" />{t('Agency team')}</p></div>
-            <div><p className="text-xs font-medium text-muted">{t('Progress')}</p><p className="calm-number mt-1 text-sm font-semibold text-ink">{getTaskProgress(task, [], true)}%</p></div>
           </div>
           <ProgressBar className="mt-4" value={getTaskProgress(task, [], true)} max={100} label={t('Delivery progress')} />
           {task.dateChange && task.dueDate && task.dateChange.from !== task.dueDate && (
@@ -263,7 +265,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
               {t(revisionLabelKey(revisionAllowance), { used: revisionAllowance.used, included: revisionAllowance.included ?? 0 })}
             </p>
           )}
-          {stage === 'running_late' && <div className="mt-4 rounded-control border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm leading-6 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-100"><p className="font-semibold">{t('clientPortal.runningLate')}</p><p className="mt-1">{t('clientPortal.runningLateText')}</p></div>}
+          {stage === 'running_late' && <div className="mt-4 rounded-control border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm leading-6 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-100"><p className="font-semibold">{t(teamIsChangingIt ? 'The team is working on your changes.' : 'clientPortal.runningLate')}</p><p className="mt-1">{t('clientPortal.runningLateText')}</p></div>}
           {stage === 'timing_changed' && <div className="mt-4 rounded-control border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm leading-6 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-100"><p className="font-semibold">{t('Expected timing has changed')}</p><p className="mt-1">{t('The date above is the latest shared date. Contact the agency team through the conversation below if you need more context.')}</p></div>}
         </section>
 

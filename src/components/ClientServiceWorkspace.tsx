@@ -81,9 +81,11 @@ const ClientServiceWorkspace = () => {
   const currentDeliverables = currentCycle ? deliverables.filter(item => item.cycleId === currentCycle.id) : [];
   const deliveredCount = currentDeliverables.filter(isDeliverableWorkDone).length;
   const contractEndDate = parseOptionalDate(activePlan?.contractEndDate);
-  const tasks = getVisibleTasks(store.currentUser, store.tasks, store.rolePermissions, { clients: store.clients, projects: store.projects }).filter(task => task.clientName.trim().toLowerCase() === client.clientName.trim().toLowerCase() && Boolean(currentCycle) && (task.serviceCycleId === currentCycle?.id || currentDeliverables.some(item => item.taskIds.includes(task.id) || item.id === task.deliverableId)));
-  const taskGroups = groupClientDeliveries(tasks, today);
-  const focusTask = getClientFocusTask(tasks, today);
+  const companyTasks = getVisibleTasks(store.currentUser, store.tasks, store.rolePermissions, { clients: store.clients, projects: store.projects }).filter(task => task.clientName.trim().toLowerCase() === client.clientName.trim().toLowerCase());
+  const tasks = companyTasks.filter(task => Boolean(currentCycle) && (task.serviceCycleId === currentCycle?.id || currentDeliverables.some(item => item.taskIds.includes(task.id) || item.id === task.deliverableId)));
+  // Work waiting for the client's answer comes first, also when it is not part of a monthly plan.
+  const reviewTask = currentCycle?.id === monthly.current?.id ? groupClientDeliveries(companyTasks, today).needs_review[0] : groupClientDeliveries(tasks, today).needs_review[0];
+  const focusTask = reviewTask || getClientFocusTask(tasks, today);
   const comments = [...store.cycleComments]
     .filter(item => item.clientId === client.id && item.visibility === 'client-visible' && item.cycleId === currentCycle?.id)
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
@@ -129,7 +131,7 @@ const ClientServiceWorkspace = () => {
       <div className="sticky -top-4 z-20 sm:-top-6 lg:-top-8 border-b border-line/80 bg-canvas/95 py-3 backdrop-blur-md">
         <SegmentedTabs<ClientWorkspaceTab> items={tabs} value={tab} onChange={setTab} label={t('Client service workspace')} idPrefix={TABS_ID} />
       </div>
-      <MonthlyRecordPicker records={monthly.available} selected={currentCycle} current={monthly.current} unavailable={monthly.unavailable} onChange={selectMonth} />
+      <MonthlyRecordPicker records={monthly.available} selected={currentCycle} current={monthly.current} unavailable={monthly.unavailable} forClient onChange={selectMonth} />
       {message && <p role="alert" className="rounded-control border border-[rgb(var(--calm-danger)/.35)] bg-[rgb(var(--calm-danger-soft))] px-4 py-3 text-sm text-[rgb(var(--calm-danger))]"><SystemMessage message={message} /></p>}
 
       {tab === 'overview' && (
@@ -139,8 +141,8 @@ const ClientServiceWorkspace = () => {
           <DeliveryProgress published={Boolean(currentCycle)} total={currentDeliverables.length} delivered={deliveredCount} draft={isAwaitingPublication(client, activePlan, store.serviceCycles, today)} />
           </Surface>
           <Surface className="p-6">
-            <p className="calm-eyebrow">{t('What needs attention')}</p>
-            {focusTask ? <div className="mt-5"><StatusChip tone={taskGroups.needs_review.some(task => task.id === focusTask.id) ? 'amber' : 'blue'}>{getLocalizedDeliveryStage(getClientDeliveryStageLabel(focusTask), locale)}</StatusChip><h2 data-i18n-skip className="mt-3 text-lg font-semibold text-ink text-pretty">{focusTask.title}</h2><p className="mt-2 text-sm text-muted">{parseOptionalDate(focusTask.dueDate) ? <>{t('Expected')} {formatLocalizedDate(parseOptionalDate(focusTask.dueDate)!, locale)}</> : t('Date to be confirmed')}</p><Link to={`/tasks?taskId=${encodeURIComponent(focusTask.id)}`} className="mt-5 inline-flex min-h-11 w-full items-center justify-between rounded-control bg-brand px-4 text-sm font-semibold text-white dark:text-[rgb(var(--calm-accent-ink))]">{taskGroups.needs_review.some(task => task.id === focusTask.id) ? t('Review deliverable') : t('View delivery')}<ArrowRight className="h-4 w-4" /></Link></div> : <div className="mt-5"><CheckCircle2 className="h-7 w-7 text-emerald-600" aria-hidden="true" /><p className="mt-3 font-semibold text-ink">{t('Nothing needs your attention')}</p><p className="mt-1 text-sm leading-6 text-muted">{t('New review requests and timing updates will appear here.')}</p></div>}
+            <p className="calm-eyebrow">{t(reviewTask || !focusTask ? 'What needs attention' : 'Next delivery')}</p>
+            {focusTask ? <div className="mt-5"><StatusChip tone={focusTask === reviewTask ? 'amber' : 'blue'}>{getLocalizedDeliveryStage(getClientDeliveryStageLabel(focusTask), locale)}</StatusChip><h2 data-i18n-skip className="mt-3 text-lg font-semibold text-ink text-pretty">{focusTask.title}</h2><p className="mt-2 text-sm text-muted">{parseOptionalDate(focusTask.dueDate) ? <>{t('Expected')} {formatLocalizedDate(parseOptionalDate(focusTask.dueDate)!, locale)}</> : t('Date to be confirmed')}</p><Link to={`/tasks?taskId=${encodeURIComponent(focusTask.id)}`} className="mt-5 inline-flex min-h-11 w-full items-center justify-between rounded-control bg-brand px-4 text-sm font-semibold text-white dark:text-[rgb(var(--calm-accent-ink))]">{focusTask === reviewTask ? t('Review deliverable') : t('View delivery')}<ArrowRight className="h-4 w-4" /></Link></div> : <div className="mt-5"><CheckCircle2 className="h-7 w-7 text-emerald-600" aria-hidden="true" /><p className="mt-3 font-semibold text-ink">{t('Nothing needs your attention')}</p><p className="mt-1 text-sm leading-6 text-muted">{t('New review requests and timing updates will appear here.')}</p></div>}
           </Surface>
         </div>
       )}

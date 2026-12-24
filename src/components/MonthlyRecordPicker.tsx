@@ -7,8 +7,10 @@ import { useI18n } from './I18nProvider';
 import { Button } from './ui';
 import { inputBase } from './uiTokens';
 
-const MonthlyRecordPicker = ({ records, selected, current, unavailable, onChange }: {
+const MonthlyRecordPicker = ({ records, selected, current, unavailable, forClient = false, onChange }: {
   records: ServiceCycle[]; selected?: ServiceCycle; current?: ServiceCycle; unavailable: boolean;
+  /** Clients get no note about how prices and plan changes are stored. */
+  forClient?: boolean;
   onChange: (id: string | null) => void;
 }) => {
   const { t, locale } = useI18n();
@@ -23,10 +25,10 @@ const MonthlyRecordPicker = ({ records, selected, current, unavailable, onChange
       </label>
       {(selected?.id !== current?.id || unavailable) && <Button variant="secondary" onClick={() => onChange(null)}>{t('Current billing period')}</Button>}
     </div>
-    <p className="mt-3 text-sm leading-6 text-muted" role="status">{unavailable
+    {!(forClient && selected && selected.id === current?.id && !unavailable) && <p className="mt-3 text-sm leading-6 text-muted" role="status">{unavailable
       ? t('This monthly record is unavailable for your account. Choose another billing period.')
-      : selected ? t(selected.id === current?.id ? 'This month’s scope and prices are saved with this record. Plan changes apply from next month.' : 'Historical scope and prices are preserved. Delivery progress and late files stay with this period.')
-        : t('No month is available for the current billing period. You can still browse earlier records.')}</p>
+      : selected ? t(selected.id === current?.id ? 'This month’s scope and prices are saved with this record. Plan changes apply from next month.' : forClient ? 'You are looking at an earlier month.' : 'Historical scope and prices are preserved. Delivery progress and late files stay with this period.')
+        : t('No month is available for the current billing period. You can still browse earlier records.')}</p>}
   </section>;
 };
 

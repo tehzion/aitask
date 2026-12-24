@@ -156,3 +156,25 @@ test('Staff see what to fix first on work that was sent back', async ({ page }) 
   await expect(panel.getByRole('region', { name: 'What to fix' })).toContainText('The logo is too small.');
   await expect(panel.getByRole('region', { name: 'What to fix' })).toBeInViewport({ ratio: 1 });
 });
+
+test('a client sees work waiting for them on the services page, and Approve steps back while they ask for a change', async ({ page }) => {
+  await openAs(page, 'UrbanEats Client Demo');
+  // Not part of the monthly plan: it still needs the client's answer.
+  await addTasks(page, 1, { clientName: 'UrbanEats', status: 'Approved', clientApprovalStatus: 'Pending', visibility: 'client-visible', serviceCycleId: undefined, deliverableId: undefined, workflowStepKind: undefined, workflowTemplateId: undefined, predecessorTaskIds: undefined, dueDate: '2020-01-01' });
+  await page.goto('/clients/demo-service-client-urban');
+  await expect(page.getByText('This month’s scope and prices are saved')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Review deliverable' }).click();
+  const panel = page.getByRole('dialog', { name: 'Delivery details' });
+  await expect(panel.getByRole('heading', { name: 'Role check 1' })).toBeVisible();
+  const approve = panel.getByRole('button', { name: 'Approve delivery' });
+  const ask = panel.getByRole('button', { name: 'Request changes' });
+  const colour = (button: typeof ask) => button.evaluate(element => getComputedStyle(element).backgroundColor);
+  const main = await colour(approve);
+  await panel.getByRole('button', { name: 'Colours' }).click();
+  await expect.poll(() => colour(ask)).toBe(main);
+  await expect.poll(() => colour(approve)).not.toBe(main);
+  await panel.getByLabel('Decision note').fill('Colours: make the red darker');
+  await ask.click();
+  await expect(page.getByText('Your changes were sent to the team.')).toBeVisible();
+  await expect(panel.getByText('The team is working on your changes.', { exact: true })).toBeVisible();
+});
