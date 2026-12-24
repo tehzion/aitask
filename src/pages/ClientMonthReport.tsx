@@ -61,7 +61,7 @@ const ClientMonthReport: React.FC = () => {
   if (!allowed || !client || !report) return <Navigate to={client ? `/clients/${encodeURIComponent(clientId)}` : '/clients'} replace />;
 
   // A finished task is not a delivery: it can still be waiting for the client's answer.
-  const deliveredIds = new Set([...report.deliverables.delivered, ...report.deliverables.earlier].map(item => item.id));
+  const deliveredIds = new Set([...report.deliverables.delivered, ...report.deliverables.earlier, ...report.deliverables.otherDates].map(item => item.id));
   const finished = report.completed.filter(task => !task.deliverableId || !deliveredIds.has(task.deliverableId));
   const changeMonth = (next: string) => next && setSearchParams(current => { const params = new URLSearchParams(current); params.set('month', next); return params; }, { replace: true });
   return (
@@ -105,12 +105,14 @@ const ClientMonthReport: React.FC = () => {
 
       <Surface className="p-5">
         <h2 className="text-base font-semibold text-ink">{t('Delivered this month')}</h2>
-        {report.deliverables.delivered.length === 0 && report.deliverables.earlier.length === 0 ? (
+        {report.deliverables.delivered.length + report.deliverables.earlier.length + report.deliverables.otherDates.length === 0 ? (
           <p className="mt-2 text-sm text-muted">{t('Nothing was delivered in this month.')}</p>
         ) : (
           <ul className="mt-3 divide-y divide-line/60">
             {report.deliverables.delivered.map(item => <ReportRow key={item.id} title={getClientTaskTitle(item)} date={item.deliveredAt} locale={locale} />)}
             {report.deliverables.earlier.map(item => <ReportRow key={item.id} title={getClientTaskTitle(item)} note={t('Planned for an earlier month')} date={item.deliveredAt} locale={locale} />)}
+            {/* Counted in the figure above, so it is listed too. */}
+            {report.deliverables.otherDates.map(item => <ReportRow key={item.id} title={getClientTaskTitle(item)} note={t(item.deliveredAt ? 'Planned for this month, delivered on another date' : 'Planned for this month')} date={item.deliveredAt} locale={locale} />)}
           </ul>
         )}
       </Surface>

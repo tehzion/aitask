@@ -55,6 +55,13 @@ describe('client month report', () => {
     ], cycles);
     expect([report.deliverables.deliveredFromPlan, report.deliverables.planned]).toEqual([1, 2]);
     expect(report.deliverables.earlier.map(entry => entry.id)).toEqual(['n1', 'n2']);
+    expect(report.deliverables.otherDates).toEqual([]);
+    // November counts its two items as delivered, so its report lists them as well.
+    const november = buildClientMonthReport({ id: 'c1', clientName: 'Acme' }, '2026-11', [], [
+      item('n1', 'nov', 'Delivered', '2026-12-02T04:00:00Z'), item('n2', 'nov', 'Delivered'),
+    ], cycles);
+    expect(november.deliverables.deliveredFromPlan).toBe(2);
+    expect(november.deliverables.otherDates.map(entry => entry.id)).toEqual(['n1', 'n2']);
   });
 
   it('judges on time by the day the work was handed in, like the agency reports', () => {

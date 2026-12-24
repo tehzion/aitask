@@ -1343,7 +1343,7 @@ const Calendar: React.FC = () => {
                     {t('Tasks on this day')}
                   </p>
                   <p className="mt-1 text-sm text-muted">
-                    {selectedDaySummary.open} {t('open tasks')} · {selectedDaySummary.completed} {t('completed')}
+                    {t(selectedDaySummary.open === 1 ? '{count} open task' : '{count} open tasks', { count: selectedDaySummary.open })} · {selectedDaySummary.completed} {t('completed')}
                     {selectedDaySummary.overdue > 0 && ` · ${selectedDaySummary.overdue} ${t('overdue')}`}
                   </p>
                 </div>

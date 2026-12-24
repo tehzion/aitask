@@ -19,7 +19,7 @@ export interface ClientMonthReport {
   monthEnd: Date;
   /** `delivered` was planned for this month (or for no month at all); `earlier`
    * was planned for a month before and handed over in this one. */
-  deliverables: { planned: number; deliveredFromPlan: number; delivered: Deliverable[]; earlier: Deliverable[] };
+  deliverables: { planned: number; deliveredFromPlan: number; delivered: Deliverable[]; earlier: Deliverable[]; /** On this month's plan and handed over, but not dated in this month. */ otherDates: Deliverable[] };
   completed: Task[];
   onTime: { measured: number; onTime: number };
   approvals: number;
@@ -92,7 +92,9 @@ export const buildClientMonthReport = (
   const earlier = deliveredInMonth.filter(item => (cycleMonths.get(item.cycleId) || month) < month);
   const delivered = deliveredInMonth.filter(item => !earlier.includes(item));
   // Part of this month's plan, even when it was handed over early or late.
-  const deliveredFromPlan = clientDeliverables.filter(item => monthCycleIds.has(item.cycleId) && item.status === 'Delivered').length;
+  const planDelivered = clientDeliverables.filter(item => monthCycleIds.has(item.cycleId) && item.status === 'Delivered');
+  const deliveredFromPlan = planDelivered.length;
+  const otherDates = planDelivered.filter(item => !deliveredInMonth.includes(item));
 
   const completed = shared
     .filter(task => isTaskCompleted(task) && inRange(task.completedAt, monthStart, monthEnd))
@@ -123,7 +125,7 @@ export const buildClientMonthReport = (
     month,
     monthStart,
     monthEnd,
-    deliverables: { planned, deliveredFromPlan, delivered, earlier },
+    deliverables: { planned, deliveredFromPlan, delivered, earlier, otherDates },
     completed,
     onTime: { measured: withDueDate.length, onTime },
     approvals: decisions.filter(event => event.status === 'Approved').length,

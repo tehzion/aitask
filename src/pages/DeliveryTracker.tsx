@@ -348,7 +348,7 @@ const DeliveryTracker: React.FC = () => {
               </article>
             );
           })}
-          {filteredSummaries.length === 0 && <EmptyState title={t('No tracked client work')} description={t('Try another period or clear the current search and status filters.')} className="m-5" />}
+          {filteredSummaries.length === 0 && <EmptyState title={t('No tracked client work')} description={t(summaries.length === 0 ? 'Companies you work on will appear here.' : 'Try another period or clear the current search and status filters.')} className="m-5" />}
         </div>
       </section>
       <TaskDetailsModal isOpen={Boolean(selectedTask)} task={selectedTask} onClose={closeTask} />

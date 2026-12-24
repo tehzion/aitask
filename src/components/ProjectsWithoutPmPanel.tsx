@@ -35,7 +35,7 @@ const AssignRow = ({ project, openTasks }: { project: Project; openTasks: number
   return <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
     <div className="min-w-0">
       <Link to={`/tasks?projectId=${encodeURIComponent(project.id)}&project=${encodeURIComponent(project.projectName)}`} className="block truncate text-sm font-semibold text-ink hover:text-accent"><span data-i18n-skip>{project.projectName}</span></Link>
-      <p className="truncate text-xs text-muted"><span data-i18n-skip>{project.clientName}</span> · {openTasks} {t('open tasks')}</p>
+      <p className="truncate text-xs text-muted"><span data-i18n-skip>{project.clientName}</span> · {t(openTasks === 1 ? '{count} open task' : '{count} open tasks', { count: openTasks })}</p>
     </div>
     <div className="flex flex-wrap items-center gap-2">
       <select value={managerId} onChange={event => setManagerId(event.target.value)} aria-label={t('ui.pmForProject', { project: project.projectName })}

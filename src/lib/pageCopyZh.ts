@@ -2183,4 +2183,11 @@ registerUiTranslations({
   'The team is working on your changes. You can review again when they are ready.': '团队正在按您的要求修改，完成后您可以再次审核。',
   'You can approve this or ask for changes when it is ready.': '准备好后，您可以批准或要求修改。',
   'You are looking at an earlier month.': '您正在查看较早的月份。',
+  'Planned for this month, delivered on another date': '属于本月计划，在其他日期交付',
+  'Planned for this month': '属于本月计划',
+  'Companies you work on will appear here. If you searched, clear the search to see more.': '您参与的公司会显示在这里。如果您搜索过，请清除搜索以查看更多。',
+  'Companies you work on will appear here.': '您参与的公司会显示在这里。',
+  'This month cannot be shown. Choose another month.': '无法显示此月份，请选择其他月份。',
+  'This month has no plan yet. You can still look at earlier months.': '本月还没有计划，您仍可查看较早的月份。',
+  'Dates covered': '涵盖日期',
 });
