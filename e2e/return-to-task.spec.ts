@@ -102,3 +102,21 @@ test('closing a task opened from a staff home returns to the chosen tab', async 
   await opensAndReturns(page, page.locator('#staff-queue-panel [data-opens-task]').first(), closeTask(page));
   await expect(tabs.getByRole('tab', { selected: true })).toHaveText(name);
 });
+
+test('closing a delivery step returns to that month on the company page', async ({ page }) => {
+  await signIn(page, 'Boss Koo');
+  const address = await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const { tasks, deliverables, serviceCycles } = useStore.getState();
+    const deliverable = deliverables.find(item => serviceCycles.some(cycle => cycle.id === item.cycleId && cycle.status === 'Published'))!;
+    const cycle = serviceCycles.find(item => item.id === deliverable.cycleId)!;
+    useStore.setState({ tasks: tasks.map((task, index) => index ? task : {
+      ...task, title: 'Return step', clientId: cycle.clientId, serviceCycleId: cycle.id, deliverableId: deliverable.id, status: 'In Progress', isCompleted: false,
+    }) });
+    return `/clients/${encodeURIComponent(cycle.clientId)}?tab=delivery&cycleId=${encodeURIComponent(cycle.id)}`;
+  });
+  await page.goto(address);
+  // A long chain of steps starts folded; it must still be open after coming back.
+  await page.locator('summary').filter({ hasText: 'Return step' }).click();
+  await opensAndReturns(page, page.getByRole('link', { name: 'Return step' }).first(), closeTask(page));
+});

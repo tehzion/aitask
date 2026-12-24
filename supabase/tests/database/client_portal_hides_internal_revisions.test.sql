@@ -12,7 +12,7 @@ insert into public.aitask_entities(workspace_id,entity_type,entity_id,parent_id,
 ('pgtap-internal-rev','task','ir-task',null,'{"id":"ir-task","clientId":"notes-co","clientName":"Notes Co","title":"Banner","visibility":"client-visible","status":"In Progress","isCompleted":false,"revisionCount":3,"clientApprovalStatus":"Rejected"}'),
 ('pgtap-internal-rev','comment','c-flagged','ir-task','{"id":"c-flagged","taskId":"ir-task","userId":"pm","text":"Revision requested: tighten the copy","createdAt":"2026-12-01T01:00:00.000Z","visibility":"internal"}'),
 ('pgtap-internal-rev','comment','c-legacy','ir-task','{"id":"c-legacy","taskId":"ir-task","userId":"pm","text":"Revision requested: saved before the flag","createdAt":"2026-12-01T02:00:00.000Z"}'),
-('pgtap-internal-rev','comment','c-team','ir-task','{"id":"c-team","taskId":"ir-task","userId":"pm","text":"Draft is ready for you","createdAt":"2026-12-01T03:00:00.000Z"}'),
+('pgtap-internal-rev','comment','c-team','ir-task','{"id":"c-team","taskId":"ir-task","userId":"pm","text":"Draft is ready for you","createdAt":"2026-12-01T03:00:00.000Z","visibility":"client-visible"}'),
 ('pgtap-internal-rev','comment','c-client','ir-task','{"id":"c-client","taskId":"ir-task","userId":"ir-client","text":"Revision requested: my own words","createdAt":"2026-12-01T04:00:00.000Z"}'),
 ('pgtap-internal-rev','approval','a-ask','ir-task','{"id":"a-ask","taskId":"ir-task","userId":"ir-client","status":"Rejected","note":"Bigger logo","createdAt":"2026-12-01T05:00:00.000Z"}');
 

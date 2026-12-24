@@ -8,5 +8,8 @@ CREATE OR REPLACE FUNCTION private.aitask_public_service_items(p_items jsonb)
  IMMUTABLE
  SET search_path TO ''
 AS $function$
-  select coalesce(jsonb_agg(value - 'unitPriceMinor' - 'workflow'),'[]'::jsonb) from jsonb_array_elements(coalesce(p_items,'[]'::jsonb));
+  select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+    'id', item->'id', 'name', item->'name', 'quantity', item->'quantity', 'unit', item->'unit',
+    'platforms', item->'platforms', 'oneOff', item->'oneOff')) order by position), '[]'::jsonb)
+  from jsonb_array_elements(coalesce(p_items, '[]'::jsonb)) with ordinality as items(item, position);
 $function$;
