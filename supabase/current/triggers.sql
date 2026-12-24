@@ -29,6 +29,7 @@ CREATE TRIGGER aitask_copy_hidden_revision_pricing AFTER INSERT ON public.aitask
 CREATE TRIGGER aitask_create_staff_registration AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION private.aitask_create_staff_registration();
 CREATE TRIGGER aitask_enforce_task_completed_at BEFORE INSERT OR UPDATE OF data ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_enforce_task_completed_at();
 CREATE TRIGGER aitask_enrich_new_notification BEFORE INSERT ON public.aitask_entities FOR EACH ROW WHEN ((new.entity_type = 'notification'::text)) EXECUTE FUNCTION private.aitask_enrich_new_notification();
+CREATE TRIGGER aitask_follow_company_name AFTER INSERT OR UPDATE OF data ON public.aitask_entities FOR EACH ROW WHEN ((new.entity_type = 'client'::text)) EXECUTE FUNCTION private.aitask_follow_company_name();
 CREATE TRIGGER aitask_guard_abandoned_service_refs BEFORE INSERT OR UPDATE OF data ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_guard_abandoned_service_refs();
 CREATE TRIGGER aitask_guard_client_link_login BEFORE UPDATE ON auth.users FOR EACH ROW WHEN ((old.raw_app_meta_data ? 'aitask_client_link'::text)) EXECUTE FUNCTION private.aitask_guard_client_link_login();
 CREATE TRIGGER aitask_guard_client_link_member BEFORE UPDATE ON public.aitask_members FOR EACH ROW EXECUTE FUNCTION private.aitask_guard_client_link_member();
@@ -51,6 +52,7 @@ CREATE TRIGGER aitask_guard_unique_company_name BEFORE INSERT OR UPDATE ON publi
 CREATE TRIGGER aitask_guard_worker_type BEFORE UPDATE ON public.aitask_members FOR EACH ROW EXECUTE FUNCTION private.aitask_guard_worker_type();
 CREATE TRIGGER aitask_increment_entity_version BEFORE UPDATE ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_increment_entity_version();
 CREATE TRIGGER aitask_increment_member_version BEFORE UPDATE ON public.aitask_members FOR EACH ROW EXECUTE FUNCTION private.aitask_increment_member_version();
+CREATE TRIGGER aitask_link_client_login BEFORE INSERT OR UPDATE ON public.aitask_members FOR EACH ROW EXECUTE FUNCTION private.aitask_link_client_login();
 CREATE TRIGGER aitask_notify_hod_review_submission AFTER INSERT OR UPDATE ON public.aitask_entities FOR EACH ROW WHEN ((new.entity_type = 'task'::text)) EXECUTE FUNCTION private.aitask_notify_hod_review_submission();
 CREATE TRIGGER aitask_project_service_entity BEFORE INSERT OR UPDATE ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_project_service_entity();
 CREATE TRIGGER aitask_refresh_cycle_completion AFTER INSERT OR DELETE OR UPDATE ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_refresh_cycle_completion();

@@ -39,6 +39,7 @@ import { stripServiceItemPrices } from './serviceManagement';
 import { enMessages, msg } from './messages';
 import { userFacingText } from './userFacingMessage';
 import { refusalCode } from './refusalCode';
+import { isReadBackType, storedCopyDiffers } from './savedCopy';
 import { useToastStore } from '../store/useToastStore';
 
 import { SECURE_WORKSPACE_ID } from './secureWorkspaceIds';
@@ -1313,8 +1314,12 @@ export const partitionOperationsWithExplicitType = (
 
 // Rows the server confirmed since the last findUnsavedRows check.
 let confirmedRowKeys = new Set<string>();
+// Saved rows not yet compared with the stored copy (see savedCopyNeedsRefresh).
+let rowsToReadBack = new Set<string>();
 
 const applyCommandVersions = (command: SecureCommand, response: CommandResponse) => {
+  command.operations.filter(operation => operation.kind === 'entity' && operation.action !== 'delete' && isReadBackType(operation.entityType))
+    .forEach(operation => rowsToReadBack.add(entityKey(operation.entityType, operation.entityId)));
   command.operations.forEach(operation => confirmedRowKeys.add(entityKey(operation.entityType, operation.entityId)));
   const versions = new Map((response.changed || []).map(item => [entityKey(item.entityType, item.entityId), item]));
   (response.deleted || []).forEach(item => baseline.delete(entityKey(item.entityType, item.entityId)));
@@ -1528,6 +1533,7 @@ const executeCommand = async (
   command: SecureCommand,
   expectedWorkspaceVersion?: number,
 ): Promise<MutationResult<CommandResponse>> => {
+  lastSaveAttempt = { ...lastSaveAttempt, commandType: command.type, saveId: command.id };
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     retainSecureWorkspaceCommand(command);
     return { ok: false, code: 'OFFLINE', error: 'You are offline. Reconnect before retrying this change.' };
@@ -2377,7 +2383,7 @@ export const saveSecureWorkspace = async (
     };
   }
   const pendingOperations = buildOperations(state, options);
-  lastAttemptedEntityTypes = [...new Set(pendingOperations.map(operation => operation.entityType))].sort();
+  lastSaveAttempt = { entityTypes: [...new Set(pendingOperations.map(operation => operation.entityType))].sort() };
   if (pendingOperations.length === 0) {
     const revision = await loadSecureWorkspaceRevision();
     return { ok: true, data: { ok: true, workspaceVersion: revision.version }, commandId: commandId(), workspaceVersion: revision.version };
@@ -2556,14 +2562,48 @@ export const discardSecureWorkspaceCommand = (options: { preserveSession?: boole
 
 export const getRetainedSecureCommand = (): SecureCommand | null => retryableCommand;
 
-// Entity type names (never ids or data) in the most recent save attempt, so a
-// refused save can be diagnosed without reproducing it in the user's browser.
-let lastAttemptedEntityTypes: string[] = [];
-export const getLastAttemptedEntityTypes = (): string[] => lastAttemptedEntityTypes;
+/**
+ * Reads the rows of the save that just finished and tells whether the database
+ * stored something other than what was sent. Without this, the screen keeps the
+ * sent copy and the next save writes it back over the database's own changes.
+ * Best effort: when the rows cannot be read, the normal refresh still applies.
+ */
+export const savedCopyNeedsRefresh = async (): Promise<boolean> => {
+  const rows = [...rowsToReadBack].map(key => baseline.get(key)).filter((row): row is BaselineRow => Boolean(row));
+  rowsToReadBack = new Set();
+  if (rows.length === 0) return false;
+  // Too many to check one by one: refreshing costs less.
+  if (rows.length > 50) return true;
+  try {
+    const invoke = bindSessionRequest(() => withSyncTimeout(supabase.from('aitask_entities')
+      .select('entity_type,entity_id,data')
+      .eq('workspace_id', SECURE_WORKSPACE_ID)
+      .in('entity_type', [...new Set(rows.map(row => row.entityType))])
+      .in('entity_id', rows.map(row => row.entityId))));
+    const { data, error } = await invoke();
+    if (error || !data) return false;
+    const stored = new Map((data as Pick<EntityRow, 'entity_type' | 'entity_id' | 'data'>[]).map(row => [entityKey(row.entity_type, row.entity_id), row.data]));
+    return rows.some(row => {
+      const copy = stored.get(entityKey(row.entityType, row.entityId));
+      // Not returned: this save moved the record out of the member's view.
+      return !copy || storedCopyDiffers(row.entityType, row.data, copy);
+    });
+  } catch {
+    return false;
+  }
+};
+
+// Entity type names, the action type and the save's own random id (never record
+// ids or data) for the most recent save attempt, so a refused save can be
+// diagnosed without reproducing it in the user's browser.
+type SaveAttempt = { entityTypes: string[]; commandType?: SecureCommandType; saveId?: string };
+let lastSaveAttempt: SaveAttempt = { entityTypes: [] };
+export const getLastSaveAttempt = (): SaveAttempt => lastSaveAttempt;
 
 onWorkspaceSessionInvalidated(() => {
   baseline = new Map();
   confirmedRowKeys = new Set();
+  rowsToReadBack = new Set();
   retryableCommand = null;
   retryableBatch = null;
   retryableMemberDepartments = null;

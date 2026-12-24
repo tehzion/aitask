@@ -68,3 +68,22 @@ test('a PM opens a task, can edit it and sees the project HOD as an assignee', a
   const assignee = sheet.getByRole('combobox', { name: 'Assignee', exact: true });
   await expect(assignee.getByRole('option', { name: /^Flow HOD \(HOD\)/ })).toBeAttached();
 });
+
+test('a background refresh keeps what was chosen in the new task form', async ({ page }) => {
+  await seedPm(page);
+  await page.goto('/tasks');
+  await page.getByRole('button', { name: 'New task', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create task', exact: true });
+  await dialog.getByLabel('Task Title').fill('Keep my choices');
+  await dialog.getByLabel(/Assign to Position\/Department/).selectOption('Video Editor');
+  await dialog.getByRole('combobox', { name: 'Assignee', exact: true }).selectOption('pm-flow-staff');
+  await dialog.getByLabel(/^Due Date/i).fill('2030-01-15');
+  const read = () => Promise.all([dialog.getByLabel('Task Title').inputValue(), dialog.getByLabel(/Assign to Position\/Department/).inputValue(), dialog.getByRole('combobox', { name: 'Assignee', exact: true }).inputValue(), dialog.getByLabel(/^Due Date/i).inputValue()]);
+  const before = await read();
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    useStore.setState(state => ({ users: structuredClone(state.users), projects: structuredClone(state.projects), currentUser: structuredClone(state.currentUser) }));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  expect(await read()).toEqual(before);
+});

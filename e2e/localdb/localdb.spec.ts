@@ -1,15 +1,34 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { getBillingToday } from '../../src/lib/monthlyRecords';
 
-const DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const DB = `postgresql://postgres:postgres@127.0.0.1:${Number(process.env.AITASK_LOCALDB_DB_PORT || 54322)}/postgres`;
 const sql = (query: string) => execFileSync('psql', [DB, '-Atc', query]).toString().trim();
 const PASSWORD = 'LocalQa-2026!';
 
+// local_reset.sql is written as if today were in November 2026. Every date in it
+// moves by whole months so "this month" is always the real current month.
+const SEED_MONTH = 2026 * 12 + 10;
+const [thisYear, thisMonth] = getBillingToday().split('-').map(Number);
+const monthsOn = thisYear * 12 + thisMonth - 1 - SEED_MONTH;
+const seedDate = (date: string) => {
+  const [year, month, day] = date.split('-').map(Number);
+  const lastDay = (monthIndex: number) => new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  const target = month - 1 + monthsOn;
+  // The last day of a month stays the last day.
+  const targetDay = day === lastDay(month - 1) ? lastDay(target) : Math.min(day, lastDay(target));
+  return new Date(Date.UTC(year, target, targetDay)).toISOString().slice(0, 10);
+};
+const resetSql = readFileSync(new URL('./local_reset.sql', import.meta.url), 'utf8')
+  .replace(/\b2026-\d{2}-\d{2}/g, seedDate);
+
 // This resets the local QA workspace before each scenario. It must never run
-// against a hosted database; DB above is intentionally fixed to loopback.
+// against a hosted database; DB above is intentionally fixed to loopback, and
+// only its port can be chosen.
 test.beforeEach(() => {
   if (process.env.AITASK_LOCALDB_ALLOW_RESET !== 'yes') throw new Error('Local QA reset deletes workspace entities; use a dedicated local stack and set AITASK_LOCALDB_ALLOW_RESET=yes.');
-  execFileSync('psql', [DB, '-f', new URL('./local_reset.sql', import.meta.url).pathname], { stdio: 'pipe' });
+  execFileSync('psql', [DB, '-f', '-'], { input: resetSql, stdio: ['pipe', 'pipe', 'pipe'] });
 });
 
 const signIn = async (page: Page, who: string) => {
@@ -50,7 +69,7 @@ test('PM actions from the team feedback save to Supabase', async ({ page }) => {
 
   // F2: link an existing task.
   await timed('link a task', async () => {
-    await page.getByRole('combobox', { name: 'Link a task: Social Posts 2' }).selectOption({ label: 'Loose design task · 2026-11-20' });
+    await page.getByRole('combobox', { name: 'Link a task: Social Posts 2' }).selectOption({ label: `Loose design task · ${seedDate('2026-11-20')}` });
     await expectSettled(page);
   });
   expect(sql(`select data->>'deliverableId' from aitask_entities where entity_id='TASK-qa-loose'`)).toBe('DEL-qa-nov-2');
@@ -95,7 +114,6 @@ test('PM actions from the team feedback save to Supabase', async ({ page }) => {
   expect(sql(`select (data->>'visibility')||'|'||(data->>'text') from aitask_entities where entity_type='cycle_comment'`)).toBe('internal|Name corrected from "Social Posts 2" to "Reel 2". Reason: Client asked for a reel');
 
   // F3: cancel a never-published month and close a finished one.
-  const octLabel = await page.evaluate(() => new Intl.DateTimeFormat(document.documentElement.lang || 'en', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(2026, 9, 1)));
   await expect(page.getByText('Never started', { exact: true })).toHaveCount(2);
   await timed('cancel month', async () => {
     await page.getByRole('button', { name: /^Cancel month: / }).first().click();
@@ -106,7 +124,6 @@ test('PM actions from the team feedback save to Supabase', async ({ page }) => {
     await expectSettled(page);
   });
   await expect(page.getByText('Never started', { exact: true })).toHaveCount(0);
-  console.log('[info] oct label', octLabel);
   console.log('[info] cycles', sql(`select string_agg(entity_id||'='||(data->>'status'), ',' order by entity_id) from aitask_entities where entity_type='service_cycle'`));
   expect(sql(`select count(*) from aitask_entities where entity_type='service_cycle' and data->>'status'='Cancelled'`)).toBe('1');
   expect(sql(`select count(*) from aitask_entities where entity_type='service_cycle' and data->>'status'='Draft'`)).toBe('0');
@@ -115,7 +132,8 @@ test('PM actions from the team feedback save to Supabase', async ({ page }) => {
   await page.reload();
   await expect(page.getByText('Reel 2', { exact: true }).first()).toBeVisible();
   await expectSettled(page);
-  expect(errors.filter(text => !/favicon|DevTools/.test(text))).toEqual([]);
+  // The rollout check starts its database without live updates.
+  expect(errors.filter(text => !/favicon|DevTools|\/realtime\/v1\/websocket/.test(text))).toEqual([]);
 });
 
 test('a save whose response is lost is retried without duplicating it', async ({ page }) => {
@@ -148,7 +166,9 @@ test('a save whose response is lost is retried without duplicating it', async ({
   console.log('[info] comments', sql(`select count(*) from aitask_entities where entity_type='cycle_comment'`), sql(`select string_agg(command_type, ',' order by created_at) from aitask_command_receipts`));
   expect(dropped).toBe(1);
   expect(sql(`select data->>'title' from aitask_entities where entity_id='DEL-qa-nov-1'`)).toBe('Posts 1 (launch)');
-  expect(sql(`select count(*) from aitask_entities where entity_type='cycle_comment' and data->>'text' like '%Launch naming'`)).toBe('1');
+  // The note is a second save that starts once the new name is confirmed.
+  await expect.poll(() => sql(`select count(*) from aitask_entities where entity_type='cycle_comment' and data->>'text' like '%Launch naming'`)).toBe('1');
+  await expectSettled(page);
   expect(sql(`select count(*) from aitask_command_receipts where command_type='deliverable.manage'`)).not.toBe('0');
 });
 
@@ -252,7 +272,17 @@ test('timing: plain task create from the project', async ({ page }) => {
   let reloads = 0;
   page.on('request', r => { if (r.url().includes('/auth/v1/user')) reloads += 1; });
   await dialog.getByRole('button', { name: 'Create & open task', exact: true }).click();
-  await expect(dialog).toHaveCount(0, { timeout: 30_000 });
+  await expect(dialog).toHaveCount(0, { timeout: 30_000 }).catch(async error => {
+    // Say why the form stayed open; the screenshot is not kept by the check.
+    console.log('[info] create form', JSON.stringify({
+      messages: await page.locator('[role=status],[role=alert]').allInnerTexts(),
+      buttons: await dialog.getByRole('button').allInnerTexts(),
+      fields: await dialog.locator('input,select').evaluateAll(items => items.map(item => (item as HTMLInputElement).value)),
+      backend: await page.evaluate(async () => { const { useStore } = await import('/src/store/index.ts'); const b = useStore.getState().backend; return [b.status, b.isSaving, b.isPulling, b.hasLocalChanges, b.pendingMutations, b.errorCode, b.error]; }),
+      saved: sql(`select count(*) from aitask_entities where entity_type='task' and data->>'title'='Plain unlinked task'`),
+    }));
+    throw error;
+  });
   console.log('[timing] plain create closed after', Date.now() - clicked, 'ms; auth/user calls', reloads);
 });
 
@@ -368,19 +398,23 @@ test('a save cut off by going offline is sent as soon as the browser is back onl
   await expect(retry).toHaveCount(0);
 });
 
-test('independent and opener-copied tabs retain a pending task without a duplicate resend', async ({ page, context }) => {
+test('independent and opener-copied tabs retain a pending task and save it once', async ({ page, context }) => {
   await signIn(page, 'staff');
   await page.goto('/tasks');
   await expectSettled(page);
   let blocked = true;
   const attempted: string[] = [];
-  const delivered: string[] = [];
+  const answers: { id: string; result: 'saved' | 'already saved' | 'out of date' | 'other' }[] = [];
+  const taskVersion = () => Number(sql(`select version from aitask_entities where entity_id='TASK-qa-loose'`));
+  const versionBefore = taskVersion();
   await context.route('**/rest/v1/rpc/aitask_execute_command', async route => {
     const id = (route.request().postDataJSON() as { p_command_id: string }).p_command_id;
     attempted.push(id);
     if (blocked) { await route.abort('connectionreset'); return; }
-    delivered.push(id);
-    await route.continue();
+    const response = await route.fetch();
+    const answer = await response.json().catch(() => null) as { ok?: boolean; code?: string; replayed?: boolean } | null;
+    answers.push({ id, result: answer?.ok ? (answer.replayed ? 'already saved' : 'saved') : answer?.code === 'CONFLICT' ? 'out of date' : 'other' });
+    await route.fulfill({ response });
   });
   await page.getByRole('button', { name: 'Start work: Loose design task', exact: true }).click();
   await expect.poll(() => attempted.length, { timeout: 15_000 }).toBeGreaterThan(0);
@@ -399,6 +433,15 @@ test('independent and opener-copied tabs retain a pending task without a duplica
   await Promise.all([page.evaluate(() => window.dispatchEvent(new Event('online'))), popup.evaluate(() => window.dispatchEvent(new Event('online')))]);
   await expect.poll(() => sql(`select data->>'status' from aitask_entities where entity_id='TASK-qa-loose'`), { timeout: 40_000 }).toBe('In Progress');
   await expect.poll(() => sql(`select count(*) from aitask_command_receipts where command_id='${commandId}'::uuid`)).toBe('1');
+  // Both tabs hold the same save, so both may send it. The first one is saved;
+  // the other is told the workspace moved on, resends, and hears it is already saved.
+  const results = () => answers.filter(answer => answer.id === commandId).map(answer => answer.result);
+  await expectSettled(page);
+  await expectSettled(popup);
   await page.waitForTimeout(3000);
-  expect(delivered.filter(id => id === commandId)).toHaveLength(1);
+  expect(results().filter(result => result === 'saved')).toHaveLength(1);
+  expect(results()).not.toContain('other');
+  if (results().length > 1) expect(results().at(-1)).toBe('already saved');
+  expect(taskVersion()).toBe(versionBefore + 1);
+  for (const tab of [page, popup]) await expect(tab.getByRole('button', { name: /Retry my changes|Restore saved data/ })).toHaveCount(0);
 });

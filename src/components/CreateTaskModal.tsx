@@ -236,8 +236,30 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
   };
   const requestClose = async () => { if (!isSubmitting && (!formEdited || await confirmDiscard(t))) closeAndReset(); };
 
+  // The defaults belong to one opening. Background refreshes replace the users
+  // and projects this effect reads; applying the defaults again then cleared
+  // the assignee and dates the person had already chosen.
+  const openedWith = React.useRef<{ key: string; projectFilled: boolean } | null>(null);
+  const openingKey = JSON.stringify([currentUser?.id, currentUser?.role, createTaskInitialProjectId, createTaskInitialClientId, createTaskInitialClientName, createTaskInitialDate, createTaskInitialServiceType, createTaskInitialAssignee]);
+  // Runs again with resetForm above when the form is mounted anew.
+  React.useEffect(() => () => { openedWith.current = null; }, []);
   React.useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) { openedWith.current = null; return; }
+    const alreadyOpened = openedWith.current?.key === openingKey;
+    // The project may arrive after the form opened; fill it in once it does.
+    if (alreadyOpened && (openedWith.current!.projectFilled || projectId)) return;
+    if (alreadyOpened) {
+      const lateProject = createTaskInitialProjectId
+        ? assignableProjects.find(project => project.id === createTaskInitialProjectId)
+        : undefined;
+      if (lateProject) {
+        setProjectId(lateProject.id);
+        setClientName(lateProject.clientName);
+        openedWith.current!.projectFilled = true;
+      }
+      return;
+    }
+    {
       const initialMember = createTaskInitialAssignee
         ? users.find(user => user.id === createTaskInitialAssignee && user.role !== 'Client')
         : undefined;
@@ -262,6 +284,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
         setClientName(createTaskInitialClientName);
         openedProjectId = initialProject?.id || '';
       }
+      openedWith.current = { key: openingKey, projectFilled: !createTaskInitialProjectId || Boolean(lockedProject) };
       if (createTaskInitialServiceType) setServiceType(createTaskInitialServiceType);
       // Click reduction: reuse this person's last department, and the last
       // assignee on the same project while they can still be assigned.
@@ -281,7 +304,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
           : departmentChoices.length === 1 ? departmentChoices[0] : '')
       ));
     }
-  }, [assignableProjects, canAssignOthers, createTaskInitialAssignee, createTaskInitialClientId, createTaskInitialClientName, createTaskInitialDate, createTaskInitialProjectId, createTaskInitialServiceType, currentUser, departmentChoices, isOpen, rolePermissions, users]);
+  }, [assignableProjects, canAssignOthers, createTaskInitialAssignee, createTaskInitialClientId, createTaskInitialClientName, createTaskInitialDate, createTaskInitialProjectId, createTaskInitialServiceType, currentUser, departmentChoices, isOpen, openingKey, projectId, rolePermissions, users]);
 
   // Work counted toward a month defaults to that month's last day, once per opening.
   React.useEffect(() => {
