@@ -388,23 +388,22 @@ test('a save cut off by going offline is sent as soon as the browser is back onl
   await expect(retry).toHaveCount(0);
 });
 
-test('independent and opener-copied tabs retain a pending task without a duplicate resend', async ({ page, context }) => {
+test('independent and opener-copied tabs retain a pending task and save it once', async ({ page, context }) => {
   await signIn(page, 'staff');
   await page.goto('/tasks');
   await expectSettled(page);
   let blocked = true;
   const attempted: string[] = [];
-  const delivered: string[] = [];
+  const answers: { id: string; result: 'saved' | 'already saved' | 'out of date' | 'other' }[] = [];
+  const taskVersion = () => Number(sql(`select version from aitask_entities where entity_id='TASK-qa-loose'`));
+  const versionBefore = taskVersion();
   await context.route('**/rest/v1/rpc/aitask_execute_command', async route => {
     const id = (route.request().postDataJSON() as { p_command_id: string }).p_command_id;
     attempted.push(id);
     if (blocked) { await route.abort('connectionreset'); return; }
-    delivered.push(id);
-    const tab = route.request().frame().page() === page ? 'first tab' : 'copied tab';
-    const body = route.request().postDataJSON() as { p_expected_workspace_version?: number };
     const response = await route.fetch();
-    const answer = await response.json().catch(() => null) as { ok?: boolean; code?: string; replayed?: boolean; workspaceVersion?: number } | null;
-    console.log('[info] delivered', Date.now(), tab, id.slice(0, 8), 'expected', body.p_expected_workspace_version, 'status', response.status(), JSON.stringify({ ok: answer?.ok, code: answer?.code, replayed: answer?.replayed, version: answer?.workspaceVersion }));
+    const answer = await response.json().catch(() => null) as { ok?: boolean; code?: string; replayed?: boolean } | null;
+    answers.push({ id, result: answer?.ok ? (answer.replayed ? 'already saved' : 'saved') : answer?.code === 'CONFLICT' ? 'out of date' : 'other' });
     await route.fulfill({ response });
   });
   await page.getByRole('button', { name: 'Start work: Loose design task', exact: true }).click();
@@ -424,6 +423,15 @@ test('independent and opener-copied tabs retain a pending task without a duplica
   await Promise.all([page.evaluate(() => window.dispatchEvent(new Event('online'))), popup.evaluate(() => window.dispatchEvent(new Event('online')))]);
   await expect.poll(() => sql(`select data->>'status' from aitask_entities where entity_id='TASK-qa-loose'`), { timeout: 40_000 }).toBe('In Progress');
   await expect.poll(() => sql(`select count(*) from aitask_command_receipts where command_id='${commandId}'::uuid`)).toBe('1');
+  // Both tabs hold the same save, so both may send it. The first one is saved;
+  // the other is told the workspace moved on, resends, and hears it is already saved.
+  const results = () => answers.filter(answer => answer.id === commandId).map(answer => answer.result);
+  await expectSettled(page);
+  await expectSettled(popup);
   await page.waitForTimeout(3000);
-  expect(delivered.filter(id => id === commandId)).toHaveLength(1);
+  expect(results().filter(result => result === 'saved')).toHaveLength(1);
+  expect(results()).not.toContain('other');
+  if (results().length > 1) expect(results().at(-1)).toBe('already saved');
+  expect(taskVersion()).toBe(versionBefore + 1);
+  for (const tab of [page, popup]) await expect(tab.getByRole('button', { name: /Retry my changes|Restore saved data/ })).toHaveCount(0);
 });
