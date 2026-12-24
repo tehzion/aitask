@@ -34,7 +34,7 @@ const DepartmentDeliveryGlance: React.FC<{ tasks: readonly Task[] }> = ({ tasks 
           <h2 id="department-delivery-title" className="font-semibold text-ink">{t('Department delivery')}</h2>
           <p className="mt-0.5 text-sm text-muted">{t('quality.lastDays', { count: DAYS })}</p>
         </div>
-        <Link to="/reports" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent hover:underline">{t('See details in Reports')}<ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+        <Link to="/reports?view=quality" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent hover:underline">{t('See details in Reports')}<ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
       </div>
       {metrics.completed === 0
         ? <p className="border-t border-line bg-surface/60 px-5 py-4 text-sm text-muted">{t('No finished work in this period yet.')}</p>

@@ -37,6 +37,7 @@ import TaskStageFilterBar from './TaskStageFilterBar';
 // Portfolio replaced the PM dashboard (team feedback, 9 Nov 2026). Its overview
 // (summary, review lanes, stuck work, plans at risk, renewals, project health)
 // sits above the full task list. Lazy so Staff and HOD never load it.
+const LIST_STEP = 50;
 const ServiceRoleDashboard = React.lazy(() => import('./ServiceRoleDashboard'));
 
 // Older links used queue tabs; map them onto the shared stage tabs.
@@ -65,6 +66,7 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
   const stage: TaskStageFilter = searchParams.has(TASK_LIST_SCOPE_PARAM) ? parseTaskStageFilter(searchParams.get(TASK_LIST_SCOPE_PARAM)) : legacyQueueStage[legacyQueue] || 'active';
   const needsActionOnly = legacyQueue === 'needs_action';
   const overdueOnly = searchParams.get('focus') === 'overdue';
+  const unassignedOnly = searchParams.get('focus') === 'unassigned';
   const setParam = (key: string, value: string, defaultValue = 'All') => {
     setSearchParams(previous => {
       const next = new URLSearchParams(previous);
@@ -164,17 +166,24 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
       && (!dueFrom || Boolean(task.dueDate && task.dueDate >= dueFrom))
       && (!dueTo || Boolean(task.dueDate && task.dueDate <= dueTo))
       && (!needsActionOnly || needsActionIds.has(task.id))
-      && (!overdueOnly || isTaskOverdue(task, todayDate));
-  }), [assignee, client, creator, department, dueFrom, dueTo, helpOnly, unacceptedOnly, normalizedSearch, orderedTasks, priority, project, status, locale, needsActionOnly, needsActionIds, overdueOnly, todayDate]);
+      && (!overdueOnly || isTaskOverdue(task, todayDate))
+      && (!unassignedOnly || (isTaskOpen(task) && !task.assignedTo));
+  }), [assignee, client, creator, department, dueFrom, dueTo, helpOnly, unacceptedOnly, normalizedSearch, orderedTasks, priority, project, status, locale, needsActionOnly, needsActionIds, overdueOnly, unassignedOnly, todayDate]);
   const stageCounts = React.useMemo(() => countTasksByStageFilter(unscopedTasks), [unscopedTasks]);
   const filteredTasks = React.useMemo(() => (applyStage ? unscopedTasks.filter(task => isTaskInStageFilter(task, stage)) : unscopedTasks), [applyStage, stage, unscopedTasks]);
+  // Long lists open 50 at a time; a new filter or stage starts from the top again.
+  const listKey = [stage, applyStage, normalizedSearch, client, project, assignee, department, creator, status, priority, dueFrom, dueTo, helpOnly, unacceptedOnly, needsActionOnly, overdueOnly, unassignedOnly, scopeView].join('|');
+  const [listLimit, setListLimit] = React.useState({ key: listKey, count: LIST_STEP });
+  const shownCount = listLimit.key === listKey ? listLimit.count : LIST_STEP;
+  const hasMoreTasks = shownCount < filteredTasks.length;
   const dueTodayOnly = dueFrom === today && dueTo === today;
-  const toggleQuickFilter = (key: 'needs_action' | 'today' | 'overdue') => setSearchParams(previous => {
+  const toggleQuickFilter = (key: 'needs_action' | 'today' | 'overdue' | 'unassigned') => setSearchParams(previous => {
     const next = new URLSearchParams(previous);
     if (key === 'needs_action') { if (needsActionOnly) next.delete('queue'); else next.set('queue', 'needs_action'); }
-    if (key === 'today' || key === 'overdue') { ['focus', 'dueFrom', 'dueTo'].forEach(item => next.delete(item)); }
+    if (key !== 'needs_action') { ['focus', 'dueFrom', 'dueTo'].forEach(item => next.delete(item)); }
     if (key === 'today' && !dueTodayOnly) { next.set('dueFrom', today); next.set('dueTo', today); }
     if (key === 'overdue' && !overdueOnly) next.set('focus', 'overdue');
+    if (key === 'unassigned' && !unassignedOnly) next.set('focus', 'unassigned');
     return next;
   }, { replace: true });
   const taskId = searchParams.get('taskId');
@@ -275,6 +284,7 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
               { id: 'needs_action', label: t('Needs action'), active: needsActionOnly, count: queue.needs_action.length, onToggle: () => toggleQuickFilter('needs_action') },
               { id: 'today', label: t('Due today'), active: dueTodayOnly, onToggle: () => toggleQuickFilter('today') },
               { id: 'overdue', label: t('Overdue'), active: overdueOnly, onToggle: () => toggleQuickFilter('overdue') },
+              ...(isProjectManager || unassignedOnly ? [{ id: 'unassigned', label: t('Not assigned yet'), active: unassignedOnly, onToggle: () => toggleQuickFilter('unassigned') }] : []),
             ]}
           />
 
@@ -287,9 +297,13 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
 
           {taskId && !selectedTask && <UnavailableWork onDismiss={closeTask} />}
           <Surface as="div" id="all-work-panel" className="overflow-hidden divide-y divide-line/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
-            {filteredTasks.map(task => <StaffWorkItem key={task.id} task={task} allTasks={visibleTasks} users={users} onOpen={item => setTaskId(item.id)} />)}
-            {filteredTasks.length === 0 && <div className="px-5 py-16 text-center"><ListFilter aria-hidden="true" className="mx-auto h-6 w-6 text-muted" /><p className="mt-3 font-semibold text-ink">{t(activeFilterCount > 0 || needsActionOnly || overdueOnly ? 'feedback.noMatches' : tasks.length === 0 ? 'feedback.noAssignments' : stage === 'active' ? 'No active tasks. Completed work stays under Completed.' : 'No tasks in this stage.')}</p>{activeFilterCount > 0 ? <button type="button" onClick={clearFilters} className="mt-2 min-h-11 px-2 text-sm font-semibold text-accent hover:underline">{t('Clear filters')}</button> : tasks.length > 0 && stage !== 'active' && <p className="mt-1 text-sm text-muted">{t('Try another stage or clear your filters.')}</p>}</div>}
+            {filteredTasks.slice(0, shownCount).map(task => <StaffWorkItem key={task.id} task={task} allTasks={visibleTasks} users={users} onOpen={item => setTaskId(item.id)} />)}
+            {filteredTasks.length === 0 && <div className="px-5 py-16 text-center"><ListFilter aria-hidden="true" className="mx-auto h-6 w-6 text-muted" /><p className="mt-3 font-semibold text-ink">{t(activeFilterCount > 0 || needsActionOnly || overdueOnly || unassignedOnly ? 'feedback.noMatches' : tasks.length === 0 ? 'feedback.noAssignments' : stage === 'active' ? 'No active tasks. Completed work stays under Completed.' : 'No tasks in this stage.')}</p>{activeFilterCount > 0 ? <button type="button" onClick={clearFilters} className="mt-2 min-h-11 px-2 text-sm font-semibold text-accent hover:underline">{t('Clear filters')}</button> : tasks.length > 0 && stage !== 'active' && <p className="mt-1 text-sm text-muted">{t('Try another stage or clear your filters.')}</p>}</div>}
           </Surface>
+          {hasMoreTasks && <div className="flex flex-wrap items-center justify-center gap-3 text-sm text-muted">
+            <span>{t('ui.firstOf', { shown: shownCount, total: filteredTasks.length })}</span>
+            <Button variant="secondary" onClick={() => setListLimit({ key: listKey, count: shownCount + LIST_STEP })}>{t('Show more')}</Button>
+          </div>}
         </div>
       </section>
 

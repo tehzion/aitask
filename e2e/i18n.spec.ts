@@ -163,7 +163,7 @@ test('client portal and workspace keep user-authored names untouched in Chinese 
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
   await expect(page.getByRole('heading', { name: '首页' })).toBeVisible();
   await expect(page.locator('main').getByText('需要您审阅').first()).toBeVisible();
-  await expect(page.locator('main').getByText('交付进行中').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: '即将开始' })).toBeVisible();
   await expect(page.locator('main').getByText('Dashboard').first()).toBeVisible();
   await expect(page.getByText('2026年8月18日', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('机构团队', { exact: true }).first()).toBeVisible();

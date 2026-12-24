@@ -1,4 +1,5 @@
 import { confirmDiscard } from '../lib/askConfirm';
+import { getTaskDueText } from '../lib/taskDueText';
 import '../lib/pageCopy';
 import { getTaskAssigneeIds, isTaskAssignee } from '../lib/taskAssignees';
 import { acknowledgeActionFeedback, queueActionFeedback } from '../lib/actionFeedback';
@@ -50,8 +51,9 @@ import {
   type CalendarRangeSegment,
 } from '../lib/calendarRanges';
 import { canEditTask as canEditTaskByRole, canChangeTaskDates, getVisibleTasks, canCreateTasksFromAnywhere } from '../lib/access';
+import { isTaskOverdue } from '../lib/taskReporting';
 import { getHolidaysForDate, HOLIDAY_COLORS, type MalaysiaHoliday } from '../lib/malaysiaHolidays';
-import { getRelativeDueDateString, parseOptionalDate } from '../lib/utils';
+import { parseOptionalDate } from '../lib/utils';
 import { getWorkWeekRange } from '../lib/workWeek';
 import { formatLocalizedDate, formatLocalizedMonth, formatLocalizedWeekdayDate } from '../lib/i18n';
 import {
@@ -82,6 +84,8 @@ import { loadPmTeamCalendar } from '../lib/secureWorkspace';
 import { shouldUseSecureSupabase } from '../lib/supabaseClient';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** The day's list shows this many tasks until asked for the rest. */
+const DAY_LIST_LIMIT = 5;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 type DragMode = 'move' | 'start' | 'due';
@@ -768,14 +772,15 @@ const Calendar: React.FC = () => {
     if (task.status === 'Cancelled') {
       return 'border-slate-200 bg-slate-100 text-slate-500 hover:bg-slate-200';
     }
-    const dueDate = parseOptionalDate(task.dueDate);
-    if (dueDate && isBefore(dueDate, new Date()) && !isToday(dueDate)) {
+    if (isTaskOverdue(task, today)) {
       return 'border-red-200 bg-red-50 text-red-900 hover:bg-red-100';
     }
     return 'border-blue-200 bg-blue-50 text-blue-950 hover:bg-blue-100';
   };
 
   const selectedDayTasks = getTasksForDay(selectedDate);
+  const [wholeDay, setWholeDay] = useState<string | null>(null);
+  const showWholeDay = wholeDay === format(selectedDate, 'yyyy-MM-dd');
   const selectedDayHolidays = getHolidaysForDay(selectedDate);
   const selectedDateStr = format(selectedDate, 'yyyy-MM-dd');
   const selectedDaySummary = getCalendarTaskSummary(selectedDayTasks, today);
@@ -1367,17 +1372,11 @@ const Calendar: React.FC = () => {
                   )}
                 </div>
               ) : (
-                selectedDayTasks.map(task => {
+                (showWholeDay ? selectedDayTasks : selectedDayTasks.slice(0, DAY_LIST_LIMIT)).map(task => {
                   const teamOwnerId = teamOwnerByTaskId.get(task.id);
                   const canEdit = !teamOwnerId && canEditTaskByRole(currentUser, task, rolePermissions, { clients: clientProfiles, projects }) && canChangeTaskDates(currentUser, rolePermissions);
                   const dueDate = parseOptionalDate(task.dueDate);
-                  const isOverdue = Boolean(
-                    dueDate
-                    && !task.isCompleted
-                    && task.status !== 'Cancelled'
-                    && isBefore(dueDate, new Date())
-                    && !isToday(dueDate),
-                  );
+                  const isOverdue = isTaskOverdue(task, today);
 
                   return (
                     <article
@@ -1492,12 +1491,17 @@ const Calendar: React.FC = () => {
                           )}
                         >
                           <Clock className="h-3 w-3" aria-hidden="true" />
-                          {getRelativeDueDateString(task.dueDate, task.isCompleted, task.status, locale)}
+                          {getTaskDueText(task, locale)}
                         </p>
                       )}
                     </article>
                   );
                 })
+              )}
+              {!showWholeDay && selectedDayTasks.length > DAY_LIST_LIMIT && (
+                <Button variant="secondary" className="min-h-11 w-full" onClick={() => setWholeDay(selectedDateStr)}>
+                  {t('ui.showAllCount', { count: selectedDayTasks.length })}
+                </Button>
               )}
             </div>
           </div>

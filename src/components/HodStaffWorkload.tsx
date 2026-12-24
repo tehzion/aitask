@@ -11,6 +11,7 @@ import { SECURE_WORKSPACE_ID } from '../lib/secureWorkspace';
 import { parseWorkloadRows, type WorkloadRow } from '../lib/staffWorkload';
 import { Surface } from './ui';
 import { useI18n } from './I18nProvider';
+import WorkloadLine from './WorkloadLine';
 
 type Remote = { key: string; rows: WorkloadRow[] | null };
 
@@ -48,24 +49,15 @@ const HodStaffWorkload = ({ userId, mode, tasks, users, roles, today }: { userId
   }, [mode, requestKey, todayKey]);
 
   const rows = mode === 'local' ? localRows : remote?.key === requestKey ? remote.rows : undefined;
-  return <section aria-labelledby="hod-all-staff-title">
-    <h2 id="hod-all-staff-title" className="text-xl font-semibold tracking-tight text-ink">{t('Staff workload across departments')}</h2>
-    <p className="mt-1 text-sm text-muted">{t('Workload totals across all departments. Task details remain limited to your access.')} {mode === 'supabase' && t('Updates about once a minute.')}</p>
+  return <div>
+    <p className="text-sm text-muted">{t('Workload totals across all departments. Task details remain limited to your access.')} {mode === 'supabase' && t('Updates about once a minute.')}</p>
     <Surface className="mt-4 divide-y divide-line/70 overflow-hidden">
       {rows === undefined ? <p role="status" className="px-5 py-6 text-sm text-muted">{t('Loading staff workload…')}</p>
         : rows === null ? <p role="status" className="px-5 py-6 text-sm text-muted">{t('Staff workload is unavailable. Try again shortly.')}</p>
           : rows.length === 0 ? <p className="px-5 py-6 text-sm text-muted">{t('No staff members available.')}</p>
-            : [...rows].sort((a, b) => b.overdue - a.overdue || b.open - a.open || a.name.localeCompare(b.name)).map(row => <article key={row.id} className="px-5 py-4">
-              <p data-i18n-skip className="font-semibold text-ink">{row.name}</p>
-              <p data-i18n-skip className="mt-1 text-xs text-muted">{row.departments.map(item => getLocalizedDepartment(item, locale)).join(' · ')}</p>
-              <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
-                <div><dt className="text-xs text-muted">{t('Active tasks')}</dt><dd className="calm-number mt-1 font-semibold text-ink">{row.open}</dd></div>
-                <div><dt className="text-xs text-muted">{t('Overdue')}</dt><dd className="calm-number mt-1 font-semibold text-ink">{row.overdue}</dd></div>
-                <div><dt className="text-xs text-muted">{t('Due this week')}</dt><dd className="calm-number mt-1 font-semibold text-ink">{row.dueThisWeek}</dd></div>
-              </dl>
-            </article>)}
+            : [...rows].sort((a, b) => b.overdue - a.overdue || b.open - a.open || a.name.localeCompare(b.name)).map(row => <WorkloadLine key={row.id} name={row.name} detail={row.departments.map(item => getLocalizedDepartment(item, locale)).join(' · ')} open={row.open} overdue={row.overdue} dueThisWeek={row.dueThisWeek} />)}
     </Surface>
-  </section>;
+  </div>;
 };
 
 export default HodStaffWorkload;

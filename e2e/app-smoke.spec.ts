@@ -100,7 +100,7 @@ test('first login reaches the app and critical responsive routes remain usable',
   await releaseNotice.getByRole('button', { name: 'Happy working' }).click();
 
   await expect(page.getByRole('heading', { name: 'Company at a glance' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Needs my attention' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Waiting for you' })).toBeVisible();
   await page.getByRole('tab', { name: 'Portfolio', exact: true }).click();
   await expect(page.getByRole('region', { name: /Company operations/ })).toBeVisible();
   await expect(page.getByText('Contracted monthly value', { exact: true })).toBeVisible();
@@ -735,9 +735,8 @@ test('first login reaches the app and critical responsive routes remain usable',
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Waiting on you' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'In delivery' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Shared updates' })).toBeVisible();
+  await expect(page.getByRole('main').getByText('Review campaign artwork', { exact: true })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Coming up' })).toBeVisible();
   await expect(page.getByText('Workspace analytics')).toHaveCount(0);
   for (const viewport of publicViewports) {
     await page.setViewportSize(viewport);

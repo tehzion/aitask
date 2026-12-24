@@ -1,5 +1,6 @@
 import '../lib/pageCopy';
 import { getTaskAssigneeIds, isTaskAssignee } from '../lib/taskAssignees';
+import { getTaskDueText } from '../lib/taskDueText';
 import '../lib/actionFeedbackCopy';
 import '../lib/taskStageCopy';
 import SystemMessage from '../components/SystemMessage';
@@ -17,7 +18,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { resolveTaskReturnTo } from '../lib/taskReturn';
 import { Badge, Button, PageHeader } from '../components/ui';
 import { cardBase, inputBase, pageShell, tableShell } from '../components/uiTokens';
-import { cn, getRelativeDueDateString, parseOptionalDate } from '../lib/utils';
+import { cn, parseOptionalDate } from '../lib/utils';
 import { canAssignTasksToOthers, canEditTask as canEditTaskByRole, getVisibleProjects, getVisibleTasks, isBossKoo, isPortfolioHomeUser, canCreateTasksFromAnywhere } from '../lib/access';
 import { SkeletonTableRow, SkeletonMobileCard } from '../components/SkeletonCard';
 import { safeHttpsUrl } from '../lib/security';
@@ -789,7 +790,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
                               className={cn('text-sm', isOverdue ? 'font-semibold text-red-700 dark:text-red-300' : 'text-ink')}
                               title={dueDateParsed ? `${t('Due')}: ${formatLocalizedDate(dueDateParsed, locale)}` : t('common.noDueDate')}
                             >
-                              {getRelativeDueDateString(task.dueDate, task.isCompleted, task.status, locale)}
+                              {getTaskDueText(task, locale)}
                             </span>
                           </td>
                           {!isClientUser && <td className="whitespace-nowrap px-3 py-3">
@@ -934,7 +935,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
                                   className={cn("font-medium", isOverdue ? "text-red-600 font-extrabold" : "text-slate-500")}
                                   title={dueDateParsed ? `${t('Due')}: ${formatLocalizedDate(dueDateParsed, locale)}` : t('common.noDueDate')}
                                 >
-                                  {getRelativeDueDateString(task.dueDate, task.isCompleted, task.status, locale)}
+                                  {getTaskDueText(task, locale)}
                                 </span>
                                 <div className="flex items-center gap-1 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200">
                                   <div className="w-4 h-4 rounded-full bg-accent-soft text-accent flex items-center justify-center text-xs font-bold">

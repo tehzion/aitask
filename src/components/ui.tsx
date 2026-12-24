@@ -316,10 +316,10 @@ export const SegmentedTabs = <T extends string,>({ items, value, onChange, label
   );
 };
 
-export const ProgressBar: React.FC<{ value: number; max?: number; label: string; className?: string }> = ({ value, max = 100, label, className }) => {
+export const ProgressBar: React.FC<{ value: number; max?: number; label: string; className?: string; /** For a page that already says the figures in words. */ hideLabel?: boolean }> = ({ value, max = 100, label, className, hideLabel = false }) => {
   const percent = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
   return <div className={className}>
-    <div className="mb-1.5 flex items-center justify-between gap-3 text-xs"><span className="font-medium text-muted">{label}</span><span className="calm-number font-semibold text-ink">{Math.round(percent)}%</span></div>
+    {!hideLabel && <div className="mb-1.5 flex items-center justify-between gap-3 text-xs"><span className="font-medium text-muted">{label}</span><span className="calm-number font-semibold text-ink">{Math.round(percent)}%</span></div>}
     <div className="app-progress h-2 overflow-hidden rounded-full bg-inset ring-1 ring-line/60" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value}>
       <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${percent}%` }} />
     </div>

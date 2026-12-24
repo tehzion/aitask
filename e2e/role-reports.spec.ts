@@ -2,8 +2,7 @@ import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 test('Account reports include assigned work and exclude other departments', async ({ page }) => {
-  // Reports group due work Monday to Saturday, so pin the clock to a Wednesday;
-  // a "due today" task would fall outside the report when the suite runs on a Sunday.
+  // Pin the clock so the four weeks are always the same.
   await page.clock.install({ time: new Date('2026-11-18T04:00:00Z') });
   await page.goto('/login');
   await page.getByLabel('Email or username').fill('Account Demo');
@@ -73,13 +72,15 @@ test('Account reports include assigned work and exclude other departments', asyn
   });
 
   await expect(reportHeading.locator('..').getByText('Internal workspace', { exact: false })).toBeVisible();
-  await expect(page.getByText('Due tasks', { exact: true }).first().locator('..').getByText('1', { exact: true })).toBeVisible();
-  await expect(page.getByText('Open today', { exact: true }).first().locator('..').getByText('1', { exact: true })).toBeVisible();
-  await expect(page.getByText('Assignees in period', { exact: true }).first().locator('..').getByText('1', { exact: true })).toBeVisible();
+  const figures = page.locator('dl[aria-label="Last 4 weeks"]');
+  await expect(figures.getByText('Due', { exact: true }).locator('..')).toContainText('1');
+  await expect(figures.getByText('Still late', { exact: true }).locator('..')).toContainText('0');
 
-  const accountRow = page.getByRole('row').filter({ hasText: 'Account & Finance' });
-  await expect(accountRow).toContainText('1');
-  await expect(page.getByRole('row').filter({ hasText: 'Video Editor' })).toHaveCount(0);
+  // One department needs no department table; its week lists the task.
+  // The first-visit guide can sit over the row, so use the keyboard.
+  await page.getByRole('region', { name: 'Week by week' }).getByRole('button').press('Enter');
+  await expect(page.getByRole('link', { name: 'Account assigned report task' })).toBeVisible();
+  await expect(page.getByText('Production task must stay out of Account reports')).toHaveCount(0);
 
   const desktopA11y = await new AxeBuilder({ page }).include('main').analyze();
   expect(desktopA11y.violations, desktopA11y.violations.map(item => item.id).join(', ')).toEqual([]);
@@ -87,7 +88,6 @@ test('Account reports include assigned work and exclude other departments', asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByText('View weekly data table', { exact: true }).click();
   await expect(page.getByRole('table').first()).toBeVisible();
   const mobileA11y = await new AxeBuilder({ page }).include('main').analyze();
   expect(mobileA11y.violations, mobileA11y.violations.map(item => item.id).join(', ')).toEqual([]);

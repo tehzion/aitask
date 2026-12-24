@@ -49,14 +49,6 @@ const Card: React.FC<{ className?: string; lines?: number }> = ({ className, lin
   <div className={cn(cardBase, 'space-y-4 p-5', className)}><Block className="h-4 w-1/3" />{range(lines).map(index => <Block key={index} className={cn('h-3', index % 2 ? 'w-1/2' : 'w-4/5')} />)}</div>
 );
 
-/** Stands in for a chart card at the height of the real one. */
-export const ChartSkeleton: React.FC = () => (
-  <div className={cn(cardBase, 'p-4 sm:p-5')}>
-    <Block className="h-4 w-1/3" /><Block className="mt-3 h-3 w-2/3" />
-    <div className="mt-5 flex h-64 items-end gap-3">{['h-1/3', 'h-2/3', 'h-1/2', 'h-5/6'].map(height => <Block key={height} className={cn('flex-1', height)} />)}</div>
-  </div>
-);
-
 const Month: React.FC = () => (
   <div className={cn(cardBase, 'grid grid-cols-7 overflow-hidden')}>
     {range(7).map(index => <div key={`day-${index}`} className="flex h-10 items-center justify-center bg-inset"><Block className="h-3 w-5" /></div>)}
@@ -83,7 +75,7 @@ const layouts: Record<PageKind, (portfolio: boolean) => React.ReactNode> = {
   client: () => <><Header meta action /><Tabs count={4} />{withAside(<><Card lines={3} /><Rows count={3} /></>, <Card lines={4} />)}</>,
   clientReport: () => <><Header action /><Metrics count={4} /><Card lines={5} /></>,
   projects: () => <><Header meta action className="lg:min-h-[151px]" /><div className="grid gap-px lg:grid-cols-2">{range(4).map(index => <Card key={index} className="h-60" lines={4} />)}</div></>,
-  reports: () => <><Header meta action /><Tabs /><Metrics count={8} /><div className="grid gap-6 lg:grid-cols-2"><ChartSkeleton /><ChartSkeleton /></div></>,
+  reports: () => <><Header meta action /><Tabs /><Metrics count={4} /><Rows count={4} /></>,
   approvals: () => <><Header action /><Card className="h-[152px]" lines={3} /><Tabs count={2} /><Rows count={4} /></>,
   notifications: () => <><Header /><div><div className={cn(cardBase, 'mb-4 flex h-[72px] items-center gap-3 px-4')}><Block className="h-10 w-full max-w-xs" /></div><Rows count={6} /></div></>,
   settings: () => <><Header /><Tabs count={4} /><Card className="h-80" lines={5} /></>,

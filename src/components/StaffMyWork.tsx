@@ -1,21 +1,22 @@
 import '../lib/pageCopy';
 import { isTaskAssignee } from '../lib/taskAssignees';
+import { getTaskDueText } from '../lib/taskDueText';
 import { isAwaitingHodAssignment } from '../lib/taskWorkflowAccess';
 import { getLocalizedTaskStatus } from '../lib/localeLabels';
 import '../lib/staffWorkflowCopy';
 import { getTaskProgress } from '../lib/taskProgress';
 import React from 'react';
-import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, Clock3, ListChecks, Plus, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, Clock3, ListChecks, Plus, RotateCcw } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
 import type { Task } from '../types';
 import { getDashboardPersona, getVisibleTasks, isDepartmentScopedUser, isHodUser, canCreateTasksFromAnywhere } from '../lib/access';
-import { buildStaffWorkQueue, getHodScopeTasks, getTaskBlockers, getUnavailableTaskDependencyCount, type HodWorkScope, getStaffBucketLabel, getStaffFocusTask, isStaffGuidedActionEnabled, isTaskWaitingOnEarlierSteps, type StaffWorkBucketKey } from '../lib/staffWorkspace';
+import { buildStaffWorkQueue, getHodScopeTasks, getUnavailableTaskDependencyCount, type HodWorkScope, getStaffBucketLabel, getStaffFocusTask, isStaffGuidedActionEnabled, isTaskWaitingOnEarlierSteps, type StaffWorkBucketKey } from '../lib/staffWorkspace';
 import { getMemberDepartments, isMemberInDepartment } from '../lib/departments';
 import { getTeamWorkloadSummaries, isTaskOpen } from '../lib/taskReporting';
 import { isTaskAwaitingAcceptance } from '../lib/taskCompletion';
-import { getRelativeDueDateString, getTodayInputDate } from '../lib/utils';
+import { getTodayInputDate } from '../lib/utils';
 import { pageShell } from './uiTokens';
 import { Button, MetaLine, SegmentedTabs, StatusChip, Surface } from './ui';
 import ShortcutKey from './ShortcutKey';
@@ -27,6 +28,7 @@ import { useI18n } from './I18nProvider';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { getStaffDashboardMetrics } from '../lib/staffDashboard';
 import { useQuickTaskAction } from '../hooks/useQuickTaskAction';
+import WorkloadLine from './WorkloadLine';
 import HodStaffWorkload from './HodStaffWorkload';
 import DepartmentDeliveryGlance from './DepartmentDeliveryGlance';
 import MyDeliveryRecord from './MyDeliveryRecord';
@@ -100,6 +102,7 @@ const StaffMyWork: React.FC = () => {
     return getTeamWorkloadSummaries(departmentTasks, members, 'overall', todayDate)
       .sort((left, right) => right.overdue - left.overdue || right.open - left.open || left.member.name.localeCompare(right.member.name));
   }, [currentUser, departmentTasks, isDepartmentLead, todayDate, users]);
+  const [showOtherStaff, setShowOtherStaff] = React.useState(false);
   // Work waiting on earlier steps sorts last and never becomes the focus card.
   const isBlocked = React.useCallback((task: Task) => isTaskWaitingOnEarlierSteps(task, accessibleTasks), [accessibleTasks]);
   const queue = React.useMemo(
@@ -139,8 +142,9 @@ const StaffMyWork: React.FC = () => {
     ? departmentTasks.filter(task => getUnavailableTaskDependencyCount(task, accessibleTasks) > 0).length
     : unavailableDependencyTaskCount;
   const persona = getDashboardPersona(currentUser);
+  // Department leads get these counts from the queues and the people list.
   const roleInsight = isDepartmentLead
-    ? { title: t('Department context'), values: [[t('Overdue'), departmentTasks.filter(task => isTaskOpen(task) && Boolean(task.dueDate && task.dueDate < today)).length], [t('Waiting review'), departmentTasks.filter(task => isTaskOpen(task) && task.status === 'Waiting Approval').length], [t('Blocked steps'), departmentTasks.filter(task => getTaskBlockers(task, accessibleTasks).length > 0).length]] as const }
+    ? undefined
     : persona === 'operation'
     ? { title: t('Operation context'), values: [[t('Due today'), dueToday], [t('Waiting review'), waitingReview], [t('Blocked steps'), blockedCount]] as const }
     : persona === 'account'
@@ -218,7 +222,7 @@ const StaffMyWork: React.FC = () => {
               <MetaLine className="mt-2"><span data-i18n-skip>{focusTask.clientName}{focusTask.projectName ? ` · ${focusTask.projectName}` : ''}</span> · {t('Assigned')}: <span data-i18n-skip>{users.find(member => member.id === focusTask.assignedTo)?.name || t('Unassigned')}</span></MetaLine>
               <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <StatusChip tone={focusTask.revisionCount > 0 ? 'amber' : focusTask.status === 'In Progress' ? 'blue' : 'slate'}>{focusTask.revisionCount > 0 ? focusRevisionLabel : getLocalizedTaskStatus(focusTask.status, locale)}</StatusChip>
-                <span className="calm-meta">{getRelativeDueDateString(focusTask.dueDate, focusTask.isCompleted, focusTask.status, locale)}</span>
+                <span className="calm-meta">{getTaskDueText(focusTask, locale)}</span>
                 <span className="calm-meta">{t('Priority')}: {t(focusTask.priority)}</span>
                 {isBlocked(focusTask) && <StatusChip tone="slate">{t('Waits on an earlier step')}</StatusChip>}
               </div>
@@ -270,13 +274,13 @@ const StaffMyWork: React.FC = () => {
 
       </div>
 
-      <Surface variant="inset" className="overflow-hidden" aria-labelledby="staff-role-context">
+      {roleInsight && <Surface variant="inset" className="overflow-hidden" aria-labelledby="staff-role-context">
         <div className="px-5 py-4"><h2 id="staff-role-context" className="font-semibold text-ink">{roleInsight.title}</h2></div>
         <div className="grid grid-cols-3 divide-x divide-line border-t border-line bg-surface/60">
           {roleInsight.values.map(([label, value]) => <div key={label} className="px-3 py-4 sm:px-5"><p className="calm-number text-xl font-semibold text-ink">{value}</p><p className="mt-1 text-xs leading-4 text-muted">{label}</p></div>)}
         </div>
-        {contextUnavailableDependencyTaskCount > 0 && <p className="flex items-start gap-2 border-t border-line px-5 py-3 text-sm text-muted"><AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /><span>{t(contextUnavailableDependencyTaskCount === 1 ? '{count} task waits on an earlier step you cannot see. Ask your PM if it is urgent.' : '{count} tasks wait on earlier steps you cannot see. Ask your PM if one is urgent.', { count: contextUnavailableDependencyTaskCount })}</span></p>}
-      </Surface>
+      </Surface>}
+      {contextUnavailableDependencyTaskCount > 0 && <p className="flex items-start gap-2 text-sm text-muted"><AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /><span>{t(contextUnavailableDependencyTaskCount === 1 ? '{count} task waits on an earlier step you cannot see. Ask your PM if it is urgent.' : '{count} tasks wait on earlier steps you cannot see. Ask your PM if one is urgent.', { count: contextUnavailableDependencyTaskCount })}</span></p>}
 
       {isHod && isDepartmentLead && <DepartmentDeliveryGlance tasks={departmentTasks} />}
       {!isDepartmentLead && currentUser && <MyDeliveryRecord tasks={visibleTasks} />}
@@ -296,19 +300,14 @@ const StaffMyWork: React.FC = () => {
         <h2 id="hod-workload-title" className="text-xl font-semibold tracking-tight text-ink">{t('Department workload')}</h2>
         <p className="mt-1 text-sm text-muted">{t('Visible department work only.')}</p>
         <Surface className="mt-4 divide-y divide-line/70 overflow-hidden">
-          {workload.map(summary => <Link key={summary.member.id} to={`/tasks?scope=department&assignee=${encodeURIComponent(summary.member.id)}`} className="block px-5 py-4 hover:bg-inset/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40">
-            <div className="flex items-center justify-between gap-3"><span data-i18n-skip className="font-semibold text-ink">{summary.member.name}</span><ArrowRight aria-hidden="true" className="h-4 w-4 text-muted" /></div>
-            <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
-              <div><dt className="text-xs text-muted">{t('Active tasks')}</dt><dd className="calm-number mt-1 font-semibold text-ink">{summary.open}</dd></div>
-              <div><dt className="text-xs text-muted">{t('Overdue')}</dt><dd className="calm-number mt-1 font-semibold text-ink">{summary.overdue}</dd></div>
-              <div><dt className="text-xs text-muted">{t('Due this week')}</dt><dd className="calm-number mt-1 font-semibold text-ink">{summary.dueThisWeek}</dd></div>
-            </dl>
-          </Link>)}
+          {workload.map(({ member, open, overdue, dueThisWeek }) => <WorkloadLine key={member.id} name={member.name} open={open} overdue={overdue} dueThisWeek={dueThisWeek} to={`/tasks?scope=department&assignee=${encodeURIComponent(member.id)}`} />)}
           {workload.length === 0 && <p className="px-5 py-8 text-sm text-muted">{t('No department members available.')}</p>}
         </Surface>
+        {currentUser && <details className="group mt-2" onToggle={event => setShowOtherStaff(event.currentTarget.open)}>
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control text-sm font-semibold text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 [&::-webkit-details-marker]:hidden">{t('Staff workload across departments')}<ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" /></summary>
+          {showOtherStaff && <HodStaffWorkload userId={currentUser.id} mode={backend.mode} tasks={allTasks} users={users} roles={rolePermissions} today={todayDate} />}
+        </details>}
       </section>}
-
-      {isHod && currentUser && <HodStaffWorkload userId={currentUser.id} mode={backend.mode} tasks={allTasks} users={users} roles={rolePermissions} today={todayDate} />}
 
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <Link to="/calendar" className="inline-flex min-h-11 items-center gap-2 font-semibold text-ink hover:text-accent hover:underline"><CalendarDays className="h-4 w-4" aria-hidden="true" />{t('Open schedule')}</Link>

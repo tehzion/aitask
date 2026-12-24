@@ -54,12 +54,15 @@ const MonthlyOperationalReport: React.FC = () => {
   );
   const report = React.useMemo(() => {
     if (persona === 'client') return null;
+    // A reader without the whole agency sees only their own companies' plans and deliveries.
+    const ownClientIds = new Set([...visibleProjects.map(project => project.clientId), ...visibleTasks.map(task => task.clientId)].filter(Boolean));
+    const inScope = (item: { clientId: string }) => persona === 'boss' || ownClientIds.has(item.clientId);
     const selectedProjects = projectId === 'all' ? visibleProjects : visibleProjects.filter(project => project.id === projectId);
     const selectedClientIds = new Set(selectedProjects.map(project => project.clientId).filter(Boolean));
     const selectedTasks = projectId === 'all' ? visibleTasks : visibleTasks.filter(task => task.projectId === projectId);
-    const selectedDeliverables = projectId === 'all' ? deliverables : deliverables.filter(item => selectedClientIds.has(item.clientId));
-    const selectedPlans = projectId === 'all' ? clientPlans : clientPlans.filter(plan => selectedClientIds.has(plan.clientId));
-    const selectedCycles = projectId === 'all' ? serviceCycles : serviceCycles.filter(cycle => selectedClientIds.has(cycle.clientId));
+    const selectedDeliverables = projectId === 'all' ? deliverables.filter(inScope) : deliverables.filter(item => selectedClientIds.has(item.clientId));
+    const selectedPlans = projectId === 'all' ? clientPlans.filter(inScope) : clientPlans.filter(plan => selectedClientIds.has(plan.clientId));
+    const selectedCycles = projectId === 'all' ? serviceCycles.filter(inScope) : serviceCycles.filter(cycle => selectedClientIds.has(cycle.clientId));
     return getMonthlyOperationalReport({
       month: new Date(`${month}-01T12:00:00`),
       projects: selectedProjects,
@@ -74,8 +77,8 @@ const MonthlyOperationalReport: React.FC = () => {
   if (persona === 'client' || !report) return null;
 
   const exportReport = () => {
-    const headers = [t('Project'), t('Completed tasks'), t('Outstanding tasks'), t('Delayed milestones'), t('Outstanding issues')];
-    const rows = report.projectRows.map(row => [row.project.projectName, row.completedTasks, row.outstandingTasks, row.delayedMilestones, row.overdueItems]);
+    const headers = [t('Project'), t('Completed tasks'), t('Delayed milestones'), ...(report.isPast ? [] : [t('Outstanding tasks'), t('Overdue')])];
+    const rows = report.projectRows.map(row => [row.project.projectName, row.completedTasks, row.delayedMilestones, ...(report.isPast ? [] : [row.outstandingTasks, row.overdueItems])]);
     const url = URL.createObjectURL(createCsvBlob([
       [t('Monthly operational report'), month],
       headers,
@@ -88,15 +91,19 @@ const MonthlyOperationalReport: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const metrics = [
-    { label: t('Active projects'), value: report.activeProjects, tone: 'neutral' },
+  const now = !report.isPast;
+  const metrics: Array<{ label: string; value: React.ReactNode; tone: string }> = [
     { label: t('Completed tasks'), value: report.completedTasks, tone: 'neutral' },
-    { label: t('Outstanding tasks'), value: report.outstandingTasks, tone: 'neutral' },
-    { label: t('Completed deliverables'), value: report.completedDeliverables, tone: 'neutral' },
-    { label: t('Total deliverables'), value: report.totalDeliverables, tone: 'neutral' },
-    { label: t('Pending approvals'), value: report.pendingApprovals, tone: report.pendingApprovals > 0 ? 'warning' : 'neutral' },
-    { label: t('Monthly renewals'), value: report.renewals, tone: 'neutral' },
+    { label: t('Deliverables done'), value: `${report.completedDeliverables} / ${report.totalDeliverables}`, tone: 'neutral' },
     { label: t('Delayed milestones'), value: report.delayedMilestones, tone: report.delayedMilestones > 0 ? 'danger' : 'neutral' },
+    // These describe today, so a month that is over does not show them.
+    ...(now ? [
+      { label: t('Outstanding tasks'), value: report.outstandingTasks, tone: 'neutral' },
+      { label: t('With reviewers'), value: report.withReviewers, tone: report.withReviewers > 0 ? 'warning' : 'neutral' },
+      { label: t('With the client'), value: report.withClient, tone: 'neutral' },
+      { label: t('Contracts ending'), value: report.renewals, tone: 'neutral' },
+      { label: t('Active projects'), value: report.activeProjects, tone: 'neutral' },
+    ] : []),
   ];
 
   return (
@@ -115,12 +122,13 @@ const MonthlyOperationalReport: React.FC = () => {
           <button type="button" onClick={exportReport} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-line bg-surface px-3 text-sm font-semibold text-ink transition hover:bg-inset focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"><Download className="h-4 w-4" aria-hidden="true" />{t('Export monthly CSV')}</button>
         </div>
       </div>
-      <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+      <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8">
         {metrics.map(metric => <div key={metric.label} className="rounded-control bg-inset/60 p-3"><p className={cn('calm-number text-2xl font-semibold', metricTone[metric.tone])}>{metric.value}</p><p className="mt-1 text-xs font-medium text-muted">{metric.label}</p></div>)}
       </div>
+      {report.isPast && <p className="px-5 pb-4 text-sm text-muted">{t('This month is over, so only what happened in it is shown.')}</p>}
       <div className="border-t border-line/70 px-5 py-4">
         <h3 className="font-semibold text-ink">{t('Project-level monthly detail')}</h3>
-        {report.projectRows.length === 0 ? <p className="mt-4 text-sm text-muted">{t('No monthly activity in this period.')}</p> : <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label={t('Monthly project activity')}><table className="w-full min-w-[680px] text-left text-sm"><thead className="text-xs text-muted"><tr><th scope="col" className="px-3 py-2 font-semibold">{t('Project')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Completed tasks')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Outstanding tasks')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Delayed milestones')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Outstanding issues')}</th></tr></thead><tbody className="divide-y divide-line/60">{report.projectRows.map(row => <tr key={row.project.id}><th scope="row" className="px-3 py-3 font-medium text-ink">{row.project.projectName}</th><td className="px-3 py-3 text-right">{row.completedTasks}</td><td className="px-3 py-3 text-right">{row.outstandingTasks}</td><td className={cn('px-3 py-3 text-right', row.delayedMilestones > 0 && 'font-semibold text-red-700 dark:text-red-300')}>{row.delayedMilestones}</td><td className={cn('px-3 py-3 text-right', row.overdueItems > 0 && 'font-semibold text-red-700 dark:text-red-300')}>{row.overdueItems}</td></tr>)}</tbody></table></div>}
+        {report.projectRows.length === 0 ? <p className="mt-4 text-sm text-muted">{t('No monthly activity in this period.')}</p> : <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label={t('Monthly project activity')}><table className="w-full min-w-[680px] text-left text-sm"><thead className="text-xs text-muted"><tr><th scope="col" className="px-3 py-2 font-semibold">{t('Project')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Completed tasks')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Delayed milestones')}</th>{now && <><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Outstanding tasks')}</th><th scope="col" className="px-3 py-2 text-right font-semibold">{t('Overdue')}</th></>}</tr></thead><tbody className="divide-y divide-line/60">{report.projectRows.map(row => <tr key={row.project.id}><th scope="row" className="px-3 py-3 font-medium text-ink">{row.project.projectName}</th><td className="px-3 py-3 text-right">{row.completedTasks}</td><td className={cn('px-3 py-3 text-right', row.delayedMilestones > 0 && 'font-semibold text-red-700 dark:text-red-300')}>{row.delayedMilestones}</td>{now && <><td className="px-3 py-3 text-right">{row.outstandingTasks}</td><td className={cn('px-3 py-3 text-right', row.overdueItems > 0 && 'font-semibold text-red-700 dark:text-red-300')}>{row.overdueItems}</td></>}</tr>)}</tbody></table></div>}
       </div>
     </section>
   );

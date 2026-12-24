@@ -75,7 +75,6 @@ assert(
 );
 assert(/Dashboard-[A-Za-z0-9_-]+[.]js/.test(serviceWorker), 'Dashboard route must be in the install-time precache for first-time offline deep links.');
 assert(/Reports-[A-Za-z0-9_-]+[.]js/.test(serviceWorker), 'Reports route must be in the install-time precache for first-time offline deep links.');
-assert(/ReportsCharts-[A-Za-z0-9_-]+[.]js/.test(serviceWorker), 'Report chart code must be in the install-time precache for first-time offline deep links.');
 assert(/reportsCharts-[A-Za-z0-9_-]+[.]js/.test(serviceWorker), 'Recharts vendor code must be in the install-time precache for first-time offline deep links.');
 
 const headersFor = (source) => new Map(

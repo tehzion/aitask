@@ -1,3 +1,4 @@
+import { addDays } from 'date-fns/addDays';
 import { endOfDay } from 'date-fns/endOfDay';
 import { format } from 'date-fns/format';
 import { isWithinInterval } from 'date-fns/isWithinInterval';
@@ -8,7 +9,7 @@ import type { Department, Task, User } from '../types';
 import { getMemberDepartments, normalizeDepartment } from './departments';
 import { parseOptionalDate } from './utils';
 import { getTaskDeliveredAt, isTaskCompleted, isTaskOpen } from './taskCompletion';
-import { isTaskAssignee } from './taskAssignees';
+import { getTaskAssigneeIds, isTaskAssignee } from './taskAssignees';
 import { summarizeEffort } from './taskEffort';
 export { isTaskInRevision, isTaskOpen } from './taskCompletion';
 import { getDueWeekRange, getWorkWeekRange } from './workWeek';
@@ -20,7 +21,19 @@ export interface OperationsPeriod {
   label: string;
 }
 
-export type DueWorkOutcome = 'onTime' | 'late' | 'upcoming' | 'open' | 'overdue' | 'untracked';
+/** `withReviewer` was handed in by its due date and now waits for a decision. */
+export type DueWorkOutcome = 'onTime' | 'late' | 'upcoming' | 'open' | 'withReviewer' | 'overdue' | 'untracked';
+
+/** Reports' words for each result, the most pressing first. */
+export const OUTCOME_LABELS: Record<DueWorkOutcome, string> = {
+  overdue: 'Still late',
+  withReviewer: 'With reviewers',
+  open: 'Due today',
+  upcoming: 'Not due yet',
+  late: 'Finished late',
+  onTime: 'On time',
+  untracked: 'No finish date',
+};
 
 export interface DueWorkWeek {
   start: Date;
@@ -33,6 +46,7 @@ export interface DueWorkWeek {
   late: number;
   upcoming: number;
   open: number;
+  withReviewer: number;
   overdue: number;
   untracked: number;
   tracked: number;
@@ -98,7 +112,7 @@ const isCancelled = (task: Task) => task.status === 'Cancelled';
 
 export const isTaskOverdue = (task: Task, now = new Date()) => {
   const due = parseOptionalDate(task.dueDate);
-  return Boolean(isTaskOpen(task) && due && due < startOfDay(now));
+  return Boolean(isTaskOpen(task) && due && due < startOfDay(now) && !isHandedInOnTime(task));
 };
 
 /**
@@ -173,10 +187,7 @@ export const getAgencyPulseMetrics = (tasks: Task[], now = new Date(), locale: A
       completed: tasks.filter(task => isTaskCompleted(task) && isInPeriod(task.completedAt, completedWeek.start, completedWeek.end)).length,
       due: dueThisWeek.length,
       remaining: dueThisWeek.filter(isTaskOpen).length,
-      overdue: tasks.filter(task => {
-        const dueDate = parseOptionalDate(task.dueDate);
-        return Boolean(isTaskOpen(task) && dueDate && dueDate < todayStart);
-      }).length,
+      overdue: tasks.filter(task => isTaskOverdue(task, now)).length,
     },
     overall: {
       open: tasks.filter(isTaskOpen).length,
@@ -189,12 +200,8 @@ export const getAgencyPulseMetrics = (tasks: Task[], now = new Date(), locale: A
 };
 
 export const getNeedsAttentionTasks = (tasks: Task[], now = new Date()) => {
-  const todayStart = startOfDay(now);
   const overdue = tasks
-    .filter(task => {
-      const dueDate = parseOptionalDate(task.dueDate);
-      return Boolean(isTaskOpen(task) && dueDate && dueDate < todayStart);
-    })
+    .filter(task => isTaskOverdue(task, now))
     .sort((a, b) => (parseOptionalDate(a.dueDate)?.getTime() || 0) - (parseOptionalDate(b.dueDate)?.getTime() || 0));
   const overdueIds = new Set(overdue.map(task => task.id));
   const waitingApproval = tasks
@@ -225,6 +232,9 @@ export const getRecentCompletionTasks = (
     .sort((a, b) => (parseOptionalDate(b.completedAt)?.getTime() || 0) - (parseOptionalDate(a.completedAt)?.getTime() || 0));
 };
 
+/** How many people the team list marks as needing attention. */
+const ATTENTION_LIMIT = 3;
+
 export const getTeamWorkloadSummaries = (
   tasks: Task[],
   users: User[],
@@ -236,19 +246,16 @@ export const getTeamWorkloadSummaries = (
   const week = getOperationsPeriod(now);
   const completedWeek = getWorkWeekRange(now);
 
-  return users
+  const summaries = users
     .filter(member => member.role !== 'Client' && !member.directoryOnly)
-    .map(member => {
+    .map((member): TeamWorkloadSummary => {
       // Second assignees carry the work too, matching /tasks?assignee= and My work.
       const assignedTasks = tasks.filter(task => isTaskAssignee(task, member.id));
       const openTasks = assignedTasks.filter(isTaskOpen);
       const effort = summarizeEffort(openTasks);
       const dueToday = openTasks.filter(task => isInPeriod(task.dueDate, todayStart, todayEnd)).length;
       const dueThisWeek = openTasks.filter(task => isInPeriod(task.dueDate, week.start, week.end)).length;
-      const overdue = openTasks.filter(task => {
-        const dueDate = parseOptionalDate(task.dueDate);
-        return Boolean(dueDate && dueDate < todayStart);
-      }).length;
+      const overdue = openTasks.filter(task => isTaskOverdue(task, now)).length;
       const completedThisWeek = assignedTasks.filter(task => (
         isTaskCompleted(task) && isInPeriod(task.completedAt, completedWeek.start, completedWeek.end)
       )).length;
@@ -272,10 +279,19 @@ export const getTeamWorkloadSummaries = (
         unsizedOpen: effort.unsized,
       };
     });
+  // One late task is common. The label goes to the few with the most, so it
+  // still points at someone; everyone's overdue number stays visible.
+  const needAttention = new Set(summaries
+    .filter(summary => summary.overdue > 0)
+    .sort((left, right) => right.overdue - left.overdue || right.open - left.open)
+    .slice(0, ATTENTION_LIMIT));
+  return summaries.map(summary => summary.overdue > 0 && !needAttention.has(summary)
+    ? { ...summary, signal: getWorkloadSignal(period, summary.periodOpen, 0, summary.open) }
+    : summary);
 };
 
 /** Each assigned task belongs to its own department, irrespective of the
- * assignee's department order. The caller supplies the authorized task scope. */
+ * assignee's department order, and counts once however many people share it. The caller supplies the authorized task scope. */
 export const getDepartmentWorkloadSummaries = (
   tasks: Task[],
   users: User[],
@@ -284,7 +300,9 @@ export const getDepartmentWorkloadSummaries = (
 ): DepartmentWorkloadSummary[] => {
   const members = users.filter(member => member.role !== 'Client' && !member.directoryOnly);
   const memberIds = new Set(members.map(member => member.id));
-  const assignedTasks = tasks.filter(task => memberIds.has(task.assignedTo));
+  const assignedTasks = tasks.filter(task => getTaskAssigneeIds(task).some(id => memberIds.has(id)));
+  const completedWeek = getWorkWeekRange(now);
+  const dueWeek = getDueWeekRange(now);
   const departments = new Set(members.flatMap(getMemberDepartments));
   assignedTasks.forEach(task => {
     const department = normalizeDepartment(task.department);
@@ -292,17 +310,19 @@ export const getDepartmentWorkloadSummaries = (
   });
   return Array.from(departments).map(department => {
     const departmentTasks = assignedTasks.filter(task => normalizeDepartment(task.department) === department);
-    const summaries = getTeamWorkloadSummaries(departmentTasks, members, period, now);
-    const totals = summaries.reduce((total, summary) => ({
-      dueToday: total.dueToday + summary.dueToday,
-      dueThisWeek: total.dueThisWeek + summary.dueThisWeek,
-      open: total.open + summary.open,
-      overdue: total.overdue + summary.overdue,
-      waitingApproval: total.waitingApproval + summary.waitingApproval,
-      completedThisWeek: total.completedThisWeek + summary.completedThisWeek,
-      periodOpen: total.periodOpen + summary.periodOpen,
-    }), { dueToday: 0, dueThisWeek: 0, open: 0, overdue: 0, waitingApproval: 0, completedThisWeek: 0, periodOpen: 0 });
-    const assignedIds = new Set(departmentTasks.map(task => task.assignedTo));
+    const openTasks = departmentTasks.filter(isTaskOpen);
+    const dueToday = openTasks.filter(task => isInPeriod(task.dueDate, startOfDay(now), endOfDay(now))).length;
+    const dueThisWeek = openTasks.filter(task => isInPeriod(task.dueDate, dueWeek.start, dueWeek.end)).length;
+    const totals = {
+      dueToday,
+      dueThisWeek,
+      open: openTasks.length,
+      overdue: openTasks.filter(task => isTaskOverdue(task, now)).length,
+      waitingApproval: openTasks.filter(task => task.status === 'Waiting Approval').length,
+      completedThisWeek: departmentTasks.filter(task => isTaskCompleted(task) && isInPeriod(task.completedAt, completedWeek.start, completedWeek.end)).length,
+      periodOpen: period === 'today' ? dueToday : period === 'week' ? dueThisWeek : openTasks.length,
+    };
+    const assignedIds = new Set(departmentTasks.flatMap(getTaskAssigneeIds));
     return {
       ...totals,
       department,
@@ -321,14 +341,13 @@ export const getTeamMemberTaskGroups = (
   const todayStart = startOfDay(now);
   const todayEnd = endOfDay(now);
   const week = getOperationsPeriod(now);
-  const assignedTasks = tasks.filter(task => task.assignedTo === memberId);
+  // The same people rule as the count beside the name: second assignees too.
+  const completedWeek = getWorkWeekRange(now);
+  const assignedTasks = tasks.filter(task => isTaskAssignee(task, memberId));
   const openTasks = assignedTasks.filter(isTaskOpen);
 
   const overdue = openTasks
-    .filter(task => {
-      const dueDate = parseOptionalDate(task.dueDate);
-      return Boolean(dueDate && dueDate < todayStart);
-    })
+    .filter(task => isTaskOverdue(task, now))
     .sort(sortByDueDate);
   const today = openTasks
     .filter(task => isInPeriod(task.dueDate, todayStart, todayEnd))
@@ -349,7 +368,7 @@ export const getTeamMemberTaskGroups = (
     .filter(task => !parseOptionalDate(task.dueDate))
     .sort((left, right) => left.title.localeCompare(right.title));
   const completedThisWeek = assignedTasks
-    .filter(task => isTaskCompleted(task) && isInPeriod(task.completedAt, week.start, week.end))
+    .filter(task => isTaskCompleted(task) && isInPeriod(task.completedAt, completedWeek.start, completedWeek.end))
     .sort((left, right) => (
       (parseOptionalDate(right.completedAt)?.getTime() || 0)
       - (parseOptionalDate(left.completedAt)?.getTime() || 0)
@@ -386,7 +405,8 @@ export const getTrackedMonthlyCompletions = (tasks: Task[], now = new Date(), mo
 export const getTrackedWeeklyCompletions = (tasks: Task[], now = new Date(), weeks = 4, locale: AppLocale = 'en') => {
   const currentStart = getWorkWeekRange(now).start;
   return Array.from({ length: weeks }, (_, index) => weeks - index - 1).map(offset => {
-    const { start, end } = getWorkWeekRange(subWeeks(currentStart, offset));
+    const start = subWeeks(currentStart, offset);
+    const end = endOfDay(addDays(start, 6));
     const dueTasks = tasks.filter(task => isInPeriod(task.dueDate, start, end));
     return {
       name: formatLocalizedDate(start, locale),
@@ -402,7 +422,7 @@ export const classifyDueWork = (task: Task, now = new Date()): DueWorkOutcome =>
     if (!due || due >= startOfDay(now) && due <= endOfDay(now)) return 'open';
     if (due > endOfDay(now)) return 'upcoming';
     // Handed in by its due date and waiting on the reviewer: not late.
-    return isHandedInOnTime(task) ? 'open' : 'overdue';
+    return isHandedInOnTime(task) ? 'withReviewer' : 'overdue';
   }
   const due = parseOptionalDate(task.dueDate);
   const deliveredAt = parseOptionalDate(getTaskDeliveredAt(task));
@@ -410,11 +430,15 @@ export const classifyDueWork = (task: Task, now = new Date()): DueWorkOutcome =>
   return deliveredAt <= endOfDay(due) ? 'onTime' : 'late';
 };
 
-/** Groups due work into Monday-to-Saturday cohorts for performance reporting. */
+/**
+ * Groups due work into weeks for performance reporting. Work due on a Sunday
+ * belongs to the week that just ended, so no due task is left out.
+ */
 export const getDueWorkPerformance = (tasks: Task[], now = new Date(), weeks = 4, locale: AppLocale = 'en'): DueWorkWeek[] => {
   const currentStart = getWorkWeekRange(now).start;
   return Array.from({ length: weeks }, (_, index) => weeks - index - 1).map(offset => {
-    const { start, end } = getWorkWeekRange(subWeeks(currentStart, offset));
+    const start = subWeeks(currentStart, offset);
+    const end = endOfDay(addDays(start, 6));
     const cohort = tasks.filter(task => {
       if (isCancelled(task)) return false;
       const due = parseOptionalDate(task.dueDate);
@@ -436,57 +460,13 @@ export const getDueWorkPerformance = (tasks: Task[], now = new Date(), weeks = 4
       late,
       upcoming: countOf('upcoming'),
       open: countOf('open'),
+      withReviewer: countOf('withReviewer'),
       overdue: countOf('overdue'),
       untracked: countOf('untracked'),
       tracked,
       completionRate: tracked ? Math.round((onTime / tracked) * 100) : 0,
     };
   });
-};
-
-export interface DepartmentDueWorkPerformance {
-  name: string;
-  total: number;
-  onTime: number;
-  late: number;
-  upcoming: number;
-  open: number;
-  overdue: number;
-  untracked: number;
-  tracked: number;
-  completionRate: number;
-}
-
-/** Department totals derived from the same cohort outcomes so totals reconcile. */
-export const getDueWorkDepartmentPerformance = (weeks: DueWorkWeek[]): DepartmentDueWorkPerformance[] => {
-  const stats = new Map<string, DepartmentDueWorkPerformance>();
-  weeks.forEach(week => week.outcomes.forEach(({ task, outcome }) => {
-    const name = task.department || 'Unassigned';
-    const entry = stats.get(name) || {
-      name,
-      total: 0,
-      onTime: 0,
-      late: 0,
-      upcoming: 0,
-      open: 0,
-      overdue: 0,
-      untracked: 0,
-      tracked: 0,
-      completionRate: 0,
-    };
-    entry.total += 1;
-    if (outcome === 'onTime') entry.onTime += 1;
-    else if (outcome === 'late') entry.late += 1;
-    else if (outcome === 'upcoming') entry.upcoming += 1;
-    else if (outcome === 'overdue') entry.overdue += 1;
-    else if (outcome === 'untracked') entry.untracked += 1;
-    else entry.open += 1;
-    entry.tracked = entry.onTime + entry.late;
-    stats.set(name, entry);
-  }));
-  return Array.from(stats.values())
-    .map(entry => ({ ...entry, completionRate: entry.tracked ? Math.round((entry.onTime / entry.tracked) * 100) : 0 }))
-    .sort((a, b) => b.total - a.total);
 };
 
 /** Open work with no due date never shows as due or overdue, so it is listed on its own. */

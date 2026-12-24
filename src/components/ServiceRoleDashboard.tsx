@@ -1,28 +1,28 @@
 import '../lib/pageCopy';
 import { getAssignmentStateLabel, isAwaitingHodAssignment } from '../lib/taskWorkflowAccess';
 import React from 'react';
-import { AlertTriangle, CalendarDays, CheckCircle2, Clock3, FileCheck2, UsersRound, WalletCards } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CheckCircle2, ChevronDown, Clock3, FileCheck2, UsersRound, WalletCards } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { isBefore } from 'date-fns/isBefore';
 import { useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
 import { canLinkTaskDelivery, canViewServicePrices, getClientKey, getDashboardPersona, getOwnedPortfolioClientKeys, getVisibleClientNames, getVisibleProjects, getVisibleTasks, isProjectAssignedToUser } from '../lib/access';
 import { formatMoney } from '../lib/serviceManagement';
-import { getTodayInputDate, parseOptionalDate } from '../lib/utils';
+import { getBillingToday } from '../lib/monthlyRecords';
+import { cn, getTodayInputDate, parseOptionalDate } from '../lib/utils';
 import { getRoleWorkSummary } from '../lib/roleWorkSummary';
 import { getMonthHousekeeping, getMonthsToTidy } from '../lib/monthHousekeeping';
 import { isTaskLinkedToDeliverable, rankLinkCandidates, scoreLinkCandidate } from '../lib/deliveryLinks';
 import { projectHasNoHod } from '../lib/taskWorkflowAccess';
 import { canManageServiceCycles } from '../lib/access';
 import MonthsToTidyPanel from './MonthsToTidyPanel';
-import BulkApprovePanel from './BulkApprovePanel';
-import { getClientReviewFollowUps } from '../lib/clientReviewFollowUp';
 import StaffingGapsPanel from './StaffingGapsPanel';
 import { isTaskCompleted } from '../lib/taskCompletion';
 import { isTaskInRevision, isTaskOpen } from '../lib/taskReporting';
 import { CountLabel, DataRow, MetricStrip, ProgressBar, StatGroup, StatusChip, Surface } from './ui';
 import { formatLocalizedDate } from '../lib/i18n';
 import { useI18n } from './I18nProvider';
+import { cardBase } from './uiTokens';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { getContractDaysRemaining, getPlanDeliverySummary, getCompanyTaskActivity } from '../lib/dashboardData';
 import { assessProjectHealth, getPersonalReviewQueues, getPortfolioReviewQueues } from '../lib/pmDashboard';
@@ -134,6 +134,7 @@ const ServiceRoleDashboard = () => {
     users: state.users,
   })));
   const { locale, t } = useI18n();
+  const [showPortfolio, setShowPortfolio] = React.useState(false);
   const persona = getDashboardPersona(store.currentUser);
   const canSeePrices = canViewServicePrices(store.currentUser, store.rolePermissions);
   const now = useLocalToday();
@@ -189,6 +190,8 @@ const ServiceRoleDashboard = () => {
   const activePlans = store.clientPlans.filter(plan => plan.status === 'Active' && inCommercialScope(plan));
   const contractedMonthly = canSeePrices ? activePlans.reduce((sum, plan) => sum + (store.servicePricingSnapshots.find(item => item.parentType === 'client_plan' && item.parentId === plan.id)?.totalMinor || 0), 0) : 0;
   const delivered = store.deliverables.filter(item => item.status === 'Delivered' && inCommercialScope(item));
+  const monthKey = getTodayInputDate(now).slice(0, 7);
+  const deliveredThisMonth = delivered.filter(item => item.deliveredAt && getBillingToday(new Date(item.deliveredAt)).startsWith(monthKey)).length;
   const portfolioReviews = getPortfolioReviewQueues(scopeTasks);
   const waitingInternal = portfolioReviews.internal;
   const waitingClient = portfolioReviews.client;
@@ -289,41 +292,30 @@ const ServiceRoleDashboard = () => {
         const rank = { atRisk: 0, attentionRequired: 1, onTrack: 2 } as const;
         return rank[left.health.health] - rank[right.health.health] || right.health.overdueCount - left.health.overdueCount;
       });
-    // Each task appears once, in the most urgent queue that holds it.
-    const shownIds = new Set<string>();
-    const takeUnseen = (tasks: WorkspaceTask[]) => {
-      const unseen = tasks.filter(task => !shownIds.has(task.id));
-      unseen.forEach(task => shownIds.add(task.id));
-      return unseen;
-    };
     const notAssignedTasks = scopeTasks.filter(task => isTaskOpen(task) && !task.assignedTo);
-    const myDayCandidates = [
-      { key: 'review', title: t('Awaiting your review'), tasks: takeUnseen(personal.mine) },
-      { key: 'finalize', title: t('Ready to finalize'), tasks: takeUnseen(personal.completion) },
-      { key: 'overdue', title: t('Overdue'), tasks: takeUnseen(overdue) },
-      { key: 'today', title: t('Due today'), tasks: takeUnseen(dueToday) },
-      { key: 'unassigned', title: t('Not assigned yet'), tasks: takeUnseen(notAssignedTasks) },
-      { key: 'client-silent', title: t('Client has not responded'), tasks: takeUnseen(getClientReviewFollowUps(scopeTasks, now)) },
-    ];
-    const myDayQueues = myDayCandidates.filter(queue => queue.tasks.length > 0);
-    const emptyMyDayTitles = myDayCandidates.filter(queue => queue.tasks.length === 0).map(queue => queue.title);
+    const foldedCounts = [
+      [monthsToPublish.length, 'Months to start'],
+      [plansAtRisk.length, 'Monthly plans at risk'],
+      [renewingSoon.length, 'Contracts ending'],
+    ].filter(([count]) => Number(count) > 0);
     return <section className="space-y-6" aria-labelledby="portfolio-workbench-title">
       <h2 id="portfolio-workbench-title" className="sr-only">{t('Portfolio delivery')}</h2>
       <MetricStrip scrollOnPhone label={t('Portfolio summary')} items={[
         { label: t('Open tasks'), value: scopeTasks.filter(isTaskOpen).length, to: '/tasks' },
         { label: t('Overdue'), value: overdue.length, to: '/tasks?focus=overdue', tone: 'danger' },
-        { label: t('Due today'), value: dueToday.length, to: '/tasks?period=today' },
+        { label: t('Due today'), value: dueToday.length, to: `/tasks?dueFrom=${todayKey}&dueTo=${todayKey}` },
         { label: t('Awaiting your review'), value: personal.mine.length, to: '/manage?tab=review', tone: 'warning' },
         { label: t('Ready to finalize'), value: personal.completion.length, to: '/manage?tab=review', tone: 'warning' },
         { label: t('Not assigned yet'), value: notAssignedTasks.length, to: '/tasks?focus=unassigned', tone: 'warning' },
       ]} />
-      <section aria-labelledby="pm-day-title" className="space-y-4">
-        <h2 id="pm-day-title" className="text-lg font-semibold text-ink">{t('My day')}</h2>
-        {myDayQueues.map(queue => <TaskQueue key={queue.key} title={queue.title} tasks={queue.tasks} empty="" />)}
-        <BulkApprovePanel tasks={personal.mine} />
-        <BulkApprovePanel tasks={personal.completion} target="Completed" />
-        {myDayQueues.length === 0 && <p className="calm-surface px-5 py-6 text-center text-sm text-muted">{t('Nothing needs your action right now.')}</p>}
-        {emptyMyDayTitles.length > 0 && myDayQueues.length > 0 && <p className="px-1 text-sm text-muted">{t('Nothing waiting in')}: {emptyMyDayTitles.join(' · ')}</p>}
+      {/* Reviews, closing and overdue work live on Manage work; the task list below comes first here. */}
+      <details className={cn(cardBase, 'group')} data-testid="pm-portfolio-details" onToggle={event => setShowPortfolio(event.currentTarget.open)}>
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-panel px-5 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 text-sm font-semibold text-ink">{t('Months, plans and projects')}{foldedCounts.length > 0 && <span className="font-normal text-muted"> · {foldedCounts.map(([count, label]) => `${t(String(label))} ${count}`).join(' · ')}</span>}</span>
+          <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+        </summary>
+        {showPortfolio && <div className="space-y-6 border-t border-line/70 p-4 sm:p-5">
+      <div className="space-y-4">
         <Surface className="overflow-hidden"><div className="flex items-center justify-between border-b border-line/70 px-5 py-4"><h3 className="font-semibold text-ink">{t('Months to start')}</h3></div>
           <ul className="divide-y divide-line/60">{monthsToPublish.map(cycle => <li key={cycle.id} className="px-5 py-3 text-sm"><Link to={`/clients/${encodeURIComponent(cycle.clientId)}?tab=delivery&cycleId=${encodeURIComponent(cycle.id)}#cycle-${encodeURIComponent(cycle.id)}`} className="font-medium text-accent hover:underline"><span data-i18n-skip>{cycle.clientName}</span> · {t('Not started yet')}</Link></li>)}</ul>
           {monthsToPublish.length === 0 && <p className="px-5 py-4 text-sm text-muted">{t('No months waiting to start.')}</p>}
@@ -335,7 +327,7 @@ const ServiceRoleDashboard = () => {
             {suggestion ? <Link to={`/clients/${encodeURIComponent(suggestion.cycle.clientId)}?tab=delivery&cycleId=${encodeURIComponent(suggestion.cycle.id)}#cycle-${encodeURIComponent(suggestion.cycle.id)}`} className="text-accent hover:underline">{t('Suggested deliverable')}: <span data-i18n-skip>{suggestion.item.title}</span></Link> : <span className="text-muted">{t('No clear suggestion')}</span>}
           </li>)}</ul>{unlinkedWork.length === 0 && <p className="px-5 py-4 text-sm text-muted">{t('No unlinked work this month.')}</p>}
         </Surface>
-      </section>
+      </div>
       {/* Unassigned work needs the PM to act, so it is listed here, not under waiting on others. */}
       <StuckWorkPanel tasks={scopeTasks} />
       {plansAtRisk.length > 0 && <Surface className="overflow-hidden" aria-labelledby="pm-plans-risk-title">
@@ -405,6 +397,8 @@ const ServiceRoleDashboard = () => {
       </Surface>
       <Surface variant="inset" className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><p className="text-sm font-semibold text-ink">{t('Commercial summary')}</p><p className="mt-0.5 text-xs text-muted">{activePlans.length} {t(activePlans.length === 1 ? 'active client package.' : 'active client packages.')}</p></div><p className="calm-number text-xl font-semibold text-ink">{canSeePrices ? formatMoney(contractedMonthly, 'MYR', locale) : t('Restricted')}</p></Surface>
       <React.Suspense fallback={null}><DeliveryReviewPanel /></React.Suspense>
+        </div>}
+      </details>
     </section>;
   }
 
@@ -413,7 +407,7 @@ const ServiceRoleDashboard = () => {
     <MetricStrip label={t('Company operations')} items={[
       { label: t('Contracted monthly value'), value: formatMoney(contractedMonthly, 'MYR', locale) },
       { label: t('Active companies'), value: activePlans.length, to: '/clients' },
-      { label: t('Delivered outputs'), value: delivered.length, to: '/clients' },
+      { label: t('Delivered this month'), value: deliveredThisMonth, to: '/clients' },
       { label: t('Plans at risk this month'), value: plansAtRisk.length, to: '/clients', tone: plansAtRisk.length ? 'danger' : undefined },
       { label: t('Monthly contract value at risk'), value: !canSeePrices ? t('Restricted') : riskValueKnown ? formatMoney(riskValue, 'MYR', locale) : t('Unavailable') },
       { label: t('Months to tidy up'), value: monthsToTidy.length, to: '/clients', tone: monthsToTidy.length ? 'warning' : undefined },

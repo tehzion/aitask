@@ -9,6 +9,7 @@ import { parseISO } from 'date-fns/parseISO';
 import { startOfMonth } from 'date-fns/startOfMonth';
 import type { Deliverable, ServiceCycle, Task, User } from '../types';
 import { getClientTaskStage, isAwaitingClientReview, isAwaitingInternalReview } from './clientPortal';
+import { isHandedInOnTime } from './taskReporting';
 import { averageTaskProgress } from './taskProgress';
 import { isDeliverableWorkDone } from './serviceManagement';
 import { getWorkWeekRange } from './workWeek';
@@ -206,7 +207,7 @@ export const buildClientDeliverySummaries = ({
     const overdue = openTasks.filter(task => {
       const due = dateValue(task.dueDate);
       return Boolean(due
-        && (!clientView || (getClientTaskStage(task) === 'active' && !isAwaitingInternalReview(task)))
+        && (clientView ? getClientTaskStage(task) === 'active' && !isAwaitingInternalReview(task) : !isHandedInOnTime(task))
         && isBefore(atStartOfDay(due), todayStart));
     }).length;
     // Progress counts the period's service month only, with finished work
