@@ -21,6 +21,9 @@ test('a page opened without a connection says so, keeps the menu, and opens when
   await page.route('**/src/pages/Reports.tsx*', route => route.abort());
   const menu = page.getByRole('link', { name: 'Reports' }).first();
   await expect(menu).toBeVisible();
+  // The dashboard itself must be complete before the connection goes.
+  await expect(page.locator('#main-content').getByText('Waiting for you')).toBeVisible();
+  await page.waitForLoadState('networkidle');
   await context.setOffline(true);
   await menu.click();
   const main = page.locator('#main-content');
