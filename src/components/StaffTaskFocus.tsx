@@ -36,7 +36,7 @@ import ClientLinkForDelivery from './ClientLinkForDelivery';
 import TaskBriefPanel from './TaskBriefPanel';
 import TaskTimeline from './TaskTimeline';
 import ReviewReplyChips from './ReviewReplyChips';
-import { buildTaskTimeline } from '../lib/taskTimeline';
+import { buildTaskTimeline, getWorkHistoryFields } from '../lib/taskTimeline';
 import { formatLocalizedDistanceToNow } from '../lib/relativeTime';
 import { getVisibleTasks, getTaskAccess } from '../lib/access';
 import { canRequestTaskRevision, getDepartmentReviewers, getInternalReviewLane } from '../lib/taskWorkflowAccess';
@@ -536,6 +536,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           {liveTask.workState?.blocker && <div className="mt-3 rounded-control bg-amber-50 px-3 py-2 text-amber-950 ring-1 ring-amber-200 dark:bg-[#31240f] dark:text-[#fff2c2] dark:ring-[#765d22]" role="status"><p className="font-semibold">{t('Help requested')} · <span className="font-normal">{formatLocalizedDistanceToNow(new Date(liveTask.workState.blocker.openedAt), locale)}</span></p><p data-i18n-skip className="mt-1 whitespace-pre-wrap">{liveTask.workState.blocker.reason}</p></div>}
           {canEdit && isTaskOpen(liveTask) && <div className="mt-3 flex flex-wrap gap-2">
             {!quickAssign && liveTask.assignedTo === currentUser?.id && liveTask.workState?.acceptedBy !== currentUser.id && <Button variant="secondary" className="min-h-10 px-3 py-1.5" disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void saveWork({ kind: 'accept' })}>{t('Accept assignment')}</Button>}
+            {!quickAssign && liveTask.status === 'Pending' && liveTask.assignedTo === currentUser?.id && liveTask.workState?.acceptedBy !== currentUser.id && <p className="order-last basis-full text-xs text-muted">{t('Starting work also accepts the task.')}</p>}
             {/* Only opens the form, so a background refresh must not swallow the click; sending still waits. */}
             {/* The reviewer does not need to chase themself. */}
             {!(liveTask.status === 'Waiting Approval' && (reviewAction || guidedAction.kind === 'advance')) && <Button variant="quiet" className="min-h-10" disabled={isSaving || Boolean(pendingSave) || backend.upgradeRequired === true} onClick={() => { setHelpMode(liveTask.status === 'Waiting Approval' ? 'review' : 'help'); setHelpOpen(true); }}>{t(liveTask.status === 'Waiting Approval' ? 'Request review update' : 'Request help or handover')}</Button>}
@@ -610,7 +611,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           <details className="group mt-4">
             <summary id="staff-task-history" className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 [&::-webkit-details-marker]:hidden"><span aria-hidden="true" className="text-muted transition-transform group-open:rotate-90">›</span>{t('History')} <span className="calm-number text-xs font-medium text-muted">{(liveTask.workHistory || []).length + (liveTask.approvalHistory || []).length}</span></summary>
           <div className="mt-2 space-y-3 border-l border-line pl-4">
-            {[...(liveTask.workHistory || [])].reverse().map(event => <article key={event.id} className="text-sm"><p className="text-ink"><span data-i18n-skip className="font-semibold">{users.find(member => member.id === event.userId)?.name || t('Team member')}</span> · {event.fields.map(field => t(workFieldLabels[field] || 'Task updated')).join(', ')}</p><time className="mt-1 block text-xs text-muted">{formatLocalizedDistanceToNow(new Date(event.createdAt), locale)}</time></article>)}
+            {[...(liveTask.workHistory || [])].reverse().map(event => <article key={event.id} className="text-sm"><p className="text-ink"><span data-i18n-skip className="font-semibold">{users.find(member => member.id === event.userId)?.name || t('Team member')}</span> · {getWorkHistoryFields(event.fields).map(field => t(workFieldLabels[field] || 'Task updated')).join(', ')}</p><time className="mt-1 block text-xs text-muted">{formatLocalizedDistanceToNow(new Date(event.createdAt), locale)}</time></article>)}
             {[...(liveTask.approvalHistory || [])].reverse().map(event => {
               const author = users.find(user => user.id === event.userId);
               return (
