@@ -46,6 +46,7 @@ const signalLabels: Record<TeamWorkloadSignal, string> = {
   available: 'Available',
   balanced: 'Balanced',
   busy: 'Busy',
+  overdue: 'Overdue',
   attention: 'Attention',
 };
 
@@ -53,6 +54,7 @@ const signalClasses: Record<TeamWorkloadSignal, string> = {
   available: 'border-emerald-200 bg-emerald-50 text-emerald-700',
   balanced: 'border-blue-200 bg-blue-50 text-blue-700',
   busy: 'border-amber-200 bg-amber-50 text-amber-700',
+  overdue: 'border-amber-200 bg-amber-50 text-amber-700',
   attention: 'border-red-200 bg-red-50 text-red-700',
 };
 
@@ -86,7 +88,7 @@ const WorkloadSignal = ({ summary }: { summary: TeamWorkloadSummary }) => {
     className={cn('inline-flex rounded-md border px-2 py-1 text-xs font-semibold', signalClasses[summary.signal])}
     title={t('Based on assigned due work for the selected period; this is not a performance score.')}
   >
-    {t(signalLabels[summary.signal])}
+    {summary.signal === 'overdue' ? t('ui.overdueCount', { count: summary.overdue }) : t(signalLabels[summary.signal])}
   </span>
   );
 };

@@ -295,6 +295,8 @@ describe('counts and lists agree', () => {
     const tasks = people.flatMap((person, index) => Array.from({ length: index + 1 }, (_, n) => makeTask({ id: `${person.id}-${n}`, assignedTo: person.id, dueDate: '2026-07-20' })));
     const summaries = getTeamWorkloadSummaries(tasks, people, 'week', now);
     expect(summaries.filter(row => row.signal === 'attention').map(row => row.member.id)).toEqual(['p3', 'p4', 'p5']);
-    expect(summaries[0]).toMatchObject({ overdue: 1, signal: 'available' });
+    // Late work is never called available: the count is shown instead.
+    expect(summaries[0]).toMatchObject({ overdue: 1, signal: 'overdue' });
+    expect(summaries.every(row => row.overdue === 0 || !['available', 'balanced'].includes(row.signal))).toBe(true);
   });
 });
