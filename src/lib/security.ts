@@ -518,6 +518,7 @@ export const parseTask = (value: unknown): Task | null => {
     notes: optionalText(value.notes, 20_000),
     isCompleted: value.isCompleted === true,
     completedAt: safeIsoTimestamp(value.completedAt),
+    finishedOnTime: typeof value.finishedOnTime === 'boolean' ? value.finishedOnTime : undefined,
     revisionCount: Math.max(0, Number(value.revisionCount) || 0),
     clientRating: parseClientRating(value.clientRating),
     dateChange: parseDateChange(value.dateChange),

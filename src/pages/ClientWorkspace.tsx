@@ -5,6 +5,7 @@ import ModalShell from '../components/ModalShell';
 import '../lib/actionFeedbackCopy';
 import { formatLocalizedDateRange } from '../lib/i18n';
 import { getClientTaskTitle } from '../lib/clientPortal';
+import { getClosedReportMonths } from '../lib/clientMonthReport';
 import { msg, type MessageDescriptor } from '../lib/messages';
 import type { UiFeedback } from '../lib/actionFeedback';
 import UnavailableWork from '../components/UnavailableWork';
@@ -221,7 +222,7 @@ const OperationsClientWorkspace = () => {
   const [detailsPlanId, setDetailsPlanId] = React.useState<string | null>(null);
   const [activationConfirmOpen, setActivationConfirmOpen] = React.useState(false);
   const activationTitleId = React.useId();
-  if (!client) return store.currentUser?.role === "Client" ? <Navigate to="/projects" replace /> : <UnavailableWork />;
+  if (!client) return store.currentUser?.role === "Client" ? <Navigate to="/clients" replace /> : <UnavailableWork />;
 
   const canManagePlans = canManageClientPlans(
     store.currentUser,
@@ -261,7 +262,7 @@ const OperationsClientWorkspace = () => {
     client.id,
   ).filter(task => canLinkTaskDelivery(store.currentUser, task, store.rolePermissions, { users: store.users, clients: store.clients, projects: store.projects }));
   if (!canOpenServiceClient(store.currentUser, client.clientName, store.tasks, store.rolePermissions, store.clients, store.projects, client.id)) {
-    if (store.currentUser?.role === "Client") return <Navigate to="/projects" replace />;
+    if (store.currentUser?.role === "Client") return <Navigate to="/clients" replace />;
     const departmentLead = isDepartmentScopedUser(store.currentUser, store.rolePermissions);
     return <UnavailableWork hint={departmentLead ? t('You can see this company through your department work, but no service workspace is assigned to you.') : undefined} />;
   }
@@ -662,7 +663,7 @@ const OperationsClientWorkspace = () => {
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {(isBossKoo(store.currentUser) || store.currentUser?.role === "Project Manager") && (
+            {(isClient ? getClosedReportMonths(client, cycles, today).length > 0 : isBossKoo(store.currentUser) || store.currentUser?.role === "Project Manager") && (
               <Link to={`/clients/${encodeURIComponent(client.id)}/report`} className="inline-flex min-h-10 items-center rounded-control border border-line bg-surface px-3 text-sm font-semibold text-ink hover:bg-inset focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
                 {t("Monthly report")}
               </Link>

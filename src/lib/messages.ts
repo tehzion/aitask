@@ -161,13 +161,6 @@ export const enMessages = {
   'rating.oneStar': '{count} star',
   'rating.stars': '{count} stars',
   'clientPortal.viewAllReviews': 'View all {count} review requests',
-  'clientReport.timingTitle': 'Agency completion and your approval',
-  'clientReport.timingDescription': 'On-time and late results use the agency completion date against the deadline. Your approval date is recorded separately and does not change the agency timing result. Missing dates are never estimated.',
-  'clientReport.agencyDate': 'Agency completion date',
-  'clientReport.approvalDate': 'Client approval date',
-  'clientReport.noDate': 'No recorded date',
-  'clientReport.notApproved': 'Not yet approved',
-  'clientReport.stage': 'Client review stage',
 
   'common.close': 'Close',
   'common.closePanel': 'Close panel',

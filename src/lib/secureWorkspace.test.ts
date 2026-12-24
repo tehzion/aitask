@@ -85,6 +85,8 @@ describe('Client portal command projection', () => {
       recurrenceFrequency: 'Weekly',
       dueReminderSent: true,
       clientProjection: true,
+      // Read-only: the server refuses an approval that carries an unknown field.
+      finishedOnTime: true,
       updatedAt: '2026-08-01T10:00:00.000Z',
     });
 

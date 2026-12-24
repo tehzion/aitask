@@ -143,13 +143,6 @@ export const zhMessages: Record<keyof typeof enMessages, string> = {
   'rating.oneStar': '{count} 星',
   'rating.stars': '{count} 星',
   'clientPortal.viewAllReviews': '查看全部 {count} 项审阅请求',
-  'clientReport.timingTitle': '团队完成时间与您的批准时间',
-  'clientReport.timingDescription': '按时与延迟结果根据团队完成日期和截止日期计算。您的批准日期单独记录，不影响团队交付时间结果。缺失日期不会被估算。',
-  'clientReport.agencyDate': '团队完成日期',
-  'clientReport.approvalDate': '客户批准日期',
-  'clientReport.noDate': '未记录日期',
-  'clientReport.notApproved': '尚未批准',
-  'clientReport.stage': '客户审阅阶段',
 
   'common.close': '关闭',
   'common.closePanel': '关闭面板',

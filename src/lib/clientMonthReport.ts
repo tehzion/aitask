@@ -28,9 +28,34 @@ export interface ClientMonthReport {
   comingUp: Task[];
 }
 
+const belongsTo = (client: { id?: string; clientName: string }, item: { clientId?: string; clientName?: string }) => (
+  client.id && item.clientId ? item.clientId === client.id : (item.clientName || '').trim().toLowerCase() === client.clientName.trim().toLowerCase()
+);
+
 export const parseReportMonth = (value: string | null | undefined, now = new Date()) => (
   value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : format(now, 'yyyy-MM')
 );
+
+/**
+ * The months a client may open, newest first: over on the calendar, and every
+ * plan month that starts in them closed by the team. Until then the figures
+ * can still change.
+ */
+export const getClosedReportMonths = (
+  client: { id?: string; clientName: string },
+  cycles: readonly ServiceCycle[],
+  now = new Date(),
+) => {
+  const thisMonth = getBillingToday(now).slice(0, 7);
+  const closed = new Map<string, boolean>();
+  cycles
+    .filter(cycle => belongsTo(client, cycle) && cycle.status !== 'Draft' && cycle.status !== 'Cancelled')
+    .forEach(cycle => {
+      const month = cycle.periodStart.slice(0, 7);
+      closed.set(month, closed.get(month) !== false && cycle.status === 'Completed');
+    });
+  return [...closed].filter(([month, isClosed]) => isClosed && month < thisMonth).map(([month]) => month).sort().reverse();
+};
 
 const inRange = (value: string | undefined, start: Date, end: Date) => {
   const time = Date.parse(value || '');
@@ -47,10 +72,7 @@ export const buildClientMonthReport = (
 ): ClientMonthReport => {
   const monthStart = startOfMonth(parseOptionalDate(`${month}-01`) || new Date());
   const monthEnd = endOfMonth(monthStart);
-  const key = client.clientName.trim().toLowerCase();
-  const isClients = (item: { clientId?: string; clientName?: string }) => (
-    client.id && item.clientId ? item.clientId === client.id : (item.clientName || '').trim().toLowerCase() === key
-  );
+  const isClients = (item: { clientId?: string; clientName?: string }) => belongsTo(client, item);
   // Only work the client can see belongs in their report.
   const shared = tasks.filter(task => isClients(task) && task.visibility !== 'internal');
 
@@ -78,7 +100,8 @@ export const buildClientMonthReport = (
   const withDueDate = completed.filter(task => parseOptionalDate(task.dueDate));
   // The same rule as the agency's own reports: judged on the day the work was
   // handed in, in the workspace's time zone, not on the day it was approved.
-  const onTime = withDueDate.filter(task => getBillingToday(new Date(getTaskDeliveredAt(task) || task.completedAt || '')) <= task.dueDate).length;
+  // A client is not sent the hand-in time, so the server answers for them.
+  const onTime = withDueDate.filter(task => task.finishedOnTime ?? getBillingToday(new Date(getTaskDeliveredAt(task) || task.completedAt || '')) <= task.dueDate).length;
 
   const decisions = shared.flatMap(task => task.approvalHistory || []).filter(event => inRange(event.createdAt, monthStart, monthEnd));
   const ratings = shared.map(task => task.clientRating).filter((rating): rating is NonNullable<Task['clientRating']> => Boolean(rating && inRange(rating.ratedAt, monthStart, monthEnd)));
