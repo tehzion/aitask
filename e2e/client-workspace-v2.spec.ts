@@ -251,8 +251,10 @@ test('Client Home counts the entire review queue', async ({ page }) => {
       visibility: 'client-visible' as const, status: 'Completed', isCompleted: true,
       clientApprovalStatus: 'Pending' as const, dueDate: due, completedAt: completion.toISOString(),
       comments: [], approvalHistory: [],
+      // Six separate pieces of work, not six steps of one deliverable.
+      deliverableId: undefined, serviceCycleId: undefined,
     }));
-    useStore.setState({ currentUser: { ...client, mustResetPassword: false },
+    useStore.setState({ currentUser: { ...client, mustResetPassword: false }, deliverables: [],
       tasks: [...tasks, { ...tasks[0], id: 'Timing approved', title: 'Timing approved', clientApprovalStatus: 'Approved',
         approvalHistory: [{ id: 'approval', userId: client.id, status: 'Approved', createdAt: approval.toISOString() }] }],
       backend: { ...state.backend, mode: 'local', status: 'local', hasLocalChanges: false, pendingMutations: 0 },
