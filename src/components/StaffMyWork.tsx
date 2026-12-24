@@ -2,7 +2,7 @@ import { usePageMemory } from '../hooks/usePageMemory';
 import '../lib/pageCopy';
 import { isTaskAssignee } from '../lib/taskAssignees';
 import { getTaskDueText } from '../lib/taskDueText';
-import { isAwaitingHodAssignment } from '../lib/taskWorkflowAccess';
+import { canApproveTaskInternally, isAwaitingHodAssignment } from '../lib/taskWorkflowAccess';
 import { getLocalizedTaskStatus } from '../lib/localeLabels';
 import '../lib/staffWorkflowCopy';
 import { getTaskProgress } from '../lib/taskProgress';
@@ -28,6 +28,9 @@ import { formatLocalizedWeekdayDate } from '../lib/i18n';
 import { useI18n } from './I18nProvider';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { getStaffDashboardMetrics } from '../lib/staffDashboard';
+import { useQuickAssign } from '../hooks/useQuickAssign';
+import { useAssigneeWorkload, type AssigneeWorkload } from '../hooks/useAssigneeWorkload';
+import QuickAssignSelect from './QuickAssignSelect';
 import { useQuickTaskAction } from '../hooks/useQuickTaskAction';
 import WorkloadLine from './WorkloadLine';
 import HodStaffWorkload from './HodStaffWorkload';
@@ -38,10 +41,11 @@ import MyDeliveryRecord from './MyDeliveryRecord';
  * The focus card's main button is the next step when it takes one click, such
  * as Start work or Send for review; opening the task stays beside it (role audit).
  */
-const FocusTaskActions: React.FC<{ task: Task; openLabel: string; onOpen: () => void }> = ({ task, openLabel, onOpen }) => {
+const FocusTaskActions: React.FC<{ task: Task; openLabel: string; openFirst?: boolean; onOpen: () => void }> = ({ task, openLabel, openFirst, onOpen }) => {
   const { t } = useI18n();
   const quickAction = useQuickTaskAction(task);
-  if (!quickAction) {
+  // Work is looked at before it is approved, so a review opens the task.
+  if (!quickAction || openFirst) {
     return <Button data-opens-task={task.id} onClick={onOpen} className="w-full lg:w-auto">{openLabel} <ArrowRight className="h-4 w-4" /></Button>;
   }
   return (
@@ -50,6 +54,19 @@ const FocusTaskActions: React.FC<{ task: Task; openLabel: string; onOpen: () => 
       <Button data-opens-task={task.id} variant="secondary" onClick={onOpen} className="w-full lg:w-auto">{openLabel}</Button>
     </div>
   );
+};
+
+/** Handing the task to Staff happens on the row; the title still opens it. */
+const AwaitingAssignmentRow: React.FC<{ task: Task; workload?: AssigneeWorkload; onOpen: () => void }> = ({ task, workload, onOpen }) => {
+  const { t } = useI18n();
+  const quickAssign = useQuickAssign(task);
+  return <div className="flex flex-col sm:flex-row sm:items-center">
+    <button type="button" data-opens-task={task.id} onClick={onOpen} className="flex min-w-0 flex-1 items-center justify-between gap-3 px-5 py-4 text-left hover:bg-inset/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40">
+      <span className="min-w-0"><span data-i18n-skip className="line-clamp-2 font-semibold text-ink">{task.title}</span><span className="mt-1 block text-xs text-muted"><span data-i18n-skip>{task.projectName || task.clientName}</span> · {t('Priority')}: {t(task.priority)}</span></span>
+      <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted" />
+    </button>
+    {quickAssign && <div className="flex px-5 pb-4 sm:w-56 sm:pb-0 sm:pl-0"><QuickAssignSelect task={task} quickAssign={quickAssign} workload={workload} className="min-h-11 sm:min-h-10" /></div>}
+  </div>;
 };
 
 const bucketOrder: StaffWorkBucketKey[] = ['needs_action', 'up_next', 'waiting', 'done'];
@@ -96,6 +113,7 @@ const StaffMyWork: React.FC = () => {
       : [],
     [currentUser, isHod, visibleTasks],
   );
+  const assigneeWorkload = useAssigneeWorkload(awaitingStaffAssignment.length > 0);
   const departmentTasks = React.useMemo(() => visibleTasks.filter(task => isMemberInDepartment(currentUser, task.department)), [currentUser, visibleTasks]);
   const workload = React.useMemo(() => {
     if (!isDepartmentLead || !currentUser) return [];
@@ -116,7 +134,11 @@ const StaffMyWork: React.FC = () => {
     }),
     [allTasks, clients, currentUser, deliverables, isBlocked, isHod, projects, rolePermissions, serviceCycles, taskStatuses, tasks, today, users],
   );
-  const focusTask = getStaffFocusTask(queue, isBlocked);
+  const canReviewTask = (task: Task) => canApproveTaskInternally(currentUser, task, rolePermissions, { users, clients, projects });
+  // For an HOD: work to review, work to hand out and help to answer, before a Staff member's own task.
+  const focusTask = getStaffFocusTask(queue, isBlocked, task => isHod && (canReviewTask(task) || Boolean(task.workState?.blocker)
+    || (task.assignedTo === currentUser?.id && isAwaitingHodAssignment(task))));
+  const focusIsReview = Boolean(focusTask) && isHod && canReviewTask(focusTask!);
   const focusRevisionLabel = useRevisionAllowance(focusTask ?? { revisionCount: 0, projectId: undefined }).label;
   // Nothing is left to do while every waiting task waits for a colleague's help.
   const onlyWaitingForHelp = queue.waiting.length > 0 && queue.waiting.every(task => task.workState?.blocker?.openedBy === currentUser?.id);
@@ -200,10 +222,7 @@ const StaffMyWork: React.FC = () => {
           <StatusChip tone="amber">{awaitingStaffAssignment.length}</StatusChip>
         </div>
         <Surface className="mt-4 divide-y divide-line/70 overflow-hidden">
-          {awaitingStaffAssignment.slice(0, 8).map(task => <button key={task.id} type="button" data-opens-task={task.id} onClick={() => openTask(task.id)} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left hover:bg-inset/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40">
-            <span className="min-w-0"><span data-i18n-skip className="block truncate font-semibold text-ink">{task.title}</span><span className="mt-1 block text-xs text-muted"><span data-i18n-skip>{task.projectName || task.clientName}</span> · {t('Priority')}: {t(task.priority)}</span></span>
-            <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted" />
-          </button>)}
+          {awaitingStaffAssignment.slice(0, 8).map(task => <AwaitingAssignmentRow key={task.id} task={task} workload={assigneeWorkload} onOpen={() => openTask(task.id)} />)}
         </Surface>
       </section>}
       {focusTask ? (
@@ -211,7 +230,7 @@ const StaffMyWork: React.FC = () => {
           <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-end">
             <div className="min-w-0">
               <p className="calm-eyebrow">{t(focusTask.workState?.blocker ? 'Help requested' : 'Do this next')}</p>
-              <h2 data-i18n-skip id="staff-focus-title" className="mt-2 text-balance text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{focusTask.title}</h2>
+              <h2 data-i18n-skip id="staff-focus-title" className="mt-2 line-clamp-3 text-balance text-xl font-semibold tracking-tight text-ink sm:line-clamp-none sm:text-3xl">{focusTask.title}</h2>
               <MetaLine className="mt-2"><span data-i18n-skip>{focusTask.clientName}{focusTask.projectName ? ` · ${focusTask.projectName}` : ''}</span> · {t('Assigned')}: <span data-i18n-skip>{users.find(member => member.id === focusTask.assignedTo)?.name || t('Unassigned')}</span></MetaLine>
               <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <StatusChip tone={focusTask.revisionCount > 0 ? 'amber' : focusTask.status === 'In Progress' ? 'blue' : 'slate'}>{focusTask.revisionCount > 0 ? focusRevisionLabel : getLocalizedTaskStatus(focusTask.status, locale)}</StatusChip>
@@ -227,7 +246,7 @@ const StaffMyWork: React.FC = () => {
                 </div>
               )}
             </div>
-            <FocusTaskActions task={focusTask} openLabel={isHod && focusTask.assignedTo === currentUser?.id && isAwaitingHodAssignment(focusTask) ? t('Assign to…') : t('Open task')} onOpen={() => openTask(focusTask.id)} />
+            <FocusTaskActions task={focusTask} openFirst={focusIsReview} openLabel={focusIsReview ? t('Review work') : isHod && focusTask.assignedTo === currentUser?.id && isAwaitingHodAssignment(focusTask) ? t('Assign to…') : t('Open task')} onOpen={() => openTask(focusTask.id)} />
           </div>
         </section>
       ) : (

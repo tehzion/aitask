@@ -40,6 +40,9 @@ import { buildTaskTimeline } from '../lib/taskTimeline';
 import { formatLocalizedDistanceToNow } from '../lib/relativeTime';
 import { getVisibleTasks, getTaskAccess } from '../lib/access';
 import { canRequestTaskRevision, getDepartmentReviewers, getInternalReviewLane } from '../lib/taskWorkflowAccess';
+import { useQuickAssign } from '../hooks/useQuickAssign';
+import { useAssigneeWorkload } from '../hooks/useAssigneeWorkload';
+import QuickAssignSelect from './QuickAssignSelect';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import ConfirmDialog from './ConfirmDialog';
 import { askConfirm } from '../lib/askConfirm';
@@ -170,6 +173,8 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
     else { setPendingSave(null); setError(t('The pending update was not saved. Review your draft before sending it again.')); observedResolution.current = false; }
   }, [backend, currentUser?.id, finishSave, isSaving, pendingSave, tasks, t]);
 
+  const quickAssign = useQuickAssign(liveTask);
+  const assigneeWorkload = useAssigneeWorkload(Boolean(quickAssign));
   if (!liveTask) return null;
 
   const visibleTasks = getVisibleTasks(currentUser, tasks, rolePermissions, { users, clients, projects });
@@ -360,9 +365,10 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
     setRevisionNoteOpen(true);
     window.setTimeout(() => revisionNoteField.current?.focus(), 0);
   };
-  // Starting or handing in belongs to the person doing the work, so it is not the big button for anyone else.
-  const doingForSomeoneElse = ['In Progress', 'Waiting Approval'].includes(guidedAction.targetStatus || '')
-    && ![liveTask.assignedTo, liveTask.secondaryAssigneeId].includes(currentUser?.id);
+  // Starting or handing in belongs to the person doing the work, so it is not the big button for anyone else,
+  // nor for an HOD who still has to hand the task to Staff.
+  const startIsSecondary = ['In Progress', 'Waiting Approval'].includes(guidedAction.targetStatus || '')
+    && (Boolean(quickAssign) || ![liveTask.assignedTo, liveTask.secondaryAssigneeId].includes(currentUser?.id));
 
   // Only a genuinely missing requirement gets a footer message; evidence is
   // required solely for delivery-linked work.
@@ -401,7 +407,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
         >
           <CheckCircle2 className="h-4 w-4" />{isSaving ? t('Saving…') : t('Approve internal review')}
         </Button> : guidedAction.kind === 'advance' && guidedAction.targetStatus ? <Button aria-busy={isSaving}
-          variant={doingForSomeoneElse ? 'secondary' : 'primary'}
+          variant={startIsSecondary ? 'secondary' : 'primary'}
           className="sm:min-w-40"
           disabled={mutationLocked || !canEdit || isSaving || Boolean(pendingSave) || guidedAction.disabled || Boolean(guidedActionError) || pendingStatus !== null}
           aria-describedby={guidedActionError ? completionHintId : undefined}
@@ -512,6 +518,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
         </section>}
         <section aria-labelledby="staff-work-ownership" className="text-sm">
           <h3 id="staff-work-ownership" className="sr-only">{t('People')}</h3>
+          {quickAssign && <div className="mb-4 flex"><QuickAssignSelect task={liveTask} quickAssign={quickAssign} workload={assigneeWorkload} className="min-h-11" /></div>}
           <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
             <dt className="text-muted">{t('Assigned')}</dt>
             <dd className="min-w-0 break-words font-medium text-ink"><span data-i18n-skip>{assignee?.name || t('Unassigned')}{secondaryAssignee ? `, ${secondaryAssignee.name}` : ''}</span></dd>
@@ -522,9 +529,10 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           {pendingSave?.workIntent && !pendingSave.rejected && <p className="mt-2 text-muted" role="status">{t('Awaiting save confirmation')}</p>}
           {liveTask.workState?.blocker && <div className="mt-3 rounded-control bg-amber-50 px-3 py-2 text-amber-950 ring-1 ring-amber-200 dark:bg-[#31240f] dark:text-[#fff2c2] dark:ring-[#765d22]" role="status"><p className="font-semibold">{t('Help requested')} · <span className="font-normal">{formatLocalizedDistanceToNow(new Date(liveTask.workState.blocker.openedAt), locale)}</span></p><p data-i18n-skip className="mt-1 whitespace-pre-wrap">{liveTask.workState.blocker.reason}</p></div>}
           {canEdit && isTaskOpen(liveTask) && <div className="mt-3 flex flex-wrap gap-2">
-            {liveTask.assignedTo === currentUser?.id && liveTask.workState?.acceptedBy !== currentUser.id && <Button variant="secondary" className="min-h-10 px-3 py-1.5" disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void saveWork({ kind: 'accept' })}>{t('Accept assignment')}</Button>}
+            {!quickAssign && liveTask.assignedTo === currentUser?.id && liveTask.workState?.acceptedBy !== currentUser.id && <Button variant="secondary" className="min-h-10 px-3 py-1.5" disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void saveWork({ kind: 'accept' })}>{t('Accept assignment')}</Button>}
             {/* Only opens the form, so a background refresh must not swallow the click; sending still waits. */}
-            <Button variant="quiet" className="min-h-10" disabled={isSaving || Boolean(pendingSave) || backend.upgradeRequired === true} onClick={() => { setHelpMode(liveTask.status === 'Waiting Approval' ? 'review' : 'help'); setHelpOpen(true); }}>{t(liveTask.status === 'Waiting Approval' ? 'Request review update' : 'Request help or handover')}</Button>
+            {/* The reviewer does not need to chase themself. */}
+            {!(liveTask.status === 'Waiting Approval' && (reviewAction || guidedAction.kind === 'advance')) && <Button variant="quiet" className="min-h-10" disabled={isSaving || Boolean(pendingSave) || backend.upgradeRequired === true} onClick={() => { setHelpMode(liveTask.status === 'Waiting Approval' ? 'review' : 'help'); setHelpOpen(true); }}>{t(liveTask.status === 'Waiting Approval' ? 'Request review update' : 'Request help or handover')}</Button>}
             {liveTask.workState?.blocker && <Button variant="quiet" className="min-h-10" disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void saveWork({ kind: 'unblock' })}>{t('Clear blocker')}</Button>}
           </div>}
           {helpOpen && canEdit && <form className="mt-3" onSubmit={event => void submitHelp(event)}>

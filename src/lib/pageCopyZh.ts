@@ -2179,4 +2179,5 @@ registerUiTranslations({
   'Keep task': '保留任务',
   'Send back': '退回修改',
   'Add a file or link': '添加文件或链接',
+  'Review work': '查看并审核',
 });

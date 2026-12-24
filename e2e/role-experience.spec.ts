@@ -104,3 +104,45 @@ test('sending work back asks what to fix, and cancelling a task asks first', asy
   await question.getByRole('button', { name: 'Cancel task' }).click();
   await expect.poll(status).toBe('Cancelled');
 });
+
+test('an HOD hands work to Staff from the home page, and reviews come before Staff members\' own tasks', async ({ page }) => {
+  await openAs(page, 'HOD Demo');
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const { tasks, projects } = useStore.getState();
+    const base = { ...tasks.find(task => !task.isCompleted && task.projectId)!, workflowStepId: undefined, dependsOnTaskIds: [], department: 'Designer' as const, secondaryAssigneeId: undefined, createdBy: 'u-admin', approvalMode: 'hod' as const, workflowStepKind: undefined, predecessorTaskIds: undefined, generatedFromDeliverable: undefined, deliverableId: undefined, serviceCycleId: undefined, reviewAccess: undefined, isCompleted: false };
+    useStore.setState({
+      projects: projects.map(project => ({ ...project, hodMemberIds: ['u-hod-demo-local'] })),
+      tasks: [
+        { ...base, id: 'rx-late', title: 'Late Staff task', assignedTo: 'u-staff-demo-local', status: 'In Progress', dueDate: '2020-01-01' },
+        { ...base, id: 'rx-review', title: 'Work to review', assignedTo: 'u-staff-demo-local', status: 'Waiting Approval', dueDate: '2099-01-01', workState: { reviewRequestedAt: new Date().toISOString() } },
+        { ...base, id: 'rx-hand', title: 'Work to hand out', assignedTo: 'u-hod-demo-local', responsibleHodId: 'u-hod-demo-local', assignmentState: 'pending_hod', status: 'Pending', dueDate: '2099-02-01' },
+      ],
+    });
+  });
+  await page.goto('/');
+  await expect(page.locator('#staff-focus-title')).toHaveText('Work to review');
+  await expect(page.getByRole('button', { name: 'Review work' })).toBeVisible();
+  // The chosen tab is fully on screen, not cut off at the edge.
+  await expect(page.getByRole('tab', { name: 'Department work' })).toBeInViewport({ ratio: 0.95 });
+
+  await page.getByRole('button', { name: /Work to hand out/ }).click();
+  const panel = page.getByRole('dialog', { name: 'Work to hand out' });
+  await expect(panel.getByLabel('Assign to…: Work to hand out')).toBeVisible();
+  await panel.getByRole('button', { name: 'Close Work to hand out' }).click();
+  await page.goto('/');
+  await page.getByLabel('Assign to…: Work to hand out').selectOption('u-staff-demo-local');
+  await expect(page.getByText('Tasks Awaiting Staff Assignment')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(async () => (await import('/src/store/index.ts')).useStore.getState().tasks.find(task => task.id === 'rx-hand')!.assignedTo)).toBe('u-staff-demo-local');
+});
+
+test('a saved change on a long company page is confirmed where the person is working', async ({ page }) => {
+  await openAs(page, 'Boss Koo');
+  await page.goto('/clients/demo-service-client-urban');
+  const status = page.getByLabel(/^Deliverable status:/).last();
+  await status.scrollIntoViewIfNeeded();
+  const next = await status.evaluate((select: HTMLSelectElement) => [...select.options].find(option => !option.disabled && option.value !== select.value)?.value);
+  await status.selectOption(next!);
+  await expect(page.getByText('Changes saved.')).toBeInViewport();
+  await expect.poll(async () => (await page.getByRole('tablist', { name: 'Client workspace' }).boundingBox())!.y).toBeLessThan(110);
+});

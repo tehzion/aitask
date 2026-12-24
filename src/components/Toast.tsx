@@ -69,7 +69,8 @@ export const ToastContainer: React.FC = () => {
 
   if (!target) return null;
   return createPortal(
-    <div className="pointer-events-none fixed left-4 right-4 top-[calc(5rem+env(safe-area-inset-top))] z-[130] flex select-none flex-col items-end gap-2.5 desk:bottom-5 desk:left-auto desk:right-5 desk:top-auto">
+    // In a dialog it sits above the footer, so the next step stays readable.
+    <div className={cn('pointer-events-none fixed left-4 right-4 top-[calc(5rem+env(safe-area-inset-top))] z-[130] flex select-none flex-col items-end gap-2.5 desk:left-auto desk:right-5 desk:top-auto', target.getAttribute('role') === 'dialog' ? 'desk:bottom-24 desk:right-10' : 'desk:bottom-5')}>
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} />
       ))}

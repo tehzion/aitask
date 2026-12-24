@@ -19,7 +19,7 @@ export interface QuickAssign {
  * eligible Staff, and only while nothing else saves.
  * With no Staff, it returns no options and the row keeps "Start work".
  */
-export const useQuickAssign = (task: Task): QuickAssign | null => {
+export const useQuickAssign = (task: Task | null | undefined): QuickAssign | null => {
   const state = useStore(useShallow(store => ({
     currentUser: store.currentUser,
     rolePermissions: store.rolePermissions,
@@ -32,7 +32,7 @@ export const useQuickAssign = (task: Task): QuickAssign | null => {
 
   const options = React.useMemo(() => {
     const { currentUser, rolePermissions, users, clients, projects, backend } = state;
-    if (!currentUser || task.assignedTo !== currentUser.id) return null;
+    if (!task || !currentUser || task.assignedTo !== currentUser.id) return null;
     if (!isDepartmentScopedUser(currentUser, rolePermissions) || !isAwaitingHodAssignment(task) || isTaskAssignmentLocked(task)) return null;
     if (backend.upgradeRequired === true || isPendingMutationResolution(backend) || backend.isSaving || backend.hasLocalChanges || Boolean(backend.pendingMutations)) return null;
     if (!getTaskAccess(currentUser, task, rolePermissions, { users, clients, projects }).canAssign) return null;
@@ -42,7 +42,7 @@ export const useQuickAssign = (task: Task): QuickAssign | null => {
   }, [state, task]);
 
   const assign = React.useCallback(async (memberId: string) => {
-    if (!options || busy || !options.some(user => user.id === memberId)) return;
+    if (!task || !options || busy || !options.some(user => user.id === memberId)) return;
     const toast = useToastStore.getState().addToast;
     setBusy(true);
     try {
@@ -58,7 +58,7 @@ export const useQuickAssign = (task: Task): QuickAssign | null => {
     } finally {
       setBusy(false);
     }
-  }, [busy, options, task.id]);
+  }, [busy, options, task]);
 
   return options ? { options, assign, busy } : null;
 };

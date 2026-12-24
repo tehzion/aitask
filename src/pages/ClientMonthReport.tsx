@@ -70,7 +70,7 @@ const ClientMonthReport: React.FC = () => {
         {isClient ? <span /> : <Link to={`/clients/${encodeURIComponent(client.id)}`} className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-muted hover:text-ink">
           <ArrowLeft aria-hidden="true" className="h-4 w-4" />{t('Back to company')}
         </Link>}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 text-sm text-muted">
             <span className="shrink-0 whitespace-nowrap">{t('Month')}</span>
             {isClient

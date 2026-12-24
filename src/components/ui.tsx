@@ -263,6 +263,17 @@ export const SegmentedTabs = <T extends string,>({ items, value, onChange, label
     pendingFocusId.current = null;
   }, [items, value]);
 
+  // On a phone the row scrolls sideways; the chosen tab must not sit cut off at its edge.
+  const selectedIndex = items.findIndex(item => item.id === value);
+  React.useLayoutEffect(() => {
+    const tab = tabsRef.current[selectedIndex];
+    const row = tab?.parentElement;
+    if (!tab || !row || row.scrollWidth <= row.clientWidth) return;
+    const left = tab.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft;
+    if (left < row.scrollLeft) row.scrollLeft = left;
+    else if (left + tab.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = left + tab.offsetWidth - row.clientWidth;
+  }, [selectedIndex, items.length]);
+
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     let nextIndex: number | undefined;
     if (event.key === 'ArrowRight') nextIndex = (index + 1) % items.length;
