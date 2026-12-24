@@ -287,7 +287,7 @@ const TeamWorkload: React.FC<TeamWorkloadProps> = ({ tasks, users, onCreateTaskF
         </div>
 
         <div className="hidden overflow-x-auto xl:block">
-          <table className="w-full min-w-[1020px] text-left text-sm">
+          <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3 font-semibold">{t('Team member')}</th>

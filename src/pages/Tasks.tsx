@@ -746,7 +746,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
         {viewType === 'table' ? (
           <>
             <div className="hidden overflow-x-auto xl:block">
-              <table className="w-full min-w-[960px] text-left text-sm text-muted">
+              <table className="w-full min-w-[860px] text-left text-sm text-muted">
                 <thead className="border-b border-line bg-inset/60 text-sm text-muted">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-semibold">{t('Task')}</th>
@@ -773,7 +773,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
                           onClick={() => setSelectedTask(task)}
                           onContextMenu={(e) => handleRowContextMenu(e, task)}
                         >
-                          <td className="max-w-[26rem] px-4 py-3">
+                          <td className="w-2/5 max-w-0 px-4 py-3">
                             <div data-i18n-skip className="truncate text-sm font-medium text-muted">{task.clientName}{task.projectName ? ` · ${task.projectName}` : ''}{!isClientUser && task.department ? ` · ${getLocalizedDepartment(task.department, locale)}` : ''}</div>
                             <button
                               type="button"
@@ -782,7 +782,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
                             ><span data-i18n-skip>{task.title}</span></button>
                             {!isClientUser && <NextStepText task={task} />}
                           </td>
-                          {!isClientUser && <td className="whitespace-nowrap px-3 py-3">
+                          {!isClientUser && <td className="min-w-32 px-3 py-3">
                             <span data-i18n-skip className="text-sm">{getTaskAssigneeIds(task).map(getUserName).join(', ') || t('Unassigned')}</span>
                           </td>}
                           <td className="whitespace-nowrap px-3 py-3">
