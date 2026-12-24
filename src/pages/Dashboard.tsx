@@ -39,9 +39,7 @@ import AgencyDeliveryHealth from '../components/AgencyDeliveryHealth';
 import ManagementOverview from '../components/ManagementOverview';
 
 const DeliveryReviewPanel = React.lazy(() => import('../components/DeliveryReviewPanel'));
-import NeedsMyAttention from '../components/NeedsMyAttention';
-import ProjectsWithoutPmPanel from '../components/ProjectsWithoutPmPanel';
-import NextMonthPlansPanel from '../components/NextMonthPlansPanel';
+import BossOverview from '../components/BossOverview';
 import RenewalSignals from '../components/RenewalSignals';
 import { useI18n } from '../components/I18nProvider';
 import { isLocalServiceDemoEnabled, LOCAL_SERVICE_DEMO_URBAN_CLIENT_ID } from '../mock/localServiceDemo';
@@ -68,7 +66,7 @@ const StatCard = ({ title, value, to }: StatCardProps) => (
 const PORTFOLIO_PAGE_SIZE = 25;
 
 const Dashboard: React.FC = () => {
-  const { projects, tasks: allTasks, users, currentUser, rolePermissions, backend, setCreateTaskModalOpen, hasLocalServiceDemo, registrations, clientPlans, serviceCycles, clientProfiles, pricingSnapshots } = useStore(useShallow(state => ({
+  const { projects, tasks: allTasks, users, currentUser, rolePermissions, backend, setCreateTaskModalOpen, hasLocalServiceDemo, clientPlans, serviceCycles, clientProfiles, pricingSnapshots } = useStore(useShallow(state => ({
     projects: state.projects,
     tasks: state.tasks,
     users: state.users,
@@ -77,7 +75,6 @@ const Dashboard: React.FC = () => {
     backend: state.backend,
     setCreateTaskModalOpen: state.setCreateTaskModalOpen,
     hasLocalServiceDemo: state.clients.some(client => client.id === LOCAL_SERVICE_DEMO_URBAN_CLIENT_ID),
-    registrations: state.registrations,
     clientPlans: state.clientPlans,
     serviceCycles: state.serviceCycles,
     clientProfiles: state.clients,
@@ -235,19 +232,18 @@ const Dashboard: React.FC = () => {
   const showStaffOperations = currentUser?.role === 'Staff' || currentUser?.role === 'HOD';
   const showClientPortal = currentUser?.role === 'Client';
 
+  const [showBossMore, setShowBossMore] = React.useState(false);
   const bossBriefing = useMemo(() => {
     if (!showBossOperations) return null;
-    const pendingRegs = (registrations || []).filter(reg => reg.status === 'Pending');
     const renewing = (clientPlans || []).filter(plan => {
       if (plan.status !== 'Active' || !plan.contractEndDate) return false;
       const days = getContractDaysRemaining(plan.contractEndDate, today);
       return days !== null && days >= 0 && days <= 30;
     });
     return {
-      pendingRegs,
       renewals: renewing.sort((a, b) => (a.contractEndDate || '').localeCompare(b.contractEndDate || '')),
     };
-  }, [clientPlans, registrations, showBossOperations, today]);
+  }, [clientPlans, showBossOperations, today]);
 
   const onboardingSteps = useMemo(() => {
     if (!showBossOperations) return [];
@@ -624,31 +620,21 @@ const Dashboard: React.FC = () => {
 
             {bossTab === 'overview' && (
               <div id="boss-panel-overview" role="tabpanel" aria-labelledby="boss-tab-overview" tabIndex={0} className="space-y-6">
-                {bossBriefing && bossBriefing.pendingRegs.length > 0 && (
-                  <Link to="/approvals" className={cn(cardBase, 'flex flex-wrap items-center gap-4 p-5 transition-colors hover:bg-inset/50')}>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold text-ink">{t('Registrations waiting for approval')}</span>
-                      <span className="mt-0.5 block text-sm text-muted">
-                        {bossBriefing.pendingRegs.length} {t('pending registrations need your review.')}
-                      </span>
-                    </span>
-                    <span className="inline-flex min-h-9 items-center rounded-control bg-accent px-3 text-sm font-semibold text-white">{t('Review')}</span>
-                  </Link>
-                )}
-
-                <NeedsMyAttention />
-                <NextMonthPlansPanel />
-                <ProjectsWithoutPmPanel />
-                <ManagementOverview part="summary" />
-                <AgencyDeliveryHealth />
-                <React.Suspense fallback={null}><DeliveryReviewPanel /></React.Suspense>
-                {recentActivitySection}
+                <BossOverview />
+                <details className="group" data-testid="boss-more" onToggle={event => setShowBossMore(event.currentTarget.open)}>
+                  <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control text-sm font-semibold text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 [&::-webkit-details-marker]:hidden">{t('Delivery health, records and activity')}<ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" /></summary>
+                  {showBossMore && <div className="mt-3 space-y-6">
+                    <AgencyDeliveryHealth />
+                    <React.Suspense fallback={null}><DeliveryReviewPanel /></React.Suspense>
+                    {recentActivitySection}
+                  </div>}
+                </details>
               </div>
             )}
 
             {bossTab === 'portfolio' && (
               <div id="boss-panel-portfolio" role="tabpanel" aria-labelledby="boss-tab-portfolio" tabIndex={0} className="space-y-6">
-                <ManagementOverview part="portfolio" />
+                <ManagementOverview />
                 <ServiceRoleDashboard />
 
                 <section className={cn(cardBase, 'overflow-hidden')} aria-labelledby="portfolio-monitor-title">

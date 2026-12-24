@@ -50,12 +50,16 @@ test('PM re-dates long-overdue work and assigns unowned work from the dashboard'
   }, { pmId, overdueDue });
   await page.goto('/tasks');
 
-  const day = page.getByRole('region', { name: 'My day' });
-  // Queues with work show as sections; empty ones collapse into one line.
-  await expect(day.getByRole('heading', { name: 'Overdue', exact: true })).toBeVisible();
-  await expect(day.getByRole('heading', { name: 'Not assigned yet' })).toBeVisible();
-  await expect(day.getByText(/Nothing waiting in:/)).toContainText('Awaiting your review');
-  await expect(day.getByText(/Nothing waiting in:/)).toContainText('Ready to finalize');
+  // Each count opens the list it counts.
+  await page.getByRole('link', { name: /Not assigned yet/ }).click();
+  await expect(page.getByRole('button', { name: 'Ops unowned artwork', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ops overdue artwork', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Not assigned yet', exact: true }).click();
+  // The task list comes first; months, plans and stuck work open on request.
+  await expect(page.getByRole('button', { name: 'Ops overdue artwork', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Stuck work' })).toHaveCount(0);
+  const day = page.getByTestId('pm-portfolio-details');
+  await day.locator('summary').first().click();
   await expect(day.getByRole('heading', { name: 'Months to start' })).toBeVisible();
   await expect(day.getByRole('heading', { name: 'Unlinked work this month' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Stuck work' })).toBeVisible();
@@ -91,6 +95,9 @@ test('Boss Koo assigns a Project Manager to a project that has none, and new pro
   });
   await page.goto('/');
 
+  const row = page.getByRole('button', { name: /Projects without a Project Manager/ });
+  await expect(row).toContainText('1');
+  await row.click();
   const panel = page.getByRole('heading', { name: 'Projects without a Project Manager' });
   await expect(panel).toBeVisible();
   await expect(page.getByLabel('Project Manager for Owned project')).toHaveCount(0);
@@ -174,6 +181,7 @@ test('Boss Koo marks a past deliverable delivered from the attention list, publi
     return { cycleId: activated.cycleId!, deliverableId: deliverable.id, title: deliverable.title, periodEnd };
   });
   await page.goto('/');
+  await page.getByRole('button', { name: /Month ended before delivery/ }).click();
   // Each past month has its own button; its label names the month's end date.
   const button = page.getByRole('button', { name: new RegExp(`^Mark ${ids.title} \\(${ids.periodEnd}\\) delivered$`) });
   await expect(button).toBeVisible();
@@ -235,8 +243,7 @@ test('unlinked work matches the existing filter for a large account', async ({ p
   }, { pmId, today });
   expect(expected).toBe(250);
   await page.goto('/tasks');
+  await page.getByTestId('pm-portfolio-details').locator('summary').first().click();
   const panel = page.getByRole('heading', { name: 'Unlinked work this month' }).locator('../..');
-  await expect(panel.locator('li')).toHaveCount(expected);
-  await page.getByRole('tab', { name: 'Portfolio', exact: true }).click().catch(() => {});
   await expect(panel.locator('li')).toHaveCount(expected);
 });

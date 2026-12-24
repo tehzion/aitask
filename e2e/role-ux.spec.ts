@@ -83,6 +83,9 @@ test('a PM approves several submitted tasks at once', async ({ page }) => {
     useStore.setState({ tasks: [...state.tasks.filter(task => task.status !== 'Waiting Approval'), ...submitted] });
     return submitted.map(task => task.title);
   });
+  // Manage work holds the review list, so approving several happens there.
+  await page.getByRole('link', { name: 'Manage work', exact: true }).first().click();
+  await page.getByRole('tab', { name: /Needs my review/ }).click();
   const panel = page.locator('section', { has: page.getByRole('heading', { name: 'Approve several at once' }) }).last();
   await expect(panel).toBeVisible();
   // The list below already shows these tasks, so they are not repeated until asked for.
@@ -233,8 +236,11 @@ test('HOD sees other departments’ staff totals without task links', async ({ p
     const base = state.tasks[0] || { status: 'Pending', isCompleted: false };
     useStore.setState({ users: [...state.users, other], tasks: [{ ...base, id: 'workload-private', title: 'Private other department task', assignedTo: other.id, department: 'Video Editor', dueDate: '2000-01-01', status: 'Pending', isCompleted: false } as never] });
   });
-  const summary = page.getByRole('region', { name: 'Staff workload across departments' });
-  const other = summary.locator('article').filter({ hasText: 'Other department staff' });
+  // Everyone's totals stay folded under the HOD's own department list until asked for.
+  const summary = page.getByRole('region', { name: 'Department workload' }).locator('details');
+  await expect(summary.getByText('Other department staff')).toHaveCount(0);
+  await summary.getByText('Staff workload across departments').click();
+  const other = summary.locator('div').filter({ hasText: /^Other department staff/ }).first();
   await expect(other).toContainText('Active tasks');
   await expect(other.locator('dd')).toHaveText(['1', '1', '0']);
   await expect(other.getByRole('link')).toHaveCount(0);

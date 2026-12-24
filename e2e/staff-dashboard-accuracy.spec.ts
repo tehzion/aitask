@@ -117,7 +117,7 @@ test('blocker metrics do not expose an inaccessible predecessor', async ({ page 
     useStore.setState(state => ({ tasks: state.tasks.map(task => task.id === 'assigned' ? { ...task, predecessorTaskIds: ['foreign'] } : task) }));
   });
   await expect(metric(page, 'Blocked steps')).toHaveText('0');
-  await expect(page.locator('[aria-labelledby="staff-role-context"]')).toContainText('1 task waits on an earlier step you cannot see');
+  await expect(page.getByText(/1 task waits on an earlier step you cannot see/)).toBeVisible();
   await expect(page.locator('article').filter({ hasText: 'Assigned dependency task' })).toContainText('earlier step');
   await expect(page.getByText('Foreign task', { exact: true })).toHaveCount(0);
 });
@@ -162,7 +162,7 @@ test('canonical profiles resolve legacy assignments without merging ambiguous co
 test('unavailable dependency notices clear when visible and exclude closed tasks', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page, 'Designer');
-  const context = page.locator('[aria-labelledby="staff-role-context"]');
+  const context = page.getByRole('main');
   await expect(context).not.toContainText('you cannot see');
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
@@ -244,7 +244,7 @@ test('HOD dependency context follows department work across personal scope chang
     });
   });
   await expect(page.getByRole('heading', { name: 'Department work', exact: true })).toBeVisible();
-  const context = page.locator('[aria-labelledby="staff-role-context"]');
+  const context = page.getByRole('main');
   await expect(context).toContainText('1 task waits on an earlier step you cannot see');
   await page.getByRole('tab', { name: /My assignments/ }).click();
   await expect(context).toContainText('1 task waits on an earlier step you cannot see');

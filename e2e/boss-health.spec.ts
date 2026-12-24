@@ -41,6 +41,9 @@ const seed = async (page: Page, locale: 'en' | 'zh' = 'en', finished = true) => 
   }, { lang: locale, withHistory: finished });
 };
 
+/** Health, records and activity are folded under the decisions. */
+const openRecords = async (page: Page) => page.getByTestId('boss-more').locator('summary').first().click();
+
 test('Boss sees at-risk work and delivery health on the overview', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await seed(page);
@@ -48,6 +51,8 @@ test('Boss sees at-risk work and delivery health on the overview', async ({ page
   const glance = page.getByRole('list', { name: 'Company at a glance' }).or(page.locator('dl[aria-label="Company at a glance"]'));
   await expect(glance.getByRole('link', { name: 'At-risk tasks: 1' })).toHaveAttribute('href', '/manage?tab=active&filter=risk');
   const health = page.getByTestId('agency-delivery-health');
+  await expect(health).toHaveCount(0);
+  await openRecords(page);
   await expect(health).toBeVisible();
   await expect(health).toContainText('Last 90 days · Used to spot where support helps');
   await expect(health).not.toContainText('\\u');
@@ -74,6 +79,7 @@ test('Boss delivery health shows a friendly empty state and Chinese labels', asy
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page, 'zh', false);
   await page.goto('/');
+  await openRecords(page);
   const health = page.getByTestId('agency-delivery-health');
   await expect(health).toContainText('交付健康度');
   await expect(health).toContainText('最近 90 天');
@@ -90,7 +96,7 @@ test('Boss overview leads with decisions and keeps setup to one slim line', asyn
     await expect(setup).not.toHaveAttribute('open', '');
     expect((await setup.boundingBox())!.height).toBeLessThan(90);
   }
-  const attention = page.getByRole('heading', { name: 'Needs my attention' });
+  const attention = page.getByRole('heading', { name: 'Waiting for you' });
   const glance = page.getByRole('heading', { name: 'Company at a glance' });
   await expect(attention).toBeVisible();
   const [attentionY, glanceY] = [(await attention.boundingBox())!.y, (await glance.boundingBox())!.y];

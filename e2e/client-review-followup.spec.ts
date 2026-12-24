@@ -26,10 +26,10 @@ test('a PM is nudged about a delivery the client has not answered for days', asy
       backend: { ...state.backend, mode: 'local', status: 'local', hasLocalChanges: false, pendingMutations: 0 },
     });
   });
-  await page.goto('/tasks');
-  const day = page.getByRole('region', { name: 'My day' });
-  const queue = day.getByRole('heading', { name: 'Client has not responded' }).locator('xpath=ancestor::section[1]');
-  await expect(day.getByRole('heading', { name: 'Client has not responded' })).toBeVisible();
-  await expect(queue).toContainText('Waiting a week');
-  await expect(queue).not.toContainText('Handed over just now');
+  await page.goto('/manage?tab=client');
+  const quiet = page.locator('#manage-work-panel > div').filter({ hasText: 'Waiting a week' });
+  await expect(quiet).toContainText('With the client 6 days');
+  await expect(quiet.getByText(/^With the client/)).toHaveClass(/text-amber-700/);
+  const fresh = page.locator('#manage-work-panel > div').filter({ hasText: 'Handed over just now' });
+  await expect(fresh.getByText(/^With the client/)).not.toHaveClass(/text-amber-700/);
 });

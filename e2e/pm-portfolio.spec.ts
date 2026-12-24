@@ -34,22 +34,26 @@ const seedPM = async (page: Page) => {
     stopBackendAutoSync();
   });
   await page.goto('/tasks');
-  await expect(page.getByRole('heading', { name: 'My day', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All work', level: 1 })).toBeVisible();
 };
-const queue = (page: Page, title: string) => page.getByRole('heading', { name: title, exact: true }).locator('../..');
+/** Manage work keeps each kind of decision in its own tab. */
+const openTab = async (page: Page, tab: string) => { await page.goto(`/manage?tab=${tab}`); return page.locator('#manage-work-panel'); };
 
 test('PM dashboard separates department, final completion, and customer review', async ({ page }) => {
   await seedPM(page);
-  // The Designer HOD reviews this submission; the PM follows up but is not asked to decide.
-  await expect(queue(page, 'With department review').getByRole('link', { name: 'Department submission', exact: true })).toBeVisible();
-  await expect(queue(page, 'Awaiting your review').getByRole('link', { name: 'Department submission' })).toHaveCount(0);
-  await expect(queue(page, 'Client review (optional)').getByRole('link', { name: 'Department submission' })).toHaveCount(0);
-  await expect(queue(page, 'Ready to finalize').getByRole('link', { name: 'Signed portfolio work' })).toBeVisible();
-  await expect(queue(page, 'Client review (optional)').getByRole('link', { name: 'Customer acceptance pending' })).toBeVisible();
-  await expect(page.getByText('Hidden other portfolio', { exact: true })).toHaveCount(0);
   const summary = page.getByRole('definition').locator('..');
   await expect(summary.filter({ hasText: 'Awaiting your review' }).getByRole('definition')).toHaveText('0');
   await expect(summary.filter({ hasText: 'Ready to finalize' }).getByRole('definition')).toHaveText('1');
+  await expect(page.getByText('Hidden other portfolio', { exact: true })).toHaveCount(0);
+  // The Designer HOD reviews this submission; the PM follows up but is not asked to decide.
+  await expect((await openTab(page, 'waiting')).getByText('Department submission', { exact: true })).toBeVisible();
+  const client = await openTab(page, 'client');
+  await expect(client.getByText('Customer acceptance pending', { exact: true })).toBeVisible();
+  await expect(client.getByText('Department submission', { exact: true })).toHaveCount(0);
+  const review = await openTab(page, 'review');
+  await expect(review.getByText('Signed portfolio work', { exact: true })).toBeVisible();
+  await expect(review.getByText('Department submission', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Hidden other portfolio', { exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const a11y = await new AxeBuilder({ page }).include('main').analyze();
@@ -58,7 +62,7 @@ test('PM dashboard separates department, final completion, and customer review',
 
 test('PM can follow signed portfolio work through final completion', async ({ page }) => {
   await seedPM(page);
-  await queue(page, 'Ready to finalize').getByRole('link', { name: 'Signed portfolio work' }).click();
+  await (await openTab(page, 'review')).getByRole('button', { name: /Signed portfolio work/ }).first().click();
   const guided = page.getByRole('dialog', { name: 'Signed portfolio work' });
   await expect(guided).toBeVisible();
   await guided.getByRole('button', { name: 'Confirm completion', exact: true }).click();
@@ -67,9 +71,8 @@ test('PM can follow signed portfolio work through final completion', async ({ pa
     const task = useStore.getState().tasks.find(task => task.id === 'pm-final');
     return { status: task?.status, progress: task?.completionPercentage };
   })).toEqual({ status: 'Completed', progress: 100 });
-  await page.goto('/tasks');
-  await expect(queue(page, 'Ready to finalize').getByRole('link', { name: 'Signed portfolio work' })).toHaveCount(0);
-  await expect(queue(page, 'Client review (optional)').getByRole('link', { name: 'Signed portfolio work' })).toBeVisible();
+  await expect((await openTab(page, 'review')).getByText('Signed portfolio work', { exact: true })).toHaveCount(0);
+  await expect((await openTab(page, 'client')).getByText('Signed portfolio work', { exact: true })).toBeVisible();
 });
 
 test('PM sees completion in both task views while review is pending', async ({ page }) => {

@@ -1,24 +1,18 @@
 import '../lib/pageCopy';
 import React from 'react';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
 import { getVisibleProjects, getVisibleTasks, isBossKoo } from '../lib/access';
 import { getManagementSnapshot } from '../lib/managementIntelligence';
-import { isTaskAtRisk } from '../lib/taskRisk';
-import { buildManageWork } from '../lib/manageWork';
-import { formatLocalizedDate } from '../lib/i18n';
 import { cn } from '../lib/utils';
 import { useI18n } from './I18nProvider';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { cardBase } from './uiTokens';
-import { MetricStrip } from './ui';
 
-export type ManagementOverviewPart = 'summary' | 'portfolio';
-
-const ManagementOverview: React.FC<{ part: ManagementOverviewPart }> = ({ part }) => {
-  const { t, locale } = useI18n();
+const ManagementOverview: React.FC = () => {
+  const { t } = useI18n();
   const now = useLocalToday();
   const {
     currentUser,
@@ -46,7 +40,7 @@ const ManagementOverview: React.FC<{ part: ManagementOverviewPart }> = ({ part }
     if (!isBossKoo(currentUser)) return null;
     const visibleTasks = getVisibleTasks(currentUser, tasks, rolePermissions, { clients, projects });
     const visibleProjects = getVisibleProjects(currentUser, projects, tasks, rolePermissions, { clients, projects });
-    const base = getManagementSnapshot({
+    return getManagementSnapshot({
       projects: visibleProjects,
       tasks: visibleTasks,
       deliverables,
@@ -55,9 +49,6 @@ const ManagementOverview: React.FC<{ part: ManagementOverviewPart }> = ({ part }
       users,
       now,
     });
-    // Early warning before work turns overdue; the same rule Manage work uses.
-    const withClient = buildManageWork(visibleTasks, { user: currentUser, users, roles: rolePermissions, scope: { clients, projects, users }, now: new Date(Math.max(Date.now(), now.getTime())) }).counts.client;
-    return { ...base, atRiskTasks: visibleTasks.filter(task => isTaskAtRisk(task, now)).length, withClient };
   }, [clientPlans, clients, currentUser, deliverables, now, projects, rolePermissions, serviceCycles, tasks, users]);
 
   if (!snapshot) return null;
@@ -67,7 +58,7 @@ const ManagementOverview: React.FC<{ part: ManagementOverviewPart }> = ({ part }
     .sort((left, right) => right.health.overdueCount - left.health.overdueCount)
     .slice(0, 6);
 
-  if (part === 'portfolio') return (
+  return (
     <section className="space-y-4" aria-labelledby="management-portfolio-title">
       <div>
         <h2 id="management-portfolio-title" className="text-lg font-semibold text-ink">{t('Projects and owners')}</h2>
@@ -120,31 +111,6 @@ const ManagementOverview: React.FC<{ part: ManagementOverviewPart }> = ({ part }
         </section>
       </div>
 
-    </section>
-  );
-
-  return (
-    <section className="space-y-3" aria-labelledby="management-overview-title">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <h2 id="management-overview-title" className="text-lg font-semibold text-ink">{t('Company at a glance')}</h2>
-        <Link to="/reports?view=monthly" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent hover:underline">
-          {t('Open monthly report')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-      </div>
-      <MetricStrip label={t('Company at a glance')} items={[
-        { label: t('Active projects'), value: snapshot.activeProjects, to: '/projects' },
-        { label: t('At-risk projects'), value: snapshot.atRiskProjects, to: '/?tab=portfolio', tone: 'danger' },
-        { label: t('Overdue tasks'), value: snapshot.overdueTasks, to: '/tasks?focus=overdue', tone: 'danger' },
-        { label: t('At-risk tasks'), value: snapshot.atRiskTasks, to: '/manage?tab=active&filter=risk', tone: 'warning' },
-        { label: t('Waiting on the client'), value: snapshot.withClient, to: '/manage?tab=client' },
-        { label: t('Pending approvals'), value: snapshot.pendingApprovals, to: '/tasks?focus=waiting&show=all', tone: 'warning' },
-        { label: t('Approvals waiting 7+ days'), value: snapshot.staleApprovals, to: '/tasks?focus=stale', tone: 'danger' },
-        { label: t('Ready to deliver'), value: snapshot.readyToDeliver, to: '/manage#ready-to-deliver', tone: 'warning' },
-        { label: t('No due date'), value: snapshot.noDueDateTasks, to: '/tasks?focus=nodue', tone: 'warning' },
-        { label: t('Contracts ending in 30 days'), value: snapshot.upcomingRenewals, to: '/clients', tone: 'warning' },
-        { label: t('Overdue deliverables'), value: snapshot.overdueDeliverables, to: '/clients', tone: 'danger' },
-      ]} />
-      <p className="text-xs leading-5 text-muted">{t('As of')} {formatLocalizedDate(now, locale)}. {t('Counts cover every project, task, plan and delivery.')}</p>
     </section>
   );
 };
