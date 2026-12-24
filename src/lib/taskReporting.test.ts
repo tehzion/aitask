@@ -77,7 +77,7 @@ describe('Boss operations reporting', () => {
     expect(isTaskOverdue(makeTask({ dueDate: '' }), now)).toBe(false);
   });
 
-  it('builds four Monday-to-Saturday due-work cohorts with tracked and open states', () => {
+  it('builds four weekly due-work cohorts with tracked and open states', () => {
     const weeks = getDueWorkPerformance([
       makeTask({ id: 'on-time', dueDate: '2026-07-31', status: 'Completed', isCompleted: true, completedAt: new Date(2026, 6, 31, 23, 59).toISOString() }),
       makeTask({ id: 'late', dueDate: '2026-07-30', status: 'Completed', isCompleted: true, completedAt: new Date(2026, 7, 1, 0, 1).toISOString() }),
@@ -88,11 +88,11 @@ describe('Boss operations reporting', () => {
     ], now);
 
     expect(weeks).toHaveLength(4);
-    expect(weeks[3]).toMatchObject({ onTime: 1, late: 1, upcoming: 1, open: 0, overdue: 0, untracked: 0, tracked: 2, completionRate: 50, isCurrent: true });
-    expect(weeks[3].tasks.map(task => task.id)).toEqual(['on-time', 'late', 'open']);
+    expect(weeks[3]).toMatchObject({ onTime: 1, late: 1, upcoming: 2, open: 0, overdue: 0, untracked: 0, tracked: 2, completionRate: 50, isCurrent: true });
+    expect(weeks[3].tasks.map(task => task.id)).toEqual(['on-time', 'late', 'open', 'sunday']);
   });
 
-  it('excludes Sunday due dates and classifies untracked completions separately', () => {
+  it('counts work due on a Sunday in the week that just ended and classifies untracked completions separately', () => {
     const untracked = makeTask({ id: 'untracked', dueDate: '2026-07-28', status: 'Completed', isCompleted: true, completedAt: undefined });
     const weeks = getDueWorkPerformance([
       makeTask({ id: 'monday', dueDate: '2026-07-27' }),
@@ -102,8 +102,8 @@ describe('Boss operations reporting', () => {
       untracked,
     ], now);
 
-    expect(weeks[3].tasks.map(task => task.id)).toEqual(['monday', 'saturday', 'untracked']);
-    expect(weeks[3]).toMatchObject({ upcoming: 1, open: 0, overdue: 1, untracked: 1, tracked: 0, completionRate: 0 });
+    expect(weeks[3].tasks.map(task => task.id)).toEqual(['monday', 'saturday', 'sunday', 'untracked']);
+    expect(weeks[3]).toMatchObject({ upcoming: 2, open: 0, overdue: 1, untracked: 1, tracked: 0, completionRate: 0 });
   });
 
   it('keeps due-today work separate from upcoming and overdue work', () => {
@@ -267,10 +267,34 @@ describe('due work outcome uses the hand-in time', () => {
     expect(classifyDueWork(task, now)).toBe('onTime');
     expect(classifyDueWork({ ...task, workState: {} }, now)).toBe('late');
   });
-  it('does not count work waiting on the reviewer as overdue when it was handed in on time', () => {
+  it('counts work waiting on the reviewer apart from overdue when it was handed in on time', () => {
     const task = { id: 'y', dueDate: '2026-12-01', status: 'Waiting Approval', isCompleted: false, workState: { handedInAt: new Date(2026, 10, 30, 17, 0).toISOString() } } as unknown as Task;
-    expect(classifyDueWork(task, now)).toBe('open');
+    expect(classifyDueWork(task, now)).toBe('withReviewer');
+    expect(isTaskOverdue(task, now)).toBe(false);
     expect(isHandedInOnTime(task)).toBe(true);
     expect(classifyDueWork({ ...task, status: 'In Progress', workState: {} }, now)).toBe('overdue');
+  });
+});
+
+describe('counts and lists agree', () => {
+  const now = new Date(2026, 6, 31, 12);
+  const shared = makeTask({ id: 'shared', secondaryAssigneeId: 'staff-2' });
+
+  it('lists a shared task for both people, like the count beside their names', () => {
+    const [, second] = getTeamWorkloadSummaries([shared], users, 'week', now);
+    expect(second.open).toBe(1);
+    expect(getTeamMemberTaskGroups([shared], 'staff-2', now).today.map(task => task.id)).toEqual(['shared']);
+  });
+
+  it('counts a shared task once in its department', () => {
+    expect(getDepartmentWorkloadSummaries([shared], users, 'week', now).find(group => group.department === 'Designer')).toMatchObject({ open: 1, dueToday: 1 });
+  });
+
+  it('marks only the three people with the most overdue work', () => {
+    const people = [1, 2, 3, 4, 5].map(id => ({ ...users[0], id: `p${id}` }));
+    const tasks = people.flatMap((person, index) => Array.from({ length: index + 1 }, (_, n) => makeTask({ id: `${person.id}-${n}`, assignedTo: person.id, dueDate: '2026-07-20' })));
+    const summaries = getTeamWorkloadSummaries(tasks, people, 'week', now);
+    expect(summaries.filter(row => row.signal === 'attention').map(row => row.member.id)).toEqual(['p3', 'p4', 'p5']);
+    expect(summaries[0]).toMatchObject({ overdue: 1, signal: 'available' });
   });
 });

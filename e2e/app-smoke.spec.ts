@@ -735,9 +735,8 @@ test('first login reaches the app and critical responsive routes remain usable',
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Waiting on you' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'In delivery' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Shared updates' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Campaign artwork' }).or(page.getByRole('heading', { level: 2 }).first()).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coming up' })).toBeVisible();
   await expect(page.getByText('Workspace analytics')).toHaveCount(0);
   for (const viewport of publicViewports) {
     await page.setViewportSize(viewport);

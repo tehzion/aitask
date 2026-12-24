@@ -261,10 +261,11 @@ test('Client Home counts the entire review queue and Reports separate completion
     return { completion: completion.toISOString(), approval: approval.toISOString() };
   });
   await page.goto('/');
-  await expect(page.getByText('Deliveries to review: 6', { exact: true })).toBeVisible();
-  const waiting = page.getByRole('region', { name: 'Waiting on you' });
-  await expect(waiting.locator('article')).toHaveCount(6);
-  await waiting.locator('article').filter({ hasText: 'Review queue 0' }).getByRole('button', { name: 'Review deliverable' }).click();
+  await expect(page.getByText('Deliveries to review: 5', { exact: true })).toBeVisible();
+  const waiting = page.getByRole('region', { name: 'Also waiting on you' });
+  // The first review is the page's main card, so the list holds the other five.
+  await expect(waiting.locator('article')).toHaveCount(5);
+  await waiting.locator('article').filter({ hasText: 'Review queue 5' }).getByRole('button', { name: 'Review deliverable' }).click();
   const review = page.getByRole('dialog', { name: 'Delivery details' });
   await expect(review.getByRole('button', { name: 'Approve delivery' })).toBeVisible();
   await expect(review.getByRole('button', { name: 'Request changes' })).toBeVisible();

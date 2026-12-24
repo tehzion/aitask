@@ -1,6 +1,7 @@
 import '../lib/pageCopy';
 import ChartLegend from '../components/ChartLegend';
 import { getLocalizedTaskStatus, getLocalizedDepartment } from '../lib/localeLabels';
+import { getTaskDueText } from '../lib/taskDueText';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
@@ -11,7 +12,6 @@ import {
 } from 'recharts';
 import { isSameDay } from 'date-fns/isSameDay';
 import { isWithinInterval } from 'date-fns/isWithinInterval';
-import { isBefore } from 'date-fns/isBefore';
 import { ArrowRight, ChevronDown, Plus, FolderKanban } from 'lucide-react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { Button, ChartCard, ChartEmptyState, PageHeader, SegmentedTabs } from '../components/ui';
@@ -24,11 +24,11 @@ import { getReviewHolders } from '../lib/reviewHolders';
 import ClientProfitabilityPanel from '../components/ClientProfitabilityPanel';
 import { getClientProfitability } from '../lib/clientProfitability';
 import { getBillingToday } from '../lib/monthlyRecords';
-import { cn, getRelativeDueDateString, parseOptionalDate, themeTokenColor } from '../lib/utils';
+import { cn, parseOptionalDate, themeTokenColor } from '../lib/utils';
 import { useColorTheme } from '../hooks/useColorTheme';
 import type { User } from '../types';
 import OperationsGlance from '../components/OperationsGlance';
-import { getTrackedMonthlyCompletions, isTaskOpen } from '../lib/taskReporting';
+import { getTrackedMonthlyCompletions, isTaskOpen, isTaskOverdue } from '../lib/taskReporting';
 import { isTaskCompleted } from '../lib/taskCompletion';
 import ClientPortalDashboard from '../components/ClientPortalDashboard';
 import TeamWorkload from '../components/TeamWorkload';
@@ -292,7 +292,7 @@ const Dashboard: React.FC = () => {
       if (!open) return;
       const dueDate = parseOptionalDate(task.dueDate);
       if (!dueDate) return;
-      if (isBefore(dueDate, today)) overdueTasks += 1;
+      if (isTaskOverdue(task, today)) overdueTasks += 1;
       if (isSameDay(dueDate, today)) dueTodayTasks += 1;
       if (isWithinInterval(dueDate, weekRange)) dueThisWeekTasks += 1;
     });
@@ -453,8 +453,7 @@ const Dashboard: React.FC = () => {
           </div>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
             {recentTasks.map(task => {
-              const dueDateParsed = parseOptionalDate(task.dueDate);
-              const isOverdue = Boolean(dueDateParsed && isTaskOpen(task) && isBefore(dueDateParsed, today));
+              const isOverdue = isTaskOverdue(task, today);
 
               return (
                 <Link key={task.id} to={`/tasks?taskId=${encodeURIComponent(task.id)}`} className="min-w-0 rounded-control bg-inset/70 p-3 transition-colors hover:bg-inset">
@@ -462,7 +461,7 @@ const Dashboard: React.FC = () => {
                   <p data-i18n-skip className="mt-1 truncate text-xs text-slate-500">{task.clientName} - {task.projectName || t('Independent task')}</p>
                   <div className="mt-3 flex items-center justify-between gap-2 text-xs">
                     <span className={cn('truncate text-slate-500', isOverdue && 'font-semibold text-red-600')}>
-                      {getRelativeDueDateString(task.dueDate, task.isCompleted, task.status, locale)}
+                      {getTaskDueText(task, locale)}
                     </span>
                     <span className={cn(
                       'shrink-0 rounded-md bg-slate-100 px-2 py-1 font-semibold text-slate-700',

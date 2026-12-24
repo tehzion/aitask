@@ -1,5 +1,6 @@
 import '../lib/taskStageCopy';
 import { getTaskAssigneeIds } from '../lib/taskAssignees';
+import { getTaskDueText } from '../lib/taskDueText';
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useStore } from '../store';
@@ -7,12 +8,12 @@ import type { Task, User } from '../types';
 import { getLocalizedPriority, getLocalizedTaskStatus } from '../lib/localeLabels';
 import { getLatestRevisionNote, getTaskBlockers, getUnavailableTaskDependencyCount, isTaskWaitingOnEarlierSteps } from '../lib/staffWorkspace';
 import { getTaskWorkflowSteps, type TaskWorkflowStep } from '../lib/taskStage';
-import { isHandedInOnTime, isTaskOverdue } from '../lib/taskReporting';
+import { isTaskOverdue } from '../lib/taskReporting';
 import { getReviewWaitDays, SLOW_REVIEW_DAYS } from '../lib/reviewAge';
 import { getTaskRisk } from '../lib/taskRisk';
 import { assigneeLabelWithLoad } from '../lib/staffWorkload';
 import { useAssigneeWorkload } from '../hooks/useAssigneeWorkload';
-import { cn, getRelativeDueDateString, parseOptionalDate } from '../lib/utils';
+import { cn, parseOptionalDate } from '../lib/utils';
 import { formatLocalizedDate } from '../lib/i18n';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { useTaskNextStep } from '../hooks/useTaskNextStep';
@@ -63,14 +64,16 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, allTasks, users = [], 
   const assigneeWorkload = useAssigneeWorkload(Boolean(quickAssign));
   const revision = useRevisionAllowance(task);
   const currentUserId = useStore(state => state.currentUser?.id);
+  const currentUserRole = useStore(state => state.currentUser?.role);
   // An HOD's task waiting to be handed out: assigning is the next step; with no
   // eligible Staff, say so, since starting it yourself is then the only option.
   const awaitingMyAssignment = Boolean(currentUserId) && task.assignedTo === currentUserId && isAwaitingHodAssignment(task);
-  const handedInOnTime = isHandedInOnTime(task);
   // Handed in on time and waiting for review: the delay is the reviewer's, not the assignee's.
-  const overdue = isTaskOverdue(task, today) && !handedInOnTime;
+  const overdue = isTaskOverdue(task, today);
   const reviewWaitDays = getReviewWaitDays(task, today);
   const assignee = getTaskAssigneeIds(task).map(id => users.find(user => user.id === id)?.name).filter(Boolean).join(', ');
+  // Staff know their own work is theirs; name people only when someone else shares it.
+  const onlyMine = currentUserRole === 'Staff' && getTaskAssigneeIds(task).every(id => id === currentUserId);
   const blockerTasks = getTaskBlockers(task, allTasks);
   const blockers = blockerTasks.length;
   const unavailableDependencies = getUnavailableTaskDependencyCount(task, allTasks);
@@ -142,8 +145,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, allTasks, users = [], 
         ><span data-i18n-skip>{task.title}</span></button>
       </div>
       <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-        <div className="flex gap-1"><dt>{t('Assigned to')}</dt><dd data-i18n-skip className="font-medium text-ink">{assignee || t('Unassigned')}</dd></div>
-        <div className="flex gap-1"><dt className="sr-only">{t('Due')}</dt><dd className={overdue ? 'font-semibold text-red-700 dark:text-red-300' : undefined}>{handedInOnTime && isTaskOverdue(task, today) ? t('Handed in on time') : getRelativeDueDateString(task.dueDate, task.isCompleted, task.status, locale)}</dd></div>
+        {!onlyMine && <div className="flex gap-1"><dt>{t('Assigned to')}</dt><dd data-i18n-skip className="font-medium text-ink">{assignee || t('Unassigned')}</dd></div>}
+        <div className="flex gap-1"><dt className="sr-only">{t('Due')}</dt><dd className={overdue ? 'font-semibold text-red-700 dark:text-red-300' : undefined}>{getTaskDueText(task, locale)}</dd></div>
         {reviewWaitDays !== undefined && <div><dt className="sr-only">{t('Review wait')}</dt><dd className={reviewWaitDays >= SLOW_REVIEW_DAYS ? 'font-semibold text-amber-700 dark:text-amber-300' : 'font-medium text-ink'}>{reviewWaitDays === 0 ? t('ui.reviewWaitToday') : reviewWaitDays === 1 ? t('ui.reviewWaitDay') : t('ui.reviewWaitDays', { count: reviewWaitDays })}</dd></div>}
         {open && (task.priority === 'Urgent' || task.priority === 'High') && <div><dt className="sr-only">{t('Priority')}</dt><dd className={task.priority === 'Urgent' ? 'font-semibold text-red-700 dark:text-red-300' : 'font-medium text-ink'}>{getLocalizedPriority(task.priority, locale)}</dd></div>}
       </dl>
@@ -165,7 +168,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, allTasks, users = [], 
         <span className="font-medium">{t('Waiting on')}:</span> <span data-i18n-skip={blockers > 0 ? true : undefined} className="font-semibold text-ink">{waitingOn}</span>
       </p>}
       {nextStep && !waitingToStart && !quickAssign && <div className="mt-1 flex items-center justify-between gap-3 border-t border-line/60 pt-2.5">
-        <span className="text-sm font-semibold text-ink"><span className="font-medium text-muted">{t('Next')}:</span> {t(nextStep)}</span>
+        {/* The button already names the step; say it in words only when it does not. */}
+        {quickAction?.label === nextStep ? <span /> : <span className="text-sm font-semibold text-ink"><span className="font-medium text-muted">{t('Next')}:</span> {t(nextStep)}</span>}
         {quickAction
           // Sits above the card's full-size open target, so it acts without opening the task.
           ? <button

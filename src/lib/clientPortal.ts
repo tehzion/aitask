@@ -2,10 +2,11 @@ import type { ClientServicePlan, ServiceCycle, Task, TaskComment } from '../type
 import { parseOptionalDate } from './utils';
 
 export type ClientTaskStage = 'active' | 'awaiting_review' | 'approved' | 'cancelled';
-export type ClientDeliveryStage = 'needs_review' | 'in_delivery' | 'scheduled' | 'timing_changed' | 'delivered' | 'cancelled';
+export type ClientDeliveryStage = 'needs_review' | 'in_delivery' | 'scheduled' | 'running_late' | 'timing_changed' | 'delivered' | 'cancelled';
 
 export const CLIENT_DELIVERY_STAGE_ORDER: ClientDeliveryStage[] = [
   'needs_review',
+  'running_late',
   'timing_changed',
   'in_delivery',
   'scheduled',
@@ -17,6 +18,7 @@ export const CLIENT_DELIVERY_STAGE_LABELS: Record<ClientDeliveryStage, string> =
   needs_review: 'Needs your review',
   in_delivery: 'In delivery',
   scheduled: 'Scheduled',
+  running_late: 'Running late',
   timing_changed: 'Timing changed',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
@@ -91,6 +93,14 @@ export const getClientVisibleComments = (
   || (comment.visibility !== 'internal' && !comment.text?.startsWith(INTERNAL_REVISION_NOTE_PREFIX))
 ));
 
+/** The date really moved: the agreed new date is the one the task now has. */
+const hasNewClientDate = (task: Task) => {
+  const request = task.extensionRequest;
+  return Boolean(request && request.status === 'accepted' && task.dueDate
+    && request.fromDueDate !== request.proposedDueDate
+    && request.proposedDueDate === task.dueDate.slice(0, 10));
+};
+
 export const getClientDeliveryStage = (task: Task, now = new Date()): ClientDeliveryStage => {
   if (task.status === 'Cancelled') return 'cancelled';
   if (task.status === 'Waiting Approval') return 'in_delivery';
@@ -98,7 +108,8 @@ export const getClientDeliveryStage = (task: Task, now = new Date()): ClientDeli
   if (task.clientApprovalStatus === 'Approved' && (task.status === 'Completed' || task.isCompleted)) return 'delivered';
   if (task.status === 'Completed' || task.isCompleted) return 'needs_review';
   const dueDate = parseOptionalDate(task.dueDate);
-  if (dueDate && localDateKey(dueDate) < localDateKey(now)) return 'timing_changed';
+  if (dueDate && localDateKey(dueDate) < localDateKey(now)) return 'running_late';
+  if (hasNewClientDate(task)) return 'timing_changed';
   if (task.status === 'Pending') return 'scheduled';
   return 'in_delivery';
 };
@@ -107,7 +118,7 @@ export type ClientDeliveryStageTone = 'amber' | 'emerald' | 'blue' | 'slate';
 
 export const getClientDeliveryStageTone = (task: Task, now = new Date()): ClientDeliveryStageTone => {
   const stage = getClientDeliveryStage(task, now);
-  if (stage === 'needs_review' || stage === 'timing_changed') return 'amber';
+  if (stage === 'needs_review' || stage === 'running_late' || stage === 'timing_changed') return 'amber';
   if (stage === 'delivered') return 'emerald';
   if (stage === 'in_delivery') return 'blue';
   return 'slate';
@@ -126,7 +137,7 @@ export const groupClientDeliveries = (tasks: Task[], now = new Date()) => {
 export const getClientFocusTask = (tasks: Task[], now = new Date()) => {
   const groups = groupClientDeliveries(tasks, now);
   return groups.needs_review[0]
-    || [...groups.timing_changed, ...groups.in_delivery, ...groups.scheduled].sort(compareClientDeliveryTasks)[0]
+    || [...groups.running_late, ...groups.timing_changed, ...groups.in_delivery, ...groups.scheduled].sort(compareClientDeliveryTasks)[0]
     || null;
 };
 

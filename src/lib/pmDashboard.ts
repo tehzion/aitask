@@ -7,7 +7,7 @@ import type { CustomRole, Project, Task, User } from '../types';
 import type { VisibilityScope } from './access';
 import { isAwaitingClientReview, isAwaitingInternalReview } from './clientPortal';
 import { isTaskCompleted } from './taskCompletion';
-import { isTaskOpen } from './taskReporting';
+import { isTaskOpen, isTaskOverdue } from './taskReporting';
 import { parseOptionalDate } from './utils';
 import { effectiveMilestoneStatus, milestoneTaskProgress, projectStatus } from './projectManagement';
 import { getInternalReviewLane, isAwaitingMyInternalReview, isReadyForMyCompletion } from './taskWorkflowAccess';
@@ -30,12 +30,12 @@ export const isPortfolioReviewTask = (task: Task) => (
   isAwaitingInternalReview(task) || isAwaitingCompletion(task) || isAwaitingClientReview(task)
 );
 
-// Waiting on internal review for more than seven days. Legacy rows have no
+// Waiting on internal review for seven days or more. Legacy rows have no
 // review timestamp, so fall back to the last update, then the due date.
 export const isStaleApproval = (task: Task, now = new Date()) => {
   if (task.status !== 'Waiting Approval' || !isTaskOpen(task)) return false;
   const since = parseOptionalDate((task.workState?.reviewRequestedAt || task.updatedAt || task.dueDate)?.slice(0, 10));
-  return Boolean(since && isBefore(since, addDays(startOfDay(now), -7)));
+  return Boolean(since && since <= addDays(startOfDay(now), -7));
 };
 
 // The same stages, split by who must act next. `mine` and `completion` are
@@ -65,10 +65,7 @@ export const assessProjectHealth = (project: Project, allTasks: readonly Task[],
   const taskList = allTasks.filter(task => task.projectId === project.id && task.status !== 'Cancelled');
   const openTasks = taskList.filter(isTaskOpen);
   const completedTasks = taskList.filter(isTaskCompleted);
-  const overdueTasks = openTasks.filter(task => {
-    const due = parseOptionalDate(task.dueDate);
-    return Boolean(due && isBefore(due, today));
-  });
+  const overdueTasks = openTasks.filter(task => isTaskOverdue(task, now));
   const nextWeek = addDays(today, 7);
   const upcomingTasks = openTasks.filter(task => {
     const due = parseOptionalDate(task.dueDate);

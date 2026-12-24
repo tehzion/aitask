@@ -220,9 +220,11 @@ test('Account reports remain scoped to assigned work', async ({ page }) => {
   await expect(reportHeading).toBeVisible();
   await expect(reportHeading.locator('..').getByText('Internal workspace', { exact: false })).toBeVisible();
 
-  const pendingMetric = page.getByText('Open today', { exact: true }).locator('..');
-  await expect(pendingMetric.getByText('1', { exact: true })).toBeVisible();
-  const accountRow = page.getByRole('row').filter({ hasText: 'Account & Finance' });
+  await page.getByRole('region', { name: 'Week by week' }).getByRole('button').last().click();
+  await expect(page.getByRole('region', { name: 'Week by week' }).getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByRole('row').filter({ hasText: 'Video Editor' })).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ hasText: 'Operation' })).toHaveCount(0);
+});
   await expect(accountRow).toContainText('1');
   await expect(page.getByRole('row').filter({ hasText: 'Video Editor' })).toHaveCount(0);
   await expect(page.getByRole('row').filter({ hasText: 'Operation' })).toHaveCount(0);

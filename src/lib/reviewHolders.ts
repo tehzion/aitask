@@ -59,7 +59,7 @@ export const getReviewHolders = (
       waiting: list.length,
       oldestDays: Math.max(...list),
       medianDays: median(list),
-      stale: list.filter(days => days > 7).length,
+      stale: list.filter(days => days >= 7).length,
     };
   }).sort((left, right) => right.oldestDays - left.oldestDays || right.waiting - left.waiting);
 };

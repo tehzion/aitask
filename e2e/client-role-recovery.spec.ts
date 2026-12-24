@@ -150,7 +150,7 @@ test('Customer delivery stages refresh automatically at midnight', async ({ page
   await page.clock.install({ time: new Date('2026-10-07T23:59:00') });
   await seed(page);
   await page.evaluate(async () => { const { useStore } = await import('/src/store/index.ts'); useStore.setState({ tasks: useStore.getState().tasks.map(task => task.id === 'customer-a' ? { ...task, status: 'Pending', dueDate: '2026-10-07' } : task) }); });
-  await page.goto('/tasks?stage=timing_changed');
+  await page.goto('/tasks?stage=running_late');
   await expect(page.getByRole('link', { name: 'Customer artwork A', exact: true })).toHaveCount(0);
   await page.clock.fastForward(120_000);
   await expect(page.getByRole('link', { name: 'Customer artwork A', exact: true })).toBeVisible();

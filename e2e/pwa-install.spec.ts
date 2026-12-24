@@ -77,8 +77,8 @@ test('a first-time offline Reports deep link renders the report shell and data f
   await context.setOffline(true);
   await page.goto('/reports', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible();
-  await expect(page.getByText('Due tasks', { exact: true })).toBeVisible();
-  await expect(page.getByText('View weekly data table', { exact: true })).toBeVisible();
+  await expect(page.getByText('Finished on time', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Week by week' })).toBeVisible();
 });
 
 test('a real service-worker replacement preserves a dirty form and enables refresh after save', async ({ page }) => {

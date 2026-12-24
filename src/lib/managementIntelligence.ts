@@ -82,12 +82,18 @@ export interface ManagementSnapshot {
 export interface MonthlyOperationalReport {
   monthStart: Date;
   monthEnd: Date;
+  /** The month is over. Figures that only describe today (active, outstanding,
+   * waiting, overdue, contracts ending) cannot be given for it. */
+  isPast: boolean;
   activeProjects: number;
   completedTasks: number;
   outstandingTasks: number;
   completedDeliverables: number;
   totalDeliverables: number;
-  pendingApprovals: number;
+  /** Waiting for one of our reviewers. */
+  withReviewers: number;
+  /** Waiting for the client's answer. */
+  withClient: number;
   renewals: number;
   delayedMilestones: number;
   overdueItems: number;
@@ -110,7 +116,9 @@ export interface ManagementIntelligenceInput {
   now?: Date;
 }
 
-const planRenewalDate = (plan: ClientServicePlan) => parseOptionalDate(plan.nextCycleStart || plan.contractEndDate);
+/** A renewal is the end of the contract. The next monthly cycle is not one:
+ * every running plan has that. A plan with no end date never needs renewing. */
+const planRenewalDate = (plan: ClientServicePlan) => parseOptionalDate(plan.contractEndDate);
 
 const cycleEndById = (cycles: readonly ServiceCycle[]) => new Map(
   cycles.map(cycle => [cycle.id, parseOptionalDate(cycle.periodEnd)]),
@@ -358,6 +366,7 @@ export const getMonthlyOperationalReport = ({
 }: ManagementIntelligenceInput & { month: Date }) : MonthlyOperationalReport => {
   const monthStart = startOfMonth(month);
   const monthEnd = endOfMonth(month);
+  const isPast = monthEnd < startOfDay(now);
   const inMonth = (value?: string) => {
     const date = parseOptionalDate(value);
     return Boolean(date && isWithinInterval(date, { start: monthStart, end: monthEnd }));
@@ -367,43 +376,53 @@ export const getMonthlyOperationalReport = ({
     const updated = parseOptionalDate(task.updatedAt);
     return Boolean((due && due <= monthEnd) || (updated && updated <= monthEnd));
   });
-  const completedTasks = monthTasks.filter(task => isTaskCompleted(task) && inMonth(task.completedAt));
+  // Finished in the month, whenever it was due or last edited.
+  const completedTasks = tasks.filter(task => isTaskCompleted(task) && inMonth(task.completedAt));
   const outstandingTasks = monthTasks.filter(task => isTaskOpen(task));
-  const reportDeliverables = deliverables.filter(item => {
-    const cycle = serviceCycles.find(candidate => candidate.id === item.cycleId);
-    return Boolean(cycle && (inMonth(cycle.periodStart) || inMonth(cycle.periodEnd)));
-  });
+  // A service month that runs across two calendar months belongs to the one it
+  // starts in, and a month still in draft has promised nothing yet.
+  const reportCycleIds = new Set(serviceCycles
+    .filter(cycle => cycle.status !== 'Draft' && cycle.status !== 'Cancelled' && inMonth(cycle.periodStart))
+    .map(cycle => cycle.id));
+  const reportDeliverables = deliverables.filter(item => reportCycleIds.has(item.cycleId));
+  // Deliverables belong to a company, not a project, so a company with two
+  // projects has its late ones counted on the first only.
+  const companiesCounted = new Set<string>();
   // Same rule as the portfolio, client home and delivery tracker: this month's
   // deliveries, with finished work (Ready) counted the same as Delivered.
   const completedDeliverables = reportDeliverables.filter(isDeliverableWorkDone);
-  const pendingApprovals = getPortfolioReviewQueues(monthTasks).waitingCount;
-  const renewals = clientPlans.filter(plan => inMonth(plan.nextCycleStart || plan.contractEndDate)).length;
+  const reviews = getPortfolioReviewQueues(monthTasks);
+  const renewals = clientPlans.filter(plan => (plan.status === 'Active' || plan.status === 'Paused') && inMonth(plan.contractEndDate)).length;
   const projectRows = projects.map(project => {
     const projectTasks = monthTasks.filter(task => task.projectId === project.id);
-    const projectDeliverables = reportDeliverables.filter(item => item.clientId === project.clientId);
+    const countCompany = Boolean(project.clientId) && !companiesCounted.has(project.clientId!);
+    if (countCompany) companiesCounted.add(project.clientId!);
+    const projectDeliverables = countCompany ? reportDeliverables.filter(item => item.clientId === project.clientId) : [];
     const projectOverdue = projectTasks.filter(task => isTaskOverdue(task, now)).length
-      + getOverdueDeliverables(projectDeliverables, serviceCycles, now, monthTasks).length;
+      + getOverdueDeliverables(projectDeliverables, serviceCycles, now, tasks).length;
     const delayedMilestones = (project.milestones || []).filter(milestone => (
       inMonth(milestone.targetDate) && milestone.status !== 'Completed'
     )).length;
     return {
       project,
-      completedTasks: projectTasks.filter(task => isTaskCompleted(task) && inMonth(task.completedAt)).length,
+      completedTasks: completedTasks.filter(task => task.projectId === project.id).length,
       outstandingTasks: projectTasks.filter(isTaskOpen).length,
       delayedMilestones,
       overdueItems: projectOverdue,
     };
-  }).filter(row => row.completedTasks || row.outstandingTasks || row.delayedMilestones || row.overdueItems);
+  }).filter(row => row.completedTasks || row.delayedMilestones || (!isPast && (row.outstandingTasks || row.overdueItems)));
 
   return {
     monthStart,
     monthEnd,
+    isPast,
     activeProjects: projects.filter(project => projectStatus(project) === 'Active').length,
     completedTasks: completedTasks.length,
     outstandingTasks: outstandingTasks.length,
     completedDeliverables: completedDeliverables.length,
     totalDeliverables: reportDeliverables.length,
-    pendingApprovals,
+    withReviewers: reviews.internal.length,
+    withClient: reviews.client.length,
     renewals,
     delayedMilestones: projectRows.reduce((sum, row) => sum + row.delayedMilestones, 0),
     overdueItems: projectRows.reduce((sum, row) => sum + row.overdueItems, 0),

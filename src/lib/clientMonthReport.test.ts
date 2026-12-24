@@ -46,6 +46,24 @@ describe('client month report', () => {
     expect(report.comingUp.map(item => item.id)).toEqual(['next']);
   });
 
+  it('measures this month\'s plan and lists late items from an earlier month apart', () => {
+    const cycles = [{ id: 'nov', clientId: 'c1', periodStart: '2026-11-01', periodEnd: '2026-11-30', status: 'Published' }, { id: 'dec', clientId: 'c1', periodStart: '2026-12-01', periodEnd: '2026-12-31', status: 'Published' }] as ServiceCycle[];
+    const item = (id: string, cycleId: string, status: string, deliveredAt?: string) => ({ id, clientId: 'c1', clientName: 'Acme', cycleId, title: id, status, deliveredAt }) as Deliverable;
+    const report = buildClientMonthReport({ id: 'c1', clientName: 'Acme' }, '2026-12', [], [
+      item('a', 'dec', 'Delivered', '2026-12-10T04:00:00Z'), item('b', 'dec', 'Ready'),
+      item('n1', 'nov', 'Delivered', '2026-12-02T04:00:00Z'), item('n2', 'nov', 'Delivered', '2026-12-02T04:00:00Z'),
+    ], cycles);
+    expect([report.deliverables.deliveredFromPlan, report.deliverables.planned]).toEqual([1, 2]);
+    expect(report.deliverables.earlier.map(entry => entry.id)).toEqual(['n1', 'n2']);
+  });
+
+  it('judges on time by the day the work was handed in, like the agency reports', () => {
+    const report = buildClientMonthReport({ id: 'c1', clientName: 'Acme' }, '2026-12', [
+      task('t', { status: 'Completed', isCompleted: true, dueDate: '2026-12-10', completedAt: '2026-12-12T04:00:00Z', workState: { handedInAt: '2026-12-09T04:00:00Z' } as Task['workState'] }),
+    ], [], []);
+    expect(report.onTime).toEqual({ measured: 1, onTime: 1 });
+  });
+
   it('falls back to this month for a bad month value', () => {
     expect(parseReportMonth('2026-13', new Date(2026, 11, 7))).toBe('2026-12');
     expect(parseReportMonth('2026-02')).toBe('2026-02');

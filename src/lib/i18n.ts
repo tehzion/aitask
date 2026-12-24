@@ -766,6 +766,7 @@ const zhCopyAdditions: Record<string, string> = {
   'Needs your review': '需要您审阅',
   'In delivery': '交付进行中',
   'Timing changed': '时间有变',
+  'Running late': '进度延迟',
   'Recently delivered': '最近交付',
   'Shared updates': '共享动态',
   'Review deliverable': '审阅交付内容',

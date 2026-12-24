@@ -4,7 +4,7 @@ import { format } from 'date-fns/format';
 import { startOfDay } from 'date-fns/startOfDay';
 import { startOfMonth } from 'date-fns/startOfMonth';
 import type { Deliverable, ServiceCycle, Task } from '../types';
-import { isTaskCompleted, isTaskOpen } from './taskCompletion';
+import { getTaskDeliveredAt, isTaskCompleted, isTaskOpen } from './taskCompletion';
 import { getBillingToday } from './monthlyRecords';
 import { parseOptionalDate } from './utils';
 
@@ -17,7 +17,9 @@ export interface ClientMonthReport {
   month: string; // YYYY-MM
   monthStart: Date;
   monthEnd: Date;
-  deliverables: { planned: number; delivered: Deliverable[] };
+  /** `delivered` was planned for this month (or for no month at all); `earlier`
+   * was planned for a month before and handed over in this one. */
+  deliverables: { planned: number; deliveredFromPlan: number; delivered: Deliverable[]; earlier: Deliverable[] };
   completed: Task[];
   onTime: { measured: number; onTime: number };
   approvals: number;
@@ -60,16 +62,23 @@ export const buildClientMonthReport = (
     .map(cycle => cycle.id));
   const clientDeliverables = deliverables.filter(isClients);
   const planned = clientDeliverables.filter(item => monthCycleIds.has(item.cycleId)).length;
-  const delivered = clientDeliverables
+  const deliveredInMonth = clientDeliverables
     .filter(item => item.status === 'Delivered' && inRange(item.deliveredAt, monthStart, monthEnd))
     .sort((left, right) => (left.deliveredAt || '').localeCompare(right.deliveredAt || ''));
+
+  const cycleMonths = new Map(cycles.map(cycle => [cycle.id, cycle.periodStart.slice(0, 7)]));
+  const earlier = deliveredInMonth.filter(item => (cycleMonths.get(item.cycleId) || month) < month);
+  const delivered = deliveredInMonth.filter(item => !earlier.includes(item));
+  // Part of this month's plan, even when it was handed over early or late.
+  const deliveredFromPlan = clientDeliverables.filter(item => monthCycleIds.has(item.cycleId) && item.status === 'Delivered').length;
 
   const completed = shared
     .filter(task => isTaskCompleted(task) && inRange(task.completedAt, monthStart, monthEnd))
     .sort((left, right) => (left.completedAt || '').localeCompare(right.completedAt || ''));
   const withDueDate = completed.filter(task => parseOptionalDate(task.dueDate));
-  // Compare calendar days in the workspace's time zone, not UTC.
-  const onTime = withDueDate.filter(task => getBillingToday(new Date(task.completedAt || '')) <= task.dueDate).length;
+  // The same rule as the agency's own reports: judged on the day the work was
+  // handed in, in the workspace's time zone, not on the day it was approved.
+  const onTime = withDueDate.filter(task => getBillingToday(new Date(getTaskDeliveredAt(task) || task.completedAt || '')) <= task.dueDate).length;
 
   const decisions = shared.flatMap(task => task.approvalHistory || []).filter(event => inRange(event.createdAt, monthStart, monthEnd));
   const ratings = shared.map(task => task.clientRating).filter((rating): rating is NonNullable<Task['clientRating']> => Boolean(rating && inRange(rating.ratedAt, monthStart, monthEnd)));
@@ -91,7 +100,7 @@ export const buildClientMonthReport = (
     month,
     monthStart,
     monthEnd,
-    deliverables: { planned, delivered },
+    deliverables: { planned, deliveredFromPlan, delivered, earlier },
     completed,
     onTime: { measured: withDueDate.length, onTime },
     approvals: decisions.filter(event => event.status === 'Approved').length,
