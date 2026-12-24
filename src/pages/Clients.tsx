@@ -1166,7 +1166,7 @@ const Clients: React.FC = () => {
                     </p>}
                     {selectedClient.ratingCount > 0 && <p>
                       <span className="font-semibold text-slate-500">{t('Client satisfaction')}:</span>{' '}
-                      <strong className="text-slate-950">{(selectedClient.ratingTotal / selectedClient.ratingCount).toFixed(1)} / 5</strong> ({selectedClient.ratingCount})
+                      <strong className="text-slate-950">{(selectedClient.ratingTotal / selectedClient.ratingCount).toFixed(1)} / 5</strong> ({t('ui.ratedCount', { count: selectedClient.ratingCount })})
                     </p>}
                     <p>
                       <span className="font-semibold text-slate-500">{t('Company added:')}</span>{' '}

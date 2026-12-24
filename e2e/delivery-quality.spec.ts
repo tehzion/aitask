@@ -95,6 +95,7 @@ test('a company card rolls up the ratings of its delivered work', async ({ page 
   });
   await page.goto('/projects');
   await expect(page.getByRole('heading', { name: 'Companies', level: 1 })).toBeVisible();
+  await page.getByTestId('company-card').filter({ hasText: 'Quality Co' }).getByRole('button', { name: 'Details', exact: true }).click();
   await expect(page.getByText('4.5 / 5').filter({ visible: true })).toHaveCount(1);
   await expect(page.getByText('(2 rated)').filter({ visible: true })).toHaveCount(1);
 });

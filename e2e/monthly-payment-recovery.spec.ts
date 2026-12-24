@@ -31,7 +31,6 @@ const seedPlan = async (page: Page) => {
   await page.getByRole('tab', { name: 'Plan & delivery', exact: true }).click();
   const schedule = page.getByRole('region', { name: 'Monthly update schedule' });
   await expect(schedule).toBeVisible();
-  await schedule.getByText('Plan history and payments').click();
   await schedule.getByRole('button', { name: 'Half payment', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Payment records' });
   await expect(dialog).toBeVisible();
