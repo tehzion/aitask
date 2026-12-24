@@ -244,6 +244,8 @@ const Layout: React.FC = () => {
       main.scrollTop = 0;
       // A user may already have chosen a control before this deferred route focus runs.
       if (document.activeElement !== main && main.contains(document.activeElement)) return;
+      // A guide or dialog that opened this page keeps the keyboard.
+      if (document.activeElement?.closest('[role="dialog"]')) return;
       main.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);

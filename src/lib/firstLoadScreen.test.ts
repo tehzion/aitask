@@ -29,6 +29,10 @@ const makePage = () => {
   return { boot, isBusy: () => attributes.has('aria-busy') };
 };
 
+/** Lets the update that is running now finish. */
+const realSetTimeout = globalThis.setTimeout;
+const updateDone = () => new Promise<void>(resolve => { realSetTimeout(resolve, 20); });
+
 describe('first-load screen', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.resetModules(); });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -40,12 +44,14 @@ describe('first-load screen', () => {
     vi.advanceTimersByTime(5_000);
     releaseCode();
     const releaseWorkspace = holdBootScreen();
+    await updateDone();
     vi.advanceTimersByTime(5_000);
     expect(boot.dataset.leaving).toBeUndefined();
     expect(boot.isConnected && isBusy()).toBe(true);
 
     releaseWorkspace();
-    vi.advanceTimersByTime(1);
+    // With the clock standing still, it must still let go of the page.
+    await updateDone();
     expect(boot.dataset.leaving).toBe('');
     expect(isBusy()).toBe(false);
     vi.advanceTimersByTime(200);
@@ -56,12 +62,14 @@ describe('first-load screen', () => {
     const { boot } = makePage();
     const { holdBootScreen, settleBootScreen } = await import('./bootScreen');
     settleBootScreen();
+    await updateDone();
     vi.advanceTimersByTime(500);
     expect(boot.isConnected).toBe(false);
 
     const releaseShort = holdBootScreen();
     vi.advanceTimersByTime(150);
     releaseShort();
+    await updateDone();
     vi.advanceTimersByTime(1_000);
     expect(boot.isConnected).toBe(false);
 
@@ -70,6 +78,7 @@ describe('first-load screen', () => {
     expect(boot.isConnected).toBe(true);
     expect(boot.dataset.leaving).toBeUndefined();
     releaseLong();
+    await updateDone();
     vi.advanceTimersByTime(500);
     expect(boot.isConnected).toBe(false);
   });
