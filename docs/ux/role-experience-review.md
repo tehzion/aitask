@@ -182,3 +182,5 @@ The two roles have the same screens and the same choices, so this section covers
 2. Ask for fewer fields when creating a task.
 3. Put reviews near the top of Manage work on a phone.
 4. Include the reason in the "sent back" notice.
+
+Linux reference pictures for the Staff home and task panel were retaken for this change.
