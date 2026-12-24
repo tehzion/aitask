@@ -142,16 +142,19 @@ const Login: React.FC = () => {
     }
 
     setIsLoggingIn(true);
+    // Fetch the app shell while the account is checked, not after.
+    void import('../components/Layout').catch(() => undefined);
     let loginResult: Awaited<ReturnType<typeof login>>;
     try {
       loginResult = await login(username, password);
     } catch {
+      setIsLoggingIn(false);
       setLoginError(t('This browser could not verify the account. Please try again.'));
       return;
-    } finally {
-      setIsLoggingIn(false);
     }
 
+    // Keep the button working until the next page replaces this one.
+    if (!loginResult.ok || !useStore.getState().currentUser) setIsLoggingIn(false);
     if (loginResult.ok) {
       attemptsRef.current = 0;
       const user = useStore.getState().currentUser;
@@ -301,7 +304,7 @@ const Login: React.FC = () => {
                   />
                 </div>
                 {recoveryError && <p className="text-sm text-red-600" role="alert" aria-live="assertive"><SystemMessage message={recoveryError} /></p>}
-                <Button type="submit" className="w-full py-3" disabled={isRequestingRecovery}>
+                <Button aria-busy={isRequestingRecovery} type="submit" className="w-full py-3" disabled={isRequestingRecovery}>
                   <Mail className="h-4 w-4" />
                   {isRequestingRecovery ? t('Requesting email...') : t('Send recovery email')}
                 </Button>
@@ -363,7 +366,7 @@ const Login: React.FC = () => {
                   {loginError && <p className="mt-2 text-sm text-red-600" role="alert" aria-live="polite"><SystemMessage message={loginError} /></p>}
                 </div>
 
-                <Button type="submit" className="w-full py-3" disabled={isLoggingIn}>
+                <Button aria-busy={isLoggingIn} type="submit" className="w-full py-3" disabled={isLoggingIn}>
                   <LayoutDashboard className="w-4 h-4" />
                   {isLoggingIn ? t('Checking account...') : t('Sign in')}
                 </Button>
@@ -500,7 +503,7 @@ const Login: React.FC = () => {
                     </>
                   )}
                   {regError && <p className="text-sm font-medium text-red-600" role="alert" aria-live="polite"><SystemMessage message={regError} /></p>}
-                  <Button type="submit" className="w-full py-3" disabled={isSubmittingRegistration}>
+                  <Button aria-busy={isSubmittingRegistration} type="submit" className="w-full py-3" disabled={isSubmittingRegistration}>
                     {isSubmittingRegistration ? t('Submitting...') : t('Submit Staff Registration')}
                   </Button>
                   <div className="text-center mt-4">

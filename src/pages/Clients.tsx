@@ -1271,7 +1271,7 @@ const Clients: React.FC = () => {
                           ))}
                         </select>
                         {pendingClientChange?.kind === 'owner' && (
-                          <Button type="button" variant="secondary" disabled={isSavingClient} onClick={() => void saveClientOwner()} className="mt-2">
+                          <Button aria-busy={isOwnerSaving} type="button" variant="secondary" disabled={isSavingClient} onClick={() => void saveClientOwner()} className="mt-2">
                             {isOwnerSaving ? t('Saving…') : t('Retry save')}
                           </Button>
                         )}
@@ -1386,7 +1386,7 @@ const Clients: React.FC = () => {
                     >
                       {t('Cancel')}
                     </button>
-                    <button
+                    <button aria-busy={isSavingClient}
                       type="button"
                       onClick={() => void handleRenameSave()}
                       disabled={isSavingClient}
@@ -1405,7 +1405,7 @@ const Clients: React.FC = () => {
                       >
                         {t('Cancel')}
                       </button>
-                      <button
+                      <button aria-busy={isSavingClient}
                         type="button"
                         onClick={() => void handleProfileSave()}
                         disabled={isSavingClient}
@@ -1426,7 +1426,7 @@ const Clients: React.FC = () => {
                       >
                         {t('Cancel')}
                       </button>
-                      <button
+                      <button aria-busy={isSavingClient}
                         type="button"
                         onClick={() => void handleDeleteClient()}
                         disabled={isSavingClient}

@@ -966,7 +966,7 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
           >
             {t('common.cancel')}
           </button>
-          <button 
+          <button aria-busy={isSubmitting} 
             type="submit"
             form="create-task-form"
             disabled={isSubmitting || (pendingResolution && !pendingTaskId)}

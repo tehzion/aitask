@@ -7,7 +7,9 @@ import {
   translateUiText,
   type AppLocale,
 } from '../lib/i18n';
-import { formatMessage, isMessageId, type MessageDescriptor, type MessageId, type MessageValues } from '../lib/messages';
+import { getChinese, loadChinese } from '../lib/localeRuntime';
+import { useToastStore } from '../store/useToastStore';
+import { formatMessage, isMessageId, msg, type MessageDescriptor, type MessageId, type MessageValues } from '../lib/messages';
 import { getLocalizedStatus, getLocalizedPriority, getLocalizedDepartment } from '../lib/localeLabels';
 import { userFacingMessage } from '../lib/userFacingMessage';
 import { cn } from '../lib/utils';
@@ -22,11 +24,25 @@ interface I18nContextValue {
 const I18nContext = React.createContext<I18nContextValue | null>(null);
 
 export const I18nProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
-  const [locale, setLocaleState] = React.useState<AppLocale>(getInitialLocale);
+  // main.tsx loads the Chinese copy before the first render when it is needed,
+  // so the page only starts in English if that load failed.
+  const [locale, setLocaleState] = React.useState<AppLocale>(() => (
+    getInitialLocale() === 'zh' && getChinese() ? 'zh' : 'en'
+  ));
+  const wantedLocale = React.useRef<AppLocale>(locale);
 
   const setLocale = React.useCallback((nextLocale: AppLocale) => {
-    setLocaleState(nextLocale);
-    try { window.localStorage.setItem(APP_LOCALE_STORAGE_KEY, nextLocale); } catch { /* preference remains in memory */ }
+    wantedLocale.current = nextLocale;
+    const apply = () => {
+      // A slower load must not undo a newer choice.
+      if (wantedLocale.current !== nextLocale) return;
+      setLocaleState(nextLocale);
+      try { window.localStorage.setItem(APP_LOCALE_STORAGE_KEY, nextLocale); } catch { /* preference remains in memory */ }
+    };
+    if (nextLocale === 'en' || getChinese()) apply();
+    else loadChinese().then(apply, () => {
+      if (wantedLocale.current === nextLocale) useToastStore.getState().addToast(msg('errors.languageNotLoaded'), 'error');
+    });
   }, []);
 
   const toggleLocale = React.useCallback(() => setLocale(locale === 'en' ? 'zh' : 'en'), [locale, setLocale]);

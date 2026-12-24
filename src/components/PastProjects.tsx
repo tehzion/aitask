@@ -65,7 +65,7 @@ const ProjectStep: React.FC<{ row: PastProject }> = ({ row }) => {
           <button type="button" disabled={busy} onClick={() => setConfirming(false)} className={`${pill} border-line text-muted hover:bg-inset`}>{t('Cancel')}</button>
         </>
       ) : (
-        <button type="button" disabled={busy} onClick={() => void run()} className={`${pill} border-line text-ink hover:bg-inset`}>
+        <button aria-busy={busy} type="button" disabled={busy} onClick={() => void run()} className={`${pill} border-line text-ink hover:bg-inset`}>
           {busy ? t('Saving…') : t(step.label)}
         </button>
       )}
@@ -122,7 +122,7 @@ const BulkComplete: React.FC<{ rows: readonly PastProject[] }> = ({ rows }) => {
       )}
       {count > 0 && (confirming ? (
         <span className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy} onClick={() => void run()} className={`${pill} border-accent bg-accent/10 text-ink`}>
+          <button aria-busy={busy} type="button" disabled={busy} onClick={() => void run()} className={`${pill} border-accent bg-accent/10 text-ink`}>
             {busy ? t('Saving…') : t('Yes, mark completed')}
           </button>
           <button type="button" disabled={busy} onClick={() => setConfirming(false)} className={`${pill} border-line text-muted hover:bg-inset`}>{t('Cancel')}</button>

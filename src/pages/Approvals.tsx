@@ -262,7 +262,7 @@ const RegistrationReviewPanel: React.FC<RegistrationReviewPanelProps> = ({
 
         <footer className="modalFooter shrink-0 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <Button type="button" variant="secondary" onClick={onClose} disabled={isSaving}><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t('Back to queue')}</Button>
-          <Button type="submit" disabled={isSaving}>{isSaving ? t('Saving…') : t('Confirm & approve')}<CheckCircle2 className="h-4 w-4" aria-hidden="true" /></Button>
+          <Button aria-busy={isSaving} type="submit" disabled={isSaving}>{isSaving ? t('Saving…') : t('Confirm & approve')}<CheckCircle2 className="h-4 w-4" aria-hidden="true" /></Button>
         </footer>
       </form>
     </div>
@@ -1664,7 +1664,7 @@ const Approvals: React.FC = () => {
                   {t('Cancel Edit')}
                 </Button>
               )}
-              <Button type="submit">
+              <Button aria-busy={isActionSaving} type="submit">
                 <Save className="w-4 h-4" />
                 {isActionSaving ? t('Saving…') : pendingRoleSave ? t('Retry save') : roleEditorId ? t('Update Role') : t('Create Role')}
               </Button>
@@ -2141,7 +2141,7 @@ const Approvals: React.FC = () => {
               >
                 {t('Cancel')}
               </Button>
-              <Button type="submit" disabled={isActionSaving || backend.isSaving}>
+              <Button aria-busy={isActionSaving} type="submit" disabled={isActionSaving || backend.isSaving}>
                 {isActionSaving ? t('Saving...') : t('Save departments')}
               </Button>
             </div>
@@ -2233,7 +2233,7 @@ const Approvals: React.FC = () => {
                 </Button>
               )}
               <Button type="button" variant="secondary" disabled={isActionSaving} onClick={() => setMemberPermissionsId(null)}>{t('Cancel')}</Button>
-              <Button type="submit" disabled={isActionSaving || backend.isSaving}>{isActionSaving ? t('Saving...') : memberPermissionsCustom ? t('Save custom access') : t('Reset to role defaults')}</Button>
+              <Button aria-busy={isActionSaving} type="submit" disabled={isActionSaving || backend.isSaving}>{isActionSaving ? t('Saving...') : memberPermissionsCustom ? t('Save custom access') : t('Reset to role defaults')}</Button>
             </div>
           </form>
         </ModalShell>

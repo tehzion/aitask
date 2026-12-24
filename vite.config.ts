@@ -40,6 +40,21 @@ const buildInfoPlugin = (channel: string) => ({
   },
 });
 
+// A stylesheet in <head> holds back the first paint. Loading it after the
+// first-load screen lets that screen show at once; the app's module script still
+// waits for the stylesheet, so no page is ever drawn unstyled.
+const paintBootScreenFirst = () => ({
+  name: 'aitask-paint-boot-screen-first',
+  transformIndexHtml: {
+    order: 'post' as const,
+    handler: (html: string) => {
+      const styles = html.match(/[ \t]*<link rel="stylesheet"[^>]*>\n?/g) || [];
+      const withoutStyles = styles.reduce((page, tag) => page.replace(tag, ''), html);
+      return withoutStyles.replace('    <div id="root"', () => `${styles.join('')}    <div id="root"`);
+    },
+  },
+});
+
 const verifyProductionBackend = (mode: string) => {
   if (mode !== 'production') return;
   const loaded = loadEnv(mode, process.cwd(), '');
@@ -122,6 +137,7 @@ export default defineConfig(({ mode }) => {
   },
   plugins: [
     buildInfoPlugin(buildChannel),
+    paintBootScreenFirst(),
     react({
       babel: {
         plugins: [

@@ -1054,7 +1054,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     </div>
                   )}
                   <div className="flex justify-end">
-                    <Button type="submit" disabled={isSubmitting} variant="primary">
+                    <Button aria-busy={isSubmitting} type="submit" disabled={isSubmitting} variant="primary">
                       <Save className="h-4 w-4" /> {isSubmitting ? t('Saving...') : t('Save Changes')}
                     </Button>
                   </div>
@@ -1228,7 +1228,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                         </select>
                         <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-60 text-muted" />
                       </label>
-                      <button
+                      <button aria-busy={isSubmitting}
                         type="submit"
                         disabled={!delegationAssignee || isSubmitting}
                         className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-60"
@@ -1317,7 +1317,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     </label>
                     {currentUser && <ReviewReplyChips userId={currentUser.id} value={revisionNote} onChange={setRevisionNote} />}
                   </details>
-                  <Button type="submit" variant="secondary" disabled={isSubmitting}>
+                  <Button aria-busy={isSubmitting} type="submit" variant="secondary" disabled={isSubmitting}>
                     <RotateCcw className="h-4 w-4" /> {isSubmitting ? t('Requesting...') : t('Request revision')}
                   </Button>
                 </form>
@@ -1340,7 +1340,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     className="min-h-11 w-full bg-white border border-emerald-200 text-slate-900 text-sm rounded-lg focus:ring-emerald-500 focus:border-emerald-500 block p-3 outline-none shadow-sm resize-none"
                   />
                   <div className="flex gap-2">
-                    <Button disabled={isSubmitting} onClick={() => handleClientReview('Approved')} type="button" variant="primary" className="flex-1">
+                    <Button aria-busy={isSubmitting} disabled={isSubmitting} onClick={() => handleClientReview('Approved')} type="button" variant="primary" className="flex-1">
                       <CheckCircle2 className="w-4 h-4" /> {isSubmitting ? t('Saving...') : t('Approve')}
                     </Button>
                     <Button disabled={isSubmitting} onClick={() => handleClientReview('Rejected')} type="button" variant="secondary" className="flex-1">

@@ -60,7 +60,7 @@ const RecordClientApproval: React.FC<{ task: Task; className?: string }> = ({ ta
           </label>
           <p className="text-xs text-muted">{task.status === 'Completed' || task.isCompleted ? t('The work is marked as approved by the client.') : t('The work is marked as approved by the client and completed.')}</p>
           <div className="flex gap-2">
-            <Button type="submit" disabled={busy || !note.trim()}>{busy ? t('Saving…') : t('Record approval')}</Button>
+            <Button aria-busy={busy} type="submit" disabled={busy || !note.trim()}>{busy ? t('Saving…') : t('Record approval')}</Button>
             <Button type="button" variant="secondary" onClick={() => { setOpen(false); setError(''); }}>{t('Cancel')}</Button>
           </div>
         </form>
