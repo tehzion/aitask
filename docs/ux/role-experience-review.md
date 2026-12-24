@@ -20,7 +20,7 @@ Reviewed December 2026, on branch `feat/role-experience-review`.
 |---|---|---|---|---|
 | 1 | Full task window, phone | The window was taller than the screen and could not scroll. The title, Close, Edit, Delete and the comment box could not be reached. | Everything can be reached by scrolling. | Fixed |
 | 2 | Full task window | One tap on "Cancelled" ended the task with no question. | Ask first. | Fixed |
-| 3 | Task review | One tap on "Request revision" sent work back with no reason, so Staff had to ask what was wrong. | Open the note first, then "Send back". The note is still optional. | Fixed. See question 1 |
+| 3 | Task review | One tap on "Request revision" sent work back with no reason, so Staff had to ask what was wrong. | Open the note first, then "Send back". The note is still optional. | Fixed. See decision 1 |
 | 4 | Task panel | A PM or HOD saw a big red "Start work" on other people's tasks. | The main button is the viewer's own next step. | Fixed |
 | 5 | Dialogs, laptop | The success message covered the dialog's main button. | Show it above the buttons. | Fixed |
 | 6 | Full task window | The "Saved" message appeared off screen. | Keep it in view. | Fixed |
@@ -130,7 +130,7 @@ The two roles have the same screens and the same choices, so this section covers
 
 **Operation:** "Nothing can start yet" is clear when a task waits for an earlier step.
 
-**Account:** sees no companies at all in the demo, so the delivery tracker is empty. It used to say "clear filters", and the projects page told them to create a company, which they cannot do. The wording is fixed. What they should see is question 3.
+**Account:** sees no companies at all in the demo, so the delivery tracker is empty. It used to say "clear filters", and the projects page told them to create a company, which they cannot do. The wording is fixed. The owner decided to keep it this way (decision 3).
 
 ## Client
 
