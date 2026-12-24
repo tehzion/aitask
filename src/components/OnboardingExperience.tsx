@@ -42,6 +42,7 @@ const OnboardingExperience: React.FC = () => {
   const [guidedTutorial, setGuidedTutorial] = React.useState<{ id: string; steps: TutorialGuideStep[] } | null>(null);
   const actionRef = React.useRef<HTMLButtonElement>(null);
   const previousUserId = React.useRef<string | null>(null);
+  const openedStep = React.useRef<OnboardingStep | TutorialGuideStep | null>(null);
 
   const persona = React.useMemo(() => getOnboardingPersona(currentUser, rolePermissions), [currentUser, rolePermissions]);
   const visibleTutorialIds = React.useMemo(() => new Set(getVisibleTutorials(persona).map(tutorial => tutorial.id)), [persona]);
@@ -113,7 +114,12 @@ const OnboardingExperience: React.FC = () => {
   }, [startGuidedTutorial, startTour]);
 
   React.useEffect(() => {
-    if (mode !== 'tour' || !activeStep.path) return;
+    if (mode !== 'tour') { openedStep.current = null; return; }
+    if (!activeStep.path) return;
+    // Open a step's page once. Some roles are sent on from it (a Project
+    // Manager's home is Manage work); insisting would bounce between the two.
+    if (openedStep.current === activeStep) return;
+    openedStep.current = activeStep;
     const nextPath = activeStep.path;
     const currentPath = `${location.pathname}${location.search}`;
     if (currentPath !== nextPath) navigate(nextPath);

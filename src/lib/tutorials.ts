@@ -86,7 +86,7 @@ export const tutorials: Tutorial[] = [
     rules: [l('The dashboard is permission-aware. It does not imply access to records outside your scope.', '仪表板受权限控制，不代表您可以访问范围外的记录。')],
     problems: [l('If a card is missing, your role or current portfolio may not include that work. Open Help or ask the workspace administrator to confirm access.', '如果缺少某张卡片，您的角色或当前项目组合可能不包含该工作。打开帮助中心，或请工作区管理员确认访问权限。')],
     related: ['understand-task-statuses', 'read-notifications', 'monitor-task-progress'], keywords: [l('dashboard overview work queue', '仪表板 工作队列')],
-    guide: [guideStep('dashboard', 'dashboard-overview', '/', 'Start at Dashboard', '从仪表板开始', 'This is the role-aware starting point for your work. Look for the signal that matches your next responsibility.', '这里是根据角色显示工作的起点。先查看与您下一步职责相关的提示。'), guideStep('follow-up', 'tasks', '/tasks', 'Open the work queue', '打开工作队列', 'Use the task list when you need the full list, filters, and task details.', '需要完整列表、筛选和任务详情时，打开任务列表。')],
+    guide: [guideStep('dashboard', 'dashboard-overview', '/', 'Start at your home page', '从首页开始', 'This is the role-aware starting point for your work. Look for the signal that matches your next responsibility.', '这里是根据角色显示工作的起点。先查看与您下一步职责相关的提示。'), guideStep('follow-up', 'tasks', '/tasks', 'Open the work queue', '打开工作队列', 'Use the task list when you need the full list, filters, and task details.', '需要完整列表、筛选和任务详情时，打开任务列表。')],
   }),
   makeTutorial({
     id: 'navigate-aitask', category: 'getting-started', roles: ['all'],

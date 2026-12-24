@@ -1,3 +1,4 @@
+import { usePageMemory } from '../hooks/usePageMemory';
 import '../lib/pageCopy';
 import { isTaskAssignee } from '../lib/taskAssignees';
 import { getTaskDueText } from '../lib/taskDueText';
@@ -41,12 +42,12 @@ const FocusTaskActions: React.FC<{ task: Task; openLabel: string; onOpen: () => 
   const { t } = useI18n();
   const quickAction = useQuickTaskAction(task);
   if (!quickAction) {
-    return <Button onClick={onOpen} className="w-full lg:w-auto">{openLabel} <ArrowRight className="h-4 w-4" /></Button>;
+    return <Button data-opens-task={task.id} onClick={onOpen} className="w-full lg:w-auto">{openLabel} <ArrowRight className="h-4 w-4" /></Button>;
   }
   return (
     <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto lg:flex-col">
       <Button onClick={() => { void quickAction.run(); }} disabled={quickAction.busy} aria-busy={quickAction.busy} aria-describedby="staff-focus-title" className="w-full lg:w-auto">{t(quickAction.label)} <ArrowRight className="h-4 w-4" /></Button>
-      <Button variant="secondary" onClick={onOpen} className="w-full lg:w-auto">{openLabel}</Button>
+      <Button data-opens-task={task.id} variant="secondary" onClick={onOpen} className="w-full lg:w-auto">{openLabel}</Button>
     </div>
   );
 };
@@ -102,7 +103,7 @@ const StaffMyWork: React.FC = () => {
     return getTeamWorkloadSummaries(departmentTasks, members, 'overall', todayDate)
       .sort((left, right) => right.overdue - left.overdue || right.open - left.open || left.member.name.localeCompare(right.member.name));
   }, [currentUser, departmentTasks, isDepartmentLead, todayDate, users]);
-  const [showOtherStaff, setShowOtherStaff] = React.useState(false);
+  const [showOtherStaff, setShowOtherStaff] = usePageMemory('other-staff', false);
   // Work waiting on earlier steps sorts last and never becomes the focus card.
   const isBlocked = React.useCallback((task: Task) => isTaskWaitingOnEarlierSteps(task, accessibleTasks), [accessibleTasks]);
   const queue = React.useMemo(
@@ -122,17 +123,9 @@ const StaffMyWork: React.FC = () => {
   const waitingOnEarlierSteps = [...queue.needs_action, ...queue.up_next].filter(isBlocked).length;
   // Finished work never opens by default; Done stays one tab away as history.
   const defaultBucket = queue.needs_action.length > 0 ? 'needs_action' : queue.up_next.length > 0 ? 'up_next' : queue.waiting.length > 0 ? 'waiting' : 'needs_action';
-  const [activeBucket, setActiveBucket] = React.useState<StaffWorkBucketKey>(defaultBucket);
-  const hasSelectedBucketRef = React.useRef(false);
-
-  // A scope change that arrives outside the HOD tab handler (e.g. browser
-  // back/forward) must re-default the bucket instead of keeping a stale choice.
-  // Declared first so it clears the ref before the default-bucket effect reads it.
-  React.useEffect(() => { hasSelectedBucketRef.current = false; }, [scope]);
-
-  React.useEffect(() => {
-    if (!hasSelectedBucketRef.current) setActiveBucket(defaultBucket);
-  }, [defaultBucket, scope]);
+  // A choice belongs to the scope it was made in; another scope starts on its default.
+  const [chosenBucket, setChosenBucket] = usePageMemory<{ scope: string; bucket: StaffWorkBucketKey } | null>('work-bucket', null);
+  const activeBucket = chosenBucket?.scope === scope ? chosenBucket.bucket : defaultBucket;
 
   const { blockedCount, unavailableDependencyTaskCount, assignedClientCount, activePlanCount, renewals, renewalPlans, linkedOutputs, dueToday, waitingReview, revisions } = React.useMemo(
     () => getStaffDashboardMetrics(tasks, accessibleTasks, clientPlans, todayDate, clients),
@@ -192,7 +185,7 @@ const StaffMyWork: React.FC = () => {
         ]}
         value={scope}
         onChange={value => {
-          hasSelectedBucketRef.current = false;
+          setChosenBucket(null);
           setSearchParams(previous => { const next = new URLSearchParams(previous); next.set('scope', value); return next; }, { replace: true });
         }}
         label={t('HOD work scope')}
@@ -207,7 +200,7 @@ const StaffMyWork: React.FC = () => {
           <StatusChip tone="amber">{awaitingStaffAssignment.length}</StatusChip>
         </div>
         <Surface className="mt-4 divide-y divide-line/70 overflow-hidden">
-          {awaitingStaffAssignment.slice(0, 8).map(task => <button key={task.id} type="button" onClick={() => openTask(task.id)} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left hover:bg-inset/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40">
+          {awaitingStaffAssignment.slice(0, 8).map(task => <button key={task.id} type="button" data-opens-task={task.id} onClick={() => openTask(task.id)} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left hover:bg-inset/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40">
             <span className="min-w-0"><span data-i18n-skip className="block truncate font-semibold text-ink">{task.title}</span><span className="mt-1 block text-xs text-muted"><span data-i18n-skip>{task.projectName || task.clientName}</span> · {t('Priority')}: {t(task.priority)}</span></span>
             <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted" />
           </button>)}
@@ -257,8 +250,7 @@ const StaffMyWork: React.FC = () => {
             items={bucketOrder.map(bucket => ({ id: bucket, label: t(getStaffBucketLabel(bucket)), count: queue[bucket].length }))}
             value={activeBucket}
             onChange={bucket => {
-              hasSelectedBucketRef.current = true;
-              setActiveBucket(bucket);
+              setChosenBucket({ scope, bucket });
             }}
             label={t('Staff work queue')}
             idPrefix="staff-queue"
@@ -303,7 +295,7 @@ const StaffMyWork: React.FC = () => {
           {workload.map(({ member, open, overdue, dueThisWeek }) => <WorkloadLine key={member.id} name={member.name} open={open} overdue={overdue} dueThisWeek={dueThisWeek} to={`/tasks?scope=department&assignee=${encodeURIComponent(member.id)}`} />)}
           {workload.length === 0 && <p className="px-5 py-8 text-sm text-muted">{t('No department members available.')}</p>}
         </Surface>
-        {currentUser && <details className="group mt-2" onToggle={event => setShowOtherStaff(event.currentTarget.open)}>
+        {currentUser && <details open={showOtherStaff} className="group mt-2" onToggle={event => setShowOtherStaff(event.currentTarget.open)}>
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control text-sm font-semibold text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 [&::-webkit-details-marker]:hidden">{t('Staff workload across departments')}<ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" /></summary>
           {showOtherStaff && <HodStaffWorkload userId={currentUser.id} mode={backend.mode} tasks={allTasks} users={users} roles={rolePermissions} today={todayDate} />}
         </details>}

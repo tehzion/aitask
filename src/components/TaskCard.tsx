@@ -109,6 +109,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, allTasks, users = [], 
           <div className="truncate text-sm font-medium leading-5 text-ink">
             <button
               type="button"
+              data-opens-task={task.id}
               onClick={() => onOpen(task)}
               className="text-left after:absolute after:inset-0 focus:outline-none"
             ><span data-i18n-skip>{task.title}</span></button>
@@ -140,6 +141,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, allTasks, users = [], 
       <div className="text-base font-semibold leading-6 text-ink">
         <button
           type="button"
+          data-opens-task={task.id}
           onClick={() => onOpen(task)}
           className="text-left after:absolute after:inset-0 focus:outline-none"
         ><span data-i18n-skip>{task.title}</span></button>

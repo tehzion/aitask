@@ -1,3 +1,4 @@
+import { usePageMemory } from '../hooks/usePageMemory';
 import { askConfirm } from '../lib/askConfirm';
 import { planStatusLabel, cycleStatusLabel } from '../lib/serviceStatusLabels';
 import '../lib/pageCopy';
@@ -160,7 +161,7 @@ const OperationsClientWorkspace = () => {
   const [activityCycleId, setActivityCycleId] = React.useState<string | null>(null);
   const [planModalOpen, setPlanModalOpen] = React.useState(false);
   const [planDatesId, setPlanDatesId] = React.useState<string | null>(null);
-  const [unfoldedDeliverables, setUnfoldedDeliverables] = React.useState<string[]>([]);
+  const [unfoldedDeliverables, setUnfoldedDeliverables] = usePageMemory<string[]>('unfolded-deliveries', []);
   const [editMonthId, setEditMonthId] = React.useState<string | null>(null);
   const [editPlanId, setEditPlanId] = React.useState<string | null>(null);
   const [deletePlanId, setDeletePlanId] = React.useState<string | null>(null);
@@ -894,7 +895,7 @@ const OperationsClientWorkspace = () => {
                             // A short list stays in view; a long chain says where it is and opens on request.
                             if (linkedTasks.length <= 3) return <div className={foldedOnPhone}>{steps}</div>;
                             const currentStep = linkedTasks.find(task => isTaskOpen(task));
-                            return <Fold open={isUnfolded} className={cn("mt-2", foldedOnPhone)} title={t('clientPortal.doneOf', { done: linkedTasks.filter(isTaskCompleted).length, total: linkedTasks.length })} note={currentStep && <>{t('Now')}: <span data-i18n-skip>{getClientTaskTitle(currentStep)}</span></>}>{steps}</Fold>;
+                            return <Fold open={isUnfolded} remember={`steps-${deliverable.id}`} className={cn("mt-2", foldedOnPhone)} title={t('clientPortal.doneOf', { done: linkedTasks.filter(isTaskCompleted).length, total: linkedTasks.length })} note={currentStep && <>{t('Now')}: <span data-i18n-skip>{getClientTaskTitle(currentStep)}</span></>}>{steps}</Fold>;
                           })()}
                         </div>
                         {(!isClient || linkedTasks.length > 0) && (

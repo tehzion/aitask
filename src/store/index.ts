@@ -2422,6 +2422,10 @@ export const useStore = create<StoreState>()(
             : { ok: false, code: refreshed.errorCode, error: refreshed.error || refreshed.message || 'Unable to reload saved data. Try again.' };
         }
         await get().syncBackendNow(commandType || before.pendingCommandType);
+        // The save can be stored while a newer edit or a refresh is still
+        // running. Judging it then tells the form a saved change was not saved.
+        // A dropped save still being resent stops the wait and is reported as unsaved.
+        if (isSyncBusy(get())) await waitForSyncIdleOrQueued();
         if (!isWorkspaceSessionCurrent(sessionToken)) return { ok: false, error: 'Your session changed. Sign in again.' };
         const after = get().backend;
         return !after.hasLocalChanges && after.pendingMutations === 0 && ['live', 'refresh_required'].includes(after.status)

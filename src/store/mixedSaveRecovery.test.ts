@@ -375,3 +375,38 @@ it('says plainly that a change is not saved yet after a long outage (G6)', async
     automaticRecoveryPolicy.escalateAfterMs = escalate;
   }
 });
+
+const loadCompleteWorkspace = async () => {
+  await useStore.getState().pullBackendNow({force:true});
+  expect((await saveSecureWorkspace(useStore.getState())).ok).toBe(true);
+  await useStore.getState().pullBackendNow({force:true});
+};
+
+it('tells a form its change is saved when another edit lands during the save', async () => {
+  await loadCompleteWorkspace();
+  const answer = mocks.rpc.getMockImplementation()!;
+  let edited = false;
+  mocks.rpc.mockImplementation(async (name: string, args: Record<string, unknown>) => {
+    const result = await answer(name, args);
+    if (!edited && name.startsWith('aitask_execute')) {
+      edited = true;
+      expect(useStore.getState().upsertClientProfile('New Company', { notes: 'Second edit' }).ok).toBe(true);
+    }
+    return result;
+  });
+  expect(useStore.getState().renameClient('Old Company','New Company')).toEqual({ok:true});
+  expect(await useStore.getState().retryPendingSave()).toEqual({ok:true});
+  expect(entities[0].data).toMatchObject({ clientName: 'New Company', notes: 'Second edit' });
+});
+
+it('tells a form its change is saved when a refresh starts right after the save', async () => {
+  await loadCompleteWorkspace();
+  expect(useStore.getState().renameClient('Old Company','New Company')).toEqual({ok:true});
+  const stop = useStore.subscribe((state, previous) => {
+    if (!previous.backend.isSaving || state.backend.isSaving || state.backend.status !== 'live') return;
+    stop();
+    void useStore.getState().pullBackendNow({ force: true, silent: true });
+  });
+  expect(await useStore.getState().retryPendingSave()).toEqual({ok:true});
+  expect(entities[0].data.clientName).toBe('New Company');
+});

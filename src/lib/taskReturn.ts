@@ -43,9 +43,34 @@ export const readTaskReturnTo = (state: unknown): string | null => (
 );
 
 type TaskEntry = { taskId: string; returnTo: string };
+/** Where someone was on a page when they opened a task from it. */
+export type TaskSpot = { taskId: string; path: string; scrollTop: number };
 
 let previousPath: string | null = null;
 let taskEntry: TaskEntry | null = null;
+let scrolledTo: { path: string; top: number } | null = null;
+let leftSpot: TaskSpot | null = null;
+let returnedPath: string | null = null;
+
+/** Called as the page scrolls, because the old page is gone once a task opens. */
+export const recordPageScroll = (path: string, top: number) => { scrolledTo = { path, top }; };
+
+/** The spot to go back to on this page, given once. Null when nothing was opened from it. */
+export const takeTaskSpot = (path: string): TaskSpot | null => {
+  if (leftSpot?.path !== path) return null;
+  const spot = leftSpot;
+  leftSpot = null;
+  returnedPath = path;
+  return spot;
+};
+
+/** True while someone is back on the page they opened a task from. */
+export const isReturningTo = (path: string) => leftSpot?.path === path || returnedPath === path;
+
+// The delivery tracker also opens one task by address, from a company's page.
+const isTaskPage = (pathname: string, search: string) => pathname === '/tasks'
+  || (pathname === '/clients' && new URLSearchParams(search).has('taskId'));
+const isSamePage = (path: string, pathname: string) => path === pathname || path.startsWith(`${pathname}?`);
 
 // `replaced` is true when this navigation replaced the previous history entry
 // (a redirect, such as sign-in or the first-password step). That page is gone
@@ -53,14 +78,17 @@ let taskEntry: TaskEntry | null = null;
 // to return to.
 export const recordTaskEntry = (pathname: string, search: string, replaced = false) => {
   const path = `${pathname}${search}`;
-  if (pathname === '/tasks') {
-    const cameFrom = previousPath && !replaced ? safeReturnPath(previousPath) : null;
+  if (returnedPath !== path) returnedPath = null;
+  if (isTaskPage(pathname, search)) {
+    const cameFrom = previousPath && !replaced && !isSamePage(previousPath, pathname) ? safeReturnPath(previousPath) : null;
     if (cameFrom) {
       const taskId = new URLSearchParams(search).get('taskId');
       taskEntry = taskId ? { taskId, returnTo: cameFrom } : null;
+      leftSpot = taskId ? { taskId, path: cameFrom, scrollTop: scrolledTo?.path === cameFrom ? scrolledTo.top : 0 } : null;
     }
   } else {
     taskEntry = null;
+    if (leftSpot?.path !== path) leftSpot = null;
   }
   previousPath = path;
 };
@@ -76,4 +104,7 @@ export const resolveTaskReturnTo = (state: unknown, taskId: string | null | unde
 export const resetTaskEntryForTests = () => {
   previousPath = null;
   taskEntry = null;
+  scrolledTo = null;
+  leftSpot = null;
+  returnedPath = null;
 };

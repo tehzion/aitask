@@ -80,6 +80,8 @@ const ModalShell: React.FC<ModalShellProps> = ({
 
     const focusTimer = window.setTimeout(() => {
       if (modalStack.at(-1) !== token) return;
+      // Coming back from a task puts the keyboard on that task first.
+      if (panelRef.current?.contains(document.activeElement)) return;
       const initialTarget = panelRef.current?.querySelector<HTMLElement>('[autofocus], [data-autofocus]')
         ?? panelRef.current?.querySelector<HTMLElement>(focusableSelector);
       (initialTarget ?? panelRef.current)?.focus();

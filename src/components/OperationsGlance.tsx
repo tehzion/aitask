@@ -1,5 +1,6 @@
+import { usePageMemory } from '../hooks/usePageMemory';
 import '../lib/pageCopy';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronRight, CircleDot, Clock3 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Task, User } from '../types';
@@ -99,7 +100,7 @@ const TaskEntry = ({
 
 const OperationsGlance: React.FC<OperationsGlanceProps> = ({ tasks, users, scope }) => {
   const { locale, t } = useI18n();
-  const [completionSegment, setCompletionSegment] = useState<CompletionSegment>('today');
+  const [completionSegment, setCompletionSegment] = usePageMemory<CompletionSegment>('completion', 'today');
   const now = useLocalToday();
   const pulse = getAgencyPulseMetrics(tasks, now, locale);
   const attention = getNeedsAttentionTasks(tasks, now).slice(0, 6);

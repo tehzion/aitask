@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { isValid } from 'date-fns/isValid';
 import { parseISO } from 'date-fns/parseISO';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
 import { useI18n } from '../components/I18nProvider';
@@ -31,6 +31,7 @@ import {
 import { Badge, Button, EmptyState, PageHeader, ProgressBar, SegmentedTabs, StatusChip } from '../components/ui';
 import { pageShell, tableShell } from '../components/uiTokens';
 import { cn } from '../lib/utils';
+import { resolveTaskReturnTo } from '../lib/taskReturn';
 import { formatLocalizedDateRange, formatLocalizedDate } from '../lib/i18n';
 import { useImeSafeInput } from '../hooks/useImeSafeInput';
 import ContextualTutorialLink from '../components/ContextualTutorialLink';
@@ -82,6 +83,8 @@ const DeliveryTracker: React.FC = () => {
     setCreateTaskModalOpen: state.setCreateTaskModalOpen,
   })));
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const routeSearch = searchParams.get('search') || '';
   const routeClient = searchParams.get('client') || '';
   const routeTaskId = searchParams.get('taskId') || '';
@@ -101,6 +104,14 @@ const DeliveryTracker: React.FC = () => {
     });
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
+  const closeTask = () => {
+    setSelectedTaskId(null);
+    if (!routeTaskId) return;
+    // Opened from a company's page: go back there, not to the list of companies.
+    const returnTo = resolveTaskReturnTo(location.state, routeTaskId);
+    if (returnTo) navigate(returnTo, { replace: true });
+    else updateQuery({ taskId: null });
+  };
   const searchInput = useImeSafeInput(routeSearch, value => updateQuery({ search: value || null }), { commitDelayMs: 180 });
   const search = searchInput.value;
   const deferredSearch = React.useDeferredValue(search);
@@ -340,7 +351,7 @@ const DeliveryTracker: React.FC = () => {
           {filteredSummaries.length === 0 && <EmptyState title={t('No tracked client work')} description={t('Try another period or clear the current search and status filters.')} className="m-5" />}
         </div>
       </section>
-      <TaskDetailsModal isOpen={Boolean(selectedTask)} task={selectedTask} onClose={() => { setSelectedTaskId(null); if (routeTaskId) updateQuery({ taskId: null }); }} />
+      <TaskDetailsModal isOpen={Boolean(selectedTask)} task={selectedTask} onClose={closeTask} />
     </div>
   );
 };

@@ -1,3 +1,4 @@
+import { usePageMemory } from '../hooks/usePageMemory';
 import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import React from 'react';
@@ -42,7 +43,7 @@ export default function ProjectManagementPanel({ projectId, onClose, onEdit }: {
     deleteProjectMilestone: store.deleteProjectMilestone,
     commitPendingMutation: store.commitPendingMutation,
   })));
-  const [tab, setTab] = React.useState<Tab>('overview');
+  const [tab, setTab] = usePageMemory<Tab>(`project-tab-${projectId}`, 'overview');
   const [message, setMessage] = React.useState('');
   const { busy, run } = useSaveAction(projectId);
   const pending = React.useRef<{ matches: (project?: Project) => boolean; milestone: boolean } | null>(null);
@@ -58,7 +59,7 @@ export default function ProjectManagementPanel({ projectId, onClose, onEdit }: {
     const blank = { name: '', description: '', targetDate: '', responsiblePersonId: '', status: 'Not Started' as const };
     baseline.current = blank; setMilestone(blank);
   }, [projectId, state.currentUser?.id]);
-  const [taskScope, setTaskScope] = React.useState<TaskListScope>('active');
+  const [taskScope, setTaskScope] = usePageMemory<TaskListScope>(`project-tasks-${projectId}`, 'active');
   const requestClose = async () => { if (!busy && !hasPending && (!dirty || await confirmDiscard(t))) onClose(); };
 
   if (!state.project) return null;
@@ -191,7 +192,7 @@ export default function ProjectManagementPanel({ projectId, onClose, onEdit }: {
               </button>
             ))}
           </div>
-          {scopedProjectTasks.map(task => <article key={task.id} className="flex items-center justify-between gap-3 rounded-panel border border-line p-4"><div className="min-w-0"><p data-i18n-skip className="truncate font-semibold text-ink">{task.title}</p><p className="mt-1 text-xs text-muted">{t(task.status)} · {task.dueDate ? formatLocalizedDate(new Date(`${task.dueDate}T00:00:00`), locale) : t('No due date')}</p></div><Link to={`/tasks?taskId=${encodeURIComponent(task.id)}`} aria-disabled={busy || hasPending} onClick={event => { if (busy || hasPending || dirty) { event.preventDefault(); requestClose(); } else onClose(); }} className="rounded-control p-2 text-accent hover:bg-accent-soft"><ArrowRight className="h-4 w-4" /></Link></article>)}
+          {scopedProjectTasks.map(task => <article key={task.id} className="flex items-center justify-between gap-3 rounded-panel border border-line p-4"><div className="min-w-0"><p data-i18n-skip className="truncate font-semibold text-ink">{task.title}</p><p className="mt-1 text-xs text-muted">{t(task.status)} · {task.dueDate ? formatLocalizedDate(new Date(`${task.dueDate}T00:00:00`), locale) : t('No due date')}</p></div><Link to={`/tasks?taskId=${encodeURIComponent(task.id)}`} aria-disabled={busy || hasPending} onClick={event => { if (busy || hasPending || dirty) { event.preventDefault(); requestClose(); } }} className="rounded-control p-2 text-accent hover:bg-accent-soft"><ArrowRight className="h-4 w-4" /></Link></article>)}
           {!scopedProjectTasks.length && <p className="rounded-panel bg-inset px-5 py-10 text-center text-sm text-muted">{t(projectTasks.length && taskScope === 'active' ? 'No active tasks. Completed work stays under Completed.' : 'No tasks recorded')}</p>}
         </div>}
 

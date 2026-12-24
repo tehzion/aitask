@@ -54,6 +54,24 @@ test('client tutorial navigation never opens internal related content or injecte
   await expect(page.getByText('Open Deliveries', { exact: true })).toHaveCount(0);
 });
 
+test('the dashboard guide settles on Manage work for a Project Manager', async ({ page }) => {
+  await loginWithDemo(page, 'Project Manager Demo');
+  await page.goto('/help');
+  await expect(page.locator('[data-onboarding-target="help-overview"]').first()).toBeVisible();
+  const visited: string[] = [];
+  page.on('framenavigated', frame => { if (frame === page.mainFrame()) visited.push(new URL(frame.url()).pathname); });
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('aitask-start-tutorial-guide', { detail: { tutorialId: 'understand-dashboard' } })));
+  await expect(page.getByText('Start at your home page', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Manage work', level: 1 })).toBeVisible();
+  // A Project Manager's home sends them on to Manage work; the guide used to pull them back without end.
+  await page.waitForTimeout(1_000);
+  expect(visited.length).toBeLessThanOrEqual(3);
+  await expect(page).toHaveURL(/\/manage$/);
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByText('Open the work queue', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/tasks$/);
+});
+
 test('role-relevant catalogue search and the compact tutorial overlay remain usable', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await loginWithDemo(page, 'Staff Demo');
