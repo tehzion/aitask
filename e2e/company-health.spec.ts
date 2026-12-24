@@ -15,6 +15,9 @@ const signInAs = async (page: Page, change: { canSeePrices: boolean }) => {
     useStore.setState({ currentUser: { ...user, mustResetPassword: false }, tasks: [...state.tasks, late], projects: canSeePrices ? state.projects : [],
       clients: state.clients.map(client => (client.clientName === 'UrbanEats' ? { ...client, createdBy: user.id } : client)) });
   }, change);
+  // Signing in opens the person's own home page; leaving before that finishes would be undone.
+  await expect(page).toHaveURL(change.canSeePrices ? /:\d+\/$/ : /\/manage$/);
+  await expect(page.locator('main h1')).toBeVisible();
   // Click, do not reload: a reload would restore the demo person's own access.
   await page.getByRole('link', { name: 'Companies', exact: true }).click();
 };

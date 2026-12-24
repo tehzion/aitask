@@ -49,6 +49,12 @@ try {
     const account = accounts.find(a => a.id===id);
     // Let the app finish starting before signing in through its store.
     await page.waitForFunction(() => Boolean(document.querySelector('form input, main')));
+    // The page shows a decision before it is stored. Signing in as someone else
+    // straight away would cut that save off, so the next person never sees it.
+    await expect.poll(() => page.evaluate(async () => {
+      const { backend } = (await import('/src/store/index.ts')).useStore.getState();
+      return !backend.isSaving && !backend.hasLocalChanges && backend.pendingMutations === 0;
+    }), { timeout: 20_000, message: 'the last change should be saved before switching accounts' }).toBe(true);
     const result = await page.evaluate(async ({ email, password, id }) => {
       localStorage.setItem('aitask:locale','en');
       localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${id}`,'acknowledged');
@@ -140,26 +146,29 @@ try {
   await page.getByRole('button', { name: 'Request review update', exact: true }).click();
   await page.getByLabel('What review update do you need?').fill('Please share a review update');
   await page.getByRole('button', { name: 'Request review update', exact: true }).last().click();
-  await expect.poll(() => sql("select count(distinct data->>'targetUserId') from public.aitask_entities where workspace_id='aitask-main' and entity_type='notification' and data->>'title'='New Comment' and data->'route'->>'entityId'='output-task' and data->>'targetUserId' in ('output-hod','output-pm');")).toMatch(/\n\s*2\s*\n/);
+  await expect.poll(() => sql("select count(distinct data->>'targetUserId') from public.aitask_entities where workspace_id='aitask-main' and entity_type='notification' and data->>'title'='New Comment' and data->'route'->>'entityId'='output-task' and data->>'targetUserId' in ('output-hod','output-pm');"), { timeout: 20_000 }).toMatch(/\n\s*2\s*\n/);
   await login('output-client');
   await expect(page.getByRole('button',{name:/Artwork\.pdf/})).toHaveCount(0);
   await login('output-hod');
-  const hodDownload = page.waitForEvent('download');
-  await page.getByRole('button',{name:'Artwork.pdf Download',exact:true}).click();
-  assert.equal(await (await hodDownload).failure(),null);
+  const [hodDownload] = await Promise.all([page.waitForEvent('download'), page.getByRole('button',{name:'Artwork.pdf Download',exact:true}).click()]);
+  assert.equal(await hodDownload.failure(),null);
   await page.setViewportSize({ width:390, height:844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (process.env.AITASK_HOD_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.AITASK_HOD_EVIDENCE_DIR}/output-review-mobile.png`, fullPage:true });
   await page.getByRole('button',{name:'Approve',exact:true}).click();
   await expect(page.getByRole('status').filter({ hasText: 'Awaiting final completion' })).toBeVisible();
   await login('output-client');
-  const clientDownload = page.waitForEvent('download');
-  await page.getByRole('button',{name:'Artwork.pdf Download',exact:true}).click();
-  assert.equal(await (await clientDownload).failure(),null);
+  const [clientDownload] = await Promise.all([page.waitForEvent('download'), page.getByRole('button',{name:'Artwork.pdf Download',exact:true}).click()]);
+  assert.equal(await clientDownload.failure(),null);
   await login('output-pm');
   await page.getByRole('button',{name:'Confirm completion',exact:true}).click();
   await expect.poll(async () => sql("select data->>'status' from public.aitask_entities where workspace_id='aitask-main' and entity_id='output-task';")).toContain('Completed');
   console.log('[hod-output-ui] Real browser/Auth/REST/Storage: focus/full-editor upload exit and route protection, lost-confirmation retry without duplicate files, canonical output saves, Staff review enquiry to HOD contact and PM, independent HOD download/approval, Client review privacy, and PM finalization passed.');
+} catch (error) {
+  // Test data only: show what the person saw when a step did not finish.
+  const shown = await context?.pages()[0]?.getByRole('dialog').allInnerTexts().catch(() => []);
+  console.log(`[hod-output-ui] On screen when it failed: ${(shown || []).join(' | ').replace(/\s+/g, ' ').slice(0, 1200)}`);
+  throw error;
 } finally {
   if (browser) await browser.close();
   if (server) {
