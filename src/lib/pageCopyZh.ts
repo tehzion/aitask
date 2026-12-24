@@ -2172,7 +2172,7 @@ registerUiTranslations({
   'Send back': '退回修改',
   'Add a file or link': '添加文件或链接',
   'Review work': '查看并审核',
-  'My work at a glance': '我的工作概况',
+  'At a glance': '概况',
   'My companies at a glance': '我的公司概况',
   'Client deliveries': '客户交付项目',
   'Blocked tasks': '受阻任务',

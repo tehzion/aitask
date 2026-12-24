@@ -20,6 +20,8 @@ export type NavigationItem = {
   path: string;
   label: string;
   icon: LucideIcon;
+  /** Other addresses that open the same page. */
+  alsoActiveOn?: string[];
 };
 
 export type NavigationSections = {
@@ -68,7 +70,8 @@ const staffMobilePrimary: NavigationItem[] = [
 
 const clientPrimary: NavigationItem[] = [
   { path: '/', label: 'Home', icon: LayoutDashboard },
-  { path: '/clients', label: 'Deliveries', icon: PackageCheck },
+  // For a client, /tasks and /clients are the same Deliveries page.
+  { path: '/clients', label: 'Deliveries', icon: PackageCheck, alsoActiveOn: ['/tasks'] },
   { path: '/notifications', label: 'Inbox', icon: Bell },
 ];
 

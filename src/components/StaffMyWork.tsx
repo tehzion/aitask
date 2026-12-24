@@ -162,10 +162,10 @@ const StaffMyWork: React.FC = () => {
   const roleInsight = isDepartmentLead
     ? undefined
     : persona === 'operation'
-    ? { title: t('My work at a glance'), values: [[t('Due today'), dueToday], [t('Waiting review'), waitingReview], [t('Blocked tasks'), blockedCount]] as const }
+    ? { title: t('At a glance'), values: [[t('Due today'), dueToday], [t('Waiting review'), waitingReview], [t('Blocked tasks'), blockedCount]] as const }
     : persona === 'account'
       ? { title: t('My companies at a glance'), values: [[t('Assigned companies'), assignedClientCount], [t('Running plans'), activePlanCount], [t('Renewals'), renewals]] as const }
-    : { title: t('My work at a glance'), values: [[t('Client deliveries'), linkedOutputs], [t('Blocked tasks'), blockedCount], [t('Revisions'), revisions]] as const };
+    : { title: t('At a glance'), values: [[t('Client deliveries'), linkedOutputs], [t('Blocked tasks'), blockedCount], [t('Revisions'), revisions]] as const };
 
   const openTask = (taskId: string) => {
     const params = new URLSearchParams({ taskId });

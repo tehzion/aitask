@@ -4,7 +4,8 @@ import { isClientLinkMember } from '../lib/clientLinkMember';
 import '../lib/pageCopy';
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import NavItemLink from './NavItemLink';
 import { NAVIGATION_SHORTCUTS } from '../lib/keyboard';
 import { ChevronDown, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, X, Smartphone } from 'lucide-react';
 import { clearWorkspaceSession, useStore } from '../store';
@@ -126,8 +127,9 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggl
     const onboardingTarget = item.path === '/' ? 'dashboard' : item.path === '/tasks' ? 'tasks' : item.path === '/projects' ? 'projects' : item.path === '/clients' ? 'clients' : item.path === '/reports' ? 'reports' : item.path === '/approvals' ? 'approvals' : item.path === '/help' ? 'help' : undefined;
     return (
       <div key={item.path} className="group/nav-item relative" {...collapsedLabelHandlers(item.label)}>
-        <NavLink
+        <NavItemLink
           to={item.path}
+          alsoActiveOn={item.alsoActiveOn}
           onClick={onClose}
           {...(onboardingTarget ? { 'data-onboarding-target': onboardingTarget } : {})}
           aria-label={isCollapsed ? (badge ? `${label}, ${badge.title}` : label) : undefined}
@@ -158,7 +160,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggl
               ><span aria-hidden="true">{badge.count > 99 ? '99+' : badge.count}</span><span className="sr-only">{badge.title}</span></span>}
             </>
           )}
-        </NavLink>
+        </NavItemLink>
       </div>
     );
   };

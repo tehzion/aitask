@@ -82,9 +82,10 @@ The two roles have the same screens and the same choices, so this section covers
 | 6 | Manage work, phone | The review list starts about two screens down. | Review comes sooner. | Not fixed |
 | 7 | New task | 9 fields are shown at once, and the task is visible to the client by default. | Ask for the few needed fields first. | Not fixed |
 | 8 | Company page | "Delete next month's plan" is always a large red button. | Place it somewhere quieter. | Not fixed |
-| 9 | Calendar, phone | Busy days are hard to read and "+24 more" overlaps. | One clear count per day. | Not fixed |
-| 10 | Reports | "100% on time" can sit beside a number of late tasks. | See question 4. | Question |
-| 11 | Team members | Role badges appear twice. | Once. | Not fixed |
+| 9 | Calendar, phone | Task names under the chosen day were too thin to tap easily. | A full height tap area. | Fixed |
+| 10 | Calendar, phone | Busy days are hard to read and "+24 more" overlaps. | One clear count per day. | Not fixed |
+| 11 | Reports | "100% on time" can sit beside a number of late tasks. | See question 4. | Question |
+| 12 | Team members | Role badges appear twice. | Once. | Not fixed |
 
 ## HOD
 
@@ -121,7 +122,7 @@ The two roles have the same screens and the same choices, so this section covers
 | # | Page | What happened | What should happen | Status |
 |---|---|---|---|---|
 | 1 | Sent back task | The reviewer's reason was buried in the comments. | "What to fix" is at the top and on Home. | Fixed |
-| 2 | Home | Labels such as "Production context", "Linked outputs" and "Clear blocker" needed explaining. | Plain words, for example "My work at a glance" and "Mark as solved". | Fixed |
+| 2 | Home | Labels such as "Production context", "Linked outputs" and "Clear blocker" needed explaining. | Plain words, for example "At a glance" and "Mark as solved". | Fixed |
 | 3 | Task panel | Adding a file took guessing. | A button named "Add a file or link". | Fixed |
 | 4 | Home | The next task is shown again as the first row of the list. | Show it once. | Not fixed |
 | 5 | Task panel | "Accept assignment" and "Start work" are both offered. | Starting could also accept. This is a workflow rule. | Question 5 |
@@ -151,8 +152,9 @@ The two roles have the same screens and the same choices, so this section covers
 | 4 | Services page | Text about how "scope and prices are saved with this record", and "Billing period". | Plain "Month", and no storage notes. | Fixed |
 | 5 | Home, phone | A long delivery name ran off the right edge. | It wraps. | Fixed |
 | 6 | Delivery panel | Progress was shown twice. The Chinese Close button broke into two lines. | Shown once. One line. | Fixed |
-| 7 | Deliveries | Internal step names such as "Client approval" and "Posting" appear as deliveries. | Show the delivery, not the step. | Not fixed. See question 6 |
-| 8 | Delivery panel | There are two text boxes, one for the decision and one for messages. | One clear place to write. | Not fixed |
+| 7 | Menu | On one of the two addresses of the Deliveries page, no menu item was marked as current. | The menu always shows where you are. | Fixed |
+| 8 | Deliveries | Internal step names such as "Client approval" and "Posting" appear as deliveries. | Show the delivery, not the step. | Not fixed. See question 6 |
+| 9 | Delivery panel | There are two text boxes, one for the decision and one for messages. | One clear place to write. | Not fixed |
 
 ## Questions for the owner
 

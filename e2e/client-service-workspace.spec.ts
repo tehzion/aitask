@@ -103,7 +103,7 @@ test('service plans, frozen workflow tasks and role workbenches remain isolated'
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'My work at a glance' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'At a glance', exact: true })).toBeVisible();
   await expect(page.getByText('Pricing is not shown.')).toHaveCount(0);
   await page.goto(`/clients/${seeded.clientId}`);
   await page.getByRole('tab', { name: 'Plan & delivery', exact: true }).click();

@@ -178,3 +178,26 @@ test('a client sees work waiting for them on the services page, and Approve step
   await expect(page.getByText('Your changes were sent to the team.')).toBeVisible();
   await expect(panel.getByText('The team is working on your changes.', { exact: true })).toBeVisible();
 });
+
+test('the client menu shows Deliveries as current on both addresses of that page', async ({ page }) => {
+  await openAs(page, 'UrbanEats Client Demo');
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const path of ['/tasks', '/clients']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: 'Deliveries', level: 1 })).toBeVisible();
+      await expect(page.locator('a[href="/clients"][aria-current="page"]:visible').last()).toBeInViewport();
+    }
+  }
+  await page.goto('/notifications');
+  await expect(page.locator('a[href="/clients"][aria-current="page"]:visible')).toHaveCount(0);
+});
+
+test('task titles under the chosen calendar day are tall enough to tap on a phone', async ({ page }) => {
+  await openAs(page, 'Project Manager Demo');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/calendar');
+  const title = page.locator('main a[href^="/tasks?taskId="]').first();
+  await expect(title).toBeVisible();
+  expect((await title.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});

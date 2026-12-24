@@ -1408,7 +1408,7 @@ const Calendar: React.FC = () => {
                             to={`/tasks?taskId=${encodeURIComponent(task.id)}`}
                             state={taskLinkState}
                       className={clsx(
-                        'rounded-sm text-sm font-semibold leading-snug text-ink transition-colors hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                        'flex min-h-11 items-center rounded-sm text-sm font-semibold leading-snug text-ink transition-colors hover:text-accent sm:min-h-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                         task.isCompleted && 'text-muted line-through',
                         isOverdue && 'text-red-900',
                       )}
