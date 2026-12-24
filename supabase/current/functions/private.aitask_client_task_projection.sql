@@ -13,7 +13,7 @@ AS $function$
     'deliverableId',p_data->'deliverableId','visibility',p_data->'visibility',
     'serviceType',p_data->'serviceType','title',p_data->'title','description',p_data->'description',
     'startDate',p_data->'startDate','dueDate',p_data->'dueDate','status',p_data->'status','completionPercentage',p_data->'completionPercentage',
-    'outputAttachments',case when p_data->>'status' in('Approved','Completed') then p_data->'outputAttachments' else null end,'attachmentLink',p_data->'attachmentLink','attachmentName',p_data->'attachmentName','website',p_data->'website','facebookPage',p_data->'facebookPage',
+    'outputAttachments',case when p_data->>'status' in('Approved','Completed') then private.aitask_client_attachments(p_data->'outputAttachments') else null end,'attachmentLink',p_data->'attachmentLink','attachmentName',p_data->'attachmentName','website',p_data->'website','facebookPage',p_data->'facebookPage',
     'isCompleted',p_data->'isCompleted','completedAt',p_data->'completedAt','clientApprovalStatus',p_data->'clientApprovalStatus',
     'revisionCount',p_data->'revisionCount','clientRating',p_data->'clientRating',
     -- Yes or no only: judged on the day the work was handed in, as in the agency's

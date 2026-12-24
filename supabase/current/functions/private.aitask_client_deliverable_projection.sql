@@ -11,7 +11,7 @@ AS $function$
   select jsonb_strip_nulls(jsonb_build_object(
     'id',p_data->'id','clientId',p_data->'clientId','clientName',p_data->'clientName',
     'planId',p_data->'planId','cycleId',p_data->'cycleId','sequence',p_data->'sequence',
-    'title',p_data->'title','status',p_data->'status','deliveredAt',p_data->'deliveredAt','attachments',p_data->'attachments',
+    'title',p_data->'title','status',p_data->'status','deliveredAt',p_data->'deliveredAt','attachments',private.aitask_client_attachments(p_data->'attachments'),
     'primaryTaskId', (
       select task.entity_id from public.aitask_entities task
       where task.workspace_id = p_workspace_id

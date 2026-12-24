@@ -34,7 +34,7 @@ this job optional. It can then be kept as a second copy or turned off.
 4. Run the workflow by hand once and check that it ends green with an
    `aitask-db-…` artifact.
 
-Until both secrets exist, the job ends green with a "Backup skipped" notice.
+Until both secrets exist, the job fails every night with "No backup was made".
 
 ## Restoring
 

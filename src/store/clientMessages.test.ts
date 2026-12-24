@@ -60,7 +60,7 @@ describe('team notes and client messages', () => {
 
   it('sends a PM message to the client when chosen', () => {
     expect(useStore.getState().addComment(task.id, 'First draft lands Friday', { audience: 'client' }).ok).toBe(true);
-    expect(comments()[0].visibility).toBeUndefined();
+    expect(comments()[0].visibility).toBe('client-visible');
     expect(getClientVisibleComments(comments(), client.id).map(item => item.text)).toEqual(['First draft lands Friday']);
     expect(clientNotices().map(item => item.title)).toEqual(['Team Update']);
   });
@@ -77,7 +77,7 @@ describe('team notes and client messages', () => {
   it('keeps the client feedback visible to the client who wrote it', () => {
     useStore.setState({ currentUser: client });
     expect(useStore.getState().addComment(task.id, 'Looks great').ok).toBe(true);
-    expect(comments()[0].visibility).toBeUndefined();
+    expect(comments()[0].visibility).toBe('client-visible');
   });
 
   it('treats a client message on an internal task as a team note', () => {

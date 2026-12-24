@@ -156,8 +156,8 @@ export interface TaskComment {
   userId: string;
   text: string;
   createdAt: string;
-  /** 'internal': a team-only note (such as a PM's revision request); hidden from clients. */
-  visibility?: 'internal';
+  /** Only 'client-visible' comments reach the client; one with no mark stays with the team. */
+  visibility?: CommentVisibility;
 }
 
 export interface TaskApprovalEvent {
@@ -686,8 +686,10 @@ export type ClientTaskProjection = Pick<Task,
 export interface ClientTaskCommentProjection {
   id: string;
   taskId: string;
+  /** A client login's id, or 'agency' for anyone on the team. */
   userId: string;
   text: string;
+  visibility: 'client-visible';
   createdAt: string;
   version?: number;
   updatedAt?: string;

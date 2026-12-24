@@ -4,7 +4,7 @@ name: Nightly Database Backup
 # This job dumps the production database every night, encrypts it, and keeps
 # it as a workflow artifact for 14 days. See docs/DATABASE_BACKUP.md.
 #
-# It does nothing until both repository secrets exist:
+# It fails until both repository secrets exist, so a missing backup is noticed:
 #   SUPABASE_BACKUP_DB_URL     session pooler connection string (port 5432)
 #   SUPABASE_BACKUP_PASSPHRASE at least 32 characters, kept somewhere safe
 #
@@ -36,21 +36,17 @@ jobs:
       PASSPHRASE: ${{ secrets.SUPABASE_BACKUP_PASSPHRASE }}
     steps:
       - name: Check configuration
-        id: config
         run: |
           if [ -z "$DB_URL" ] || [ -z "$PASSPHRASE" ]; then
-            echo "::notice::Backup skipped: add SUPABASE_BACKUP_DB_URL and SUPABASE_BACKUP_PASSPHRASE to the repository secrets to turn it on."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "::error::No backup was made: add SUPABASE_BACKUP_DB_URL and SUPABASE_BACKUP_PASSPHRASE to the repository secrets. See docs/DATABASE_BACKUP.md."
+            exit 1
           fi
           if [ "${#PASSPHRASE}" -lt 32 ]; then
             echo "::error::SUPABASE_BACKUP_PASSPHRASE must be at least 32 characters."
             exit 1
           fi
-          echo "enabled=true" >> "$GITHUB_OUTPUT"
 
       - name: Dump the database
-        if: steps.config.outputs.enabled == 'true'
         run: |
           set -euo pipefail
           umask 077
@@ -71,7 +67,6 @@ jobs:
           echo "Dump holds data for $tables tables ($(du -h "$RUNNER_TEMP/backup/aitask.dump" | cut -f1))."
 
       - name: Encrypt
-        if: steps.config.outputs.enabled == 'true'
         run: |
           set -euo pipefail
           umask 077
@@ -84,7 +79,6 @@ jobs:
           echo "BACKUP_NAME=aitask-db-$stamp" >> "$GITHUB_ENV"
 
       - name: Keep for 14 days
-        if: steps.config.outputs.enabled == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ env.BACKUP_NAME }}
