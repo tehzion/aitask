@@ -2190,4 +2190,9 @@ registerUiTranslations({
   'This month cannot be shown. Choose another month.': '无法显示此月份，请选择其他月份。',
   'This month has no plan yet. You can still look at earlier months.': '本月还没有计划，您仍可查看较早的月份。',
   'Dates covered': '涵盖日期',
+  'Finished work on time': '已完成工作准时率',
+  'Started work and accepted the task': '已开始工作并接受任务',
+  'Starting work also accepts the task.': '开始工作即表示接受任务。',
+  'View deliveries': '查看交付内容',
+  'This delivery is finished.': '此项交付已完成。',
 });

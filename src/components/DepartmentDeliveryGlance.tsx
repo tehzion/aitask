@@ -24,7 +24,7 @@ const DepartmentDeliveryGlance: React.FC<{ tasks: readonly Task[] }> = ({ tasks 
   const rate = onTimeRate(metrics);
   const cells: [string, string][] = [
     [t('Finished'), String(metrics.completed)],
-    [t('On time'), rate === undefined ? '—' : `${rate}%`],
+    [t('Finished work on time'), rate === undefined ? '—' : `${rate}%`],
     [t('Needed revisions'), metrics.completed ? `${metrics.revisionRate}%` : '—'],
   ];
   return (
