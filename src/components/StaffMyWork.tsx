@@ -1,5 +1,6 @@
 import '../lib/pageCopy';
 import { isTaskAssignee } from '../lib/taskAssignees';
+import { getTaskDueText } from '../lib/taskDueText';
 import { isAwaitingHodAssignment } from '../lib/taskWorkflowAccess';
 import { getLocalizedTaskStatus } from '../lib/localeLabels';
 import '../lib/staffWorkflowCopy';
@@ -15,7 +16,7 @@ import { buildStaffWorkQueue, getHodScopeTasks, getTaskBlockers, getUnavailableT
 import { getMemberDepartments, isMemberInDepartment } from '../lib/departments';
 import { getTeamWorkloadSummaries, isTaskOpen } from '../lib/taskReporting';
 import { isTaskAwaitingAcceptance } from '../lib/taskCompletion';
-import { getRelativeDueDateString, getTodayInputDate } from '../lib/utils';
+import { getTodayInputDate } from '../lib/utils';
 import { pageShell } from './uiTokens';
 import { Button, MetaLine, SegmentedTabs, StatusChip, Surface } from './ui';
 import ShortcutKey from './ShortcutKey';
@@ -219,7 +220,7 @@ const StaffMyWork: React.FC = () => {
               <MetaLine className="mt-2"><span data-i18n-skip>{focusTask.clientName}{focusTask.projectName ? ` · ${focusTask.projectName}` : ''}</span> · {t('Assigned')}: <span data-i18n-skip>{users.find(member => member.id === focusTask.assignedTo)?.name || t('Unassigned')}</span></MetaLine>
               <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <StatusChip tone={focusTask.revisionCount > 0 ? 'amber' : focusTask.status === 'In Progress' ? 'blue' : 'slate'}>{focusTask.revisionCount > 0 ? focusRevisionLabel : getLocalizedTaskStatus(focusTask.status, locale)}</StatusChip>
-                <span className="calm-meta">{getRelativeDueDateString(focusTask.dueDate, focusTask.isCompleted, focusTask.status, locale)}</span>
+                <span className="calm-meta">{getTaskDueText(focusTask, locale)}</span>
                 <span className="calm-meta">{t('Priority')}: {t(focusTask.priority)}</span>
                 {isBlocked(focusTask) && <StatusChip tone="slate">{t('Waits on an earlier step')}</StatusChip>}
               </div>

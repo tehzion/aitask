@@ -25,6 +25,7 @@ describe('PM review queues', () => {
     const now = new Date(2026, 10, 20, 9);
     const waiting = (id: string, extra: Partial<Task>) => ({ ...task(id, 'Waiting Approval'), ...extra } as Task);
     expect(isStaleApproval(waiting('old', { workState: { reviewRequestedAt: '2026-11-10T08:00:00Z' } as Task['workState'] }), now)).toBe(true);
+    expect(isStaleApproval(waiting('day-seven', { workState: { reviewRequestedAt: '2026-11-13T08:00:00' } as Task['workState'] }), new Date(2026, 10, 20, 9))).toBe(true);
     expect(isStaleApproval(waiting('fresh', { workState: { reviewRequestedAt: '2026-11-18T08:00:00Z' } as Task['workState'] }), now)).toBe(false);
     expect(isStaleApproval(waiting('legacy', { updatedAt: '2026-11-01T08:00:00Z' }), now)).toBe(true);
     expect(isStaleApproval({ ...task('approved', 'Approved'), updatedAt: '2026-11-01T08:00:00Z' } as Task, now)).toBe(false);
