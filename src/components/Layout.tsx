@@ -12,7 +12,7 @@ import Navbar from './Navbar';
 import { isClientLinkMember } from '../lib/clientLinkMember';
 import { clearWorkspaceSession, isPendingMutationResolution, useStore } from '../store';
 import { useNotificationReadActions } from '../modules/notifications/hooks/useNotificationReadActions';
-import { canAccessPath, getUnreadNotifications, canCreateTasksFromAnywhere } from '../lib/access';
+import { canAccessPath, getUnreadNotifications, canCreateTasksFromAnywhere, isPortfolioHomeUser } from '../lib/access';
 import { getBackendStatus } from '../lib/backend';
 import { X, AlertCircle, RefreshCw, RotateCcw, Menu } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -24,6 +24,10 @@ import { useToastStore } from '../store/useToastStore';
 import { getMobileNavigation } from '../lib/navigation';
 import { useHodWaitingCounts } from '../hooks/useHodWaitingCounts';
 import OnboardingExperience from './OnboardingExperience';
+import PageSkeleton, { DialogSkeleton } from './PageSkeleton';
+import SlowSaveNotice from './SlowSaveNotice';
+import { getPageKind } from '../lib/pageKind';
+import { keepBusyButtonWidth } from '../lib/busyButtonWidth';
 import { useIdleSignOut } from '../hooks/useIdleSignOut';
 
 const CreateTaskModal = React.lazy(() => import('./CreateTaskModal'));
@@ -318,6 +322,9 @@ const Layout: React.FC = () => {
     previousTelemetryBanner.current = key;
   }, [syncNeedsAttention, currentUser, telemetryBanner, refusedSave]);
 
+  useEffect(keepBusyButtonWidth, []);
+  const pageKind = getPageKind(location.pathname);
+
   return (
     <div className="app-frame relative flex h-[100dvh] overflow-hidden bg-canvas font-sans text-ink">
       <a href="#main-content" className="fixed left-3 top-3 z-[100] -translate-y-20 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white shadow-lg transition-transform focus:translate-y-0">
@@ -401,7 +408,11 @@ const Layout: React.FC = () => {
           tabIndex={-1}
           className="app-main min-w-0 flex-1 scroll-mt-20 scroll-pb-[calc(5rem+env(safe-area-inset-bottom))] overflow-x-hidden overflow-y-auto bg-canvas p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none sm:p-6 md:pb-6 lg:p-8"
         >
-          <Outlet context={{ notificationReadActions }} />
+          {/* A boundary of its own per page: the menu answers a click at once,
+              and only this area waits for the page's code. */}
+          <React.Suspense key={pageKind} fallback={<PageSkeleton kind={pageKind} portfolio={isPortfolioHomeUser(currentUser)} />}>
+            <Outlet context={{ notificationReadActions }} />
+          </React.Suspense>
         </main>
 
         {/* Mobile Bottom Navigation Bar */}
@@ -469,7 +480,7 @@ const Layout: React.FC = () => {
         <ToastContainer />
       </React.Suspense>
       {isCreateTaskModalOpen && (
-        <React.Suspense fallback={null}>
+        <React.Suspense fallback={<DialogSkeleton />}>
           <CreateTaskModal isOpen onClose={() => setCreateTaskModalOpen(false)} />
         </React.Suspense>
       )}
@@ -491,6 +502,7 @@ const Layout: React.FC = () => {
           />
         </React.Suspense>
       )}
+      <SlowSaveNotice />
       <OnboardingExperience />
     </div>
   );

@@ -1671,7 +1671,7 @@ const Calendar: React.FC = () => {
                     >
                       {t('Restore saved dates')}
                     </Button>
-                    <Button
+                    <Button aria-busy={savingTaskId === editingTask.id}
                       type="button"
                       onClick={event => { event.preventDefault(); void handleRetryDates(); }}
                       disabled={savingTaskId === editingTask.id || backend.status === 'offline'}
@@ -1690,7 +1690,7 @@ const Calendar: React.FC = () => {
                     >
                       {t('Cancel')}
                     </Button>
-                    <Button
+                    <Button aria-busy={savingTaskId === editingTask.id}
                       type="submit"
                       disabled={savingTaskId === editingTask.id || hasBlockedMutation}
                     >

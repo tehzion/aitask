@@ -21,7 +21,7 @@ const SideSheet: React.FC<SideSheetProps> = ({ isOpen, title, description, title
   const id = React.useId();
   const { t } = useI18n();
   if (!isOpen) return null;
-  return <ModalShell labelledBy={`${id}-title`} describedBy={description ? `${id}-description` : undefined} onClose={closeDisabled ? () => undefined : onClose} overlayClassName="justify-end p-0" panelClassName={cn('h-full max-h-none max-w-lg rounded-none border-y-0 border-r-0 shadow-float sm:max-h-full', className)}>
+  return <ModalShell labelledBy={`${id}-title`} describedBy={description ? `${id}-description` : undefined} onClose={closeDisabled ? () => undefined : onClose} overlayClassName="justify-end p-0" panelClassName={cn('animate-sheet-enter h-full max-h-none max-w-lg rounded-none border-y-0 border-r-0 shadow-float sm:max-h-full', className)}>
     <header className="flex items-start justify-between gap-4 border-b border-line px-5 pb-5 pt-6 sm:px-6">
       <div><h2 id={`${id}-title`} {...(titleIsUserContent ? { 'data-i18n-skip': true } : {})} className="text-xl font-semibold tracking-tight text-ink">{title}</h2>{description && <p id={`${id}-description`} {...(descriptionIsUserContent ? { 'data-i18n-skip': true } : {})} className="mt-1 max-w-[48ch] text-sm leading-6 text-muted">{description}</p>}</div>
       <button type="button" disabled={closeDisabled} aria-label={titleIsUserContent ? t('common.closeNamed', { name: title }) : t('common.closePanel')} {...(titleIsUserContent ? { 'data-i18n-skip': true } : {})} onClick={onClose} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-inset hover:text-ink disabled:opacity-50"><X className="h-5 w-5" /></button>

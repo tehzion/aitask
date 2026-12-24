@@ -1087,12 +1087,12 @@ const Settings: React.FC = () => {
                     className={cn(inputBase, 'flex-1 px-3 py-2 text-sm')}
                     maxLength={50}
                   />
-                  <Button type="submit" disabled={pendingStatusKind === 'delete' || (!newStatusInput.trim() && pendingStatusKind !== 'add') || isStatusSaving}>
+                  <Button aria-busy={isStatusSaving} type="submit" disabled={pendingStatusKind === 'delete' || (!newStatusInput.trim() && pendingStatusKind !== 'add') || isStatusSaving}>
                     {isStatusSaving ? t('Saving...') : pendingStatusKind === 'add' ? t('Retry save') : t('Add Status')}
                   </Button>
                 </form>
                 {pendingStatusKind === 'delete' && (
-                  <Button type="button" className="mt-2" onClick={() => void confirmStatus(true)} disabled={isStatusSaving}>
+                  <Button aria-busy={isStatusSaving} type="button" className="mt-2" onClick={() => void confirmStatus(true)} disabled={isStatusSaving}>
                     {isStatusSaving ? t('Saving...') : t('Retry save')}
                   </Button>
                 )}

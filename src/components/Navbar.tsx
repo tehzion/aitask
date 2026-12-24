@@ -372,7 +372,7 @@ const Navbar: React.FC<NavbarProps> = ({
                   {t('View all notifications')}
                 </Link>
                 {unreadCount > 0 && (
-                  <button
+                  <button aria-busy={notificationReadActions.isUpdating}
                     type="button"
                     onClick={() => void notificationReadActions.markAllRead()}
                     disabled={notificationReadActions.isUpdating}

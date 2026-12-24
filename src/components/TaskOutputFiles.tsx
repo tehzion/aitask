@@ -19,6 +19,8 @@ import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { useShallow } from 'zustand/react/shallow';
 import SystemMessage from './SystemMessage';
 import ContextualTutorialLink from './ContextualTutorialLink';
+import { DialogSkeleton } from './PageSkeleton';
+import UploadProgress from './UploadProgress';
 
 const TaskReviewSettings = React.lazy(() => import('./TaskReviewSettings'));
 const FilePreview = React.lazy(() => import('./FilePreview'));
@@ -155,7 +157,7 @@ export default function TaskOutputFiles({ task, onUploadStateChange, showReviewS
     <label className="block text-sm font-semibold text-ink">{t('Upload output')}<input ref={input} type="file" accept={SERVICE_FILE_ACCEPT} disabled={uploading || state.backend.hasLocalChanges || state.backend.upgradeRequired || state.backend.mode !== 'supabase'}
       onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); }} className="mt-2 block w-full text-sm text-muted file:mr-3 file:min-h-11 file:rounded-control file:border file:border-line file:bg-inset file:px-3 file:text-ink" /></label>
     <p className="text-xs text-muted">{t(state.backend.mode === 'supabase' ? 'PDF, image or video, up to 100 MB. This file becomes task output for review.' : 'Private file uploads require the Supabase backend.')}</p><ContextualTutorialLink tutorialId="upload-deliverables" label={t('Need help uploading deliverables?')} />
-    {uploading && <p role="status" className="text-sm text-muted">{t('Uploading and saving output…')}</p>}
+    {uploading && <UploadProgress label={t('Uploading and saving output…')} showLabel />}
     {uploadSaved && <p role="status" className="text-sm text-emerald-700">{t('Output file saved for review.')}</p>}
     {uploadError && <div role="alert" className="space-y-2 text-sm text-red-700"><p><SystemMessage message={uploadError} /></p>{retained.current && <button type="button" disabled={uploading || state.backend.isSaving || state.backend.isPulling} onClick={() => { if (retained.current) void upload(retained.current.file); }} className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line px-3"><Upload aria-hidden="true" className="h-4 w-4" />{t('Retry output save')}</button>}</div>}
   </section>}{files.length > 0 && <section aria-label={t('Output files')} className="space-y-2">
@@ -175,7 +177,7 @@ export default function TaskOutputFiles({ task, onUploadStateChange, showReviewS
           </button>}
       </div>;
     })}
-    {previewFile && <React.Suspense fallback={null}><FilePreview file={previewFile} marks={previewMarks} onMark={onMark} onDownload={() => void download(previewFile)} onClose={() => setPreviewKey(null)} /></React.Suspense>}
+    {previewFile && <React.Suspense fallback={<DialogSkeleton />}><FilePreview file={previewFile} marks={previewMarks} onMark={onMark} onDownload={() => void download(previewFile)} onClose={() => setPreviewKey(null)} /></React.Suspense>}
     {pending && <p role="status" className="text-sm text-muted">{t('Downloading…')}</p>}
     {downloadFailed && <p role="alert" className="text-sm text-red-700">{t('The file could not be downloaded.')}</p>}
   </section>}{links.length > 0 && <section aria-label={t('Review inputs')} className="space-y-2">

@@ -27,4 +27,11 @@
   } catch (error) {
     // Theme bootstrap is best-effort; the app re-applies it on mount.
   }
+  // The first-load screen's Reload link keeps the whole address: following it
+  // as a link would drop the part after "#", which a client's private link needs.
+  document.addEventListener('click', function (event) {
+    if (!event.target.closest || !event.target.closest('#boot a')) return;
+    event.preventDefault();
+    window.location.reload();
+  });
 })();

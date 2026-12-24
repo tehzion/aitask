@@ -40,8 +40,8 @@ export const ClientExtensionCard: React.FC<{ task: Task }> = ({ task }) => {
       <p className="mt-1">{t('ui.extensionMove', { from: dayLabel(request.fromDueDate, locale), to: dayLabel(request.proposedDueDate, locale) })}</p>
       <p data-i18n-skip className="mt-1 text-amber-900 dark:text-amber-100">{request.reason}</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button onClick={() => void answer(true)} disabled={busy !== null}>{busy === 'accept' ? t('Saving…') : t('Accept new date')}</Button>
-        <Button variant="secondary" onClick={() => void answer(false)} disabled={busy !== null}>{busy === 'decline' ? t('Saving…') : t('Keep current date')}</Button>
+        <Button aria-busy={busy === 'accept'} onClick={() => void answer(true)} disabled={busy !== null}>{busy === 'accept' ? t('Saving…') : t('Accept new date')}</Button>
+        <Button aria-busy={busy === 'decline'} variant="secondary" onClick={() => void answer(false)} disabled={busy !== null}>{busy === 'decline' ? t('Saving…') : t('Keep current date')}</Button>
       </div>
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{t(error)}</p>}
     </div>
@@ -102,7 +102,7 @@ export const TeamExtensionControl: React.FC<{ task: Task; className?: string }> 
           </label>
           <p className="text-xs text-amber-700">{t('The client will see this reason and decide.')}</p>
           <div className="flex gap-2">
-            <Button type="submit" disabled={busy || !date || !reason.trim()}>{busy ? t('Saving…') : t('Send request')}</Button>
+            <Button aria-busy={busy} type="submit" disabled={busy || !date || !reason.trim()}>{busy ? t('Saving…') : t('Send request')}</Button>
             <Button type="button" variant="secondary" onClick={() => { setOpen(false); setError(''); }}>{t('Cancel')}</Button>
           </div>
         </form>
