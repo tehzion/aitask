@@ -4,6 +4,7 @@ import { recordClientEvent, setClientTelemetryActor } from '../lib/clientTelemet
 import { useSaveAction } from '../hooks/useSaveAction';
 import { acknowledgeActionFeedback, canRetrySave, isRefusedSave } from '../lib/actionFeedback';
 import SystemMessage from './SystemMessage';
+import ErrorBoundary from './ErrorBoundary';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import NavItemLink from './NavItemLink';
@@ -429,9 +430,11 @@ const Layout: React.FC = () => {
         >
           {/* A boundary of its own per page: the menu answers a click at once,
               and only this area waits for the page's code. */}
+          <ErrorBoundary inPage resetKey={location.pathname}>
           <React.Suspense key={pageKind} fallback={<PageSkeleton kind={pageKind} portfolio={isPortfolioHomeUser(currentUser)} />}>
             <Outlet context={{ notificationReadActions }} />
           </React.Suspense>
+          </ErrorBoundary>
         </main>
 
         {/* Mobile Bottom Navigation Bar */}

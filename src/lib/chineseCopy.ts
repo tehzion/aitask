@@ -435,6 +435,7 @@ const zhCopy: Record<string, string> = {
   'No access': '无访问权限',
   'Something went wrong': '发生错误',
   'You are offline': '您当前离线',
+  'This page needs a connection to open. It opens by itself when you are back online.': '打开此页面需要网络连接。恢复联网后会自动打开。',
   'New version ready': '新版本已准备好',
   'Refresh now': '立即刷新',
   'Feedback results': '反馈结果',
