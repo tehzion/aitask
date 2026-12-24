@@ -85,7 +85,7 @@ test('a PM finds finished projects in Past work, newest first, without projects 
   await expect(spring).toContainText('2 finished');
   await expect(spring).toContainText('1 cancelled');
   // Judged by the hand-in: one handed in a day early, one two days late.
-  await expect(spring).toContainText('1 of 2 on time');
+  await expect(spring).toContainText('1 of 2 finished on time');
   await expect(spring).toContainText('★ 4.0');
   await expect(row(page, 'Winter launch')).toContainText('Closed');
   await expect(row(page, 'Autumn refresh')).toContainText('Completed');

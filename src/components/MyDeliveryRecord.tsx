@@ -23,7 +23,7 @@ const MyDeliveryRecord: React.FC<{ tasks: readonly Task[] }> = ({ tasks }) => {
 
   const cells: [string, string][] = [
     [t('Finished'), String(metrics.completed)],
-    [t('On time'), rate === undefined ? '—' : `${rate}%`],
+    [t('Finished work on time'), rate === undefined ? '—' : `${rate}%`],
     [t('Client rating'), metrics.averageRating === undefined ? '—' : `★ ${metrics.averageRating.toFixed(1)}`],
     [t('Revisions per task'), String(metrics.averageRevisions)],
     [t('Accepts work in'), metrics.medianAcceptanceHours === undefined ? '—' : metrics.medianAcceptanceHours >= 48 ? t('record.days', { days: Math.round(metrics.medianAcceptanceHours / 24) }) : t('record.hours', { hours: metrics.medianAcceptanceHours })],

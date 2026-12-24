@@ -25,7 +25,7 @@ type Translate = ReturnType<typeof useI18n>['t'];
 // Compose the line from structured fields so it localizes; record names stay verbatim.
 const describeItem = (item: ManagementAttentionItem, t: Translate) => {
   switch (item.kind) {
-    case 'projectRisk': return `${t('At risk')} · ${item.overdueCount ?? 0} ${t('overdue')} · ${item.openCount ?? 0} ${t('open tasks')}`;
+    case 'projectRisk': return `${t('At risk')} · ${item.overdueCount ?? 0} ${t('overdue')} · ${t(item.openCount === 1 ? '{count} open task' : '{count} open tasks', { count: item.openCount ?? 0 })}`;
     case 'review': return t('Awaiting your review');
     case 'completion': return t('Ready to finalize');
     case 'renewal': return t('Renewal due');

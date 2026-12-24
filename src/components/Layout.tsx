@@ -5,7 +5,8 @@ import { useSaveAction } from '../hooks/useSaveAction';
 import { acknowledgeActionFeedback, canRetrySave, isRefusedSave } from '../lib/actionFeedback';
 import SystemMessage from './SystemMessage';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Outlet, NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import NavItemLink from './NavItemLink';
 import { useShallow } from 'zustand/react/shallow';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
@@ -453,9 +454,10 @@ const Layout: React.FC = () => {
               isActive && "bg-accent-soft font-semibold text-ink",
             );
             return (
-              <NavLink
+              <NavItemLink
                 key={item.path}
                 to={item.path}
+                alsoActiveOn={item.alsoActiveOn}
                 {...(onboardingTarget ? { 'data-onboarding-target': onboardingTarget } : {})}
                 aria-label={item.path === '/notifications'
                   ? `${t(item.label)}${unreadCount > 0 ? `, ${t(`${unreadCount} unread`)}` : ''}`
@@ -463,7 +465,7 @@ const Layout: React.FC = () => {
                 className={({ isActive }) => navClass(isActive)}
               >
                 {({ isActive }) => renderContent(isActive)}
-              </NavLink>
+              </NavItemLink>
             );
           })}
 

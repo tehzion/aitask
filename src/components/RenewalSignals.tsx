@@ -20,7 +20,7 @@ const RenewalSignals = ({ plan }: { plan: Pick<ClientServicePlan, 'id' | 'client
   );
   if (signals.cyclesReviewed === 0) return <p className="mt-1 text-xs text-muted">{t('No started months yet to review.')}</p>;
   return <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-    <span>{t('On time')} {percent(signals.onTimeRate)}</span>
+    <span>{t('Finished work on time')} {percent(signals.onTimeRate)}</span>
     <span>{t('Revisions')} {percent(signals.revisionRate)}</span>
     <span className="basis-full text-xs">{t('ui.lastMonths', { count: signals.cyclesReviewed })}</span>
   </div>;

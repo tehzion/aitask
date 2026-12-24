@@ -11,14 +11,14 @@ import { getTaskWorkflowSteps, type TaskWorkflowStep } from '../lib/taskStage';
 import { isTaskOverdue } from '../lib/taskReporting';
 import { getReviewWaitDays, SLOW_REVIEW_DAYS } from '../lib/reviewAge';
 import { getTaskRisk } from '../lib/taskRisk';
-import { assigneeLabelWithLoad } from '../lib/staffWorkload';
-import { useAssigneeWorkload } from '../hooks/useAssigneeWorkload';
 import { cn, parseOptionalDate } from '../lib/utils';
 import { formatLocalizedDate } from '../lib/i18n';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { useTaskNextStep } from '../hooks/useTaskNextStep';
 import { useQuickTaskAction } from '../hooks/useQuickTaskAction';
 import { useQuickAssign } from '../hooks/useQuickAssign';
+import { useAssigneeWorkload } from '../hooks/useAssigneeWorkload';
+import QuickAssignSelect from './QuickAssignSelect';
 import { useRevisionAllowance } from '../hooks/useRevisionAllowance';
 import { isAwaitingHodAssignment } from '../lib/taskWorkflowAccess';
 import { StatusChip } from './ui';
@@ -147,7 +147,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, allTasks, users = [], 
         ><span data-i18n-skip>{task.title}</span></button>
       </div>
       <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-        {!onlyMine && <div className="flex gap-1"><dt>{t('Assigned to')}</dt><dd data-i18n-skip className="font-medium text-ink">{assignee || t('Unassigned')}</dd></div>}
+        {!onlyMine && <div className="flex gap-1"><dt className="shrink-0">{t('Assigned to')}</dt><dd data-i18n-skip className="font-medium text-ink">{assignee || t('Unassigned')}</dd></div>}
         <div className="flex gap-1"><dt className="sr-only">{t('Due')}</dt><dd className={overdue ? 'font-semibold text-red-700 dark:text-red-300' : undefined}>{getTaskDueText(task, locale)}</dd></div>
         {reviewWaitDays !== undefined && <div><dt className="sr-only">{t('Review wait')}</dt><dd className={reviewWaitDays >= SLOW_REVIEW_DAYS ? 'font-semibold text-amber-700 dark:text-amber-300' : 'font-medium text-ink'}>{reviewWaitDays === 0 ? t('ui.reviewWaitToday') : reviewWaitDays === 1 ? t('ui.reviewWaitDay') : t('ui.reviewWaitDays', { count: reviewWaitDays })}</dd></div>}
         {open && (task.priority === 'Urgent' || task.priority === 'High') && <div><dt className="sr-only">{t('Priority')}</dt><dd className={task.priority === 'Urgent' ? 'font-semibold text-red-700 dark:text-red-300' : 'font-medium text-ink'}>{getLocalizedPriority(task.priority, locale)}</dd></div>}
@@ -155,16 +155,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, allTasks, users = [], 
       {flags.length > 0 && <p className="text-sm font-medium text-amber-700 dark:text-amber-300">{flags.join(' · ')}</p>}
       {revisionNote && <p className="line-clamp-2 text-sm leading-5 text-ink"><span className="font-medium text-muted">{t('Reviewer note')}:</span> <span data-i18n-skip>{revisionNote}</span></p>}
       {quickAssign && <div className="relative z-10 flex items-center gap-2 border-t border-line/60 pt-2.5">
-        <select
-          aria-label={`${t('Assign to…')}: ${task.title}`}
-          value=""
-          disabled={quickAssign.busy}
-          onChange={event => { if (event.target.value) void quickAssign.assign(event.target.value); }}
-          className="min-h-9 min-w-0 flex-1 rounded-control border border-line bg-surface px-2.5 text-sm font-medium text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60"
-        >
-          <option value="">{quickAssign.busy ? t('Saving…') : t('Assign to…')}</option>
-          {quickAssign.options.map(member => <option key={member.id} value={member.id} data-i18n-skip>{assigneeLabelWithLoad(member.name, assigneeWorkload?.get(member.id), count => t('ui.openCount', { count }), count => t('ui.overdueCount', { count }))}</option>)}
-        </select>
+        <QuickAssignSelect task={task} quickAssign={quickAssign} workload={assigneeWorkload} />
       </div>}
       {waitingToStart && <p className="mt-1 border-t border-line/60 pt-2.5 text-sm text-muted">
         <span className="font-medium">{t('Waiting on')}:</span> <span data-i18n-skip={blockers > 0 ? true : undefined} className="font-semibold text-ink">{waitingOn}</span>

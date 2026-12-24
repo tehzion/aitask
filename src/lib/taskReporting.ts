@@ -76,7 +76,7 @@ export interface AgencyPulseMetrics {
 }
 
 export type TeamWorkloadPeriod = 'today' | 'week' | 'overall';
-export type TeamWorkloadSignal = 'available' | 'balanced' | 'busy' | 'attention';
+export type TeamWorkloadSignal = 'available' | 'balanced' | 'busy' | 'overdue' | 'attention';
 
 export interface TeamWorkloadSummary {
   member: User;
@@ -285,8 +285,9 @@ export const getTeamWorkloadSummaries = (
     .filter(summary => summary.overdue > 0)
     .sort((left, right) => right.overdue - left.overdue || right.open - left.open)
     .slice(0, ATTENTION_LIMIT));
+  // Anyone else with late work shows how much of it there is, never "Available".
   return summaries.map(summary => summary.overdue > 0 && !needAttention.has(summary)
-    ? { ...summary, signal: getWorkloadSignal(period, summary.periodOpen, 0, summary.open) }
+    ? { ...summary, signal: 'overdue' }
     : summary);
 };
 

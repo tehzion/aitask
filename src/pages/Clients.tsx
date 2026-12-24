@@ -959,7 +959,7 @@ const Clients: React.FC = () => {
           <div className="px-4 py-12 text-center">
             <p className="text-sm font-semibold text-slate-700">{t('No companies found')}</p>
             <p className="mt-1 text-sm text-slate-500">
-              {t('Create a company and service plan, or clear the current search.')}
+              {t(canCreateClientProfiles(currentUser, rolePermissions) ? 'Create a company and service plan, or clear the current search.' : 'Companies you work on will appear here. If you searched, clear the search to see more.')}
             </p>
           </div>
         )}

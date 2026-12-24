@@ -11,7 +11,7 @@ describe('Customer approval persistence feedback', () => {
   it.each(['Approved', 'Rejected'] as const)('does not announce an optimistic %s decision as persisted', status => {
     expect(useStore.getState().reviewClientApproval(task.id, status, 'Customer feedback').ok).toBe(true);
     expect(useStore.getState().tasks[0].clientApprovalStatus).toBe(status);
-    expect(useToastStore.getState().toasts.filter(toast => toast.message === 'Task approved successfully' || toast.message === 'Revision request submitted')).toEqual([]);
+    expect(useToastStore.getState().toasts.filter(toast => toast.message === 'Thank you. The delivery is approved.' || toast.message === 'Your changes were sent to the team.')).toEqual([]);
   });
 });
 

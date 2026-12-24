@@ -35,12 +35,14 @@ import { useShallow } from 'zustand/react/shallow';
 import { X, Send, MessageSquare, Paperclip, Clock, Calendar, CheckCircle2, XCircle, RotateCcw, History, Pencil, Trash2, Save, ChevronDown, AlertTriangle, UsersRound } from 'lucide-react';
 import { Department, Priority, Task, TaskEffort, TaskStatus } from '../types';
 import { TASK_EFFORTS, TASK_EFFORT_LABELS } from '../lib/taskEffort';
-import { canViewTask, canChangeTaskDates, getVisibleTasks, getTaskAccess, canReviewTaskAsClient, isBossKoo, isDepartmentScopedUser, isHodUser, STAFF_DATE_CHANGE_MESSAGE } from '../lib/access';
+import { canChangeTaskDates, getVisibleTasks, getTaskAccess, canReviewTaskAsClient, isBossKoo, isDepartmentScopedUser, isHodUser, STAFF_DATE_CHANGE_MESSAGE } from '../lib/access';
 import { safeHttpsUrl } from '../lib/security';
 import { getTodayInputDate, parseOptionalDate, cn } from '../lib/utils';
 import { assignableDepartments } from '../lib/departments';
 import type { SecureCommandType } from '../lib/secureWorkspace';
 import ClientDeliveryFocus from './ClientDeliveryFocus';
+import { findClientDelivery } from '../lib/clientDeliveries';
+import { useClientDeliveries } from '../hooks/useClientDeliveries';
 import ModalShell from './ModalShell';
 import ConfirmDialog from './ConfirmDialog';
 import { useI18n } from './I18nProvider';
@@ -169,6 +171,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
   const [attachmentName, setAttachmentName] = useState('');
   const [approvalNote, setApprovalNote] = useState('');
   const [revisionNote, setRevisionNote] = useState('');
+  const [revisionOpen, setRevisionOpen] = useState(false);
   const [isEditingDetails, setIsEditingDetails] = useState(false);
   const [editError, setEditError] = useState('');
   const [mutationError, setMutationError] = useState('');
@@ -249,6 +252,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
     attachmentBaseline.current = { link: draftTask?.attachmentLink || '', name: draftTask?.attachmentName || '' };
     setApprovalNote('');
     setRevisionNote('');
+    setRevisionOpen(false);
     setEditError('');
     setMutationError('');
     setIsEditingDetails(false);
@@ -544,7 +548,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
       setMutationError(String(t(localResult.error || 'Unable to request a revision.')));
       return;
     }
-    if (await confirmPendingMutation('approval.revision')) setRevisionNote('');
+    if (await confirmPendingMutation('approval.revision')) { setRevisionNote(''); setRevisionOpen(false); }
   };
 
   const handleStatusAction = async (nextStatus: TaskStatus) => {
@@ -553,6 +557,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
       setMutationError(String(t(guidedActionError)));
       return;
     }
+    if (nextStatus === 'Cancelled' && !await askConfirm({ title: t('Cancel this task?'), description: t('Work on it stops, and it leaves everyone’s to-do list.'), confirmLabel: t('Cancel task'), cancelLabel: t('Keep task') })) return;
     if (incompletePredecessors.length > 0 && !['Pending', 'Cancelled'].includes(nextStatus)) {
       setConfirmation({
         title: t('Earlier steps are unfinished'),
@@ -644,7 +649,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
       labelledBy={titleId}
       describedBy={descriptionId}
       onClose={requestClose}
-      panelClassName="max-w-4xl max-sm:max-h-none max-sm:rounded-none"
+      panelClassName="max-w-4xl max-sm:rounded-none"
     >
         <p id={descriptionId} className="sr-only">{t('Task details, status, dates, links and comments for')} <span data-i18n-skip>{task.title}</span>.</p>
         {recovery.storageFailed && <p role="alert" className="px-5 py-3 text-sm text-amber-800">{t('feedback.draftStorageFailed')}</p>}
@@ -678,7 +683,6 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
         <div className="flex shrink-0 flex-col gap-3 border-b border-slate-100 bg-slate-50/50 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-6">
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-1">
-              <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">{task.id}</span>
               <span data-i18n-skip className="text-xs font-medium text-slate-500">{task.clientName}</span>
             </div>
             <h2 data-i18n-skip id={titleId} className="break-words text-xl font-semibold text-slate-950">{task.title}</h2>
@@ -821,7 +825,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     disabled={isSubmitting || Boolean(option.disabledReason)}
                     title={option.disabledReason ? t(option.disabledReason) : undefined}
                     onClick={() => void handleStatusAction(option.status as TaskStatus)}
-                  >{getLocalizedTaskStatus(option.status, locale)}</Button>)}
+                  >{option.status === 'Cancelled' ? t('Cancel task') : t('ui.moveToStatus', { status: getLocalizedTaskStatus(option.status, locale) })}</Button>)}
                 </div>}
               </div>}
 
@@ -1304,22 +1308,27 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
 
               {canEditTask && ['Waiting Approval', 'Approved', 'Completed'].includes(task.status) && canRequestTaskRevision(currentUser, task, rolePermissions, { users, clients, projects }) && (
                 <form onSubmit={handleRevisionRequest} data-onboarding-target="task-review" className="pt-4 border-t border-slate-100 space-y-2">
-                  <details className="group">
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 [&::-webkit-details-marker]:hidden"><span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>{t('Add a revision note (optional)')}</summary>
-                    <label className="mt-1 block">
-                      <span className="sr-only">{t('Revision note (optional)')}</span>
+                  {/* The note comes first: work sent back without one leaves Staff guessing what to fix. */}
+                  {revisionOpen ? <>
+                    <label className="block text-xs font-medium text-muted">{t('Revision note (optional)')}
                       <textarea
+                        autoFocus
                         value={revisionNote}
                         onChange={(e) => setRevisionNote(e.target.value)}
                         rows={2}
-                        className={cn(inputBase, 'resize-none px-3 py-2')}
+                        className={cn(inputBase, 'mt-1.5 resize-none px-3 py-2')}
                       />
                     </label>
                     {currentUser && <ReviewReplyChips userId={currentUser.id} value={revisionNote} onChange={setRevisionNote} />}
-                  </details>
-                  <Button aria-busy={isSubmitting} type="submit" variant="secondary" disabled={isSubmitting}>
-                    <RotateCcw className="h-4 w-4" /> {isSubmitting ? t('Requesting...') : t('Request revision')}
-                  </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button aria-busy={isSubmitting} type="submit" disabled={isSubmitting}>
+                        <RotateCcw className="h-4 w-4" /> {isSubmitting ? t('Requesting...') : t('Send back')}
+                      </Button>
+                      <Button type="button" variant="ghost" disabled={isSubmitting} onClick={() => { setRevisionNote(''); setRevisionOpen(false); }}>{t('common.cancel')}</Button>
+                    </div>
+                  </> : <Button type="button" variant="secondary" disabled={isSubmitting} onClick={() => setRevisionOpen(true)}>
+                    <RotateCcw className="h-4 w-4" /> {t('Request revision')}
+                  </Button>}
                 </form>
               )}
 
@@ -1460,12 +1469,10 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
 };
 
 const TaskDetailsModal: React.FC<Props> = props => {
-  const { currentUser, tasks, rolePermissions } = useStore(useShallow(state => ({
-    currentUser: state.currentUser, tasks: state.tasks, rolePermissions: state.rolePermissions,
-  })));
+  const currentUser = useStore(state => state.currentUser);
+  const clientDeliveries = useClientDeliveries();
   if (currentUser?.role === 'Client') {
-    const task = tasks.find(item => item.id === props.task?.id);
-    return <ClientDeliveryFocus task={props.isOpen && task && canViewTask(currentUser, task, rolePermissions) ? task : null} onClose={props.onClose} />;
+    return <ClientDeliveryFocus delivery={props.isOpen && findClientDelivery(clientDeliveries, props.task?.id) || null} onClose={props.onClose} />;
   }
   return <InternalTaskDetailsModal {...props} />;
 };

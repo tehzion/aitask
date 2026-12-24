@@ -140,9 +140,9 @@ test('E: with approval required the HOD approves and the PM completes', async ({
 test('F: a requested revision returns the work and it can be resubmitted', async ({ page }) => {
   await seed(page, HOD, { status: 'Waiting Approval', completionPercentage: 60 });
   let panel = await openAs(page, HOD);
-  await panel.getByRole('button', { name: 'Add note', exact: true }).click();
-  await panel.getByLabel('Revision note (optional)').fill('Please confirm the time as well.');
   await panel.getByRole('button', { name: 'Request revision', exact: true }).click();
+  await panel.getByLabel('Revision note (optional)').fill('Please confirm the time as well.');
+  await panel.getByRole('button', { name: 'Send back', exact: true }).click();
   await expect.poll(() => saved(page)).toMatchObject({ status: 'In Progress', revisionCount: 1 });
   panel = await openAs(page, STAFF);
   await expect(panel.getByText('Revision 1', { exact: true })).toBeVisible();

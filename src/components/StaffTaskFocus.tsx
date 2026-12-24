@@ -13,7 +13,7 @@ import '../lib/staffWorkflowCopy';
 import { getTaskProgress } from '../lib/taskProgress';
 import { getTaskStatusControls } from '../lib/taskStatusControls';
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Clock3, ExternalLink, RotateCcw, Send } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock3, ExternalLink, Paperclip, RotateCcw, Send } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Task, TaskStatus } from '../types';
 import { getMentionCandidates, isPendingMutationResolution, useStore } from '../store';
@@ -22,7 +22,7 @@ import { CommentAudienceBadge, CommentAudiencePicker } from './CommentAudience';
 import { TeamExtensionControl } from './DeadlineExtension';
 import type { CommentAudience } from '../lib/clientMessages';
 import { WORK_FIELD_LABELS } from '../lib/taskTimeline';
-import { getStaffGuidedAction, getTaskBlockers, getUnavailableTaskDependencyCount } from '../lib/staffWorkspace';
+import { getLatestRevisionNote, getStaffGuidedAction, getTaskBlockers, getUnavailableTaskDependencyCount } from '../lib/staffWorkspace';
 import { safeHttpsUrl } from '../lib/security';
 import { inputBase } from './uiTokens';
 import { Button } from './ui';
@@ -36,12 +36,16 @@ import ClientLinkForDelivery from './ClientLinkForDelivery';
 import TaskBriefPanel from './TaskBriefPanel';
 import TaskTimeline from './TaskTimeline';
 import ReviewReplyChips from './ReviewReplyChips';
-import { buildTaskTimeline } from '../lib/taskTimeline';
+import { buildTaskTimeline, getWorkHistoryFields } from '../lib/taskTimeline';
 import { formatLocalizedDistanceToNow } from '../lib/relativeTime';
 import { getVisibleTasks, getTaskAccess } from '../lib/access';
 import { canRequestTaskRevision, getDepartmentReviewers, getInternalReviewLane } from '../lib/taskWorkflowAccess';
+import { useQuickAssign } from '../hooks/useQuickAssign';
+import { useAssigneeWorkload } from '../hooks/useAssigneeWorkload';
+import QuickAssignSelect from './QuickAssignSelect';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import ConfirmDialog from './ConfirmDialog';
+import { askConfirm } from '../lib/askConfirm';
 import { captureWorkspaceSession, isWorkspaceSessionCurrent } from '../lib/workspaceSession';
 import { useRecoverableForm } from '../hooks/useRecoverableForm';
 import DraftRecoveryNotice from './DraftRecoveryNotice';
@@ -101,6 +105,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
   const [helpReason, setHelpReason] = React.useState('');
   const [revisionNote, setRevisionNote] = React.useState('');
   const [revisionNoteOpen, setRevisionNoteOpen] = React.useState(false);
+  const revisionNoteField = React.useRef<HTMLTextAreaElement>(null);
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [helpMode, setHelpMode] = React.useState<'help' | 'review'>('help');
   const commentRef = React.useRef(comment); commentRef.current = comment;
@@ -143,7 +148,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
     if (currentTaskId.current !== submitted.taskId) return;
     if (submitted.reviewUpdate && helpRef.current === submitted.text) { setHelpReason(''); setHelpOpen(false); recovery.clear(); }
     if (submitted.text !== undefined && !submitted.reviewUpdate) setComment(current => current === submitted.text ? '' : current);
-    if (submitted.revisionRequest && revisionNoteRef.current === submitted.revisionNote) setRevisionNote('');
+    if (submitted.revisionRequest && revisionNoteRef.current === submitted.revisionNote) { setRevisionNote(''); setRevisionNoteOpen(false); }
     if (submitted.workIntent?.kind === 'block' && helpRef.current === submitted.workIntent.reason) { setHelpReason(''); setHelpOpen(false); }
     if ((submitted.reviewUpdate || submitted.text === undefined || commentRef.current === submitted.text) && (!helpRef.current.trim() || helpRef.current === submitted.workIntent?.reason)) recovery.clear();
     acknowledgeActionFeedback(useStore.getState());
@@ -168,6 +173,8 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
     else { setPendingSave(null); setError(t('The pending update was not saved. Review your draft before sending it again.')); observedResolution.current = false; }
   }, [backend, currentUser?.id, finishSave, isSaving, pendingSave, tasks, t]);
 
+  const quickAssign = useQuickAssign(liveTask);
+  const assigneeWorkload = useAssigneeWorkload(Boolean(quickAssign));
   if (!liveTask) return null;
 
   const visibleTasks = getVisibleTasks(currentUser, tasks, rolePermissions, { users, clients, projects });
@@ -300,6 +307,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
     const gateError = transitionError(status);
     if (gateError) { setError(t(gateError)); return; }
     if (!skipDependencyPrompt && incompletePredecessors.length > 0 && !['Pending', 'Cancelled'].includes(status)) { setPendingStatus(status); return; }
+    if (status === 'Cancelled' && !await askConfirm({ title: t('Cancel this task?'), description: t('Work on it stops, and it leaves everyone’s to-do list.'), confirmLabel: t('Cancel task'), cancelLabel: t('Keep task') })) return;
     const localResult = updateTaskStatus(liveTask.id, status);
     if (!localResult.ok) { setError(String(t(localResult.error || 'Unable to update the task status.'))); return; }
     await performSave({ taskId: liveTask.id, status });
@@ -352,6 +360,17 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
     await performSave({ taskId: liveTask.id, revisionRequest: true, revisionCount: updatedTask?.revisionCount, revisionNote: note });
   };
 
+  const reviewerNote = isTaskOpen(liveTask) && !['Waiting Approval', 'Approved'].includes(liveTask.status) ? getLatestRevisionNote(liveTask) : undefined;
+  const writingRevision = revisionAvailable && revisionNoteOpen;
+  const openRevisionNote = () => {
+    setRevisionNoteOpen(true);
+    window.setTimeout(() => revisionNoteField.current?.focus(), 0);
+  };
+  // Starting or handing in belongs to the person doing the work, so it is not the big button for anyone else,
+  // nor for an HOD who still has to hand the task to Staff.
+  const startIsSecondary = ['In Progress', 'Waiting Approval'].includes(guidedAction.targetStatus || '')
+    && (Boolean(quickAssign) || ![liveTask.assignedTo, liveTask.secondaryAssigneeId].includes(currentUser?.id));
+
   // Only a genuinely missing requirement gets a footer message; evidence is
   // required solely for delivery-linked work.
   const footerHint = guidedActionError;
@@ -361,27 +380,35 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
       {/* Kept in the footer: above the content it moved every button as a refresh came and went. */}
       {(backend.isSaving || backend.isPulling) && !isSaving && <p role="status" className="text-sm text-muted">{t('feedback.savingLocked')}</p>}
       {footerHint && <p id={completionHintId} className="text-sm text-amber-800 dark:text-[#fff2c2]">{t(footerHint)}</p>}
-      {revisionAvailable && revisionNoteOpen && <form onSubmit={event => void requestRevisionNow(event)} data-onboarding-target="task-review">
+      {writingRevision && <form onSubmit={event => void requestRevisionNow(event)} data-onboarding-target="task-review">
         <label className="block text-xs font-medium text-muted">{t('Revision note (optional)')}
-          <textarea value={revisionNote} onChange={event => setRevisionNote(event.target.value)} rows={2} maxLength={2000} className={`${inputBase} mt-1.5 resize-none px-3 py-2`} />
+          <textarea ref={revisionNoteField} value={revisionNote} onChange={event => setRevisionNote(event.target.value)} rows={2} maxLength={2000} className={`${inputBase} mt-1.5 resize-none px-3 py-2`} />
         </label>
         {currentUser && <ReviewReplyChips userId={currentUser.id} value={revisionNote} onChange={setRevisionNote} />}
       </form>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          {onOpenFullEditor && <Button variant="secondary" disabled={isSaving || outputUpload.busy || Boolean(pendingSave)} onClick={() => requestExit(onOpenFullEditor)}>{t('Edit task')}</Button>}
-          {revisionAvailable && <Button aria-busy={isSaving} variant="secondary" data-onboarding-target={revisionNoteOpen ? undefined : 'task-review'} disabled={mutationLocked || isSaving || Boolean(pendingSave)} onClick={() => void requestRevisionNow()}>
-            <RotateCcw className="h-4 w-4" />{isSaving ? t('Requesting...') : t('Request revision')}
-          </Button>}
-          {revisionAvailable && !revisionNoteOpen && <Button variant="quiet" onClick={() => setRevisionNoteOpen(true)}>{t('Add note')}</Button>}
+          {writingRevision ? <>
+            <Button aria-busy={isSaving} disabled={mutationLocked || isSaving || Boolean(pendingSave)} onClick={() => void requestRevisionNow()}>
+              <RotateCcw className="h-4 w-4" />{isSaving ? t('Requesting...') : t('Send back')}
+            </Button>
+            <Button variant="ghost" disabled={isSaving} onClick={() => { setRevisionNote(''); setRevisionNoteOpen(false); }}>{t('common.cancel')}</Button>
+          </> : <>
+            {onOpenFullEditor && <Button variant="secondary" disabled={isSaving || outputUpload.busy || Boolean(pendingSave)} onClick={() => requestExit(onOpenFullEditor)}>{t('Edit task')}</Button>}
+            {/* Opens the note first: work sent back in one tap told Staff nothing about what to fix. */}
+            {revisionAvailable && <Button variant="secondary" data-onboarding-target="task-review" disabled={mutationLocked || isSaving || Boolean(pendingSave)} onClick={openRevisionNote}>
+              <RotateCcw className="h-4 w-4" />{t('Request revision')}
+            </Button>}
+          </>}
         </div>
-        {reviewAction ? <Button aria-busy={isSaving}
+        {writingRevision ? null : reviewAction ? <Button aria-busy={isSaving}
           className="sm:min-w-40"
           disabled={mutationLocked || !canEdit || isSaving || Boolean(pendingSave) || Boolean(transitionError('Approved')) || pendingStatus !== null}
           onClick={() => void persistStatus('Approved')}
         >
           <CheckCircle2 className="h-4 w-4" />{isSaving ? t('Saving…') : t('Approve internal review')}
         </Button> : guidedAction.kind === 'advance' && guidedAction.targetStatus ? <Button aria-busy={isSaving}
+          variant={startIsSecondary ? 'secondary' : 'primary'}
           className="sm:min-w-40"
           disabled={mutationLocked || !canEdit || isSaving || Boolean(pendingSave) || guidedAction.disabled || Boolean(guidedActionError) || pendingStatus !== null}
           aria-describedby={guidedActionError ? completionHintId : undefined}
@@ -397,7 +424,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
             disabled={mutationLocked || !canEdit || isSaving || Boolean(pendingSave) || Boolean(option.disabledReason) || pendingStatus !== null}
             title={option.disabledReason ? t(option.disabledReason) : undefined}
             onClick={() => void persistStatus(option.status as TaskStatus)}
-          >{getLocalizedTaskStatus(option.status, locale)}</Button>)}
+          >{option.status === 'Cancelled' ? t('Cancel task') : t('ui.moveToStatus', { status: getLocalizedTaskStatus(option.status, locale) })}</Button>)}
         </div> : null}
       </div>
     </div>
@@ -490,8 +517,14 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           <p className="mt-1 text-muted">{liveTask.internalReview ? t('ui.reviewedBy', { name: users.find(user => user.id === liveTask.internalReview?.reviewedBy)?.name || t('Team member') }) : t('Waiting for review')}</p>
           {!liveTask.internalReview && !canApproveInternalReview(currentUser, liveTask, rolePermissions, { users, clients, projects }) && <p className="mt-2 text-muted">{t(transitionError('Approved') || INTERNAL_REVIEW_PERMISSION_MESSAGE)}</p>}
         </section>}
+        {/* What to fix comes before everything else on work that was sent back. */}
+        {reviewerNote && <section aria-label={t('What to fix')} className="rounded-panel bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-amber-200 dark:bg-[#31240f] dark:text-[#fff2c2] dark:ring-[#765d22]">
+          <h3 className="font-semibold">{t('What to fix')}</h3>
+          <p data-i18n-skip className="mt-1 whitespace-pre-wrap break-words leading-6">{reviewerNote}</p>
+        </section>}
         <section aria-labelledby="staff-work-ownership" className="text-sm">
           <h3 id="staff-work-ownership" className="sr-only">{t('People')}</h3>
+          {quickAssign && <div className="mb-4 flex"><QuickAssignSelect task={liveTask} quickAssign={quickAssign} workload={assigneeWorkload} className="min-h-11" /></div>}
           <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
             <dt className="text-muted">{t('Assigned')}</dt>
             <dd className="min-w-0 break-words font-medium text-ink"><span data-i18n-skip>{assignee?.name || t('Unassigned')}{secondaryAssignee ? `, ${secondaryAssignee.name}` : ''}</span></dd>
@@ -502,10 +535,12 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           {pendingSave?.workIntent && !pendingSave.rejected && <p className="mt-2 text-muted" role="status">{t('Awaiting save confirmation')}</p>}
           {liveTask.workState?.blocker && <div className="mt-3 rounded-control bg-amber-50 px-3 py-2 text-amber-950 ring-1 ring-amber-200 dark:bg-[#31240f] dark:text-[#fff2c2] dark:ring-[#765d22]" role="status"><p className="font-semibold">{t('Help requested')} · <span className="font-normal">{formatLocalizedDistanceToNow(new Date(liveTask.workState.blocker.openedAt), locale)}</span></p><p data-i18n-skip className="mt-1 whitespace-pre-wrap">{liveTask.workState.blocker.reason}</p></div>}
           {canEdit && isTaskOpen(liveTask) && <div className="mt-3 flex flex-wrap gap-2">
-            {liveTask.assignedTo === currentUser?.id && liveTask.workState?.acceptedBy !== currentUser.id && <Button variant="secondary" className="min-h-10 px-3 py-1.5" disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void saveWork({ kind: 'accept' })}>{t('Accept assignment')}</Button>}
+            {!quickAssign && liveTask.assignedTo === currentUser?.id && liveTask.workState?.acceptedBy !== currentUser.id && <Button variant="secondary" className="min-h-10 px-3 py-1.5" disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void saveWork({ kind: 'accept' })}>{t('Accept assignment')}</Button>}
+            {!quickAssign && liveTask.status === 'Pending' && liveTask.assignedTo === currentUser?.id && liveTask.workState?.acceptedBy !== currentUser.id && <p className="order-last basis-full text-xs text-muted">{t('Starting work also accepts the task.')}</p>}
             {/* Only opens the form, so a background refresh must not swallow the click; sending still waits. */}
-            <Button variant="quiet" className="min-h-10" disabled={isSaving || Boolean(pendingSave) || backend.upgradeRequired === true} onClick={() => { setHelpMode(liveTask.status === 'Waiting Approval' ? 'review' : 'help'); setHelpOpen(true); }}>{t(liveTask.status === 'Waiting Approval' ? 'Request review update' : 'Request help or handover')}</Button>
-            {liveTask.workState?.blocker && <Button variant="quiet" className="min-h-10" disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void saveWork({ kind: 'unblock' })}>{t('Clear blocker')}</Button>}
+            {/* The reviewer does not need to chase themself. */}
+            {!(liveTask.status === 'Waiting Approval' && (reviewAction || guidedAction.kind === 'advance')) && <Button variant="quiet" className="min-h-10" disabled={isSaving || Boolean(pendingSave) || backend.upgradeRequired === true} onClick={() => { setHelpMode(liveTask.status === 'Waiting Approval' ? 'review' : 'help'); setHelpOpen(true); }}>{t(liveTask.status === 'Waiting Approval' ? 'Request review update' : 'Request help or handover')}</Button>}
+            {liveTask.workState?.blocker && <Button variant="quiet" className="min-h-10" disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void saveWork({ kind: 'unblock' })}>{t('Mark as solved')}</Button>}
           </div>}
           {helpOpen && canEdit && <form className="mt-3" onSubmit={event => void submitHelp(event)}>
             <label className="block font-medium text-ink">{t(helpMode === 'review' ? 'feedback.reviewPrompt' : 'What do you need to continue?')}<textarea value={helpReason} onChange={event => setHelpReason(event.target.value)} maxLength={2000} rows={3} className={`${inputBase} mt-2 px-3 py-2`} /></label>
@@ -534,7 +569,9 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           {/* Output is optional for every task, including delivery-linked work. */}
           {linkedOutput && evidenceAvailable
             ? <p className="text-sm text-muted">{t('Output added for this deliverable.')}</p>
-            : !liveTask.attachmentLink && <p className="text-sm text-muted">{t(canEdit ? 'Add files or links in Edit task if needed.' : 'No attachments.')}</p>}
+            : !liveTask.attachmentLink && (canEdit && onOpenFullEditor
+              ? <Button variant="secondary" className="min-h-10 px-3 py-1.5" disabled={isSaving || outputUpload.busy || Boolean(pendingSave)} onClick={() => requestExit(onOpenFullEditor)}><Paperclip className="h-4 w-4" aria-hidden="true" />{t('Add a file or link')}</Button>
+              : <p className="text-sm text-muted">{t(canEdit ? 'Add files or links in Edit task if needed.' : 'No attachments.')}</p>)}
           {liveTask.attachmentLink && (attachment
             ? <a href={attachment} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-line px-3 text-sm font-medium text-ink hover:bg-inset hover:text-accent"><span className="truncate">{liveTask.attachmentName ? <span data-i18n-skip>{liveTask.attachmentName}</span> : t('Open attachment')}</span><ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" /></a>
             : <p className="text-sm text-red-700">{t('This attachment link is invalid.')}</p>)}
@@ -574,7 +611,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           <details className="group mt-4">
             <summary id="staff-task-history" className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 [&::-webkit-details-marker]:hidden"><span aria-hidden="true" className="text-muted transition-transform group-open:rotate-90">›</span>{t('History')} <span className="calm-number text-xs font-medium text-muted">{(liveTask.workHistory || []).length + (liveTask.approvalHistory || []).length}</span></summary>
           <div className="mt-2 space-y-3 border-l border-line pl-4">
-            {[...(liveTask.workHistory || [])].reverse().map(event => <article key={event.id} className="text-sm"><p className="text-ink"><span data-i18n-skip className="font-semibold">{users.find(member => member.id === event.userId)?.name || t('Team member')}</span> · {event.fields.map(field => t(workFieldLabels[field] || 'Task updated')).join(', ')}</p><time className="mt-1 block text-xs text-muted">{formatLocalizedDistanceToNow(new Date(event.createdAt), locale)}</time></article>)}
+            {[...(liveTask.workHistory || [])].reverse().map(event => <article key={event.id} className="text-sm"><p className="text-ink"><span data-i18n-skip className="font-semibold">{users.find(member => member.id === event.userId)?.name || t('Team member')}</span> · {getWorkHistoryFields(event.fields).map(field => t(workFieldLabels[field] || 'Task updated')).join(', ')}</p><time className="mt-1 block text-xs text-muted">{formatLocalizedDistanceToNow(new Date(event.createdAt), locale)}</time></article>)}
             {[...(liveTask.approvalHistory || [])].reverse().map(event => {
               const author = users.find(user => user.id === event.userId);
               return (

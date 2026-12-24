@@ -15,8 +15,15 @@ export const WORK_FIELD_LABELS: Record<string, string> = {
   startDate: 'Start date changed', assignedTo: 'Assignee changed', secondaryAssigneeId: 'Second assignee changed',
   department: 'Department changed', status: 'Status changed', priority: 'Priority changed',
   attachmentLink: 'Output link changed', requiresInternalApproval: 'Approval requirement changed',
-  acceptedBy: 'Assignment acceptance changed', blocker: 'Help request changed',
+  acceptedBy: 'Assignment acceptance changed', startedAndAccepted: 'Started work and accepted the task', blocker: 'Help request changed',
 };
+
+/** Starting work also accepts it: one save, one line in the history, both facts. */
+export const getWorkHistoryFields = (fields: readonly string[]): string[] => (
+  fields.includes('status') && fields.includes('acceptedBy') && !fields.includes('assignedTo') && !fields.includes('department')
+    ? ['startedAndAccepted', ...fields.filter(field => field !== 'status' && field !== 'acceptedBy')]
+    : [...fields]
+);
 
 export interface TimelineEntry {
   id: string;
@@ -72,7 +79,8 @@ export const buildTaskTimeline = (
     }
     // Who changed what, as recorded by the server. Assignment already has its own entry.
     for (const event of task.workHistory || []) {
-      const fields = event.fields.filter(field => field !== 'assignedTo' || !task.assignedAt);
+      const fields = getWorkHistoryFields(event.fields)
+        .filter(field => field !== 'assignedTo' || !task.assignedAt);
       if (!validTime(event.createdAt) || fields.length === 0) continue;
       const movedDate = fields.includes('dueDate') && task.dateChange && task.dateChange.changedAt.slice(0, 16) === event.createdAt.slice(0, 16)
         ? task.dateChange : undefined;

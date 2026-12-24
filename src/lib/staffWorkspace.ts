@@ -148,9 +148,12 @@ export const buildStaffWorkQueue = (tasks: Task[], today: string, options: { isA
   return queue;
 };
 
-/** The one task to show first: the most urgent one that can move now. */
-export const getStaffFocusTask = (queue: StaffWorkQueue, isBlocked: (task: Task) => boolean = () => false) => (
-  queue.needs_action.find(task => !isBlocked(task)) || queue.up_next.find(task => !isBlocked(task))
+/**
+ * The one task to show first: the most urgent one that can move now. A lead's
+ * list holds other people's work too, so steps only they can take come first.
+ */
+export const getStaffFocusTask = (queue: StaffWorkQueue, isBlocked: (task: Task) => boolean = () => false, isOwnStep: (task: Task) => boolean = () => false) => (
+  queue.needs_action.find(task => !isBlocked(task) && isOwnStep(task)) || queue.needs_action.find(task => !isBlocked(task)) || queue.up_next.find(task => !isBlocked(task))
 );
 
 export const getStaffGuidedAction = (task: Task, taskStatuses: TaskStatus[], actor?: User | null, roles: CustomRole[] = [], scope: VisibilityScope = {}): StaffGuidedAction => {

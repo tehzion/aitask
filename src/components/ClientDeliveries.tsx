@@ -3,20 +3,22 @@ import React from 'react';
 import { ArrowRight, CalendarDays, CheckCircle2, Filter, Search, TimerReset, X } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { resolveTaskReturnTo } from '../lib/taskReturn';
-import { useShallow } from 'zustand/react/shallow';
 import type { ClientDeliveryStage } from '../lib/clientPortal';
 import {
   CLIENT_DELIVERY_STAGE_LABELS,
   CLIENT_DELIVERY_STAGE_ORDER,
   getClientDeliveryStage,
+  getClientDeliveryStageLabel,
   getClientTaskTitle,
   getClientVisibleComments,
   groupClientDeliveries,
 } from '../lib/clientPortal';
-import { getVisibleTasks } from '../lib/access';
+import { findClientDelivery, getClientDeliveryPath, type ClientDelivery } from '../lib/clientDeliveries';
+import { getLocalizedDeliveryStage } from '../lib/localeLabels';
 import { formatLocalizedDate, formatLocalizedDateRange } from '../lib/i18n';
 import { cn, parseOptionalDate } from '../lib/utils';
 import { useStore } from '../store';
+import { useClientDeliveries } from '../hooks/useClientDeliveries';
 import { useClientMonthProgress } from '../hooks/useClientMonthProgress';
 import { Button, EmptyState, FilterToken, PageHeader, ProgressBar, StatusChip } from './ui';
 import { inputBase, pageShell } from './uiTokens';
@@ -47,11 +49,7 @@ const dateKey = (date: Date) => {
 
 const ClientDeliveries = () => {
   const { locale, t } = useI18n();
-  const { allTasks, currentUser, rolePermissions } = useStore(useShallow(state => ({
-    allTasks: state.tasks,
-    currentUser: state.currentUser,
-    rolePermissions: state.rolePermissions,
-  })));
+  const currentUser = useStore(state => state.currentUser);
   const [searchParams, setSearchParams] = useSearchParams();
   const [filtersOpen, setFiltersOpen] = React.useState(false);
   const now = useLocalToday();
@@ -59,7 +57,7 @@ const ClientDeliveries = () => {
   const serviceFilter = searchParams.get('service') || 'All';
   const requestedDate = searchParams.get('date');
   const dateFilter: DateFilter = ['next_7', 'this_month', 'no_date'].includes(requestedDate || '') ? requestedDate as DateFilter : 'any';
-  const tasks = React.useMemo(() => getVisibleTasks(currentUser, allTasks, rolePermissions), [allTasks, currentUser, rolePermissions]);
+  const tasks = useClientDeliveries();
   const searchTerm = searchParams.get('search') || '';
   const requestedStage = searchParams.get('stage');
   const stageFilter: ClientDeliveryStage | 'all' = CLIENT_DELIVERY_STAGE_ORDER.includes(requestedStage as ClientDeliveryStage)
@@ -68,7 +66,8 @@ const ClientDeliveries = () => {
   const taskId = searchParams.get('taskId');
   const location = useLocation();
   const navigate = useNavigate();
-  const selectedTask = taskId ? tasks.find(task => task.id === taskId) || null : null;
+  // A link may name any step of an item: it opens the item.
+  const selectedTask = findClientDelivery(tasks, taskId) || null;
   const services = React.useMemo(() => [...new Set(tasks.map(task => task.serviceType).filter(Boolean))].sort(), [tasks]);
 
   const setParam = (key: string, value?: string) => {
@@ -112,9 +111,10 @@ const ClientDeliveries = () => {
     if (returnTo) navigate(returnTo, { replace: true });
     else setParam('taskId');
   };
-  const taskUrl = (id: string) => {
+  const taskUrl = (delivery: ClientDelivery) => {
+    if (delivery.steps.length === 0) return getClientDeliveryPath(delivery);
     const next = new URLSearchParams(searchParams);
-    next.set('taskId', id);
+    next.set('taskId', delivery.id);
     return `${location.pathname}?${next.toString()}`;
   };
   const clearFilters = () => {
@@ -176,12 +176,12 @@ const ClientDeliveries = () => {
                   return (
                     <article key={task.id} className="group grid gap-4 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2"><Link data-i18n-skip to={taskUrl(task.id)} className="min-h-6 truncate text-sm font-semibold leading-6 text-ink transition-colors duration-160 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">{getClientTaskTitle(task)}</Link><StatusChip tone={stageTone[stage]}>{stageLabel(stage)}</StatusChip></div>
-                        <p className="mt-1 text-xs leading-5 text-muted"><span data-i18n-skip>{t(task.serviceType)}</span> · {contactName()}<span> · {dueDate ? (stage === 'running_late' ? t('clientPortal.wasDue', { date: formatLocalizedDate(dueDate, locale) }) : formatLocalizedDate(dueDate, locale)) : t('Date to be confirmed')}</span></p>
+                        <div className="flex flex-wrap items-center gap-2"><Link data-i18n-skip to={taskUrl(task)} className="min-h-6 truncate text-sm font-semibold leading-6 text-ink transition-colors duration-160 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">{getClientTaskTitle(task)}</Link><StatusChip tone={stageTone[stage]}>{getLocalizedDeliveryStage(getClientDeliveryStageLabel(task, now), locale)}</StatusChip></div>
+                        <p className="mt-1 text-xs leading-5 text-muted">{task.serviceType && <><span data-i18n-skip>{t(task.serviceType)}</span> · </>}{contactName()}{(dueDate || stage !== 'delivered') && <span> · {dueDate ? (stage === 'running_late' ? t('clientPortal.wasDue', { date: formatLocalizedDate(dueDate, locale) }) : formatLocalizedDate(dueDate, locale)) : t('Date to be confirmed')}</span>}</p>
                         {stage === 'timing_changed' && <p className="mt-2 line-clamp-2 max-w-3xl text-sm leading-6 text-amber-800 dark:text-amber-200">{latestTeamComment?.text ? <span data-i18n-skip>{latestTeamComment.text}</span> : <>{t('The expected date has changed.')} {contactName()} {t('is your contact for timing.')}</>}</p>}
                         {stage === 'running_late' && <p className="mt-2 text-sm leading-6 text-amber-800 dark:text-amber-200">{t('clientPortal.runningLateText')}</p>}
                       </div>
-                      <Link to={taskUrl(task.id)} className={cn('inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control px-3 text-sm font-semibold transition-colors duration-160 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 active:translate-y-px', stage === 'needs_review' ? 'bg-brand text-white hover:brightness-95 dark:text-[rgb(var(--calm-accent-ink))]' : 'text-accent hover:bg-accent-soft')}>{stage === 'needs_review' ? t('delivery.review') : t('delivery.view')}<ArrowRight className="h-4 w-4" /></Link>
+                      <Link to={taskUrl(task)} className={cn('inline-flex min-h-11 items-center gap-1.5 rounded-control text-sm font-semibold transition-colors duration-160 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 active:translate-y-px', stage === 'needs_review' ? 'justify-center px-3 bg-brand text-white hover:brightness-95 dark:text-[rgb(var(--calm-accent-ink))]' : 'justify-self-start text-accent hover:bg-accent-soft sm:justify-center sm:px-3')}>{stage === 'needs_review' ? t('delivery.review') : t('delivery.view')}<ArrowRight className="h-4 w-4" /></Link>
                     </article>
                   );
                 })}
@@ -201,7 +201,7 @@ const ClientDeliveries = () => {
         </div>
       </SideSheet>
 
-      <ClientDeliveryFocus task={selectedTask} onClose={closeTask} />
+      <ClientDeliveryFocus delivery={selectedTask} onClose={closeTask} />
     </div>
   );
 };

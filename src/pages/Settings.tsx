@@ -23,6 +23,7 @@ import type { User } from '../types';
 import { getMemberDepartments } from '../lib/departments';
 import { Badge, Button, MetricCard, PageHeader, SegmentedTabs } from '../components/ui';
 import { cardBase, inputBase, pageShell } from '../components/uiTokens';
+import { useClientDeliveries } from '../hooks/useClientDeliveries';
 import { canManageServiceCatalog, canManageTaskTemplates, getDefaultAccessiblePath, getEffectivePermissions, getEffectiveRoleName, getRoleDisplayName, getVisibleProjects, getVisibleTasks, isNotificationReadByUser, isNotificationVisible, permissionLabels, isBossKoo } from '../lib/access';
 import { getBackendStatus } from '../lib/backend';
 import { cn } from '../lib/utils';
@@ -244,6 +245,7 @@ const Settings: React.FC = () => {
 
   const backendStatus = getBackendStatus();
   const visibleTasks = getVisibleTasks(currentUser, tasks, rolePermissions, { clients: clientProfiles, projects });
+  const clientDeliveries = useClientDeliveries();
   const visibleProjects = getVisibleProjects(currentUser, projects, tasks, rolePermissions, { clients: clientProfiles, projects });
   const effectivePermissions = getEffectivePermissions(currentUser, rolePermissions);
   const effectiveRoleName = getEffectiveRoleName(currentUser, rolePermissions);
@@ -905,8 +907,8 @@ const Settings: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                  <p className="text-xs font-semibold text-slate-400">{t('Tasks')}</p>
-                  <p className="mt-1 text-xl font-bold text-slate-900">{visibleTasks.length}</p>
+                  <p className="text-xs font-semibold text-slate-400">{t('Deliveries')}</p>
+                  <p className="mt-1 text-xl font-bold text-slate-900">{clientDeliveries.length}</p>
                 </div>
                 <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
                   <p className="text-xs font-semibold text-slate-400">{t('Companies')}</p>
@@ -917,7 +919,7 @@ const Settings: React.FC = () => {
                 {t('You can check task progress, leave feedback on your company tasks, and approve or request revisions when work is ready for review.')}
               </p>
               <Button type="button" variant="secondary" onClick={() => navigate('/clients?period=all')} className="w-full justify-center">
-                {t('View company tasks')}
+                {t('View deliveries')}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>

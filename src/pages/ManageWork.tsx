@@ -2,7 +2,7 @@ import '../lib/pageCopy';
 import '../lib/staffWorkflowCopy';
 import '../lib/taskStageCopy';
 import React from 'react';
-import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
@@ -73,8 +73,8 @@ const ManageWork: React.FC = () => {
     remindClientReview: state.remindClientReview, notifications: state.notifications, commitPendingMutation: state.commitPendingMutation,
   })));
   const [reminderNotice, setReminderNotice] = React.useState<{ taskId: string; text: string } | null>(null);
-  // The Boss overview links to #ready-to-deliver; an SPA navigation does not scroll there on its own.
   const location = useLocation();
+  const navigationType = useNavigationType();
   const [query, setQuery] = React.useState(() => searchParams.get('q') || '');
   const [selecting, setSelecting] = React.useState(false);
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
@@ -130,10 +130,19 @@ const ManageWork: React.FC = () => {
       ownerKeys ? ownerKeys.has(getClientKey(item.clientName)) : isServiceClientInScope(state, item.clientId)
     ), now);
   }, [currentUser, deliverables, now, owner, scope]);
+  // A link that names a list lands on that list: the summaries above it can fill two phone screens.
+  // (Changing the tab or closing a task replaces the address, so neither moves the page.)
+  const jumpTo = location.hash === '#ready-to-deliver' ? 'ready-to-deliver'
+    : navigationType === 'PUSH' && searchParams.has('tab') && !searchParams.has('taskId') ? 'manage-work-stages' : null;
+  const hasTarget = jumpTo !== 'ready-to-deliver' || readyToDeliver.length > 0;
   React.useEffect(() => {
-    if (location.hash !== '#ready-to-deliver' || readyToDeliver.length === 0) return;
-    document.getElementById('ready-to-deliver')?.scrollIntoView({ block: 'start' });
-  }, [location.hash, readyToDeliver.length]);
+    if (!jumpTo || !hasTarget) return;
+    // The shell puts a newly opened page back to the top one frame after it opens, so wait until that is done.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => document.getElementById(jumpTo)?.scrollIntoView({ block: 'start' }));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hasTarget, jumpTo, location.key]);
   const remind = async (task: Task) => {
     const result = remindClientReview(task.id);
     if (!result.ok) { setReminderNotice({ taskId: task.id, text: t(result.error || 'Unable to remind the client.') }); return; }
@@ -183,7 +192,7 @@ const ManageWork: React.FC = () => {
           <AttentionDigest digest={digest} readyToDeliver={readyToDeliver.length} userId={currentUser.id} now={now} onOpen={id => setParam('taskId', id)} />
           <ReadyToDeliverPanel items={readyToDeliver} canDeliver={canManageServiceCycles(currentUser, rolePermissions)} />
           <NextMonthPlansPanel />
-          <SegmentedTabs<PageTabId>
+          <div id="manage-work-stages" className="scroll-mt-4"><SegmentedTabs<PageTabId>
             items={tabOrder.map(id => ({ id, label: t(TAB_LABEL[id]), count: id === 'past' ? pastCount : work.counts[id] }))}
             value={tab}
             onChange={id => setParam('tab', id)}
@@ -191,7 +200,7 @@ const ManageWork: React.FC = () => {
             idPrefix="manage-work"
             panelId="manage-work-panel"
             variant="underline"
-          />
+          /></div>
           {owner && (
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted" data-testid="manage-owner-filter">
               <span>{t('Showing the work of')} <strong className="font-semibold text-ink" data-i18n-skip>{owner.name}</strong></span>

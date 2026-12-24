@@ -55,6 +55,13 @@ describe('client month report', () => {
     ], cycles);
     expect([report.deliverables.deliveredFromPlan, report.deliverables.planned]).toEqual([1, 2]);
     expect(report.deliverables.earlier.map(entry => entry.id)).toEqual(['n1', 'n2']);
+    expect(report.deliverables.otherDates).toEqual([]);
+    // November counts its two items as delivered, so its report lists them as well.
+    const november = buildClientMonthReport({ id: 'c1', clientName: 'Acme' }, '2026-11', [], [
+      item('n1', 'nov', 'Delivered', '2026-12-02T04:00:00Z'), item('n2', 'nov', 'Delivered'),
+    ], cycles);
+    expect(november.deliverables.deliveredFromPlan).toBe(2);
+    expect(november.deliverables.otherDates.map(entry => entry.id)).toEqual(['n1', 'n2']);
   });
 
   it('judges on time by the day the work was handed in, like the agency reports', () => {
@@ -62,6 +69,21 @@ describe('client month report', () => {
       task('t', { status: 'Completed', isCompleted: true, dueDate: '2026-12-10', completedAt: '2026-12-12T04:00:00Z', workState: { handedInAt: '2026-12-09T04:00:00Z' } as Task['workState'] }),
     ], [], []);
     expect(report.onTime).toEqual({ measured: 1, onTime: 1 });
+  });
+
+  it('lists each finished item once, not its steps', () => {
+    const cycles = [{ id: 'dec', clientId: 'c1', periodStart: '2026-12-01', periodEnd: '2026-12-31', status: 'Published' }] as ServiceCycle[];
+    const done = { status: 'Completed', isCompleted: true, clientApprovalStatus: 'Approved' } as Partial<Task>;
+    const report = buildClientMonthReport({ id: 'c1', clientName: 'Acme' }, '2026-12', [
+      task('script', { ...done, deliverableId: 'reel', completedAt: '2026-12-04T04:00:00Z' }), task('post', { ...done, deliverableId: 'reel', completedAt: '2026-12-08T04:00:00Z' }),
+      task('draft', { ...done, deliverableId: 'poster', completedAt: '2026-12-05T04:00:00Z' }), task('print', { deliverableId: 'poster', dueDate: '2026-12-28' }), task('proof', { deliverableId: 'poster', dueDate: '2026-12-26' }),
+      task('single', { ...done, completedAt: '2026-12-06T04:00:00Z' }),
+    ], [
+      { id: 'reel', clientId: 'c1', clientName: 'Acme', cycleId: 'dec', title: 'Launch reel', status: 'Ready' },
+      { id: 'poster', clientId: 'c1', clientName: 'Acme', cycleId: 'dec', title: 'Poster', status: 'In Progress' },
+    ] as Deliverable[], cycles, new Date(2026, 11, 20, 12));
+    expect(report.finished.map(item => item.title)).toEqual(['single', 'Launch reel']);
+    expect(report.comingUp.map(item => [item.title, item.dueDate])).toEqual([['Poster', '2026-12-28']]);
   });
 
   it('falls back to this month for a bad month value', () => {

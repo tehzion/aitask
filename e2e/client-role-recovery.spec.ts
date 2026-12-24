@@ -61,7 +61,7 @@ test('Customer approval does not announce success until persistence is confirmed
   });
   expect(await successes()).toEqual([]);
   await dialog.getByRole('button', { name: 'Retry save', exact: true }).click();
-  expect(await successes()).toContain('Task approved successfully');
+  expect(await successes()).toContain('Thank you. The delivery is approved.');
 });
 
 test('Customer thrown save errors leave the form available for retry', async ({ page }) => {

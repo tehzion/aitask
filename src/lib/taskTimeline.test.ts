@@ -44,6 +44,13 @@ describe('buildTaskTimeline', () => {
     expect(entries.find(entry => entry.id === 'a1')?.actorName).toBe('Casey Client');
   });
 
+  it('says in one line that starting work also accepted it', () => {
+    const entries = (fields: string[]) => buildTaskTimeline({ ...task, workHistory: [{ id: 'w', userId: 'staff', createdAt: '2026-11-02T10:00:00Z', fields }] } as Task, users, 'team').filter(entry => entry.kind === 'changed');
+    expect(entries(['status', 'acceptedBy'])).toEqual([expect.objectContaining({ actorName: 'Sam Staff', fields: ['startedAndAccepted'] })]);
+    // Reassigning clears an acceptance; that is not a start.
+    expect(entries(['assignedTo', 'status', 'acceptedBy'])[0].fields).toEqual(['status', 'acceptedBy']);
+  });
+
   it('ignores pending decisions and invalid dates', () => {
     const entries = buildTaskTimeline({ ...task, assignedAt: 'nope', internalReview: undefined, clientRating: undefined, isCompleted: false, approvalHistory: [
       { id: 'p', userId: 'client', status: 'Pending', createdAt: '2026-11-03T09:00:00Z' },

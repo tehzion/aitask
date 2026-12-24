@@ -35,7 +35,7 @@ const AssignRow = ({ project, openTasks }: { project: Project; openTasks: number
   return <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
     <div className="min-w-0">
       <Link to={`/tasks?projectId=${encodeURIComponent(project.id)}&project=${encodeURIComponent(project.projectName)}`} className="block truncate text-sm font-semibold text-ink hover:text-accent"><span data-i18n-skip>{project.projectName}</span></Link>
-      <p className="truncate text-xs text-muted"><span data-i18n-skip>{project.clientName}</span> · {openTasks} {t('open tasks')}</p>
+      <p className="truncate text-xs text-muted"><span data-i18n-skip>{project.clientName}</span> · {t(openTasks === 1 ? '{count} open task' : '{count} open tasks', { count: openTasks })}</p>
     </div>
     <div className="flex flex-wrap items-center gap-2">
       <select value={managerId} onChange={event => setManagerId(event.target.value)} aria-label={t('ui.pmForProject', { project: project.projectName })}
@@ -61,8 +61,9 @@ const ProjectsWithoutPmPanel = ({ embedded = false }: { embedded?: boolean }) =>
   [projects, users, tasks]);
   if (!isBossKoo(currentUser) || rows.length === 0) return null;
   return <Surface className="overflow-hidden" aria-labelledby="projects-without-pm-title">
-    <div className="flex items-start justify-between gap-3 border-b border-line/70 px-5 py-4">
-      <div><h2 id="projects-without-pm-title" className={embedded ? 'sr-only' : 'text-base font-semibold text-ink'}>{t('Projects without a Project Manager')}</h2></div>
+    {/* Inside a row that already names the list, the heading is for screen readers only. */}
+    <div className={embedded ? 'sr-only' : 'flex items-start justify-between gap-3 border-b border-line/70 px-5 py-4'}>
+      <h2 id="projects-without-pm-title" className="text-base font-semibold text-ink">{t('Projects without a Project Manager')}</h2>
       {!embedded && <CountLabel>{rows.length}</CountLabel>}
     </div>
     <ul className="divide-y divide-line/60">{rows.slice(0, 8).map(row => <AssignRow key={row.project.id} project={row.project} openTasks={row.openTasks} />)}</ul>

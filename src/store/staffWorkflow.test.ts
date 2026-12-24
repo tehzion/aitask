@@ -41,6 +41,32 @@ describe('staff work lifecycle', () => {
     expect(useStore.getState().updateTaskStatus(task.id, 'In Progress').ok).toBe(true);
     expect(useStore.getState().updateTaskStatus(task.id, 'Waiting Approval').ok).toBe(true);
   });
+  it('starting work accepts it too, in one change with one history line', () => {
+    expect(useStore.getState().updateTaskStatus(task.id, 'In Progress').ok).toBe(true);
+    const started = useStore.getState().tasks[0];
+    expect(started.workState).toMatchObject({ acceptedBy: staff.id });
+    expect(started.workState?.acceptedAt).toBeTruthy();
+    expect(started.workHistory).toEqual([expect.objectContaining({ userId: staff.id, fields: ['status', 'acceptedBy'] })]);
+  });
+  it('keeps an earlier acceptance when the assignee starts later', () => {
+    useStore.getState().updateTaskWork(task.id, { kind: 'accept' });
+    const acceptedAt = useStore.getState().tasks[0].workState?.acceptedAt;
+    expect(useStore.getState().updateTaskStatus(task.id, 'In Progress').ok).toBe(true);
+    const started = useStore.getState().tasks[0];
+    expect(started.workState?.acceptedAt).toBe(acceptedAt);
+    expect(started.workHistory?.map(event => event.fields)).toEqual([['acceptedBy'], ['status']]);
+  });
+  it('does not accept for the assignee when someone else starts the work', () => {
+    useStore.setState({ currentUser: owner });
+    expect(useStore.getState().updateTaskStatus(task.id, 'In Progress').ok).toBe(true);
+    expect(useStore.getState().tasks[0].workState?.acceptedBy).toBeUndefined();
+    expect(useStore.getState().tasks[0].workHistory?.at(-1)?.fields).toEqual(['status']);
+  });
+  it('accepts nothing when starting is refused', () => {
+    useStore.setState({ currentUser: { ...staff, id: 'someone-else' } });
+    expect(useStore.getState().updateTaskStatus(task.id, 'In Progress').ok).toBe(false);
+    expect(useStore.getState().tasks[0]).toEqual(task);
+  });
   it('only the assignee accepts work, while the owner can manage a help request', () => {
     useStore.setState({ currentUser: owner });
     expect(useStore.getState().updateTaskWork(task.id, { kind: 'accept' }).ok).toBe(false);

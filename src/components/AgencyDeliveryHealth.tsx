@@ -33,7 +33,7 @@ const AgencyDeliveryHealth: React.FC = () => {
   const rate = onTimeRate(metrics);
   const cells: [string, string][] = [
     [t('Finished'), String(metrics.completed)],
-    [t('On time'), rate === undefined ? '\u2014' : `${rate}%`],
+    [t('Finished work on time'), rate === undefined ? '\u2014' : `${rate}%`],
     [t('Client rating'), metrics.averageRating === undefined ? '\u2014' : `\u2605 ${metrics.averageRating.toFixed(1)}`],
     [t('Revisions per task'), String(metrics.averageRevisions)],
   ];

@@ -52,6 +52,7 @@ import {
   type CalendarRangeSegment,
 } from '../lib/calendarRanges';
 import { canEditTask as canEditTaskByRole, canChangeTaskDates, getVisibleTasks, canCreateTasksFromAnywhere } from '../lib/access';
+import { useClientDeliveries } from '../hooks/useClientDeliveries';
 import { isTaskOverdue } from '../lib/taskReporting';
 import { getHolidaysForDate, HOLIDAY_COLORS, type MalaysiaHoliday } from '../lib/malaysiaHolidays';
 import { parseOptionalDate } from '../lib/utils';
@@ -280,13 +281,18 @@ const Calendar: React.FC = () => {
     },
     [allTasks, currentUser, secureTeamCalendar, serverTeamRows, teamCalendarLive, teamRange.from, teamRange.to, users],
   );
+  // A client's schedule has one entry per finished item, not one per step.
+  const clientDeliveries = useClientDeliveries();
   const { tasks: permittedTasks, teamOwnerByTaskId } = useMemo(
     () => {
+      if (currentUser?.role === 'Client') {
+        return { tasks: getCalendarTasks(clientDeliveries.filter(item => item.steps.length > 0)), teamOwnerByTaskId: new Map<string, string>() };
+      }
       const own = getVisibleTasks(currentUser, allTasks, rolePermissions, { clients: clientProfiles, projects });
       const merged = mergePmTeamCalendarTasks(own, teamRows);
       return { tasks: getCalendarTasks(merged.tasks), teamOwnerByTaskId: merged.teamOwnerByTaskId };
     },
-    [allTasks, clientProfiles, currentUser, projects, rolePermissions, teamRows],
+    [allTasks, clientDeliveries, clientProfiles, currentUser, projects, rolePermissions, teamRows],
   );
   const isTeamTask = useCallback((task: Task) => teamOwnerByTaskId.has(task.id), [teamOwnerByTaskId]);
   const visibleTasks = permittedTasks;
@@ -1343,7 +1349,7 @@ const Calendar: React.FC = () => {
                     {t('Tasks on this day')}
                   </p>
                   <p className="mt-1 text-sm text-muted">
-                    {selectedDaySummary.open} {t('open tasks')} · {selectedDaySummary.completed} {t('completed')}
+                    {t(selectedDaySummary.open === 1 ? '{count} open task' : '{count} open tasks', { count: selectedDaySummary.open })} · {selectedDaySummary.completed} {t('completed')}
                     {selectedDaySummary.overdue > 0 && ` · ${selectedDaySummary.overdue} ${t('overdue')}`}
                   </p>
                 </div>
@@ -1408,7 +1414,7 @@ const Calendar: React.FC = () => {
                             to={`/tasks?taskId=${encodeURIComponent(task.id)}`}
                             state={taskLinkState}
                       className={clsx(
-                        'rounded-sm text-sm font-semibold leading-snug text-ink transition-colors hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                        'flex min-h-11 items-center rounded-sm text-sm font-semibold leading-snug text-ink transition-colors hover:text-accent sm:min-h-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                         task.isCompleted && 'text-muted line-through',
                         isOverdue && 'text-red-900',
                       )}

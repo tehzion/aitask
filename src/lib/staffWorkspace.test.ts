@@ -107,6 +107,10 @@ describe('HOD oversight', () => {
       task({ id: 'urgent', dueDate: '2026-08-25', priority: 'Urgent', updatedAt: '2026-08-26' }),
     ], '2026-08-26');
     expect(getStaffFocusTask(queue)?.id).toBe('oldest');
+    // A lead's own step, such as a review, comes before a Staff member's older task.
+    expect(getStaffFocusTask(queue, undefined, item => item.id === 'urgent')?.id).toBe('urgent');
+    expect(getStaffFocusTask(queue, undefined, () => false)?.id).toBe('oldest');
+    expect(getStaffFocusTask(queue, item => item.id === 'urgent', item => item.id === 'urgent')?.id).toBe('oldest');
   });
 
   it('counts only open, visible predecessors of open tasks', () => {

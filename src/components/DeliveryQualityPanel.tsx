@@ -74,7 +74,7 @@ const DeliveryQualityPanel: React.FC = () => {
           <Surface className="overflow-hidden">
             <dl className="grid grid-cols-2 divide-x divide-y divide-line/60 sm:grid-cols-5 sm:divide-y-0">
               <Stat label={t('Finished')} value={String(overall.completed)} />
-              <Stat label={t('On time')} value={rate === undefined ? '—' : `${rate}%`} hint={rate === undefined ? t('No due dates') : t('quality.ofTotal', { done: overall.onTime, total: overall.withDueDate })} />
+              <Stat label={t('Finished work on time')} value={rate === undefined ? '—' : `${rate}%`} hint={rate === undefined ? t('No due dates') : t('quality.ofTotal', { done: overall.onTime, total: overall.withDueDate })} />
               <Stat label={t('Needed revisions')} value={`${overall.revisionRate}%`} hint={t('quality.avgRounds', { count: overall.averageRevisions })} />
               <Stat label={t('Time to accept')} value={formatHours(overall.medianAcceptanceHours, t)} hint={t('Median')} />
               <Stat label={t('Client rating')} value={overall.averageRating === undefined ? '—' : `${overall.averageRating} / 5`} hint={overall.ratedCount ? t('quality.rated', { count: overall.ratedCount }) : t('Not rated yet')} />
@@ -102,7 +102,7 @@ const DeliveryQualityPanel: React.FC = () => {
               <table className="w-full min-w-[34rem] text-left text-sm">
                 <caption className="sr-only">{t('Delivery quality by person')}</caption>
                 <thead className="border-b border-line/70 text-xs text-muted">
-                  <tr><th scope="col" className="px-4 py-2 font-medium">{t('Person')}</th><th scope="col" className="px-3 py-2 font-medium">{t('Finished')}</th><th scope="col" className="px-3 py-2 font-medium">{t('On time')}</th><th scope="col" className="px-3 py-2 font-medium">{t('Needed revisions')}</th><th scope="col" className="px-3 py-2 font-medium">{t('Time to accept')}</th></tr>
+                  <tr><th scope="col" className="px-4 py-2 font-medium">{t('Person')}</th><th scope="col" className="px-3 py-2 font-medium">{t('Finished')}</th><th scope="col" className="px-3 py-2 font-medium">{t('Finished work on time')}</th><th scope="col" className="px-3 py-2 font-medium">{t('Needed revisions')}</th><th scope="col" className="px-3 py-2 font-medium">{t('Time to accept')}</th></tr>
                 </thead>
                 <tbody className="divide-y divide-line/60">
                   {people.map(row => {

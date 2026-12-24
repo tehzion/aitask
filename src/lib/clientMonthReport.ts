@@ -6,6 +6,8 @@ import { startOfMonth } from 'date-fns/startOfMonth';
 import type { Deliverable, ServiceCycle, Task } from '../types';
 import { getTaskDeliveredAt, isTaskCompleted, isTaskOpen } from './taskCompletion';
 import { getBillingToday } from './monthlyRecords';
+import { buildClientDeliveries, type ClientDelivery } from './clientDeliveries';
+import { isDeliverableWorkDone } from './serviceManagement';
 import { parseOptionalDate } from './utils';
 
 /**
@@ -19,13 +21,15 @@ export interface ClientMonthReport {
   monthEnd: Date;
   /** `delivered` was planned for this month (or for no month at all); `earlier`
    * was planned for a month before and handed over in this one. */
-  deliverables: { planned: number; deliveredFromPlan: number; delivered: Deliverable[]; earlier: Deliverable[] };
+  deliverables: { planned: number; deliveredFromPlan: number; delivered: Deliverable[]; earlier: Deliverable[]; /** On this month's plan and handed over, but not dated in this month. */ otherDates: Deliverable[] };
   completed: Task[];
+  /** The same work as the client counts it: each finished item once, never its steps. */
+  finished: ClientDelivery[];
   onTime: { measured: number; onTime: number };
   approvals: number;
   changesRequested: number;
   rating?: { average: number; count: number };
-  comingUp: Task[];
+  comingUp: ClientDelivery[];
 }
 
 const belongsTo = (client: { id?: string; clientName: string }, item: { clientId?: string; clientName?: string }) => (
@@ -92,11 +96,18 @@ export const buildClientMonthReport = (
   const earlier = deliveredInMonth.filter(item => (cycleMonths.get(item.cycleId) || month) < month);
   const delivered = deliveredInMonth.filter(item => !earlier.includes(item));
   // Part of this month's plan, even when it was handed over early or late.
-  const deliveredFromPlan = clientDeliverables.filter(item => monthCycleIds.has(item.cycleId) && item.status === 'Delivered').length;
+  const planDelivered = clientDeliverables.filter(item => monthCycleIds.has(item.cycleId) && item.status === 'Delivered');
+  const deliveredFromPlan = planDelivered.length;
+  const otherDates = planDelivered.filter(item => !deliveredInMonth.includes(item));
 
   const completed = shared
     .filter(task => isTaskCompleted(task) && inRange(task.completedAt, monthStart, monthEnd))
     .sort((left, right) => (left.completedAt || '').localeCompare(right.completedAt || ''));
+  const items = buildClientDeliveries(shared, clientDeliverables, now);
+  const finishedAt = (item: ClientDelivery) => item.completedAt || '';
+  const finished = items
+    .filter(item => (item.deliverable ? isDeliverableWorkDone(item.deliverable) : isTaskCompleted(item)) && inRange(finishedAt(item), monthStart, monthEnd))
+    .sort((left, right) => finishedAt(left).localeCompare(finishedAt(right)));
   const withDueDate = completed.filter(task => parseOptionalDate(task.dueDate));
   // The same rule as the agency's own reports: judged on the day the work was
   // handed in, in the workspace's time zone, not on the day it was approved.
@@ -111,10 +122,10 @@ export const buildClientMonthReport = (
   // Upcoming work only: overdue tasks are not "coming up".
   const today = startOfDay(now);
   const from = today > monthEnd ? nextStart : today < monthStart ? monthStart : today;
-  const comingUp = shared
+  const comingUp = items
     .filter(task => {
       const due = parseOptionalDate(task.dueDate);
-      return isTaskOpen(task) && Boolean(due && due >= from && due <= nextEnd);
+      return (task.deliverable ? !isDeliverableWorkDone(task.deliverable) && task.status !== 'Cancelled' : isTaskOpen(task)) && Boolean(due && due >= from && due <= nextEnd);
     })
     .sort((left, right) => left.dueDate.localeCompare(right.dueDate))
     .slice(0, 12);
@@ -123,8 +134,9 @@ export const buildClientMonthReport = (
     month,
     monthStart,
     monthEnd,
-    deliverables: { planned, deliveredFromPlan, delivered, earlier },
+    deliverables: { planned, deliveredFromPlan, delivered, earlier, otherDates },
     completed,
+    finished,
     onTime: { measured: withDueDate.length, onTime },
     approvals: decisions.filter(event => event.status === 'Approved').length,
     changesRequested: decisions.filter(event => event.status === 'Rejected').length,

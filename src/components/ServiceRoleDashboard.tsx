@@ -104,7 +104,7 @@ const CompanyTaskActivity = ({ activity }: { activity: ReturnType<typeof getComp
   const { t } = useI18n();
   const renderHandler = (handler: typeof activity.handlers[number]) => <li key={handler.id} className="flex items-start justify-between gap-3">
     <span className="min-w-0 break-words">{handler.name ? <span data-i18n-skip>{handler.name}</span> : t('Assigned member unavailable')}</span>
-    <span className="shrink-0">{handler.open} {t('open tasks')}</span>
+    <span className="shrink-0">{t(handler.open === 1 ? '{count} open task' : '{count} open tasks', { count: handler.open })}</span>
   </li>;
   return <div className="mt-3 border-t border-line/60 pt-3 text-xs text-muted">
     <p className="font-medium text-ink">{t('Tasks completed this month')}: <span className="calm-number">{activity.completedThisMonth}</span></p>
@@ -382,7 +382,7 @@ const ServiceRoleDashboard = () => {
                 </div>
                 <ProgressBar label={`${t('Task progress')} ${health.progressPercent ?? 0}%`} value={health.progressPercent ?? 0} max={100} />
                 <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-                  <span>{health.openCount} {t('open tasks')}</span>
+                  <span>{t(health.openCount === 1 ? '{count} open task' : '{count} open tasks', { count: health.openCount })}</span>
                   {health.overdueCount > 0 && <span className="text-red-700">{health.overdueCount} {t('overdue')}</span>}
                   {health.pendingApprovalCount > 0 && <span>{health.pendingApprovalCount} {t('waiting review')}</span>}
                 </div>

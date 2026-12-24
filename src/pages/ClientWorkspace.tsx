@@ -177,6 +177,12 @@ const OperationsClientWorkspace = () => {
   const [feedback, setFeedback] = React.useState<UiFeedback | null>(null);
   const message = feedback?.message;
   const setMessage = (value: string | MessageDescriptor, tone: UiFeedback['tone'] = 'error') => setFeedback(value ? { message: value, tone } : null);
+  // Success messages clear themselves; errors stay until read.
+  React.useEffect(() => {
+    if (feedback?.tone !== 'success') return;
+    const timer = window.setTimeout(() => setFeedback(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
   const [downloadingFileId, setDownloadingFileId] = React.useState<string | null>(null);
   const [activityFeedback, setActivityFeedback] = React.useState<ActivityFeedback | null>(null);
   const [generatingAll, setGeneratingAll] = React.useState(false);
@@ -695,24 +701,28 @@ const OperationsClientWorkspace = () => {
       </div></ModalShell>}
       {detailsPlan && canManagePlans && <ModalShell labelledBy="plan-details-title" onClose={() => setDetailsPlanId(null)} panelClassName="max-w-4xl"><div className="p-4"><h2 id="plan-details-title" className="mb-4 font-semibold">{t('Edit details')}</h2><DraftServicePlanEditor key={`${store.currentUser?.authUserId || store.currentUser?.id}:${detailsPlan.id}`} plan={detailsPlan} source={store.clientPlans.find(item => item.id === detailsPlan.supersedesPlanId) || detailsPlan} /><Button variant="secondary" className="mt-4" onClick={() => setDetailsPlanId(null)}>{t('Close')}</Button></div></ModalShell>}
       {canManagePlans && <div className="flex justify-end"><ContextualTutorialLink tutorialId="manage-service-plans" label={t("How do service plans work?")} /></div>}
-      <div className="sticky top-[4.5rem] z-20 border-b border-line/80 bg-canvas/95 py-3 backdrop-blur-md">
+      <div className="sticky -top-4 z-20 sm:-top-6 lg:-top-8 border-b border-line/80 bg-canvas/95 py-3 backdrop-blur-md">
         <SegmentedTabs<Tab> items={tabs} value={tab} onChange={next => {
           setTab(next);
         }} label={t("Client workspace")} idPrefix={CLIENT_WORKSPACE_TABS_ID} />
+        {/* Inside the bar that stays on screen: this page is long, and a message at its top went unseen. */}
+        {message && (
+          <div
+            className="mt-3 flex items-start justify-between gap-3 rounded-control border border-line bg-inset px-4 py-2 text-sm font-medium text-ink"
+            role={feedback?.tone === 'error' ? 'alert' : 'status'}
+            aria-live={feedback?.tone === 'error' ? 'assertive' : 'polite'}
+          >
+            <div className="min-w-0 flex-1 py-1.5">
+              <SystemMessage message={message} />
+              {planSavePending && <Button className="mt-3" variant="secondary" onClick={() => void retryPlanSave()}>{t('Retry plan save')}</Button>}
+              {carrySavePending && <Button className="mt-3" variant="secondary" onClick={() => void retryCarryForward()}>{t('Retry carried work')}</Button>}
+            </div>
+            {!planSavePending && !carrySavePending && <button type="button" onClick={() => setFeedback(null)} aria-label={t('Dismiss')} className="-mr-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"><X className="h-4 w-4" aria-hidden="true" /></button>}
+          </div>
+        )}
       </div>
       <MonthlyRecordPicker records={monthly.available} selected={selectedCycle} current={monthly.current} unavailable={monthly.unavailable} onChange={selectMonth} />
       {canManagePlans && <RevisionRecoveryNotice plans={plans} activePlan={activePlan} />}
-      {message && (
-        <div
-          className="rounded-control border border-line bg-inset px-4 py-3 text-sm font-medium text-ink"
-          role={feedback?.tone === 'error' ? 'alert' : 'status'}
-          aria-live={feedback?.tone === 'error' ? 'assertive' : 'polite'}
-        >
-          <SystemMessage message={message} />
-          {planSavePending && <Button className="mt-3" variant="secondary" onClick={() => void retryPlanSave()}>{t('Retry plan save')}</Button>}
-          {carrySavePending && <Button className="mt-3" variant="secondary" onClick={() => void retryCarryForward()}>{t('Retry carried work')}</Button>}
-        </div>
-      )}
 
       {(
         <div hidden={tab !== 'delivery'} style={tab !== 'delivery' ? { display: 'none' } : undefined} id={`${CLIENT_WORKSPACE_TABS_ID}-panel-delivery`} role="tabpanel" aria-labelledby={`${CLIENT_WORKSPACE_TABS_ID}-tab-delivery`} tabIndex={0} className="scroll-mt-36 space-y-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">

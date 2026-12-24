@@ -69,7 +69,7 @@ for (const department of ['Operation', 'Designer'] as const) {
     return getTaskBlockers(s.tasks.find(task => task.id === 'assigned')!, getVisibleTasks(s.currentUser, s.tasks, s.rolePermissions, { clients: s.clients, projects: s.projects })).length;
   });
   expect(actualVisibleBlockers).toBe(1);
-  await expect(metric(page, 'Blocked steps')).toHaveText('1');
+  await expect(metric(page, 'Blocked tasks')).toHaveText('1');
   await expect(page.locator('article').filter({ hasText: 'Assigned dependency task' })).toContainText('Waiting on: Creator visible predecessor');
  });
 }
@@ -116,7 +116,7 @@ test('blocker metrics do not expose an inaccessible predecessor', async ({ page 
     const { useStore } = await import('/src/store/index.ts');
     useStore.setState(state => ({ tasks: state.tasks.map(task => task.id === 'assigned' ? { ...task, predecessorTaskIds: ['foreign'] } : task) }));
   });
-  await expect(metric(page, 'Blocked steps')).toHaveText('0');
+  await expect(metric(page, 'Blocked tasks')).toHaveText('0');
   await expect(page.getByText(/1 task waits on an earlier step you cannot see/)).toBeVisible();
   await expect(page.locator('article').filter({ hasText: 'Assigned dependency task' })).toContainText('earlier step');
   await expect(page.getByText('Foreign task', { exact: true })).toHaveCount(0);
@@ -169,20 +169,20 @@ test('unavailable dependency notices clear when visible and exclude closed tasks
     useStore.setState(state => ({ tasks: state.tasks.map(task => task.id === 'assigned' ? { ...task, predecessorTaskIds: ['foreign', 'foreign'] } : task) }));
   });
   await expect(context).toContainText('1 task waits on an earlier step you cannot see');
-  await expect(metric(page, 'Blocked steps')).toHaveText('0');
+  await expect(metric(page, 'Blocked tasks')).toHaveText('0');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
     useStore.setState(state => ({ tasks: state.tasks.map(task => task.id === 'foreign' ? { ...task, createdBy: state.currentUser!.id } : task) }));
   });
   await expect(context).not.toContainText('you cannot see');
-  await expect(metric(page, 'Blocked steps')).toHaveText('1');
+  await expect(metric(page, 'Blocked tasks')).toHaveText('1');
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
     useStore.setState(state => ({ tasks: state.tasks.map(task => task.id === 'assigned' ? { ...task, status: 'Cancelled', predecessorTaskIds: ['hidden'] } : task) }));
   });
   await expect(context).not.toContainText('you cannot see');
-  await expect(metric(page, 'Blocked steps')).toHaveText('0');
+  await expect(metric(page, 'Blocked tasks')).toHaveText('0');
   await page.getByRole('tab', { name: /Done/ }).click();
   await expect(page.locator('article').filter({ hasText: 'Assigned dependency task' })).not.toContainText('earlier step');
 });
@@ -225,7 +225,7 @@ test('a resumed Staff tab updates its date-dependent metrics on focus', async ({
 test('mobile Staff dashboard counts remain scoped and advance at midnight', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page, 'Operation', '2026-10-07T16:59:50Z');
-  await expect(metric(page, 'Blocked steps')).toHaveText('1');
+  await expect(metric(page, 'Blocked tasks')).toHaveText('1');
   await expect(metric(page, 'Due today')).toHaveText('2');
   await page.clock.fastForward(11000);
   await expect(metric(page, 'Due today')).toHaveText('1');
