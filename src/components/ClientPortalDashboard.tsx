@@ -6,7 +6,9 @@ import { useClientMonthProgress } from '../hooks/useClientMonthProgress';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { ArrowRight, CalendarDays, CheckCircle2, FileCheck2, TimerReset } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { Task, WorkspaceMember } from '../types';
+import type { Task } from '../types';
+import { findClientDelivery, getClientDeliveryPath, type ClientDelivery } from '../lib/clientDeliveries';
+import { useClientDeliveries } from '../hooks/useClientDeliveries';
 import {
   getClientDeliveryStage,
   getClientDeliveryStageLabel,
@@ -23,13 +25,6 @@ import { useStore } from '../store';
 import { ProgressBar, StatusChip, Surface } from './ui';
 import { useI18n } from './I18nProvider';
 
-interface ClientPortalDashboardProps {
-  tasks: Task[];
-  users: WorkspaceMember[];
-}
-
-const taskPath = (task: Task) => `/tasks?taskId=${encodeURIComponent(task.id)}`;
-
 const stageTone = (task: Task): 'amber' | 'emerald' | 'blue' | 'slate' => {
   const stage = getClientDeliveryStage(task);
   if (stage === 'needs_review' || stage === 'running_late' || stage === 'timing_changed') return 'amber';
@@ -43,7 +38,8 @@ const expectedDate = (task: Task, locale: AppLocale, fallback: string) => {
   return dueDate ? formatLocalizedDate(dueDate, locale) : fallback;
 };
 
-const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
+const ClientPortalDashboard = () => {
+  const tasks = useClientDeliveries();
   const { locale, t } = useI18n();
   const today = useLocalToday();
   const currentUser = useStore(state => state.currentUser);
@@ -56,7 +52,7 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
   const focusStage = focusTask ? getClientDeliveryStage(focusTask) : null;
   // Each piece of work appears once: the task at the top is not listed again.
   const reviewQueue = groups.needs_review.filter(task => task.id !== focusTask?.id && canReviewTaskAsClient(currentUser, task, rolePermissions));
-  const selectedReview = reviewTaskId ? tasks.find(task => task.id === reviewTaskId) || null : null;
+  const selectedReview = findClientDelivery(tasks, reviewTaskId) || null;
   const lateQueue = groups.running_late.filter(task => task.id !== focusTask?.id);
   const activeQueue = [...groups.timing_changed, ...groups.in_delivery, ...groups.scheduled]
     .filter(task => task.id !== focusTask?.id)
@@ -67,21 +63,21 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
     .filter(comment => comment.userId !== currentUser?.id)
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
 
-  const deliveryRow = (task: Task, actionLabel = t('delivery.view')) => (
+  const deliveryRow = (task: ClientDelivery, actionLabel = t('delivery.view')) => (
     <article key={task.id} className="group grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Link data-i18n-skip to={taskPath(task)} className="block min-h-6 truncate text-sm font-semibold leading-6 text-ink transition-colors duration-160 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
+          <Link data-i18n-skip to={getClientDeliveryPath(task)} className="block min-h-6 truncate text-sm font-semibold leading-6 text-ink transition-colors duration-160 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
             {getClientTaskTitle(task)}
           </Link>
           <StatusChip tone={stageTone(task)}>{getLocalizedDeliveryStage(getClientDeliveryStageLabel(task), locale)}</StatusChip>
         </div>
         <p className="mt-1 text-xs leading-5 text-muted">
-          <span data-i18n-skip>{t(task.serviceType)}</span> · {contactName()}
+          {task.serviceType && <><span data-i18n-skip>{t(task.serviceType)}</span> · </>}{contactName()}
           <span> · {getClientDeliveryStage(task, today) === 'running_late' ? t('clientPortal.wasDue', { date: expectedDate(task, locale, t('Date to be confirmed')) }) : expectedDate(task, locale, t('Date to be confirmed'))}</span>
         </p>
       </div>
-      <Link to={taskPath(task)} className="inline-flex min-h-11 items-center gap-1.5 justify-self-start rounded-control text-sm font-semibold text-accent transition-colors duration-160 hover:bg-accent-soft sm:justify-center sm:px-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 active:translate-y-px">
+      <Link to={getClientDeliveryPath(task)} className="inline-flex min-h-11 items-center gap-1.5 justify-self-start rounded-control text-sm font-semibold text-accent transition-colors duration-160 hover:bg-accent-soft sm:justify-center sm:px-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 active:translate-y-px">
         {actionLabel}<ArrowRight className="h-4 w-4 transition-transform duration-160 group-hover:translate-x-0.5" />
       </Link>
     </article>
@@ -113,7 +109,7 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
                   <p className="mt-1">{latestTeamComment?.text ? <span data-i18n-skip>{latestTeamComment.text}</span> : <>{t('clientPortal.currentExpectedDate')} {expectedDate(focusTask, locale, t('clientPortal.dateToBeConfirmed'))}. {contactName()} {t('clientPortal.contactForTiming')}</>}</p>
                 </div>
               )}
-              <Link to={taskPath(focusTask)} className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-brand px-5 text-sm font-semibold text-white transition duration-160 hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 active:translate-y-px dark:text-[rgb(var(--calm-accent-ink))]">
+              <Link to={getClientDeliveryPath(focusTask)} className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-brand px-5 text-sm font-semibold text-white transition duration-160 hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 active:translate-y-px dark:text-[rgb(var(--calm-accent-ink))]">
                 {focusStage === 'needs_review' ? t('delivery.review') : t('delivery.view')}<ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -181,11 +177,11 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
         <section aria-labelledby="recently-delivered-title">
           <div className="mb-3 flex items-center justify-between"><h2 id="recently-delivered-title" className="font-semibold text-ink">{t('clientPortal.recentlyDelivered')}</h2><Link to="/tasks?stage=delivered" className="text-sm font-semibold text-accent">{t('clientPortal.viewHistory')}</Link></div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {delivered.map(task => <Link key={task.id} to={taskPath(task)} className="group min-w-0 rounded-panel bg-surface p-4 ring-1 ring-line/80 transition duration-160 hover:-translate-y-0.5 hover:ring-accent/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"><CheckCircle2 className="h-5 w-5 text-emerald-600" /><p data-i18n-skip className="mt-3 line-clamp-2 text-sm font-semibold text-ink">{getClientTaskTitle(task)}</p><p data-i18n-skip className="mt-1 text-xs text-muted">{t(task.serviceType)}</p></Link>)}
+            {delivered.map(task => <Link key={task.id} to={getClientDeliveryPath(task)} className="group min-w-0 rounded-panel bg-surface p-4 ring-1 ring-line/80 transition duration-160 hover:-translate-y-0.5 hover:ring-accent/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"><CheckCircle2 className="h-5 w-5 text-emerald-600" /><p data-i18n-skip className="mt-3 line-clamp-2 text-sm font-semibold text-ink">{getClientTaskTitle(task)}</p><p data-i18n-skip className="mt-1 text-xs text-muted">{t(task.serviceType)}</p></Link>)}
           </div>
         </section>
       )}
-      <ClientDeliveryFocus task={selectedReview} onClose={() => setReviewTaskId(null)} />
+      <ClientDeliveryFocus delivery={selectedReview} onClose={() => setReviewTaskId(null)} />
     </div>
   );
 };

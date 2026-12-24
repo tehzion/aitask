@@ -571,7 +571,7 @@ const Dashboard: React.FC = () => {
       )}
 
       {showClientPortal ? (
-        <ClientPortalDashboard tasks={tasks} users={users} />
+        <ClientPortalDashboard />
       ) : (
       <div className="flex flex-col gap-6">
         {showBossOperations && onboardingSteps.length > 0 && (

@@ -62,7 +62,7 @@ const ClientMonthReport: React.FC = () => {
 
   // A finished task is not a delivery: it can still be waiting for the client's answer.
   const deliveredIds = new Set([...report.deliverables.delivered, ...report.deliverables.earlier, ...report.deliverables.otherDates].map(item => item.id));
-  const finished = report.completed.filter(task => !task.deliverableId || !deliveredIds.has(task.deliverableId));
+  const finished = report.finished.filter(item => !item.deliverable || !deliveredIds.has(item.deliverable.id));
   const changeMonth = (next: string) => next && setSearchParams(current => { const params = new URLSearchParams(current); params.set('month', next); return params; }, { replace: true });
   return (
     <div className={`${pageShell} max-w-4xl print:max-w-none print:p-0`}>
@@ -97,7 +97,7 @@ const ClientMonthReport: React.FC = () => {
 
       <MetricStrip label={t('Monthly report')} items={[
         { label: t('Delivered'), value: report.deliverables.planned ? `${report.deliverables.deliveredFromPlan} / ${report.deliverables.planned}` : report.deliverables.delivered.length },
-        { label: t('Work completed'), value: report.completed.length },
+        { label: t('Work completed'), value: report.finished.length },
         { label: t('Approved by you'), value: report.approvals },
         { label: t('Changes requested'), value: report.changesRequested },
         { label: t('Average rating'), value: report.rating ? `${report.rating.average.toFixed(1)} ★` : '–' },

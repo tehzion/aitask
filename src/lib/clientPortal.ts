@@ -72,7 +72,7 @@ const localDateKey = (value: Date) => {
 
 const taskDueTime = (task: Task) => parseOptionalDate(task.dueDate)?.getTime() || Number.MAX_SAFE_INTEGER;
 
-const compareClientDeliveryTasks = (left: Task, right: Task) => (
+export const compareClientDeliveryTasks = (left: Task, right: Task) => (
   taskDueTime(left) - taskDueTime(right)
   || dateTime(right.updatedAt) - dateTime(left.updatedAt)
   || left.id.localeCompare(right.id)
@@ -121,17 +121,17 @@ export const getClientDeliveryStageTone = (task: Task, now = new Date()): Client
   return 'slate';
 };
 
-export const getClientDeliveryStageLabel = (task: Task, now = new Date()) => task.status === 'Approved' && task.clientApprovalStatus === 'Approved'
+export const getClientDeliveryStageLabel = (task: Task & { stageLabel?: string }, now = new Date()) => task.stageLabel ? task.stageLabel : task.status === 'Approved' && task.clientApprovalStatus === 'Approved'
   ? 'Awaiting final completion' : CLIENT_DELIVERY_STAGE_LABELS[getClientDeliveryStage(task, now)];
 
-export const groupClientDeliveries = (tasks: Task[], now = new Date()) => {
-  const groups = CLIENT_DELIVERY_STAGE_ORDER.reduce((result, stage) => ({ ...result, [stage]: [] as Task[] }), {} as Record<ClientDeliveryStage, Task[]>);
+export const groupClientDeliveries = <T extends Task>(tasks: readonly T[], now = new Date()) => {
+  const groups = CLIENT_DELIVERY_STAGE_ORDER.reduce((result, stage) => ({ ...result, [stage]: [] as T[] }), {} as Record<ClientDeliveryStage, T[]>);
   tasks.forEach(task => groups[getClientDeliveryStage(task, now)].push(task));
   CLIENT_DELIVERY_STAGE_ORDER.forEach(stage => groups[stage].sort(compareClientDeliveryTasks));
   return groups;
 };
 
-export const getClientFocusTask = (tasks: Task[], now = new Date()) => {
+export const getClientFocusTask = <T extends Task>(tasks: readonly T[], now = new Date()) => {
   const groups = groupClientDeliveries(tasks, now);
   return groups.needs_review[0]
     || [...groups.running_late, ...groups.timing_changed, ...groups.in_delivery, ...groups.scheduled].sort(compareClientDeliveryTasks)[0]
@@ -149,7 +149,7 @@ export const getClientUpcomingDeliveries = (tasks: Task[]) => [...tasks]
       - (parseOptionalDate(right.dueDate)?.getTime() || Number.MAX_SAFE_INTEGER)
   ));
 
-export const getClientLatestUpdates = (tasks: Task[]) => [...tasks]
+export const getClientLatestUpdates = <T extends Task>(tasks: readonly T[]) => [...tasks]
   .filter(task => dateTime(task.updatedAt) > 0)
   .sort((left, right) => dateTime(right.updatedAt) - dateTime(left.updatedAt));
 

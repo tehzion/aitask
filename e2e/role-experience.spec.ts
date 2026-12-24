@@ -201,3 +201,146 @@ test('task titles under the chosen calendar day are tall enough to tap on a phon
   await expect(title).toBeVisible();
   expect((await title.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
+
+/** One deliverable of this month made in three shared steps, the way a plan makes them. */
+const addSteppedDeliverable = (page: Page) => page.evaluate(async () => {
+  const { useStore } = await import('/src/store/index.ts');
+  const state = useStore.getState();
+  const cycle = state.serviceCycles.find(item => item.clientName === 'UrbanEats' && item.status === 'Published')!;
+  const base = state.tasks.find(task => !task.isCompleted)!;
+  const day = (offset: number) => { const date = new Date(); date.setDate(date.getDate() + offset); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; };
+  const step = (id: string, title: string, order: number, patch: object) => ({
+    ...base, id, title, description: `What to check in part ${order}`, clientId: cycle.clientId, clientName: 'UrbanEats', projectId: undefined, projectName: undefined, serviceType: 'Video Shooting', visibility: 'client-visible' as const,
+    deliverableId: 'rx-item', serviceCycleId: cycle.id, workflowStepId: undefined, workflowStepOrder: order, workflowStepKind: undefined, workflowTemplateId: undefined, dependsOnTaskIds: [], predecessorTaskIds: undefined,
+    status: 'Pending' as const, isCompleted: false, clientApprovalStatus: 'Pending' as const, completedAt: undefined, comments: [], approvalHistory: [], startDate: day(0), dueDate: day(order), ...patch,
+  });
+  const now = new Date().toISOString();
+  useStore.setState({
+    tasks: [...state.tasks, step('rx-script', 'RX script check', 1, { status: 'Approved' }), step('rx-edit', 'RX edit video', 2, { status: 'In Progress' }), step('rx-post', 'RX posting', 3, {})],
+    deliverables: [...state.deliverables, { id: 'rx-item', clientId: cycle.clientId, clientName: 'UrbanEats', planId: cycle.planId, cycleId: cycle.id, serviceItemId: cycle.serviceItems[0]?.id || '', sequence: 99, title: 'RX launch reel', status: 'In Progress' as const, taskIds: ['rx-script', 'rx-edit', 'rx-post'], attachments: [], createdAt: now, updatedAt: now }],
+    notifications: [{ id: 'rx-notice', targetClient: 'UrbanEats', title: 'Task Ready for Approval', message: '"RX script check" is ready for client review.', route: { page: 'tasks' as const, entityId: 'rx-script' }, isRead: false, createdAt: now, iconType: 'success' as const }, ...state.notifications],
+  });
+});
+
+test('a client sees a deliverable once, by its own name, and can still answer the request behind it', async ({ page }) => {
+  await openAs(page, 'UrbanEats Client Demo', 'desktop');
+  await addSteppedDeliverable(page);
+  const main = page.locator('#main-content');
+  for (const path of ['/', '/tasks', '/calendar', '/clients/demo-service-client-urban?tab=deliveries', '/notifications']) {
+    await page.goto(path);
+    await expect(main.getByText('RX launch reel').first(), path).toBeVisible();
+    await expect(main.getByText(/RX (script check|edit video|posting)/), path).toHaveCount(0);
+  }
+  await page.goto('/tasks');
+  await expect(main.getByRole('link', { name: 'RX launch reel', exact: true })).toHaveCount(1);
+
+  // An old link to another step opens the item, on the part that needs an answer.
+  await page.goto('/tasks?taskId=rx-post');
+  const panel = page.getByRole('dialog', { name: 'Delivery details' });
+  await expect(panel.getByRole('heading', { name: 'RX launch reel' })).toBeVisible();
+  await expect(panel.getByText('What to check in part 1')).toBeVisible();
+  await panel.getByRole('button', { name: 'Approve delivery' }).click();
+  await expect(page.getByText('Thank you. The delivery is approved.')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Approve delivery' })).toHaveCount(0);
+  await expect(panel.getByText('In delivery', { exact: true })).toBeVisible();
+  const decisions = await page.evaluate(async () => (await import('/src/store/index.ts')).useStore.getState().tasks.filter(task => task.deliverableId === 'rx-item').map(task => task.clientApprovalStatus));
+  expect(decisions).toEqual(['Approved', 'Pending', 'Pending']);
+});
+
+test('a client\'s answer that is not saved stays on the same request until it is', async ({ page }) => {
+  await openAs(page, 'UrbanEats Client Demo');
+  await addSteppedDeliverable(page);
+  await page.goto('/tasks?taskId=rx-script');
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    useStore.setState({
+      commitPendingMutation: async () => {
+        useStore.setState(state => ({ backend: { ...state.backend, mode: 'supabase', status: 'retry_required', hasLocalChanges: true, pendingMutations: 1, errorCode: 'RETRY_REQUIRED', error: 'Save confirmation timed out.' } }));
+        return { ok: false, code: 'RETRY_REQUIRED', error: 'Save confirmation timed out.' };
+      },
+      retryPendingSave: async () => {
+        useStore.setState(state => ({ backend: { ...state.backend, status: 'live', hasLocalChanges: false, pendingMutations: 0, errorCode: undefined, error: undefined } }));
+        return { ok: true };
+      },
+    });
+  });
+  const panel = page.getByRole('dialog', { name: 'Delivery details' });
+  await panel.getByRole('button', { name: 'Approve delivery' }).click();
+  await expect(panel.getByRole('alert').first()).toContainText('Save not confirmed.');
+  await expect(panel.getByText('Needs your review', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Retry my changes' }).click();
+  await expect(panel.getByRole('alert')).toHaveCount(0);
+  await expect(panel.getByText('In delivery', { exact: true })).toBeVisible();
+  const answers = await page.evaluate(async () => (await import('/src/store/index.ts')).useStore.getState().tasks.find(task => task.id === 'rx-script')!.approvalHistory!.length);
+  expect(answers).toBe(1);
+});
+
+const startState = (page: Page) => page.evaluate(async () => {
+  const task = (await import('/src/store/index.ts')).useStore.getState().tasks.find(item => item.id === 'rx-0')!;
+  return { status: task.status, acceptedBy: task.workState?.acceptedBy, lines: (task.workHistory || []).map(event => event.fields) };
+});
+
+test('Start work also accepts the task; a refused save undoes both and a retry records them once', async ({ page }) => {
+  await openAs(page, 'Staff Demo');
+  await addTasks(page, 1, { assignedTo: 'u-staff-demo-local', status: 'Pending', workState: undefined, workHistory: [], predecessorTaskIds: undefined });
+  await page.goto('/tasks?taskId=rx-0');
+  const panel = page.getByRole('dialog', { name: 'Role check 1' });
+  await expect(panel.getByText('Starting work also accepts the task.')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Accept assignment' })).toBeVisible();
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const saved = structuredClone(useStore.getState().tasks);
+    useStore.setState({
+      commitPendingMutation: async () => {
+        useStore.setState(state => ({ backend: { ...state.backend, mode: 'supabase', status: 'retry_required', errorCode: 'FORBIDDEN', error: 'You do not have permission to make this change.', hasLocalChanges: true, pendingMutations: 1 } }));
+        return { ok: false, code: 'FORBIDDEN', error: 'You do not have permission to make this change.' };
+      },
+      discardMutation: async () => { useStore.setState(state => ({ tasks: saved, backend: { ...state.backend, mode: 'supabase', status: 'live', hasLocalChanges: false, pendingMutations: 0, pendingCommandType: undefined, errorCode: undefined, error: undefined } })); },
+    });
+  });
+  const start = panel.getByRole('button', { name: 'Start work', exact: true });
+  await start.click();
+  await expect(panel.getByRole('alert')).toContainText('You do not have permission');
+  await expect.poll(() => startState(page)).toEqual({ status: 'Pending', acceptedBy: undefined, lines: [] });
+
+  // The next try does not reach the server the first time, then does.
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    useStore.setState({
+      commitPendingMutation: async () => {
+        useStore.setState(state => ({ backend: { ...state.backend, mode: 'supabase', status: 'retry_required', hasLocalChanges: true, pendingMutations: 1, errorCode: 'RETRY_REQUIRED', error: 'Save confirmation timed out.' } }));
+        return { ok: false, code: 'RETRY_REQUIRED', error: 'Save confirmation timed out.' };
+      },
+      retryPendingSave: async () => {
+        useStore.setState(state => ({ backend: { ...state.backend, status: 'live', hasLocalChanges: false, pendingMutations: 0, errorCode: undefined, error: undefined } }));
+        return { ok: true };
+      },
+    });
+  });
+  await start.click();
+  await panel.getByRole('button', { name: 'Retry my changes', exact: true }).click();
+  await expect(panel.getByRole('alert')).toHaveCount(0);
+  expect(await startState(page)).toEqual({ status: 'In Progress', acceptedBy: 'u-staff-demo-local', lines: [['status', 'acceptedBy']] });
+  await expect(panel.getByRole('button', { name: 'Accept assignment' })).toHaveCount(0);
+  await expect(panel.getByText('Started work and accepted the task').first()).toBeAttached();
+});
+
+test('nobody with late work is shown as available', async ({ page }) => {
+  await openAs(page, 'Boss Koo', 'desktop');
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const { tasks, users } = useStore.getState();
+    const base = tasks.find(task => !task.isCompleted)!;
+    const people = Array.from({ length: 5 }, (_, index) => ({ ...users.find(user => user.role === 'Staff')!, id: `rx-p${index}`, name: `RX Person ${index}`, email: undefined, authUserId: undefined }));
+    useStore.setState({
+      users: [...users, ...people],
+      tasks: people.flatMap((person, index) => Array.from({ length: index + 1 }, (_, count) => ({ ...base, id: `rx-l${index}-${count}`, title: `Late ${index}-${count}`, assignedTo: person.id, secondaryAssigneeId: undefined, status: 'In Progress' as const, dueDate: '2020-01-01' }))),
+    });
+  });
+  await page.goto('/?tab=workload');
+  const row = (name: string) => page.getByRole('row').filter({ hasText: name });
+  await expect(row('RX Person 0').getByText('1 overdue', { exact: true })).toBeVisible();
+  await expect(row('RX Person 1').getByText('2 overdue', { exact: true })).toBeVisible();
+  await expect(row('RX Person 4').getByText('Attention', { exact: true })).toBeVisible();
+  for (let index = 0; index < 5; index += 1) await expect(row(`RX Person ${index}`).getByText('Available')).toHaveCount(0);
+});

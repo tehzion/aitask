@@ -2,7 +2,7 @@ import { confirmDiscard } from '../lib/askConfirm';
 import '../lib/pageCopy';
 import SystemMessage from './SystemMessage';
 import TaskOutputFiles from './TaskOutputFiles';
-import { getTaskProgress } from '../lib/taskProgress';
+import type { ClientDelivery } from '../lib/clientDeliveries';
 import React from 'react';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { useRecoverableForm } from '../hooks/useRecoverableForm';
@@ -34,11 +34,13 @@ import { ClientExtensionCard } from './DeadlineExtension';
 const CHANGE_REASONS = ['Colours', 'Text or wording', 'Layout', 'Size or format', 'Brand match', 'Something else'] as const;
 
 interface ClientDeliveryFocusProps {
-  task: Task | null;
+  /** The finished item. The client answers on the step it currently needs an answer for. */
+  delivery: ClientDelivery | null;
   onClose: () => void;
 }
 
-const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) => {
+const ClientDeliveryFocusForm = ({ delivery, onClose }: ClientDeliveryFocusProps) => {
+  const task = delivery;
   const { locale, t } = useI18n();
   const {
     users,
@@ -72,7 +74,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
   const mounted = React.useRef(true);
   const generation = React.useRef(0);
   const observedResolution = React.useRef(false);
-  const taskId = React.useRef(task?.id); taskId.current = task?.id;
+  const stepIds = React.useRef<string[]>([]); stepIds.current = task?.steps.map(step => step.id) || [];
   React.useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [stars, setStars] = React.useState(0);
   const [ratingComment, setRatingComment] = React.useState('');
@@ -83,7 +85,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
   draftValue.current = { decisionNote, commentText };
   const dirty = Boolean(decisionNote.trim() || commentText.trim());
   const markPristine = useUnsavedChanges(Boolean(task) && (dirty || isSubmitting || Boolean(pendingSave)));
-  const recovery = useRecoverableForm(`client-delivery:${task?.id || ''}`,
+  const recovery = useRecoverableForm(`client-delivery:${task?.deliverable?.id || task?.id || ''}`,
     { decisionNote, commentText }, dirty, Boolean(task));
   const discardPending = async () => {
     const session = captureWorkspaceSession();
@@ -115,7 +117,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
 
   const recoveryRef = React.useRef(recovery); recoveryRef.current = recovery;
   const finishSave = React.useCallback((submitted: PendingSave) => {
-    if (taskId.current !== submitted.taskId) return;
+    if (!stepIds.current.includes(submitted.taskId)) return;
     const values = draftValue.current;
     if (submitted.command === 'comment.add') {
       if (values.commentText === submitted.text && !values.decisionNote.trim()) recoveryRef.current.clear();
@@ -123,6 +125,8 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
     } else {
       if (values.decisionNote === submitted.text && !values.commentText.trim()) recoveryRef.current.clear();
       setDecisionNote(value => value === submitted.text ? '' : value);
+      // The same item may need another answer later; it starts without this rating.
+      setStars(0); setRatingComment('');
       useToastStore.getState().addToast(submitted.status === 'Approved' ? 'Thank you. The delivery is approved.' : 'Your changes were sent to the team.', 'success');
     }
     setPendingSave(null); setError(''); observedResolution.current = false;
@@ -140,17 +144,25 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
     else { setPendingSave(null); setError(''); observedResolution.current = false; }
   }, [backend, finishSave, isSubmitting, pendingSave, tasks]);
 
-  if (!task || currentUser?.role !== 'Client' || !canViewTask(currentUser, task, rolePermissions)) return null;
+  // After an answer the item can move on to its next step. Until that answer is
+  // saved, the panel stays on the step it was given for.
+  const step = task?.steps.find(item => item.id === (pendingSave?.taskId || task.id));
+  if (!task || !step || currentUser?.role !== 'Client' || !canViewTask(currentUser, step, rolePermissions)) return null;
 
   const pendingResolution = isPendingMutationResolution(backend);
-  const canReview = !backend.upgradeRequired && !pendingResolution && canReviewTaskAsClient(currentUser, task, rolePermissions);
-  const canComment = !backend.upgradeRequired && !pendingResolution && canCommentOnTask(currentUser, task, rolePermissions);
+  const canReview = !backend.upgradeRequired && !pendingResolution && canReviewTaskAsClient(currentUser, step, rolePermissions);
+  const canComment = !backend.upgradeRequired && !pendingResolution && canCommentOnTask(currentUser, step, rolePermissions);
   const dueDate = parseOptionalDate(task.dueDate);
-  const attachmentUrl = task.attachmentLink ? safeHttpsUrl(task.attachmentLink) : null;
+  // Every step's shared links, the current step's first.
+  const linkSteps = [step, ...task.steps.filter(item => item.id !== step.id)];
+  const attachments = linkSteps
+    .map(item => ({ url: item.attachmentLink ? safeHttpsUrl(item.attachmentLink) : null, name: item.attachmentName }))
+    .filter((item, index, all) => item.url && all.findIndex(other => other.url === item.url) === index);
+  const websites = [...new Set(linkSteps.map(item => item.website && safeHttpsUrl(item.website)).filter(Boolean))] as string[];
   const displayTask: Task = pendingSave?.command === 'approval.review'
-    ? { ...task, clientApprovalStatus: 'Pending' } : task;
+    ? { ...task, status: step.status, isCompleted: step.isCompleted, clientApprovalStatus: 'Pending' } : task;
   const stage = getClientDeliveryStage(displayTask);
-  const revisionAllowance = getRevisionAllowance(task, projects);
+  const revisionAllowance = getRevisionAllowance(step, projects);
   const visibleComments = getClientVisibleComments(task.comments, currentUser.id);
   const isSaving = isSubmitting || backend.isSaving || isDiscarding;
   const mutationLocked = backend.upgradeRequired || pendingResolution || backend.isPulling;
@@ -193,18 +205,18 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
       return;
     }
     setDecisionError('');
-    const localResult = reviewClientApproval(task.id, status, decisionNote, status === 'Approved' && stars > 0 ? { stars, comment: ratingComment } : undefined);
+    const localResult = reviewClientApproval(step.id, status, decisionNote, status === 'Approved' && stars > 0 ? { stars, comment: ratingComment } : undefined);
     if (!localResult.ok) { setError(localResult.error ? t(localResult.error) : 'Unable to review this task.'); return; }
-    const history = useStore.getState().tasks.find(item => item.id === task.id)?.approvalHistory || [];
-    await performSave({ taskId: task.id, command: 'approval.review', text: decisionNote, status, approvalId: history[history.length - 1]?.id });
+    const history = useStore.getState().tasks.find(item => item.id === step.id)?.approvalHistory || [];
+    await performSave({ taskId: step.id, command: 'approval.review', text: decisionNote, status, approvalId: history[history.length - 1]?.id });
   };
 
   const submitComment = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!commentText.trim() || isSaving || pendingSave || mutationLocked || !canComment) return;
-    const localResult = addComment(task.id, commentText);
+    const localResult = addComment(step.id, commentText);
     if (!localResult.ok || !localResult.id) { setError(localResult.error || 'You do not have permission to comment on this task.'); return; }
-    await performSave({ taskId: task.id, command: 'comment.add', text: commentText, commentId: localResult.id });
+    await performSave({ taskId: step.id, command: 'comment.add', text: commentText, commentId: localResult.id });
   };
 
   // While a change is being written, Approve must not be the button that stands out.
@@ -221,7 +233,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
     </div>
   ) : (
     <div className="flex items-center justify-between gap-4">
-      <p className="text-sm text-muted">{pendingSave?.command === 'approval.review' ? t('Your change is waiting to be saved. Use Retry my changes in the workspace banner.') : task.status === 'Approved' && task.clientApprovalStatus === 'Approved' ? t('Client approved. Awaiting PM final completion.') : stage === 'delivered' ? t('This delivery is approved.') : stage === 'cancelled' ? t('This delivery was cancelled.') : t(teamIsChangingIt ? 'The team is working on your changes. You can review again when they are ready.' : 'You can approve this or ask for changes when it is ready.')}</p>
+      <p className="text-sm text-muted">{pendingSave?.command === 'approval.review' ? t('Your change is waiting to be saved. Use Retry my changes in the workspace banner.') : getClientDeliveryStageLabel(task) === 'Awaiting final completion' ? t('Client approved. Awaiting PM final completion.') : stage === 'delivered' ? t(task.steps.some(item => item.clientApprovalStatus === 'Approved') ? 'This delivery is approved.' : 'This delivery is finished.') : stage === 'cancelled' ? t('This delivery was cancelled.') : t(teamIsChangingIt ? 'The team is working on your changes. You can review again when they are ready.' : 'You can approve this or ask for changes when it is ready.')}</p>
       <Button variant="secondary" className="shrink-0 whitespace-nowrap" disabled={isSaving} onClick={() => void requestClose()}>{t('Close')}</Button>
     </div>
   );
@@ -244,22 +256,22 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
             <span data-i18n-skip className="text-xs font-medium text-muted">{t(task.serviceType)}</span>
           </div>
           <h3 id="delivery-outcome-title" data-i18n-skip className="mt-4 text-2xl font-semibold tracking-tight text-ink text-pretty">{getClientTaskTitle(task)}</h3>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-muted text-pretty">{task.description ? <span data-i18n-skip>{task.description}</span> : t('The requested outcome will appear here when the team adds a brief.')}</p>
+          <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-muted text-pretty">{task.description ? <span data-i18n-skip>{task.description}</span> : t(task.deliverable && stage !== 'needs_review' ? stage === 'delivered' ? 'This delivery is finished.' : 'clientPortal.agencyPreparing' : 'The requested outcome will appear here when the team adds a brief.')}</p>
         </section>
 
         <section className="rounded-panel bg-inset p-4 sm:p-5" aria-label={t('Delivery timing and progress')}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div><p className="text-xs font-medium text-muted">{t('Expected date')}</p><p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-ink"><CalendarDays className="h-4 w-4 text-accent" />{dueDate ? formatLocalizedDate(dueDate, locale) : t('To be confirmed')}</p></div>
+            <div><p className="text-xs font-medium text-muted">{t('Expected date')}</p><p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-ink"><CalendarDays className="h-4 w-4 text-accent" />{dueDate ? formatLocalizedDate(dueDate, locale) : stage === 'delivered' ? '–' : t('To be confirmed')}</p></div>
             <div><p className="text-xs font-medium text-muted">{t('Agency contact')}</p><p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-ink"><UserRound className="h-4 w-4 text-accent" />{t('Agency team')}</p></div>
           </div>
-          <ProgressBar className="mt-4" value={getTaskProgress(task, [], true)} max={100} label={t('Delivery progress')} />
+          <ProgressBar className="mt-4" value={task.progress} max={100} label={t('Delivery progress')} />
           {task.dateChange && task.dueDate && task.dateChange.from !== task.dueDate && (
             <div data-testid="client-date-change" className="mt-3 rounded-control bg-surface px-3 py-2.5 text-sm leading-6 text-ink ring-1 ring-line">
               <p className="font-semibold">{t('ui.dateMoved', { from: formatLocalizedDate(parseOptionalDate(task.dateChange.from) ?? new Date(), locale), to: dueDate ? formatLocalizedDate(dueDate, locale) : '' })}</p>
               {task.dateChange.reason && <p data-i18n-skip className="mt-1 text-muted">{task.dateChange.reason}</p>}
             </div>
           )}
-          <ClientExtensionCard task={task} />
+          {task.steps.map(item => <ClientExtensionCard key={item.id} task={item} />)}
           {revisionAllowance.used > 0 && (
             <p data-testid="client-revision-usage" className="mt-3 text-sm font-medium text-ink">
               {t(revisionLabelKey(revisionAllowance), { used: revisionAllowance.used, included: revisionAllowance.included ?? 0 })}
@@ -272,8 +284,8 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
         <section aria-labelledby="delivery-files-title">
           <div className="flex items-center gap-2"><FileText className="h-4 w-4 text-accent" /><h3 id="delivery-files-title" className="font-semibold text-ink">{t('Preview and files')}</h3></div>
           <div className="mt-3 space-y-2">
-            {attachmentUrl && <a href={attachmentUrl} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-between gap-3 rounded-control border border-line px-3 text-sm font-semibold text-ink transition-colors duration-160 hover:bg-inset focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"><span className="truncate">{task.attachmentName ? <span data-i18n-skip>{task.attachmentName}</span> : t('Open delivery file')}</span><ExternalLink className="h-4 w-4 shrink-0 text-accent" /></a>}
-            {task.website && safeHttpsUrl(task.website) && <a href={safeHttpsUrl(task.website)!} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-between gap-3 rounded-control border border-line px-3 text-sm font-semibold text-ink transition-colors duration-160 hover:bg-inset">{t('Website reference')}<ExternalLink className="h-4 w-4 shrink-0 text-accent" /></a>}
+            {attachments.map(item => <a key={item.url} href={item.url!} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-between gap-3 rounded-control border border-line px-3 text-sm font-semibold text-ink transition-colors duration-160 hover:bg-inset focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"><span className="truncate">{item.name ? <span data-i18n-skip>{item.name}</span> : t('Open delivery file')}</span><ExternalLink className="h-4 w-4 shrink-0 text-accent" /></a>)}
+            {websites.map(website => <a key={website} href={website} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-between gap-3 rounded-control border border-line px-3 text-sm font-semibold text-ink transition-colors duration-160 hover:bg-inset">{t('Website reference')}<ExternalLink className="h-4 w-4 shrink-0 text-accent" /></a>)}
             <TaskOutputFiles
               task={task}
               draftNote={`${decisionNote}\n${commentText}`}
@@ -281,7 +293,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
                 : canReview ? line => { setDecisionNote(current => appendFileMark(current, line)); setDecisionError(''); }
                   : canComment ? line => setCommentText(current => appendFileMark(current, line)) : undefined}
             />
-            {!attachmentUrl && !task.outputAttachments?.length && !(task.website && safeHttpsUrl(task.website)) && <p className="rounded-control border border-dashed border-line px-4 py-6 text-sm text-muted">{t('No files have been shared for this delivery yet.')}</p>}
+            {!attachments.length && !task.outputAttachments?.length && !websites.length && <p className="rounded-control border border-dashed border-line px-4 py-6 text-sm text-muted">{t('No files have been shared for this delivery yet.')}</p>}
           </div>
         </section>
 
@@ -328,7 +340,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
               aria-describedby={decisionError ? decisionErrorId : undefined}
             />
             {decisionError && <p id={decisionErrorId} role="alert" className="mt-2 text-sm font-medium text-red-700 dark:text-red-200"><SystemMessage message={decisionError} /></p>}
-            {!task.clientRating && <fieldset className="mt-4">
+            {!step.clientRating && <fieldset className="mt-4">
               <legend className="text-sm font-medium text-ink">{t('How happy are you with this delivery? (optional, when approving)')}</legend>
               <div role="radiogroup" aria-label={t('Client satisfaction')} className="mt-1 flex items-center gap-1">
                 {[1, 2, 3, 4, 5].map(value => (
@@ -395,7 +407,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
 // in-flight save callbacks cannot cross delivery/account boundaries.
 const ClientDeliveryFocus = (props: ClientDeliveryFocusProps) => {
   const account = useStore(state => state.currentUser?.authUserId || state.currentUser?.id || '');
-  return props.task ? <ClientDeliveryFocusForm key={`${account}:${props.task.id}`} {...props} /> : null;
+  return props.delivery ? <ClientDeliveryFocusForm key={`${account}:${props.delivery.deliverable?.id || props.delivery.id}`} {...props} /> : null;
 };
 
 export default ClientDeliveryFocus;

@@ -3,6 +3,7 @@ import '../../../lib/pageCopy';
 import SystemMessage from '../../../components/SystemMessage';
 import type { MessageDescriptor } from '../../../lib/messages';
 import { useSoundNotifications } from '../hooks/useSoundNotifications';
+import { useClientNotificationText } from '../../../hooks/useClientNotificationText';
 import { presentNotification } from '../services/notificationPresentation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -79,7 +80,8 @@ const NotificationPopupCard: React.FC<NotificationPopupCardProps> = ({
   const [isMarkingRead, setIsMarkingRead] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const presentation = presentNotification(notification, locale);
+  const forClient = useClientNotificationText();
+  const presentation = presentNotification(forClient(notification), locale);
   const isActionNotification = notification.importance === 'action';
 
   useEffect(() => {

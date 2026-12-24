@@ -25,7 +25,10 @@ import type { LayoutOutletContext } from '../../../components/Layout';
 import { cardBase, inputBase, pageShell } from '../../../components/uiTokens';
 import { getVisibleTasks, isNotificationReadByUser } from '../../../lib/access';
 import { isTaskOpen } from '../../../lib/taskReporting';
-import { isAwaitingClientReview } from '../../../lib/clientPortal';
+import { getClientDeliveryStage, isAwaitingClientReview } from '../../../lib/clientPortal';
+import { findClientDelivery } from '../../../lib/clientDeliveries';
+import { useClientDeliveries } from '../../../hooks/useClientDeliveries';
+import { useClientNotificationText } from '../../../hooks/useClientNotificationText';
 import {
   groupNotifications,
   isActionNotification,
@@ -104,6 +107,8 @@ const Notifications: React.FC = () => {
   const tasks = useStore(state => state.tasks);
   const clients = useStore(state => state.clients);
   const projects = useStore(state => state.projects);
+  const clientDeliveries = useClientDeliveries();
+  const forClient = useClientNotificationText();
   const permissions = useStore(state => state.rolePermissions);
   const [openWorkOnly, setOpenWorkOnly] = React.useState(false);
   const visibleTasks = React.useMemo(() => getVisibleTasks(currentUser, tasks, permissions, { clients, projects }), [currentUser, tasks, permissions, clients, projects]);
@@ -167,7 +172,10 @@ const Notifications: React.FC = () => {
   if (!currentUser) return null;
   // For a client, a delivery waiting on their decision is still open work.
   const awaitsViewer = (task: Task) => currentUser.role === 'Client' && isAwaitingClientReview(task);
-  const isOpenForViewer = (task: Task) => isTaskOpen(task) || awaitsViewer(task);
+  const isOpenForViewer = (task: Task) => {
+    const item = currentUser.role === 'Client' ? findClientDelivery(clientDeliveries, task.id) : undefined;
+    return item ? !['delivered', 'cancelled'].includes(getClientDeliveryStage(item)) : isTaskOpen(task) || awaitsViewer(task);
+  };
 
   const viewItems = tab === 'action' ? items.filter(isActionNotification) : items;
   const groups = groupNotifications(openWorkOnly ? viewItems.filter(item => item.route.page === 'tasks' && item.route.entityId && taskMap.has(item.route.entityId) && isOpenForViewer(taskMap.get(item.route.entityId)!)) : viewItems, currentUser);
@@ -348,13 +356,13 @@ const Notifications: React.FC = () => {
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <h3 className={cn('text-sm text-slate-950', allRead ? 'font-medium' : 'font-semibold')}>{presentNotification(group.latest, locale).title}</h3>
+                              <h3 className={cn('text-sm text-slate-950', allRead ? 'font-medium' : 'font-semibold')}>{presentNotification(forClient(group.latest), locale).title}</h3>
                               <Badge tone="slate">{notificationCategoryLabel(group.category, locale)}</Badge>
-                              {group.latest.route.page === 'tasks' && <Badge tone="slate">{t(group.latest.route.entityId && taskMap.has(group.latest.route.entityId) ? awaitsViewer(taskMap.get(group.latest.route.entityId)!) ? 'Needs your review' : isTaskOpen(taskMap.get(group.latest.route.entityId)!) ? 'Open work' : 'Closed work' : 'Work unavailable')}</Badge>}
+                              {group.latest.route.page === 'tasks' && <Badge tone="slate">{t(group.latest.route.entityId && taskMap.has(group.latest.route.entityId) ? awaitsViewer(taskMap.get(group.latest.route.entityId)!) ? 'Needs your review' : isOpenForViewer(taskMap.get(group.latest.route.entityId)!) ? 'Open work' : 'Closed work' : 'Work unavailable')}</Badge>}
                               {group.notifications.length > 1 && <Badge tone="blue">{t('ui.updatesCount', { count: group.notifications.length })}</Badge>}
                               {group.unreadCount > 0 && <span className="text-xs font-semibold text-blue-700">{t('ui.unreadCount', { count: group.unreadCount })}</span>}
                             </div>
-                            <p className="mt-1 text-sm leading-6 text-slate-600">{presentNotification(group.latest, locale).message}</p>
+                            <p className="mt-1 text-sm leading-6 text-slate-600">{presentNotification(forClient(group.latest), locale).message}</p>
                             <p className="mt-1.5 text-xs text-slate-400">{formatLocalizedDistanceToNow(new Date(group.latest.createdAt), locale)}</p>
                           </div>
                           <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
@@ -387,7 +395,7 @@ const Notifications: React.FC = () => {
                               return (
                                 <div key={notification.id} className="flex flex-col gap-2 border-b border-slate-200/70 py-3 last:border-b-0 sm:flex-row sm:items-center">
                                   <div className="min-w-0 flex-1">
-                                    <p data-i18n-skip className={cn('text-sm text-slate-700', !isRead && 'font-semibold text-slate-950')}>{presentNotification(notification, locale).message}</p>
+                                    <p data-i18n-skip className={cn('text-sm text-slate-700', !isRead && 'font-semibold text-slate-950')}>{presentNotification(forClient(notification), locale).message}</p>
                                     <p className="mt-1 text-xs text-slate-400">{formatLocalizedDistanceToNow(new Date(notification.createdAt), locale)}</p>
                                   </div>
                                   <button

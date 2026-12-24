@@ -52,6 +52,7 @@ import {
   type CalendarRangeSegment,
 } from '../lib/calendarRanges';
 import { canEditTask as canEditTaskByRole, canChangeTaskDates, getVisibleTasks, canCreateTasksFromAnywhere } from '../lib/access';
+import { useClientDeliveries } from '../hooks/useClientDeliveries';
 import { isTaskOverdue } from '../lib/taskReporting';
 import { getHolidaysForDate, HOLIDAY_COLORS, type MalaysiaHoliday } from '../lib/malaysiaHolidays';
 import { parseOptionalDate } from '../lib/utils';
@@ -280,13 +281,18 @@ const Calendar: React.FC = () => {
     },
     [allTasks, currentUser, secureTeamCalendar, serverTeamRows, teamCalendarLive, teamRange.from, teamRange.to, users],
   );
+  // A client's schedule has one entry per finished item, not one per step.
+  const clientDeliveries = useClientDeliveries();
   const { tasks: permittedTasks, teamOwnerByTaskId } = useMemo(
     () => {
+      if (currentUser?.role === 'Client') {
+        return { tasks: getCalendarTasks(clientDeliveries.filter(item => item.steps.length > 0)), teamOwnerByTaskId: new Map<string, string>() };
+      }
       const own = getVisibleTasks(currentUser, allTasks, rolePermissions, { clients: clientProfiles, projects });
       const merged = mergePmTeamCalendarTasks(own, teamRows);
       return { tasks: getCalendarTasks(merged.tasks), teamOwnerByTaskId: merged.teamOwnerByTaskId };
     },
-    [allTasks, clientProfiles, currentUser, projects, rolePermissions, teamRows],
+    [allTasks, clientDeliveries, clientProfiles, currentUser, projects, rolePermissions, teamRows],
   );
   const isTeamTask = useCallback((task: Task) => teamOwnerByTaskId.has(task.id), [teamOwnerByTaskId]);
   const visibleTasks = permittedTasks;

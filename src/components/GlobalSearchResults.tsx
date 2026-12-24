@@ -7,7 +7,7 @@ import { searchWorkspace } from '../lib/globalSearch';
 import { useI18n } from './I18nProvider';
 
 export default function GlobalSearchResults({ query, onClose }: { query: string; onClose: () => void }) {
-  const snapshot = useStore(useShallow(state => ({ currentUser: state.currentUser, tasks: state.tasks, projects: state.projects, clients: state.clients, clientPlans: state.clientPlans, rolePermissions: state.rolePermissions })));
+  const snapshot = useStore(useShallow(state => ({ currentUser: state.currentUser, tasks: state.tasks, deliverables: state.deliverables, projects: state.projects, clients: state.clients, clientPlans: state.clientPlans, rolePermissions: state.rolePermissions })));
   const results = React.useMemo(() => searchWorkspace(snapshot, query), [snapshot, query]);
   const navigate = useNavigate();
   const { t } = useI18n();

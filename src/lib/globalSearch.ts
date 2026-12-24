@@ -1,9 +1,12 @@
-import type { ClientProfile, ClientServicePlan, CustomRole, Project, Task, User } from '../types';
-import { canAccessPath, canManageClientPlans, canOpenServiceClient, canViewServicePrices, getVisibleClientNames, getVisibleProjects, getVisibleTasks } from './access';
+import type { ClientProfile, ClientServicePlan, CustomRole, Deliverable, Project, Task, User } from '../types';
+import { canAccessPath, canManageClientPlans, canOpenServiceClient, canViewServicePrices, getClientKey, getVisibleClientNames, getVisibleProjects, getVisibleTasks } from './access';
+import { buildClientDeliveries } from './clientDeliveries';
 
 export interface SearchSnapshot {
   currentUser: User | null;
   tasks: Task[];
+  /** Lets a client find the finished item instead of its internal steps. */
+  deliverables?: Deliverable[];
   projects: Project[];
   clients: ClientProfile[];
   clientPlans: ClientServicePlan[];
@@ -24,7 +27,11 @@ export function searchWorkspace(snapshot: SearchSnapshot, query: string): Record
   const matches = (label: string) => label.toLocaleLowerCase().includes(needle);
   const add = (type: RecordSearchResult['type'], rows: RecordSearchResult[]) => results.push(...rows.filter(row => matches(row.label)).slice(0, 5).map(row => ({ ...row, type })));
   if (canAccessPath(user, '/tasks', roles)) {
-    add('Tasks', getVisibleTasks(user, tasks, roles, scope).map(task => ({ id: task.id, type: 'Tasks', label: task.title, path: `/tasks?taskId=${encodeURIComponent(task.id)}` })));
+    const visible = getVisibleTasks(user, tasks, roles, scope);
+    const found = user.role === 'Client'
+      ? buildClientDeliveries(visible, (snapshot.deliverables || []).filter(item => getClientKey(item.clientName) === getClientKey(user.companyName))).filter(item => item.steps.length > 0)
+      : visible;
+    add('Tasks', found.map(task => ({ id: task.id, type: 'Tasks', label: task.title, path: `/tasks?taskId=${encodeURIComponent(task.id)}` })));
     add('Projects', getVisibleProjects(user, projects, tasks, roles, scope).map(project => ({ id: project.id, type: 'Projects', label: project.projectName, path: `/tasks?projectId=${encodeURIComponent(project.id)}&project=${encodeURIComponent(project.projectName)}` })));
   }
   if (canAccessPath(user, '/projects', roles)) {
