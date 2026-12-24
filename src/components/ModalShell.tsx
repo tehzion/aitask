@@ -11,6 +11,8 @@ interface ModalShellProps {
   overlayClassName?: string;
   closeOnBackdrop?: boolean;
   onEdit?: () => void;
+  /** Stays above dialogs that open after it, whichever finishes loading first. */
+  keepOnTop?: boolean;
 }
 
 // Backdrop clicks intentionally do NOT close modals by default: forms often hold
@@ -27,6 +29,7 @@ const focusableSelector = [
 ].join(',');
 
 const modalStack: symbol[] = [];
+const keptOnTop = new Set<symbol>();
 let previousBodyOverflow = '';
 let previousRootAriaHidden: string | null = null;
 let rootWasInert = false;
@@ -40,13 +43,14 @@ const ModalShell: React.FC<ModalShellProps> = ({
   overlayClassName,
   closeOnBackdrop = false,
   onEdit,
+  keepOnTop = false,
 }) => {
   const panelRef = React.useRef<HTMLDivElement>(null);
   const tokenRef = React.useRef(Symbol('aitask-modal'));
   const onCloseRef = React.useRef(onClose);
   const [portalNode] = React.useState(() => {
     const node = document.createElement('div');
-    node.dataset.aitaskModalPortal = '';
+    node.dataset.aitaskModalPortal = keepOnTop ? 'top' : '';
     return node;
   });
 
@@ -69,9 +73,13 @@ const ModalShell: React.FC<ModalShellProps> = ({
         root.setAttribute('aria-hidden', 'true');
       }
     }
-    modalStack.push(token);
+    const firstOnTop = keepOnTop ? -1 : modalStack.findIndex(item => keptOnTop.has(item));
+    if (keepOnTop) keptOnTop.add(token);
+    if (firstOnTop >= 0) modalStack.splice(firstOnTop, 0, token);
+    else modalStack.push(token);
 
     const focusTimer = window.setTimeout(() => {
+      if (modalStack.at(-1) !== token) return;
       const initialTarget = panelRef.current?.querySelector<HTMLElement>('[autofocus], [data-autofocus]')
         ?? panelRef.current?.querySelector<HTMLElement>(focusableSelector);
       (initialTarget ?? panelRef.current)?.focus();
@@ -116,6 +124,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
       document.removeEventListener('keydown', handleKeyDown);
       const stackIndex = modalStack.lastIndexOf(token);
       if (stackIndex >= 0) modalStack.splice(stackIndex, 1);
+      keptOnTop.delete(token);
       if (modalStack.length === 0) {
         document.body.style.overflow = previousBodyOverflow;
         const root = document.getElementById('root');
@@ -133,13 +142,14 @@ const ModalShell: React.FC<ModalShellProps> = ({
         previouslyFocused?.focus();
       }, 0);
     };
-  }, []);
+  }, [keepOnTop]);
 
   React.useLayoutEffect(() => {
     const portalRoot = document.getElementById('i18n-portals') || document.body;
-    portalRoot.appendChild(portalNode);
+    // The last dialog in the page is the one people see and can use.
+    portalRoot.insertBefore(portalNode, keepOnTop ? null : portalRoot.querySelector(':scope > [data-aitask-modal-portal="top"]'));
     return () => portalNode.remove();
-  }, [portalNode]);
+  }, [keepOnTop, portalNode]);
 
   return createPortal(
     <div
