@@ -24,6 +24,8 @@ import { useToastStore } from '../store/useToastStore';
 import { getMobileNavigation } from '../lib/navigation';
 import { useHodWaitingCounts } from '../hooks/useHodWaitingCounts';
 import OnboardingExperience from './OnboardingExperience';
+import { recordPageScroll, takeTaskSpot } from '../lib/taskReturn';
+import { restoreTaskSpot } from '../lib/restoreTaskSpot';
 import PageSkeleton, { DialogSkeleton } from './PageSkeleton';
 import SlowSaveNotice from './SlowSaveNotice';
 import { getPageKind } from '../lib/pageKind';
@@ -236,11 +238,24 @@ const Layout: React.FC = () => {
     };
   }, [closeMobileMenu, currentUser, navigate, resolvedTheme, rolePermissions, setCreateTaskModalOpen, toggleTheme, userCanCreateTasks]);
 
+  const pagePath = `${location.pathname}${location.search}`;
+  const pagePathRef = useRef(pagePath);
+  pagePathRef.current = pagePath;
+  // A tab or filter changes the address without a scroll.
+  useEffect(() => { if (mainRef.current) recordPageScroll(pagePath, mainRef.current.scrollTop); }, [pagePath]);
+
   useEffect(() => {
     if (isMobileMenuOpen) return;
+    let stopRestoring: (() => void) | undefined;
     const frame = window.requestAnimationFrame(() => {
       const main = mainRef.current;
       if (!main) return;
+      const spot = takeTaskSpot(pagePathRef.current);
+      if (spot) {
+        main.focus({ preventScroll: true });
+        stopRestoring = restoreTaskSpot(main, spot);
+        return;
+      }
       main.scrollTop = 0;
       // A user may already have chosen a control before this deferred route focus runs.
       if (document.activeElement !== main && main.contains(document.activeElement)) return;
@@ -248,7 +263,7 @@ const Layout: React.FC = () => {
       if (document.activeElement?.closest('[role="dialog"]')) return;
       main.focus({ preventScroll: true });
     });
-    return () => window.cancelAnimationFrame(frame);
+    return () => { window.cancelAnimationFrame(frame); stopRestoring?.(); };
   }, [isMobileMenuOpen, location.pathname]);
 
   useEffect(() => {
@@ -408,6 +423,7 @@ const Layout: React.FC = () => {
           ref={mainRef}
           id="main-content"
           tabIndex={-1}
+          onScroll={event => { if (event.target === event.currentTarget) recordPageScroll(pagePath, event.currentTarget.scrollTop); }}
           className="app-main min-w-0 flex-1 scroll-mt-20 scroll-pb-[calc(5rem+env(safe-area-inset-bottom))] overflow-x-hidden overflow-y-auto bg-canvas px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-4 outline-none sm:px-6 sm:pt-6 desk:pb-6 lg:px-8 lg:pb-8 lg:pt-8"
         >
           {/* A boundary of its own per page: the menu answers a click at once,

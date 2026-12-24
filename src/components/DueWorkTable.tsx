@@ -1,3 +1,4 @@
+import { usePageMemory } from '../hooks/usePageMemory';
 import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -20,7 +21,7 @@ const TASK_LIMIT = 50;
  * phone; opening a row lists the tasks behind it, still-late work first. */
 const DueWorkTable: React.FC<{ title: string; firstColumn: string; rows: DueWorkRow[]; skipTranslateNames?: boolean }> = ({ title, firstColumn, rows, skipTranslateNames }) => {
   const { t } = useI18n();
-  const [openId, setOpenId] = React.useState<string | null>(null);
+  const [openId, setOpenId] = usePageMemory<string | null>(`due-work-${title}`, null);
   const hasUntracked = rows.some(row => row.items.some(item => item.outcome === 'untracked'));
   const columns: Array<{ label: string; count: (row: DueWorkRow) => number; wide?: boolean; danger?: boolean }> = [
     { label: 'Due', count: row => row.items.length },

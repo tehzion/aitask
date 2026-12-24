@@ -1,3 +1,4 @@
+import { usePageMemory } from '../hooks/usePageMemory';
 import { confirmDiscard } from '../lib/askConfirm';
 import { getTaskDueText } from '../lib/taskDueText';
 import '../lib/pageCopy';
@@ -208,7 +209,7 @@ const Calendar: React.FC = () => {
   const [companyFilterName, setCompanyFilterName] = useState(savedView?.companyName || '');
   const [assigneeFilter, setAssigneeFilter] = useState(savedView?.assigneeId || '');
   const [showTeamTasks, setShowTeamTasks] = useState(savedView?.showTeamTasks ?? true);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = usePageMemory('filters-open', false);
   const [serverTeamRows, setServerTeamRows] = useState<PmTeamCalendarRow[]>([]);
   const [dragState, setDragState] = useState<TaskDragState | null>(null);
   const [dropTargetDate, setDropTargetDate] = useState<string | null>(null);
@@ -779,7 +780,7 @@ const Calendar: React.FC = () => {
   };
 
   const selectedDayTasks = getTasksForDay(selectedDate);
-  const [wholeDay, setWholeDay] = useState<string | null>(null);
+  const [wholeDay, setWholeDay] = usePageMemory<string | null>('whole-day', null);
   const showWholeDay = wholeDay === format(selectedDate, 'yyyy-MM-dd');
   const selectedDayHolidays = getHolidaysForDay(selectedDate);
   const selectedDateStr = format(selectedDate, 'yyyy-MM-dd');

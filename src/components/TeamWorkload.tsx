@@ -1,3 +1,4 @@
+import { usePageMemory } from '../hooks/usePageMemory';
 import '../lib/pageCopy';
 import React, { useMemo, useState } from 'react';
 import {
@@ -158,12 +159,12 @@ const TeamWorkload: React.FC<TeamWorkloadProps> = ({ tasks, users, onCreateTaskF
   // On Sunday the done count is the work week just finished.
   const doneLastWeek = today.getDay() === 0;
   const [period] = useState<TeamWorkloadPeriod>('week');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = usePageMemory('team-search', '');
   const queryInput = useImeSafeInput(query, setQuery);
-  const [department, setDepartment] = useState<Department | 'All'>('All');
-  const [sort, setSort] = useState<TeamSort>('attention');
-  const [view, setView] = useState<'person' | 'department'>('person');
-  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+  const [department, setDepartment] = usePageMemory<Department | 'All'>('team-department', 'All');
+  const [sort, setSort] = usePageMemory<TeamSort>('team-sort', 'attention');
+  const [view, setView] = usePageMemory<'person' | 'department'>('team-view', 'person');
+  const [selectedMemberId, setSelectedMemberId] = usePageMemory<string | null>('team-member', null);
   const titleId = React.useId();
   const descriptionId = React.useId();
 

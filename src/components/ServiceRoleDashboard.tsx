@@ -1,3 +1,4 @@
+import { usePageMemory } from '../hooks/usePageMemory';
 import '../lib/pageCopy';
 import { getAssignmentStateLabel, isAwaitingHodAssignment } from '../lib/taskWorkflowAccess';
 import React from 'react';
@@ -134,7 +135,7 @@ const ServiceRoleDashboard = () => {
     users: state.users,
   })));
   const { locale, t } = useI18n();
-  const [showPortfolio, setShowPortfolio] = React.useState(false);
+  const [showPortfolio, setShowPortfolio] = usePageMemory('portfolio', false);
   const persona = getDashboardPersona(store.currentUser);
   const canSeePrices = canViewServicePrices(store.currentUser, store.rolePermissions);
   const now = useLocalToday();
@@ -309,7 +310,7 @@ const ServiceRoleDashboard = () => {
         { label: t('Not assigned yet'), value: notAssignedTasks.length, to: '/tasks?focus=unassigned', tone: 'warning' },
       ]} />
       {/* Reviews, closing and overdue work live on Manage work; the task list below comes first here. */}
-      <details className={cn(cardBase, 'group')} data-testid="pm-portfolio-details" onToggle={event => setShowPortfolio(event.currentTarget.open)}>
+      <details open={showPortfolio} className={cn(cardBase, 'group')} data-testid="pm-portfolio-details" onToggle={event => setShowPortfolio(event.currentTarget.open)}>
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-panel px-5 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0 text-sm font-semibold text-ink">{t('Months, plans and projects')}{foldedCounts.length > 0 && <span className="font-normal text-muted"> · {foldedCounts.map(([count, label]) => `${t(String(label))} ${count}`).join(' · ')}</span>}</span>
           <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />

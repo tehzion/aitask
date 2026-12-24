@@ -1,3 +1,4 @@
+import { usePageMemory } from '../hooks/usePageMemory';
 import { askConfirm } from '../lib/askConfirm';
 import { planStatusLabel, cycleStatusLabel } from '../lib/serviceStatusLabels';
 import '../lib/pageCopy';
@@ -160,7 +161,7 @@ const OperationsClientWorkspace = () => {
   const [activityCycleId, setActivityCycleId] = React.useState<string | null>(null);
   const [planModalOpen, setPlanModalOpen] = React.useState(false);
   const [planDatesId, setPlanDatesId] = React.useState<string | null>(null);
-  const [unfoldedDeliverables, setUnfoldedDeliverables] = React.useState<string[]>([]);
+  const [unfoldedDeliverables, setUnfoldedDeliverables] = usePageMemory<string[]>('unfolded-deliveries', []);
   const [editMonthId, setEditMonthId] = React.useState<string | null>(null);
   const [editPlanId, setEditPlanId] = React.useState<string | null>(null);
   const [deletePlanId, setDeletePlanId] = React.useState<string | null>(null);

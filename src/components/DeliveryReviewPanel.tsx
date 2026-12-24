@@ -1,3 +1,4 @@
+import { usePageMemory } from '../hooks/usePageMemory';
 import '../lib/pageCopy';
 import SystemMessage from './SystemMessage';
 import React from 'react';
@@ -30,8 +31,8 @@ const DeliveryReviewPanel = ({ clientId, includeOpenTasks = false }: { clientId?
   const [pending, setPending] = React.useState<PendingReview | null>(null);
   const [unlinkTask, setUnlinkTask] = React.useState<{ id: string; title: string } | null>(null);
   const unlinkTitleId = React.useId();
-  const [showLinking, setShowLinking] = React.useState(false);
-  const [showOlderDrafts, setShowOlderDrafts] = React.useState(false);
+  const [showLinking, setShowLinking] = usePageMemory('review-linking', false);
+  const [showOlderDrafts, setShowOlderDrafts] = usePageMemory('review-older-drafts', false);
   React.useEffect(() => { setSelections({}); setMessage(''); setPending(null); }, [clientId, store.currentUser?.id]);
   // A selected link is an in-memory choice that remains mounted while the
   // client workspace switches tabs. Only an in-flight save must block route

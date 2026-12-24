@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { readTaskReturnTo, recordTaskEntry, resetTaskEntryForTests, resolveTaskReturnTo, safeWorkspaceReturnPath, taskReturnState } from './taskReturn';
+import { readTaskReturnTo, recordPageScroll, recordTaskEntry, resetTaskEntryForTests, resolveTaskReturnTo, safeWorkspaceReturnPath, takeTaskSpot, taskReturnState } from './taskReturn';
 
 describe('task return path', () => {
   beforeEach(() => resetTaskEntryForTests());
@@ -72,5 +72,31 @@ describe('task return path', () => {
     recordTaskEntry('/settings', '');
     recordTaskEntry('/tasks', '?taskId=t1', true);
     expect(resolveTaskReturnTo(null, 't1')).toBeNull();
+  });
+
+  it('returns to the company page a delivery was opened from', () => {
+    recordTaskEntry('/clients/CL-1', '?tab=delivery');
+    recordTaskEntry('/clients', '?client=Acme&taskId=t1');
+    expect(resolveTaskReturnTo(null, 't1')).toBe('/clients/CL-1?tab=delivery');
+  });
+
+  it('gives back the spot on the page once, and only on that page', () => {
+    recordTaskEntry('/calendar', '');
+    recordPageScroll('/calendar', 640);
+    recordTaskEntry('/tasks', '?taskId=t1');
+    recordPageScroll('/tasks?taskId=t1', 0);
+    expect(takeTaskSpot('/tasks?taskId=t1')).toBeNull();
+    recordTaskEntry('/calendar', '');
+    expect(takeTaskSpot('/calendar')).toEqual({ taskId: 't1', path: '/calendar', scrollTop: 640 });
+    expect(takeTaskSpot('/calendar')).toBeNull();
+  });
+
+  it('forgets the spot after going somewhere else', () => {
+    recordTaskEntry('/calendar', '');
+    recordPageScroll('/calendar', 640);
+    recordTaskEntry('/tasks', '?taskId=t1');
+    recordTaskEntry('/reports', '');
+    recordTaskEntry('/calendar', '');
+    expect(takeTaskSpot('/calendar')).toBeNull();
   });
 });

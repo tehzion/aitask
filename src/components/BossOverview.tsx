@@ -1,3 +1,4 @@
+import { usePageMemory } from '../hooks/usePageMemory';
 import '../lib/pageCopy';
 import React from 'react';
 import { ArrowRight, CheckCircle2, ChevronDown } from 'lucide-react';
@@ -41,7 +42,7 @@ interface Decision {
 
 const DecisionRow: React.FC<{ decision: Decision }> = ({ decision: { label, count, action, to, urgent, panel } }) => {
   const { t } = useI18n();
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = usePageMemory(`decision-${label}`, false);
   const content = <>
     <span className={cn('calm-number w-10 shrink-0 text-right text-xl font-semibold', urgent ? 'text-red-700 dark:text-red-300' : 'text-ink')}>{count}</span>
     <span className="min-w-0 flex-1 text-sm font-medium text-ink">{t(label)}</span>

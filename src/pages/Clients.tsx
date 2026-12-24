@@ -1,3 +1,4 @@
+import { usePageMemory } from '../hooks/usePageMemory';
 import '../lib/pageCopy';
 import SystemMessage from '../components/SystemMessage';
 import React from 'react';
@@ -180,7 +181,7 @@ const Clients: React.FC = () => {
     next.delete('search');
     setSearchParams(next, { replace: true });
   };
-  const [selectedClientName, setSelectedClientName] = React.useState('');
+  const [selectedClientName, setSelectedClientName] = usePageMemory('open-company', '');
   const [selectedClientSnapshot, setSelectedClientSnapshot] = React.useState<ClientSummary | null>(null);
   const [profileBaseline, setProfileBaseline] = React.useState<ClientProfileForm>(emptyProfileForm);
   const [renameBaseline, setRenameBaseline] = React.useState('');
@@ -204,7 +205,7 @@ const Clients: React.FC = () => {
   const [isCreateClientOpen, setIsCreateClientOpen] = React.useState(false);
   const [isCreateProjectOpen, setIsCreateProjectOpen] = React.useState(false);
   const [editingProject, setEditingProject] = React.useState<Project | null>(null);
-  const [managedProjectId, setManagedProjectId] = React.useState('');
+  const [managedProjectId, setManagedProjectId] = usePageMemory('open-project', '');
   const [initialProjectClientId, setInitialProjectClientId] = React.useState('');
   const [planClientId, setPlanClientId] = React.useState('');
   const [openMenuClientKey, setOpenMenuClientKey] = React.useState<string | null>(null);
@@ -232,12 +233,15 @@ const Clients: React.FC = () => {
   const isRenameDirty = isRenamingClient && renameValue !== renameBaseline;
   const clearUnsaved = useUnsavedChanges(isProfileDirty || isRenameDirty || isSavingClient || Boolean(pendingClientChange));
 
+  const resetForUser = React.useRef(currentUser?.id);
   React.useEffect(() => {
+    if (resetForUser.current === currentUser?.id) return;
+    resetForUser.current = currentUser?.id;
     setPendingClientChange(null);
     setProfileError('');
     setSelectedClientName('');
     setSelectedClientSnapshot(null);
-  }, [currentUser?.id]);
+  }, [currentUser?.id, setSelectedClientName]);
 
   React.useLayoutEffect(() => {
     if (!openMenuClientKey || !clientMenuAnchor || !clientMenuRef.current) {
