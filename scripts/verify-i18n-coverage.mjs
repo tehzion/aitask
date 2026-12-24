@@ -4,7 +4,7 @@ import ts from 'typescript';
 
 const root = new URL('../src/', import.meta.url);
 const strict = process.argv.includes('--strict');
-const ignoredFiles = new Set(['i18n.ts', 'i18n.test.ts']);
+const ignoredFiles = new Set(['i18n.ts', 'chineseCopy.ts', 'messagesZh.ts', 'i18n.test.ts']);
 const uiAttributes = new Set(['aria-label', 'aria-description', 'placeholder', 'title', 'alt']);
 const messageCalls = new Set(['t', 'msg', 'formatMessage']);
 const effectCalls = new Set(['addToast', 'setError', 'setStatusError', 'setErrorMessage', 'confirm', 'alert']);

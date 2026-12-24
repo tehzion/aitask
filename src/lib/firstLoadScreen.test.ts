@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import '../test/chinese';
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

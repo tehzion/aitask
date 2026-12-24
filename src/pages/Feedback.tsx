@@ -80,7 +80,9 @@ const Feedback: React.FC = () => {
   const [receipt, setReceipt] = React.useState<{ id: string; isLate: boolean } | null>(null);
   const formT = React.useCallback((id: MessageId, values?: Record<string, string | number>) => (
     formatMessage(msg(id, values), language)
-  ), [language]);
+    // locale changes once the Chinese copy has loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [language, locale]);
   const t = React.useMemo(() => ({
     title: formT('feedback.formTitle'),
     intro: formT('feedback.formIntro'),

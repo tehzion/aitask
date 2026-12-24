@@ -1,3 +1,4 @@
+import '../test/chinese';
 import { expect, it } from 'vitest';
 import './staffWorkflowCopy';
 import { translateUiText } from './i18n';
