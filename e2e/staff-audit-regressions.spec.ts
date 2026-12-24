@@ -58,6 +58,36 @@ test('Staff review enquiry notifies the displayed HOD contact and PM', async ({ 
   await expect(sheet.getByText('Please share the review result', { exact: true })).toBeVisible();
 });
 
+test('A background refresh does not swallow the review update click or move the page', async ({ page }) => {
+  await seed(page, true);
+  const setRefreshing = (value: boolean) => page.evaluate(async isPulling => {
+    const { useStore } = await import('/src/store/index.ts');
+    useStore.setState(state => ({ backend: { ...state.backend, isPulling } }));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, value);
+  const sheet = page.getByRole('dialog', { name: 'Audit artwork' });
+  const ask = sheet.getByRole('button', { name: 'Request review update', exact: true }).first();
+  await expect(ask).toBeEnabled();
+  await ask.scrollIntoViewIfNeeded();
+  // The sheet slides in; measure once it has stopped.
+  await ask.click({ trial: true });
+  const before = (await ask.boundingBox())!;
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await setRefreshing(true);
+  const during = (await ask.boundingBox())!;
+  await page.mouse.up();
+  expect.soft(Math.abs(during.y - before.y)).toBeLessThan(1);
+  await expect(sheet.getByLabel('What review update do you need?')).toBeVisible();
+  // Sending still waits for the refresh, and the page says why.
+  await sheet.getByLabel('What review update do you need?').fill('Please share the review result');
+  const send = sheet.getByRole('button', { name: 'Request review update', exact: true }).last();
+  await expect(send).toBeDisabled();
+  await expect(sheet.getByText('Wait for the current save to finish before making another change.')).toBeVisible();
+  await setRefreshing(false);
+  await expect(send).toBeEnabled();
+});
+
 test('All work HOD scope tablist controls its panel and stage tabs stay plain toggles', async ({ page }) => {
   await page.goto('/login');
   // Let the app finish its startup load so seeded state is not overwritten.
