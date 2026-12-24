@@ -830,7 +830,8 @@ button[aria-busy="true"]:not(.flex, .inline-flex)::before { margin-inline-end: 0
 }
 
 .animate-modal-enter {
-  animation: modalEnter 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  /* Not "forwards": a kept transform would hold notices inside the dialog's scrolling content, off the screen. */
+  animation: modalEnter 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -644,7 +644,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
       labelledBy={titleId}
       describedBy={descriptionId}
       onClose={requestClose}
-      panelClassName="max-w-4xl max-sm:max-h-none max-sm:rounded-none"
+      panelClassName="max-w-4xl max-sm:rounded-none"
     >
         <p id={descriptionId} className="sr-only">{t('Task details, status, dates, links and comments for')} <span data-i18n-skip>{task.title}</span>.</p>
         {recovery.storageFailed && <p role="alert" className="px-5 py-3 text-sm text-amber-800">{t('feedback.draftStorageFailed')}</p>}
