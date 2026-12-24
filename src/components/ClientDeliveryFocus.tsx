@@ -222,7 +222,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
   ) : (
     <div className="flex items-center justify-between gap-4">
       <p className="text-sm text-muted">{pendingSave?.command === 'approval.review' ? t('Your change is waiting to be saved. Use Retry my changes in the workspace banner.') : task.status === 'Approved' && task.clientApprovalStatus === 'Approved' ? t('Client approved. Awaiting PM final completion.') : stage === 'delivered' ? t('This delivery is approved.') : stage === 'cancelled' ? t('This delivery was cancelled.') : t(teamIsChangingIt ? 'The team is working on your changes. You can review again when they are ready.' : 'You can approve this or ask for changes when it is ready.')}</p>
-      <Button variant="secondary" disabled={isSaving} onClick={() => void requestClose()}>{t('Close')}</Button>
+      <Button variant="secondary" className="shrink-0 whitespace-nowrap" disabled={isSaving} onClick={() => void requestClose()}>{t('Close')}</Button>
     </div>
   );
 
