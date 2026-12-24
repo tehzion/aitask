@@ -404,7 +404,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
         {writingRevision ? null : reviewAction ? <Button aria-busy={isSaving}
           className="sm:min-w-40"
           disabled={mutationLocked || !canEdit || isSaving || Boolean(pendingSave) || Boolean(transitionError('Approved')) || pendingStatus !== null}
-          onClick={() => void persistStatus('Approved')}
+          onClick={event => { if (event.detail < 2) void persistStatus('Approved'); }}
         >
           <CheckCircle2 className="h-4 w-4" />{isSaving ? t('Saving…') : t('Approve internal review')}
         </Button> : guidedAction.kind === 'advance' && guidedAction.targetStatus ? <Button aria-busy={isSaving}
@@ -412,7 +412,8 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           className="sm:min-w-40"
           disabled={mutationLocked || !canEdit || isSaving || Boolean(pendingSave) || guidedAction.disabled || Boolean(guidedActionError) || pendingStatus !== null}
           aria-describedby={guidedActionError ? completionHintId : undefined}
-          onClick={() => void persistStatus(guidedAction.targetStatus!)}
+          // The next step's button takes this one's place, so a double press must not do both.
+          onClick={event => { if (event.detail < 2) void persistStatus(guidedAction.targetStatus!); }}
         >
           <CheckCircle2 className="h-4 w-4" />{isSaving ? t('Saving…') : t(guidedAction.label)}
         </Button> : guidedAction.kind === 'waiting' ? <span role="status" className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line bg-inset px-4 py-2 text-sm font-semibold text-muted">

@@ -24,6 +24,8 @@ export const isChunkLoadError = (message: string | undefined | null): boolean =>
 
 export const recoverFromChunkLoadError = (): boolean => {
   if (typeof window === 'undefined' || isRecovering) return false;
+  // Without a connection a reload cannot fetch the page either, and loses the screen.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   if (hasUnsavedChanges()) { notifyPwaUpdateReady(); return false; }
 
   const now = Date.now();

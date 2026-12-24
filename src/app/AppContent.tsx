@@ -120,7 +120,7 @@ function AppContent() {
           <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-sky-300" />
           <div>
             <p className="text-sm font-semibold">{t('shell.offlineTitle')}</p>
-            <p className="mt-0.5 text-xs leading-5 text-slate-300">{t(isSignedIn ? 'shell.offlineDescription' : 'shell.offlineSignedOut')}</p>
+            <p className="mt-0.5 text-xs leading-5 text-white/80">{t(isSignedIn ? 'shell.offlineDescription' : 'shell.offlineSignedOut')}</p>
           </div>
         </div>
       )}
