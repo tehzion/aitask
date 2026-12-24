@@ -5,7 +5,7 @@
 CREATE OR REPLACE FUNCTION private.aitask_client_task_projection(p_data jsonb)
  RETURNS jsonb
  LANGUAGE sql
- IMMUTABLE
+ STABLE
  SET search_path TO ''
 AS $function$
   select jsonb_strip_nulls(jsonb_build_object(
@@ -16,6 +16,16 @@ AS $function$
     'outputAttachments',case when p_data->>'status' in('Approved','Completed') then p_data->'outputAttachments' else null end,'attachmentLink',p_data->'attachmentLink','attachmentName',p_data->'attachmentName','website',p_data->'website','facebookPage',p_data->'facebookPage',
     'isCompleted',p_data->'isCompleted','completedAt',p_data->'completedAt','clientApprovalStatus',p_data->'clientApprovalStatus',
     'revisionCount',p_data->'revisionCount','clientRating',p_data->'clientRating',
+    -- Yes or no only: judged on the day the work was handed in, as in the agency's
+    -- reports. Who handed it in, and when, stays internal.
+    'finishedOnTime',(
+      select case when pg_input_is_valid(finished.at,'timestamptz')
+        then to_char(finished.at::timestamptz at time zone 'Asia/Kuala_Lumpur','YYYY-MM-DD') <= p_data->>'dueDate' end
+      from (select coalesce(nullif(p_data->'workState'->>'handedInAt',''),nullif(p_data->'workState'->>'reviewRequestedAt',''),nullif(p_data->>'completedAt','')) as at) finished
+      where (p_data->'isCompleted' = 'true'::jsonb or p_data->>'status' = 'Completed')
+        and p_data->>'status' is distinct from 'Cancelled'
+        and p_data->>'dueDate' ~ '^\d{4}-\d{2}-\d{2}$'
+    ),
     -- Needed to show "approved automatically on <date>" to the client.
     'updatedAt',p_data->'updatedAt',
     -- Why the expected date moved; who moved it stays internal.

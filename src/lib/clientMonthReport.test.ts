@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Deliverable, ServiceCycle, Task } from '../types';
-import { buildClientMonthReport, parseReportMonth } from './clientMonthReport';
+import { buildClientMonthReport, getClosedReportMonths, parseReportMonth } from './clientMonthReport';
 
 const task = (id: string, extra: Partial<Task>) => ({
   id, title: id, clientId: 'c1', clientName: 'Acme', visibility: 'client-visible', status: 'In Progress', isCompleted: false, dueDate: '', ...extra,
@@ -67,5 +67,31 @@ describe('client month report', () => {
   it('falls back to this month for a bad month value', () => {
     expect(parseReportMonth('2026-13', new Date(2026, 11, 7))).toBe('2026-12');
     expect(parseReportMonth('2026-02')).toBe('2026-02');
+  });
+
+  it('uses the server\'s on-time answer when the hand-in time is not sent', () => {
+    // Approved late but handed in on time: a client only gets the answer.
+    const seen = { status: 'Completed', isCompleted: true, dueDate: '2026-12-10', completedAt: '2026-12-12T04:00:00Z' } as Partial<Task>;
+    const report = buildClientMonthReport({ id: 'c1', clientName: 'Acme' }, '2026-12', [
+      task('yes', { ...seen, finishedOnTime: true }), task('no', { ...seen, finishedOnTime: false }),
+    ], [], []);
+    expect(report.onTime).toEqual({ measured: 2, onTime: 1 });
+  });
+});
+
+describe('months a client may open', () => {
+  const now = new Date('2026-12-24T04:00:00Z');
+  const cycle = (periodStart: string, status: string, clientId = 'c1') => ({ id: `${clientId}-${periodStart}-${status}`, clientId, clientName: clientId === 'c1' ? 'Acme' : 'Beta', periodStart, status }) as ServiceCycle;
+  const months = (...cycles: ServiceCycle[]) => getClosedReportMonths({ id: 'c1', clientName: 'Acme' }, cycles, now);
+
+  it('lists closed months, newest first', () => {
+    expect(months(cycle('2026-10-01', 'Completed'), cycle('2026-11-01', 'Completed'))).toEqual(['2026-11', '2026-10']);
+  });
+  it('leaves out open, current and other companies\' months', () => {
+    expect(months(cycle('2026-11-01', 'Published'), cycle('2026-12-01', 'Completed'), cycle('2026-10-01', 'Completed', 'c2'))).toEqual([]);
+  });
+  it('waits until every plan month that starts in it is closed, ignoring drafts', () => {
+    expect(months(cycle('2026-11-01', 'Completed'), cycle('2026-11-15', 'Published'))).toEqual([]);
+    expect(months(cycle('2026-11-01', 'Completed'), cycle('2026-11-15', 'Cancelled'), cycle('2026-11-20', 'Draft'))).toEqual(['2026-11']);
   });
 });

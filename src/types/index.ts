@@ -627,6 +627,8 @@ export interface Task {
   notes?: string;
   isCompleted: boolean;
   completedAt?: string;
+  /** Sent to Client accounts only, in place of the internal hand-in time. */
+  finishedOnTime?: boolean;
   revisionCount: number;
   /** Satisfaction rating recorded when the delivery is accepted. */
   clientRating?: TaskClientRating;
@@ -676,6 +678,7 @@ export type ClientTaskProjection = Pick<Task,
   | 'facebookPage'
   | 'isCompleted'
   | 'completedAt'
+  | 'finishedOnTime'
   | 'clientApprovalStatus'
   | 'updatedAt'
 >;

@@ -302,16 +302,29 @@ export const tutorials: Tutorial[] = [
     guide: [guideStep('projects', 'projects-overview', '/projects', 'Open the company workspace', '打开公司工作区', 'Start from Companies so the plan remains attached to the right client relationship.', '从“公司”开始，让方案保持关联到正确的客户关系。'), guideStep('service-plan', 'service-plan', undefined, 'Find service plan controls', '查找服务方案控件', 'Review the plan entry point. The guide does not create or start a plan.', '查看方案入口。教程不会创建或启动方案。')],
   }),
   makeTutorial({
-    id: 'view-reports', category: 'reports-monitoring', roles: ['admin', 'projectManager', 'hod', 'staff', 'client'],
+    id: 'view-reports', category: 'reports-monitoring', roles: ['admin', 'projectManager', 'hod', 'staff'],
     title: l('How to view reports', '如何查看报表'),
     summary: l('Read the four-week performance view to understand deadlines, completion, and delivery timing.', '通过四周绩效视图了解截止日期、完成情况和交付时间。'),
     outcome: l('You will know what was due, what finished on time, what is still late, and what is waiting for a reviewer, within your allowed scope.', '您将在允许范围内了解哪些工作到期、哪些按时完成、哪些仍然逾期，以及哪些正在等待审核。'),
     before: [l('You need Reports access.', '您需要报表访问权限。')],
     steps: [l('Open Reports from the navigation.', '从导航打开“报表”。'), l('Read the report scope and local-time range before reading the figures.', '查看数字前，先查看报表范围和本地时间区间。'), l('Read the four figures first, then the week table. Tap a week to see its tasks.', '先看四个数字，再看每周表格。点按某一周可查看其中的任务。'), l('Use the detailed breakdown to identify departments, assignees, or client-visible outcomes available to your role.', '使用详细分解查看角色可见的部门、负责人或客户可见结果。'), l('Export CSV only when you need an offline copy of the visible report.', '只有需要离线副本时，才导出可见报表的 CSV。')],
-    rules: [l('Reports use the same visibility scope as the rest of the workspace.', '报表使用与工作区其他部分相同的可见范围。'), l('Client reports omit internal commercial and team-only details.', '客户报表不包含内部商业和团队内部详情。')],
+    rules: [l('Reports use the same visibility scope as the rest of the workspace.', '报表使用与工作区其他部分相同的可见范围。')],
     problems: [l('A zero value may mean no work exists in the selected period, not that access is broken. Check the report scope and date range.', '零值可能表示所选时间段没有工作，而不是访问故障。请检查报表范围和日期区间。')],
     related: ['monitor-task-progress', 'identify-overdue-tasks', 'use-search-filters'], keywords: [l('reports performance overdue deadline export CSV', '报表 绩效 逾期 截止日期 导出 CSV')],
     guide: [guideStep('reports', 'reports-overview', '/reports', 'Open Reports', '打开报表', 'Review the visible report scope and metrics. Export remains a user-initiated action.', '查看可见报表范围和指标。导出仍由您主动执行。')],
+  }),
+
+  makeTutorial({
+    id: 'client-month-report', category: 'reports-monitoring', roles: ['client'],
+    title: l('How to open your monthly report', '如何查看月度报告'),
+    summary: l('See what was delivered in a finished month, and save it as a PDF.', '查看已结束月份的交付内容，并保存为 PDF。'),
+    outcome: l('You will know what was delivered, what finished on time, and what comes next.', '您将了解已交付的内容、按时完成的工作，以及接下来的安排。'),
+    before: [l('The month must be over and closed by the agency team.', '该月份必须已经结束，并由团队确认完成。')],
+    steps: [l('Open Reports from the navigation.', '从导航打开“报表”。'), l('Choose a month. The newest finished month opens first.', '选择月份。系统会先打开最近完成的月份。'), l('Select Print or save as PDF to keep a copy.', '选择“打印或保存为 PDF”保留副本。')],
+    rules: [l('Work the team keeps internal is not included.', '报告不包含团队内部的工作。')],
+    problems: [l('If a month is missing, the team has not closed it yet. Ask your contact at the agency.', '如果找不到某个月份，表示团队尚未确认完成。请联系您的服务团队。')],
+    related: ['review-client-deliverables'], keywords: [l('monthly report delivered on time PDF print', '月度 报告 报表 交付 按时 打印')],
+    guide: [guideStep('reports', 'reports-overview', '/reports', 'Open Reports', '打开报表', 'Your latest finished month is shown here.', '这里会显示您最近完成的月份。')],
   }),
 
   makeTutorial({

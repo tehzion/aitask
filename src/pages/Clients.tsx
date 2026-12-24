@@ -1,7 +1,5 @@
-import { planStatusLabel } from '../lib/serviceStatusLabels';
 import '../lib/pageCopy';
 import SystemMessage from '../components/SystemMessage';
-import { isDeliverableWorkDone } from '../lib/serviceManagement';
 import React from 'react';
 import { useSaveAction } from '../hooks/useSaveAction';
 import { createPortal } from 'react-dom';
@@ -21,7 +19,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { Badge, Button, PageHeader, ProgressBar, StatusChip } from '../components/ui';
+import { Badge, Button, PageHeader, StatusChip } from '../components/ui';
 import { buttonBase, inputBase, pageShell, tableShell } from '../components/uiTokens';
 import { canCreateClientProfiles, canCreateManualTasks, getAssignableProjects, canDeleteClientProfile, canEditClientProfile, canEditProject, canHandOverClientProfile, canManageClientPlans, canManageProjects, canOpenServiceClient, canRenameClient, canViewAllClients, getRoleDisplayName, getVisibleClientNames, getVisibleProjects, getVisibleTasks, isBossKoo, isClientHandoverTarget, isHodUser } from '../lib/access';
 import { safeHttpsUrl } from '../lib/security';
@@ -30,6 +28,9 @@ import { cn } from '../lib/utils';
 import { isPendingMutationResolution, useStore } from '../store';
 import UnpaidMonthsPanel from '../components/UnpaidMonthsPanel';
 import { getUnpaidMonths } from '../lib/unpaidMonths';
+import { getCompanyHealth } from '../lib/companyHealth';
+import CompanyHealthLine from '../components/CompanyHealthLine';
+import { useLocalToday } from '../hooks/useLocalToday';
 import { canViewServicePrices } from '../lib/access';
 import { getBillingToday } from '../lib/monthlyRecords';
 import { useToastStore } from '../store/useToastStore';
@@ -37,7 +38,7 @@ import { msg } from '../lib/messages';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useShallow } from 'zustand/react/shallow';
-import { ClientProfile, ClientServicePlan, Project, ServiceCycle } from '../types';
+import { ClientProfile, ClientServicePlan, Project } from '../types';
 import ModalShell from '../components/ModalShell';
 import CreateClientProfileModal from '../components/CreateClientProfileModal';
 import ContextualTutorialLink from '../components/ContextualTutorialLink';
@@ -45,8 +46,7 @@ import CreateClientPlanModal from '../components/CreateClientPlanModal';
 import CreateProjectModal from '../components/CreateProjectModal';
 import ProjectManagementPanel from '../components/ProjectManagementPanel';
 import { useI18n } from '../components/I18nProvider';
-import { formatLocalizedDate, type AppLocale } from '../lib/i18n';
-import { formatLocalizedDistanceToNow } from '../lib/relativeTime';
+import { formatLocalizedDate } from '../lib/i18n';
 import { getCompanyOwnerNames } from '../lib/companyOwners';
 import { isTaskCompleted, isTaskOpen } from '../lib/taskCompletion';
 
@@ -101,24 +101,12 @@ const emptyProfileForm: ClientProfileForm = {
   notes: '',
 };
 
-const sourceClasses: Record<ClientSource, string> = {
-  Profile: 'bg-accent-soft text-accent border-accent/20',
-  Task: 'bg-slate-100 text-slate-700 border-slate-200',
-  Company: 'bg-slate-100 text-slate-700 border-slate-200',
-  Account: 'bg-slate-100 text-slate-700 border-slate-200',
-};
-
 const getClientKey = (value: string) => value.trim().toLowerCase();
 
 const getActivityTime = (value?: string) => {
   if (!value) return 0;
   const time = Date.parse(value);
   return Number.isNaN(time) ? 0 : time;
-};
-
-const formatLastActivity = (value: string | undefined, locale: AppLocale) => {
-  const time = getActivityTime(value);
-  return time ? formatLocalizedDistanceToNow(new Date(time), locale) : 'No activity yet';
 };
 
 const getClientContact = (client: ClientSummary) => ({
@@ -510,6 +498,11 @@ const Clients: React.FC = () => {
       : null
   ), [clients, selectedClientName, selectedClientSnapshot, pendingClientChange, isSavingClient, isRenamingClient, isDeleteConfirming]);
 
+  const selectedClientLinks = (selectedClient ? [
+    [t('Website'), safeHttpsUrl(getClientContact(selectedClient).website)],
+    ['Facebook', safeHttpsUrl(getClientContact(selectedClient).facebookPage)],
+  ] : []).filter((link): link is [string, string] => Boolean(link[1]));
+
   const selectedClientProjects = React.useMemo(() => {
     if (!selectedClient) return [];
     const key = getClientKey(selectedClient.name);
@@ -522,27 +515,7 @@ const Clients: React.FC = () => {
 
   const totalTasks = React.useMemo(() => clients.reduce((sum, client) => sum + client.taskCount, 0), [clients]);
   const openTasks = React.useMemo(() => clients.reduce((sum, client) => sum + client.openTaskCount, 0), [clients]);
-  const linkedAccounts = React.useMemo(() => clients.reduce((sum, client) => sum + client.accountUsers.length, 0), [clients]);
-  const savedProfiles = React.useMemo(() => clients.filter(client => Boolean(client.profile)).length, [clients]);
 
-  const serviceContextByClientKey = React.useMemo(() => {
-    const contextByKey = new Map<string, { plan: ClientServicePlan | undefined; cycle: ServiceCycle | undefined; included: number; delivered: number } | null>();
-    clients.forEach(client => {
-      if (!client.profile) {
-        contextByKey.set(getClientKey(client.name), null);
-        return;
-      }
-      const profileId = client.profile.id;
-      const plans = clientPlans.filter(plan => plan.clientId === profileId).sort((a, b) => b.revision - a.revision);
-      const plan = plans.find(item => item.status === 'Active') || plans.find(item => item.status === 'Paused') || plans[0];
-      const cycle = serviceCycles.filter(item => item.clientId === profileId).sort((a, b) => b.periodStart.localeCompare(a.periodStart))[0];
-      const cycleDeliverables = cycle ? deliverables.filter(item => item.cycleId === cycle.id) : [];
-      const deliveredCount = cycleDeliverables.filter(isDeliverableWorkDone).length;
-      contextByKey.set(getClientKey(client.name), { plan, cycle, included: cycleDeliverables.length, delivered: deliveredCount });
-    });
-    return contextByKey;
-  }, [clientPlans, clients, deliverables, serviceCycles]);
-  const getServiceContext = (client: ClientSummary) => serviceContextByClientKey.get(getClientKey(client.name)) ?? null;
   const selectedClientCanRename = selectedClient
     ? !upgradeRequired && canRenameClient(currentUser, selectedClient.name, clientProfiles)
     : false;
@@ -824,15 +797,30 @@ const Clients: React.FC = () => {
     return getUnpaidMonths(serviceCycles.filter(cycle => visibleIds.has(cycle.clientId)), pricingSnapshots, cyclePayments || [], getBillingToday());
   }, [clients, currentUser, cyclePayments, isClientUser, pricingSnapshots, rolePermissions, serviceCycles]);
 
+  const today = useLocalToday();
+  const companyHealth = React.useMemo(
+    () => getCompanyHealth(clients.map(client => ({ name: client.name, id: client.profile?.id })), { tasks, cycles: serviceCycles, deliverables, unpaidMonths }, today, getBillingToday()),
+    [clients, deliverables, serviceCycles, tasks, today, unpaidMonths],
+  );
+  // The plan people mean: the running one, else a paused one, else the newest.
+  const planStatusByClient = React.useMemo(() => {
+    const rank = (plan: ClientServicePlan) => (plan.status === 'Active' ? 2 : plan.status === 'Paused' ? 1 : 0);
+    const statuses = new Map<string, ClientServicePlan['status']>();
+    [...clientPlans].sort((a, b) => rank(a) - rank(b) || a.revision - b.revision).forEach(plan => statuses.set(plan.clientId, plan.status));
+    return statuses;
+  }, [clientPlans]);
+  const renderHealth = (client: ClientSummary) => {
+    const health = companyHealth.get(getClientKey(client.name));
+    return health ? <CompanyHealthLine health={health} planStatus={planStatusByClient.get(client.profile?.id || '')} /> : null;
+  };
+
   return (
     <div className={pageShell}>
       <PageHeader
         title={isClientUser ? t('Company profile') : t('Companies')}
         onboardingTarget="projects-overview"
         meta={<div role="group" aria-label={t('Company summary')} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {(isClientUser
-            ? [[t('Company'), clients.length], [t('Saved profile'), savedProfiles], [t('Open tasks'), openTasks], [t('Team accounts'), linkedAccounts]]
-            : [[t('Companies'), clients.length], [t('Saved profiles'), savedProfiles], [t('Open tasks'), openTasks], [t('Client accounts'), linkedAccounts]]
+          {([[t('Companies'), clients.length], [t('Open tasks'), openTasks]]
           ).map(([label, value]) => <span key={String(label)} className="inline-flex items-baseline gap-1.5"><strong className="calm-number text-ink">{value}</strong><span>{label}</span></span>)}
         </div>}
         action={<div className="flex flex-wrap gap-2">
@@ -852,14 +840,12 @@ const Clients: React.FC = () => {
         </div>}
 
         <div className="hidden overflow-x-auto 2xl:block">
-          <table className="w-full min-w-[1180px] text-left text-sm">
+          <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="sticky top-0 z-[1] border-b border-line bg-inset text-xs text-muted">
               <tr>
                 <th className="px-5 py-4 font-semibold">{t('Company')}</th>
-                <th className="px-5 py-4 font-semibold">{t('Contact')}</th>
-                <th className="px-5 py-4 font-semibold">{t('Services')}</th>
-                <th className="px-5 py-4 font-semibold">{t('Tasks')}</th>
-                <th className="px-5 py-4 font-semibold">{t('Links')}</th>
+                <th className="px-5 py-4 font-semibold">{t('This month')}</th>
+                <th className="px-5 py-4 font-semibold">{t('Open tasks')}</th>
                 <th className="px-5 py-4 font-semibold">{t('Actions')}</th>
               </tr>
             </thead>
@@ -868,86 +854,18 @@ const Clients: React.FC = () => {
         const contact = getClientContact(client);
         const website = safeHttpsUrl(contact.website);
         const facebookPage = safeHttpsUrl(contact.facebookPage);
-        const serviceContext = getServiceContext(client);
         const canOpenWorkspace = canOpenServiceClient(currentUser, client.name, allTasks, rolePermissions, clientProfiles, allProjects, client.profile?.id);
         const canEditProfile = !upgradeRequired && canEditClientProfile(currentUser, client.name, allTasks, rolePermissions, clientProfiles);
         const canDeleteProfile = Boolean(client.profile && !upgradeRequired && canDeleteClientProfile(currentUser, client.profile.clientName, clientProfiles, rolePermissions, allTasks));
-        const assignedTeam = Array.from(client.assignedUserIds)
-          .map(userId => users.find(user => user.id === userId)?.name || userId)
-          .filter(Boolean);
-        const assignedByTeam = Array.from(client.assignedByIds)
-          .map(userId => users.find(user => user.id === userId)?.name || userId)
-          .filter(Boolean);
 
                 return (
                   <tr key={client.name} className="border-b border-line/70 bg-surface text-ink transition-colors duration-160 hover:bg-inset/60">
-                    <td className="px-5 py-6 align-top">
-                      <div className="flex items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-accent-soft text-xs font-semibold text-accent">{client.name.slice(0, 2).toUpperCase()}</span><div><div data-i18n-skip className="font-semibold text-ink">{client.name}</div><div className="mt-1.5 flex flex-wrap gap-1.5">{serviceContext?.plan && <StatusChip tone={serviceContext.plan.status === 'Active' ? 'emerald' : serviceContext.plan.status === 'Paused' ? 'amber' : 'slate'}>{t(planStatusLabel(serviceContext.plan.status))}</StatusChip>}{!client.profile && <StatusChip tone="amber">{t('Needs profile')}</StatusChip>}</div></div></div>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {Array.from(client.sources).map(source => (
-                          <span key={source} className={cn('rounded-md border px-2 py-0.5 text-xs font-medium', sourceClasses[source])}>
-                            {t(source)}
-                          </span>
-                        ))}
-                      </div>
-                      <p className="mt-2 text-xs text-slate-500">{t('Updated')} {formatLastActivity(client.lastActivity, locale)}</p>
+                    <td className="px-5 py-4 align-middle">
+                      <div className="flex items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-accent-soft text-xs font-semibold text-accent">{client.name.slice(0, 2).toUpperCase()}</span><div><div data-i18n-skip className="font-semibold text-ink">{client.name}</div><div className="mt-1.5 flex flex-wrap gap-1.5">{!client.profile && <StatusChip tone="amber">{t('Needs profile')}</StatusChip>}</div></div></div>
                     </td>
-                    <td className="max-w-[340px] px-5 py-6 align-top">
-                      {renderContactSummary(client)}
-                      {client.accountUsers.length > 0 && (
-                        <p className="mt-2 text-xs text-slate-500">
-                          {t('Account:')} {client.accountUsers.join(', ')}
-                        </p>
-                      )}
-                      {client.projectNames.size > 0 && (
-                        <p className="mt-1 text-xs text-slate-500">
-                          {t('Projects:')} {Array.from(client.projectNames).slice(0, 2).join(', ')}
-                          {client.projectNames.size > 2 ? ` +${client.projectNames.size - 2}` : ''}
-                        </p>
-                      )}
-                      <p className="mt-1 text-xs text-slate-500">{t('Owner')}: {ownerNameFor(client.profile)}</p>
-                      {assignedByTeam.length > 0 && (
-                        <p className="mt-1 text-xs text-slate-500">{t('Assigned by')}: {assignedByTeam.join(', ')}</p>
-                      )}
-                      {assignedTeam.length > 0 && (
-                        <p className="mt-1 text-xs text-slate-500">{t('Assigned staff:')} {assignedTeam.join(', ')}</p>
-                      )}
-                    </td>
-                    <td className="px-5 py-6 align-top">
-                      {serviceContext?.plan && <p className="mb-2 text-xs font-semibold text-ink">{serviceContext.plan.name}</p>}
-                      <div className="flex max-w-[220px] flex-wrap gap-1.5">
-                        {Array.from(client.services).slice(0, 4).map(service => (
-                          <Badge key={service} tone="slate" className="text-xs">
-                            {t(service)}
-                          </Badge>
-                        ))}
-                        {client.services.size > 4 && <Badge tone="slate">+{client.services.size - 4}</Badge>}
-                        {client.services.size === 0 && <span className="text-sm text-slate-400">{t('No services')}</span>}
-                      </div>
-                    </td>
-                    <td className="px-5 py-6 align-top">
-                      <div className="font-semibold text-ink">{client.taskCount} {t('total')}</div>
-                      <p className="mt-1 text-xs text-slate-500">{client.openTaskCount} {t('open')}, {client.completedTaskCount} {t('completed')}</p>
-                      {client.ratingCount > 0 && <p className="mt-1 text-xs font-medium text-amber-700" title={t('Client satisfaction')}><span aria-hidden="true">★</span> {(Math.round((client.ratingTotal / client.ratingCount) * 10) / 10).toFixed(1)} / 5 <span className="font-normal text-slate-500">({t('ui.ratedCount', { count: client.ratingCount })})</span></p>}
-                      <p className="mt-1 text-xs text-slate-500">{client.projectIds.size} {t(client.projectIds.size === 1 ? 'company record' : 'company records')}</p>
-                      {serviceContext?.cycle && <ProgressBar className="mt-3 w-40" label={t('Month progress')} value={serviceContext.delivered} max={Math.max(1, serviceContext.included)} />}
-                    </td>
-                    <td className="px-5 py-6 align-top">
-                      <div className="flex flex-col items-start gap-2">
-                        {website && (
-                          <a href={website} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700">
-                            {t('Website')} <ExternalLink className="h-3.5 w-3.5" />
-                          </a>
-                        )}
-                        {facebookPage && (
-                          <a href={facebookPage} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700">
-                            <span data-i18n-skip>Facebook</span> <ExternalLink className="h-3.5 w-3.5" />
-                          </a>
-                        )}
-                        {!website && !facebookPage && <span className="text-sm text-slate-400">{t('No links saved')}</span>}
-                      </div>
-                    </td>
-                    <td className="px-5 py-6 align-top">
+                    <td className="px-5 py-4 align-middle">{renderHealth(client)}</td>
+                    <td className="px-5 py-4 align-middle"><span className="calm-number font-semibold text-ink">{client.openTaskCount}</span></td>
+                    <td className="px-5 py-4 align-middle">
                       <div className="flex min-w-[150px] items-center gap-2">
                         {client.profile && canOpenWorkspace ? <Link to={`/clients/${encodeURIComponent(client.profile.id)}`} className={cn(buttonBase, 'min-h-10 border border-line bg-surface px-3 py-2 text-sm text-ink hover:bg-inset')}>{t('Workspace')} <ArrowRight className="h-4 w-4" /></Link> : <Link to={`/tasks?client=${encodeURIComponent(client.name)}`} className={cn(buttonBase, 'min-h-10 border border-line bg-surface px-3 py-2 text-sm text-ink hover:bg-inset')}>{t('View tasks')}</Link>}
                         <div className="relative">
@@ -1003,48 +921,17 @@ const Clients: React.FC = () => {
 
         <div className="grid grid-cols-1 gap-px bg-line md:grid-cols-2 2xl:hidden">
           {filteredClients.map((client, index) => {
-            const contact = getClientContact(client);
-            const website = safeHttpsUrl(contact.website);
-            const facebookPage = safeHttpsUrl(contact.facebookPage);
-            const assignedTeam = Array.from(client.assignedUserIds)
-              .map(userId => users.find(user => user.id === userId)?.name || userId)
-              .filter(Boolean);
-            const assignedByTeam = Array.from(client.assignedByIds)
-              .map(userId => users.find(user => user.id === userId)?.name || userId)
-              .filter(Boolean);
-
             return (
               <div key={client.name} data-testid="company-card" className={cn('bg-surface p-4 sm:p-5', filteredClients.length % 2 === 1 && index === filteredClients.length - 1 && 'md:col-span-2')}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 data-i18n-skip className="truncate font-semibold text-slate-950">{client.name}</h2>
-                    <p className="mt-1 text-xs text-slate-500">{t('Updated')} {formatLastActivity(client.lastActivity, locale)}</p>
                   </div>
-                  <span className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
-                    {client.taskCount} {t('tasks')}
-                  </span>
+                  <span className="shrink-0 text-xs text-muted">{t('company.openTasks', { count: client.openTaskCount })}</span>
                 </div>
 
-                <div className="mt-3 space-y-4 border-t border-line/70 pt-3">
-                  <div className="min-w-0 space-y-2">
-                    {renderContactSummary(client)}
-                    <p className="text-xs text-muted">{t('Owner')}: {ownerNameFor(client.profile)}</p>
-                    {client.ratingCount > 0 && <p className="text-xs font-medium text-amber-700" title={t('Client satisfaction')}><span aria-hidden="true">★</span> {(Math.round((client.ratingTotal / client.ratingCount) * 10) / 10).toFixed(1)} / 5 <span className="font-normal text-muted">({t('ui.ratedCount', { count: client.ratingCount })})</span></p>}
-                    {assignedByTeam.length > 0 && <p className="text-xs text-muted">{t('Assigned by')}: {assignedByTeam.join(', ')}</p>}
-                    {assignedTeam.length > 0 && <p className="text-xs text-muted">{t('Assigned staff')}: {assignedTeam.join(', ')}</p>}
-                    {client.projectNames.size > 0 && <p className="text-xs text-muted">{t('Projects')}: {Array.from(client.projectNames).join(', ')}</p>}
-                  </div>
-
-                  <div className="flex min-w-0 flex-col gap-3">
-                    <div className="flex flex-wrap gap-1.5">
-                      {Array.from(client.services).slice(0, 3).map(service => (
-                        <Badge key={service} tone="slate" className="text-xs">
-                          {t(service)}
-                        </Badge>
-                      ))}
-                      {client.services.size > 3 && <Badge tone="slate">+{client.services.size - 3}</Badge>}
-                    </div>
-
+                <div className="mt-3 space-y-4">
+                    {renderHealth(client)}
                     <div className="flex flex-wrap gap-2">
                       {client.profile && canOpenServiceClient(currentUser, client.name, allTasks, rolePermissions, clientProfiles, allProjects, client.profile?.id) && <Link to={`/clients/${encodeURIComponent(client.profile.id)}`} className={cn(buttonBase, 'min-h-10 border border-line bg-surface px-3 py-2 text-sm text-ink hover:bg-inset')}>{t('Workspace')} <ArrowRight className="h-4 w-4" /></Link>}
                       <Link to={`/tasks?client=${encodeURIComponent(client.name)}`} className={cn(buttonBase, 'min-h-10 border border-line bg-surface px-3 py-2 text-sm text-ink hover:bg-inset')}>
@@ -1057,14 +944,7 @@ const Clients: React.FC = () => {
                       >
                         {t('Details')}
                       </button>
-                      {(website || facebookPage) && (
-                        <div className="flex min-h-10 items-center gap-3 text-sm">
-                          {website && <a href={website} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-muted">{t('Website')}</a>}
-                          {facebookPage && <a href={facebookPage} target="_blank" rel="noopener noreferrer" className="font-semibold text-muted"><span data-i18n-skip>Facebook</span></a>}
-                        </div>
-                      )}
                     </div>
-                  </div>
                 </div>
               </div>
             );
@@ -1244,7 +1124,10 @@ const Clients: React.FC = () => {
                         </div>
                       </div>
                     ) : (
-                      renderContactSummary(selectedClient)
+                      <>
+                        {renderContactSummary(selectedClient)}
+                        {selectedClientLinks.length > 0 && <div className="mt-2 flex flex-wrap gap-4 text-sm">{selectedClientLinks.map(([label, href]) => <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 font-semibold text-accent">{label} <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /></a>)}</div>}
+                      </>
                     )}
                   </div>
                 </section>
@@ -1276,6 +1159,14 @@ const Clients: React.FC = () => {
                         )}
                       </p>
                     )}
+                    {selectedClient.accountUsers.length > 0 && <p>
+                      <span className="font-semibold text-slate-500">{t('Account:')}</span>{' '}
+                      <strong data-i18n-skip className="text-slate-950">{selectedClient.accountUsers.join(', ')}</strong>
+                    </p>}
+                    {selectedClient.ratingCount > 0 && <p>
+                      <span className="font-semibold text-slate-500">{t('Client satisfaction')}:</span>{' '}
+                      <strong className="text-slate-950">{(selectedClient.ratingTotal / selectedClient.ratingCount).toFixed(1)} / 5</strong> ({t('ui.ratedCount', { count: selectedClient.ratingCount })})
+                    </p>}
                     <p>
                       <span className="font-semibold text-slate-500">{t('Company added:')}</span>{' '}
                       <strong className="text-slate-950">

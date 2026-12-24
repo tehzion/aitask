@@ -1,5 +1,4 @@
 import { answerAppQuestion } from './appQuestion';
-import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -232,11 +231,11 @@ test('Client Deliveries lists only their own shared work and can be searched', a
   await expect(page.getByText('Stats approved', { exact: true })).toBeVisible();
 });
 
-test('Client Home counts the entire review queue and Reports separate completion from approval', async ({ page }) => {
+test('Client Home counts the entire review queue', async ({ page }) => {
   await page.goto('/login');
   // Let the app finish its startup load so seeded state is not overwritten.
   await page.waitForFunction(() => Boolean(document.querySelector('form input, main')));
-  const timingDates = await page.evaluate(async () => {
+  await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
     const { getWorkWeekRange } = await import('/src/lib/workWeek.ts');
     const state = useStore.getState();
@@ -258,7 +257,6 @@ test('Client Home counts the entire review queue and Reports separate completion
         approvalHistory: [{ id: 'approval', userId: client.id, status: 'Approved', createdAt: approval.toISOString() }] }],
       backend: { ...state.backend, mode: 'local', status: 'local', hasLocalChanges: false, pendingMutations: 0 },
     });
-    return { completion: completion.toISOString(), approval: approval.toISOString() };
   });
   await page.goto('/');
   await expect(page.getByText('Deliveries to review: 5', { exact: true })).toBeVisible();
@@ -272,25 +270,51 @@ test('Client Home counts the entire review queue and Reports separate completion
   await review.getByRole('button', { name: 'Close panel' }).click();
   await page.getByRole('link', { name: 'View all 6 review requests' }).click();
   await expect(page.locator('main article')).toHaveCount(6);
+});
+
+test('A client opens the report of a closed month, and only that month', async ({ page }) => {
+  await page.goto('/login');
+  await page.waitForFunction(() => Boolean(document.querySelector('form input, main')));
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const state = useStore.getState();
+    const client = state.users.find(user => user.role === 'Client')!;
+    const clientName = client.companyName!;
+    const clientId = state.clients.find(item => item.clientName === clientName)!.id;
+    const start = (back: number) => { const now = new Date(); const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1)); return day.toISOString().slice(0, 10); };
+    const cycle = (id: string, back: number, status: string) => ({ ...state.serviceCycles[0], id, clientId, clientName, planId: 'report-plan', periodStart: start(back), periodEnd: `${start(back).slice(0, 8)}28`, status }) as (typeof state.serviceCycles)[number];
+    const task = (id: string, extra = {}) => ({ ...state.tasks[0], id, title: id, clientName, clientId, visibility: 'client-visible' as const,
+      status: 'Completed', isCompleted: true, dueDate: `${start(2).slice(0, 8)}10`, completedAt: `${start(2).slice(0, 8)}12T04:00:00.000Z`, clientApprovalStatus: 'Approved' as const, comments: [], approvalHistory: [], ...extra });
+    const deliverable = (id: string, status: string, deliveredAt?: string) => ({ id, clientId, clientName, planId: 'report-plan', cycleId: 'report-closed', serviceItemId: 's', sequence: 1, title: id, status, deliveredAt, taskIds: [], attachments: [], createdAt: start(2), updatedAt: start(2) }) as (typeof state.deliverables)[number];
+    localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${client.id}`, 'acknowledged');
+    useStore.setState({ currentUser: { ...client, mustResetPassword: false },
+      serviceCycles: [cycle('report-closed', 2, 'Completed'), cycle('report-open', 1, 'Published')],
+      deliverables: [deliverable('Launch posters', 'Delivered', `${start(2).slice(0, 8)}12T04:00:00.000Z`), deliverable('Launch reel', 'In Progress')],
+      tasks: [task('Handed in on time', { finishedOnTime: true }), task('Handed in late', { finishedOnTime: false }), task('Internal cost check', { visibility: 'internal' }), task('Foreign work', { clientName: 'Foreign company', clientId: 'foreign' })],
+      users: state.users.map(user => user.role === 'Client' ? user : { ...user, name: 'PRIVATE STAFF IDENTITY' }),
+      backend: { ...state.backend, mode: 'local', status: 'local', hasLocalChanges: false, pendingMutations: 0 },
+    });
+  });
   await page.goto('/reports');
-  await expect(page.getByRole('heading', { name: 'Agency completion and your approval' })).toBeVisible();
-  const timing = page.getByRole('region', { name: 'Agency completion and your approval' });
-  const approved = timing.getByRole('row').filter({ hasText: 'Timing approved' });
-  await expect(approved.locator('td').nth(0)).not.toHaveText('No recorded date');
-  await expect(approved.locator('td').nth(1)).not.toHaveText('No recorded date');
-  expect(await approved.locator('td').nth(0).textContent()).not.toBe(await approved.locator('td').nth(1).textContent());
-  await expect(timing.getByRole('row').filter({ hasText: 'Review queue 0' }).getByText('Not yet approved', { exact: true })).toBeVisible();
-  const downloaded = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export CSV' }).click();
-  const download = await downloaded;
-  const csv = await readFile((await download.path())!, 'utf8');
-  expect(csv).toContain('Agency completion date');
-  expect(csv).toContain('Client approval date');
-  expect(csv).toContain(timingDates.completion);
-  expect(csv).toContain(timingDates.approval);
-  const csvHeader = csv.split(/\r?\n/u)[0];
-  expect(csvHeader).not.toContain('Assignee');
-  expect(csvHeader).not.toContain('Department');
-  await page.getByRole('button', { name: '切换为中文' }).click();
-  await expect(page.getByRole('heading', { name: '团队完成时间与您的批准时间' })).toBeVisible();
+  const month = page.getByRole('combobox', { name: 'Month' });
+  await expect(month.locator('option')).toHaveCount(1);
+  const figures = page.locator('dl[aria-label="Monthly report"]');
+  await expect(figures.getByText('Delivered', { exact: true }).locator('..')).toContainText('1 / 2');
+  await expect(figures.getByText('On time', { exact: true }).locator('..')).toContainText('1 / 2');
+  await expect(page.getByText('Launch posters')).toBeVisible();
+  for (const hidden of ['Internal cost check', 'Foreign work', 'PRIVATE STAFF IDENTITY', 'Back to company']) await expect(page.getByText(hidden)).toHaveCount(0);
+  // An open month cannot be reached by typing its address.
+  const closed = await month.inputValue();
+  await page.goto(`/reports?month=${new Date().toISOString().slice(0, 7)}`);
+  await expect(month).toHaveValue(closed);
+  const axe = await new AxeBuilder({ page }).include('main').analyze();
+  expect(axe.violations.map(item => item.id)).toEqual([]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    useStore.setState({ serviceCycles: useStore.getState().serviceCycles.filter(item => item.status !== 'Completed') });
+  });
+  await expect(page.getByText('Your first report appears here after your first month is finished and closed.')).toBeVisible();
 });

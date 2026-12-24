@@ -62,6 +62,8 @@ test('service plans, frozen workflow tasks and role workbenches remain isolated'
   await page.getByRole('tab', { name: 'Plan & delivery', exact: true }).click();
   await expect(page.getByText('Internal monthly total')).toBeVisible();
   await expect(page.getByText('Short Video Production · rev 1 · 10 tasks')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create next revision' })).toBeHidden();
+  await page.getByText('Plan settings', { exact: true }).click();
   await page.getByRole('button', { name: 'Create next revision' }).click();
   await expect(page.getByRole('region', { name: 'Next month’s plan', exact: true })).toBeVisible();
   await expect(page.getByText(/Saved as a draft, but not scheduled\. .*Until then, these changes will not apply\./)).toBeVisible();

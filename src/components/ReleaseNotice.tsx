@@ -99,6 +99,7 @@ const ReleaseNotice: React.FC<ReleaseNoticeProps> = ({ currentUser, isReady }) =
       describedBy="service-operations-update-description"
       onClose={dismiss}
       closeOnBackdrop
+      keepOnTop
       panelClassName="max-w-2xl"
     >
       <div className="overflow-y-auto px-5 pb-5 pt-6 sm:px-7 sm:pb-7 sm:pt-8">

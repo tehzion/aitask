@@ -105,6 +105,7 @@ test('plan history includes the current month and links to its delivery details'
   const clientId = await seedPublishedMonth(page);
   await page.goto(`/clients/${clientId}?tab=plan`);
   const schedule = page.getByRole('region', { name: 'Monthly update schedule' });
+  await schedule.getByText('Plan history and payments').click();
   const history = schedule.getByRole('table');
   const current = history.getByRole('row').filter({ hasText: 'This month' });
   await expect(current).toHaveCount(1);

@@ -99,6 +99,6 @@ test('every live guide completes safely or explains an unavailable record-specif
     }
   }
 
-  expect(uniqueGuides.size).toBe(27);
+  expect(uniqueGuides.size).toBe(28);
   expect(checkedGuides).toBe(expectedGuideExecutions);
 });
