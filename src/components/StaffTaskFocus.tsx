@@ -358,6 +358,8 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
 
   const footer = canEdit ? (
     <div className="space-y-2">
+      {/* Kept in the footer: above the content it moved every button as a refresh came and went. */}
+      {(backend.isSaving || backend.isPulling) && !isSaving && <p role="status" className="text-sm text-muted">{t('feedback.savingLocked')}</p>}
       {footerHint && <p id={completionHintId} className="text-sm text-amber-800 dark:text-[#fff2c2]">{t(footerHint)}</p>}
       {revisionAvailable && revisionNoteOpen && <form onSubmit={event => void requestRevisionNow(event)} data-onboarding-target="task-review">
         <label className="block text-xs font-medium text-muted">{t('Revision note (optional)')}
@@ -417,7 +419,6 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
       <div className="space-y-6 pb-2">
         {!canEdit && <p role="status" className="text-sm text-muted">{t('You can view this task, but your account cannot edit it.')}</p>}
         {recovery.storageFailed && <p role="alert" className="text-sm text-amber-800">{t('feedback.draftStorageFailed')}</p>}
-        {(backend.isSaving || backend.isPulling) && !isSaving && <p role="status" className="text-sm text-muted">{t('feedback.savingLocked')}</p>}
         {backend.upgradeRequired && <p role="status" className="text-sm text-muted">{t('errors.workspaceUpgrade')}</p>}
         {recovery.available && !comment.trim() && !helpReason.trim() && <DraftRecoveryNotice onRestore={() => {
           const recovered = recovery.restore();
@@ -502,7 +503,8 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           {liveTask.workState?.blocker && <div className="mt-3 rounded-control bg-amber-50 px-3 py-2 text-amber-950 ring-1 ring-amber-200 dark:bg-[#31240f] dark:text-[#fff2c2] dark:ring-[#765d22]" role="status"><p className="font-semibold">{t('Help requested')} · <span className="font-normal">{formatLocalizedDistanceToNow(new Date(liveTask.workState.blocker.openedAt), locale)}</span></p><p data-i18n-skip className="mt-1 whitespace-pre-wrap">{liveTask.workState.blocker.reason}</p></div>}
           {canEdit && isTaskOpen(liveTask) && <div className="mt-3 flex flex-wrap gap-2">
             {liveTask.assignedTo === currentUser?.id && liveTask.workState?.acceptedBy !== currentUser.id && <Button variant="secondary" className="min-h-10 px-3 py-1.5" disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void saveWork({ kind: 'accept' })}>{t('Accept assignment')}</Button>}
-            <Button variant="quiet" className="min-h-10" disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => { setHelpMode(liveTask.status === 'Waiting Approval' ? 'review' : 'help'); setHelpOpen(true); }}>{t(liveTask.status === 'Waiting Approval' ? 'Request review update' : 'Request help or handover')}</Button>
+            {/* Only opens the form, so a background refresh must not swallow the click; sending still waits. */}
+            <Button variant="quiet" className="min-h-10" disabled={isSaving || Boolean(pendingSave) || backend.upgradeRequired === true} onClick={() => { setHelpMode(liveTask.status === 'Waiting Approval' ? 'review' : 'help'); setHelpOpen(true); }}>{t(liveTask.status === 'Waiting Approval' ? 'Request review update' : 'Request help or handover')}</Button>
             {liveTask.workState?.blocker && <Button variant="quiet" className="min-h-10" disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void saveWork({ kind: 'unblock' })}>{t('Clear blocker')}</Button>}
           </div>}
           {helpOpen && canEdit && <form className="mt-3" onSubmit={event => void submitHelp(event)}>
