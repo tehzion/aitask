@@ -250,7 +250,7 @@ export const NotificationPopupHost: React.FC<NotificationPopupHostProps> = ({
       aria-atomic="false"
       data-popup-ready={readyUserId === currentUser?.id ? 'true' : 'false'}
       className={cn(
-        'pointer-events-none fixed left-4 right-4 z-[65] flex flex-col gap-2.5 md:bottom-5 md:left-auto md:right-5 md:w-[360px]',
+        'pointer-events-none fixed left-4 right-4 z-[65] flex flex-col gap-2.5 desk:bottom-5 desk:left-auto desk:right-5 desk:w-[360px]',
         hasBottomNotice
           ? 'bottom-[calc(13rem+env(safe-area-inset-bottom))]'
           : 'bottom-[calc(5rem+env(safe-area-inset-bottom))]',

@@ -715,6 +715,22 @@ html.dark ::selection {
   textarea { font-size: 1rem !important; }
 }
 
+/* A finger needs about 44px. Buttons keep their mouse size on a computer. */
+@media (pointer: coarse) {
+  :is(button, a, [role="button"]):is(.min-h-8, .min-h-9, .min-h-10) { min-height: 2.75rem; }
+  /* min-h-6 marks a one-line link. */
+  :is(button, a).min-h-6 { padding-block: 0.625rem; }
+  /* Small links inside text keep their look and get a larger tap area. */
+  .touch-target { position: relative; }
+  .touch-target::after { position: absolute; inset: -0.85rem -0.5rem; content: ""; }
+}
+
+/* On a phone held sideways the whole menu scrolls, so no link is squeezed out. */
+@media (max-height: 499px) and (max-width: 1023px) {
+  .short-menu { overflow-y: auto; }
+  .short-menu-list { flex: none; overflow: visible; }
+}
+
 /* ── Custom scrollbar ─────────────────────────────────────────────── */
 .custom-scrollbar::-webkit-scrollbar { width: 5px; }
 .custom-scrollbar::-webkit-scrollbar-track { background: rgb(var(--calm-inset)); }

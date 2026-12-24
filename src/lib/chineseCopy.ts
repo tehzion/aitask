@@ -5,6 +5,7 @@
  */
 import { lazyPatterns, translateInlineDate } from './inlineDate';
 import { zhMessages } from './messagesZh';
+import './pageCopyZh';
 
 /**
  * UI copy only. Stored client names, task titles, notes, uploaded file names,

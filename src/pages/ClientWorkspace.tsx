@@ -31,8 +31,7 @@ import {
   CalendarClock,
   StopCircle,
   Trash2,
-  X,
-} from "lucide-react";
+  X, ChevronDown } from "lucide-react";
 import { Link, Navigate, useParams, useSearchParams, useLocation } from "react-router-dom";
 import { isPendingMutationResolution, useStore } from "../store";
 import type {
@@ -158,6 +157,7 @@ const OperationsClientWorkspace = () => {
   const [activityCycleId, setActivityCycleId] = React.useState<string | null>(null);
   const [planModalOpen, setPlanModalOpen] = React.useState(false);
   const [planDatesId, setPlanDatesId] = React.useState<string | null>(null);
+  const [unfoldedDeliverables, setUnfoldedDeliverables] = React.useState<string[]>([]);
   const [editMonthId, setEditMonthId] = React.useState<string | null>(null);
   const [editPlanId, setEditPlanId] = React.useState<string | null>(null);
   const [deletePlanId, setDeletePlanId] = React.useState<string | null>(null);
@@ -823,6 +823,9 @@ const OperationsClientWorkspace = () => {
                     const serviceItem = cycle.serviceItems.find(
                       (item) => item.id === deliverable.serviceItemId,
                     );
+                    // On a phone each deliverable starts as its name and status.
+                    const isUnfolded = unfoldedDeliverables.includes(deliverable.id);
+                    const foldedOnPhone = isUnfolded ? undefined : "max-sm:hidden";
                     return (
                       <div
                         key={deliverable.id}
@@ -839,7 +842,7 @@ const OperationsClientWorkspace = () => {
                               : ""}
                           </p>
                           {linkedTasks.length > 0 && (
-                            <ol className="relative mt-4 space-y-0 border-l border-line pl-5">
+                            <ol className={cn("relative mt-4 space-y-0 border-l border-line pl-5", foldedOnPhone)}>
                               {linkedTasks.map((task) => {
                                 const waiting = (
                                   task.predecessorTaskIds || []
@@ -868,7 +871,7 @@ const OperationsClientWorkspace = () => {
                                     <Link
                                       to={`/clients?client=${encodeURIComponent(task.clientName)}&taskId=${encodeURIComponent(task.id)}`}
                                       data-i18n-skip
-                                      className="min-w-0 font-medium text-ink hover:text-accent"
+                                      className="touch-target min-w-0 font-medium text-ink hover:text-accent"
                                     >
                                       {getClientTaskTitle(task)}
                                     </Link>
@@ -886,6 +889,18 @@ const OperationsClientWorkspace = () => {
                             </ol>
                           )}
                         </div>
+                        {(!isClient || linkedTasks.length > 0) && (
+                          <button
+                            type="button"
+                            aria-expanded={isUnfolded}
+                            aria-label={`${t(isUnfolded ? "Hide details" : "Show details")}: ${deliverable.title}`}
+                            onClick={() => setUnfoldedDeliverables(current => isUnfolded ? current.filter(id => id !== deliverable.id) : [...current, deliverable.id])}
+                            className="order-last inline-flex min-h-11 items-center gap-1 justify-self-start rounded-control text-sm font-semibold text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 sm:hidden"
+                          >
+                            {t(isUnfolded ? "Hide details" : "Show details")}
+                            <ChevronDown className={cn("h-4 w-4 transition-transform", isUnfolded && "rotate-180")} aria-hidden="true" />
+                          </button>
+                        )}
                         {isClient ? (
                           <Badge
                             tone={
@@ -924,13 +939,13 @@ const OperationsClientWorkspace = () => {
                                 <option key={value} value={value} disabled={!canSetDeliverableStatus(deliverable, value, store.tasks, store.serviceCycles, store.backend.mode === 'supabase')}>{t(value)}</option>
                               ))}
                             </select>
-                            <p id={`delivery-status-help-${deliverable.id}`} className="mt-2 text-xs text-muted">{t(linkedTasks.length || serviceItem?.workflow?.steps.some(step => step.required !== false)
+                            <p id={`delivery-status-help-${deliverable.id}`} className={cn("mt-2 text-xs text-muted", foldedOnPhone)}>{t(linkedTasks.length || serviceItem?.workflow?.steps.some(step => step.required !== false)
                               ? 'Available statuses follow required task progress.'
                               : 'No linked tasks. Update this status manually.')}</p>
                           </div>
                         )}
                         {!isClient && (
-                          <div className="flex flex-wrap gap-2">
+                          <div className={cn("flex flex-wrap gap-2", foldedOnPhone)}>
                             {canManageCycles && deliverable.status !== "Delivered" &&
                               serviceItem?.workflow &&
                               linkedTasks.length === 0 && (

@@ -86,7 +86,7 @@ const TaskQueueContent = ({ title, tasks, empty }: { title: string; tasks: Works
           key={task.id}
           titleI18nSkip={false}
           descriptionI18nSkip={false}
-          title={<Link to={`/tasks?taskId=${encodeURIComponent(task.id)}`} className="hover:text-accent"><span data-i18n-skip>{task.title}</span></Link>}
+          title={<Link to={`/tasks?taskId=${encodeURIComponent(task.id)}`} className="min-h-6 hover:text-accent"><span data-i18n-skip>{task.title}</span></Link>}
           description={<><span data-i18n-skip>{task.clientName}</span> · {dueDate ? formatLocalizedDate(dueDate, locale) : t('No deadline')}</>}
           meta={task.responsibleHodId
             ? `${t('Responsible HOD')}: ${users.find(user => user.id === task.responsibleHodId)?.name || t('Unavailable member')} · ${t(getAssignmentStateLabel(task))}${assignmentOverdue ? ` · ${t('Overdue assignment')}` : ''}`
