@@ -53,7 +53,7 @@ The two roles have the same screens and the same choices, so this section covers
 | 1 | Home to Manage work | "Tasks for you to review" landed about two screens above the list it named. "Ready to deliver" jumped only the first time. | Land on the named list, every time. | Fixed |
 | 2 | All tasks, laptop | The status and action columns were cut off. | They fit at 1280. | Fixed |
 | 3 | Team workload, laptop | The column that says who is overloaded was cut off. | It fits at 1280. | Fixed |
-| 4 | Home, Portfolio, phone | About 13 screens long. Many company rows are all zeros and one sentence repeats 14 times. | Companies with a problem first, the rest folded. | Not fixed |
+| 4 | Home, Portfolio, phone | About 13 screens long. Many company rows are all zeros and one sentence repeats 14 times. | Companies with a problem first, the rest folded. | Fixed. About 5 screens with 18 companies |
 | 5 | Home, Agency pulse, phone | Key table columns are hidden, some chart labels are missing, and the "Pending" colour is nearly invisible. | Readable without turning the phone. | Not fixed |
 | 6 | Team workload | "Available" was shown beside people with 5 or 6 late tasks. | The three with the most late work keep "Attention". Everyone else with late work shows the number, for example "2 overdue". | Fixed (decision 2) |
 | 7 | All tasks | The first tasks shown are not the most urgent. | Late and urgent first. | Not fixed |
@@ -65,7 +65,7 @@ The two roles have the same screens and the same choices, so this section covers
 |---|---|---|
 | See what is late or waiting today | 0 | Good |
 | Review work and approve it | 2, then 1 to confirm completion | Works, two separate steps |
-| Create a task | 1 plus a form with 9 fields | Long form |
+| Create a task | 1 plus a form with 7 fields | The rest is in a closed section |
 | Plan next month for a company | 3 plus the form | Good |
 | Mark work as delivered | 1 | Good |
 | Add a company | 1 plus the form | Good, it then offers the next step |
@@ -79,8 +79,8 @@ The two roles have the same screens and the same choices, so this section covers
 | 3 | Manage work | The "Today" buttons seemed to do nothing. | They move to the list they name. | Fixed |
 | 4 | Month report | The report said 7 delivered but the list below could say nothing was delivered. | List every item that is counted. | Fixed |
 | 5 | Month report, phone | The print button was squashed. | A full button. | Fixed |
-| 6 | Manage work, phone | The review list starts about two screens down. | Review comes sooner. | Not fixed |
-| 7 | New task | 9 fields are shown at once, and the task is visible to the client by default. | Ask for the few needed fields first. | Not fixed |
+| 6 | Manage work, phone | The review list starts about two screens down. | Review comes sooner. | Fixed. The two lists above it are closed rows |
+| 7 | New task | 9 fields are shown at once, and the task is visible to the client by default. | Ask for the few needed fields first. | Fixed. 7 fields; the closed section says what it will save. The default is unchanged |
 | 8 | Company page | "Delete next month's plan" is always a large red button. | Place it somewhere quieter. | Not fixed |
 | 9 | Calendar, phone | Task names under the chosen day were too thin to tap easily. | A full height tap area. | Fixed |
 | 10 | Calendar, phone | Busy days are hard to read and "+24 more" overlaps. | One clear count per day. | Not fixed |
@@ -126,7 +126,7 @@ The two roles have the same screens and the same choices, so this section covers
 | 3 | Task panel | Adding a file took guessing. | A button named "Add a file or link". | Fixed |
 | 4 | Home | The next task is shown again as the first row of the list. | Show it once. | Not fixed |
 | 5 | Task panel | "Accept assignment" and "Start work" are both offered, with no word on how they relate. | Starting also accepts, and the panel says so. The history shows both in one line. | Fixed (decision 5) |
-| 6 | Inbox | A "sent back" notice does not include the reason. | Show the reason. | Not fixed |
+| 6 | Inbox | A "sent back" notice does not include the reason. | Show the reason. | Fixed |
 
 **Operation:** "Nothing can start yet" is clear when a task waits for an earlier step.
 
@@ -178,9 +178,6 @@ The two roles have the same screens and the same choices, so this section covers
 
 ## Suggested next
 
-1. Shorten the Boss's Portfolio tab on a phone.
-2. Ask for fewer fields when creating a task.
-3. Put reviews near the top of Manage work on a phone.
-4. Include the reason in the "sent back" notice.
+The four items listed here (Portfolio length, task form, review list, reason in the notice) are done.
 
 Linux reference pictures for the Staff home and task panel were retaken for this change.

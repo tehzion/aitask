@@ -190,7 +190,7 @@ const ManageWork: React.FC = () => {
         <section aria-labelledby="manage-work-list" className="min-w-0 space-y-4">
           <h2 id="manage-work-list" className="sr-only">{t('Work list')}</h2>
           <AttentionDigest digest={digest} readyToDeliver={readyToDeliver.length} userId={currentUser.id} now={now} onOpen={id => setParam('taskId', id)} />
-          <ReadyToDeliverPanel items={readyToDeliver} canDeliver={canManageServiceCycles(currentUser, rolePermissions)} />
+          <ReadyToDeliverPanel key={jumpTo === 'ready-to-deliver' ? location.key : 'ready'} open={jumpTo === 'ready-to-deliver'} items={readyToDeliver} canDeliver={canManageServiceCycles(currentUser, rolePermissions)} />
           <NextMonthPlansPanel />
           <div id="manage-work-stages" className="scroll-mt-4"><SegmentedTabs<PageTabId>
             items={tabOrder.map(id => ({ id, label: t(TAB_LABEL[id]), count: id === 'past' ? pastCount : work.counts[id] }))}

@@ -71,6 +71,18 @@ export const getLatestRevisionNote = (task: Pick<Task, 'comments' | 'revisionCou
   return comment?.text.slice(REVISION_NOTE_PREFIX.length).trim() || undefined;
 };
 
+/** A notice and the note it is about are saved together; clocks may differ a little. */
+const SAME_REQUEST_MS = 2 * 60 * 1000;
+/** The note left with the revision request that a notice is about, not a later or earlier one. */
+export const getRevisionNoteAt = (task: Pick<Task, 'comments'> | undefined, noticeAt: string): string | undefined => {
+  const at = Date.parse(noticeAt);
+  const gap = (createdAt: string) => Math.abs(Date.parse(createdAt) - at);
+  const [comment] = (task?.comments || [])
+    .filter(item => item.text?.startsWith(REVISION_NOTE_PREFIX) && gap(item.createdAt) <= SAME_REQUEST_MS)
+    .sort((left, right) => gap(left.createdAt) - gap(right.createdAt));
+  return comment?.text.slice(REVISION_NOTE_PREFIX.length).trim() || undefined;
+};
+
 const isWaiting = (task: Task) => !isTerminal(task) && ['Waiting Approval', 'Approved'].includes(task.status);
 
 // Today order (role UX, 10 Nov 2026): overdue, due today, revisions, in

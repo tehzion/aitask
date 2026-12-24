@@ -5,17 +5,19 @@ import type { ReadyDelivery } from '../lib/readyToDeliver';
 import MarkDelivered from './MarkDelivered';
 import { useI18n } from './I18nProvider';
 import { Surface } from './ui';
+import PhoneFold from './PhoneFold';
 
 /**
  * Finished deliverables the PM still has to hand to the client, oldest first.
  * It can be marked delivered here; the title opens the company for the details.
  */
-const ReadyToDeliverPanel: React.FC<{ items: ReadyDelivery[]; canDeliver: boolean; limit?: number }> = ({ items, canDeliver, limit = 6 }) => {
+const ReadyToDeliverPanel: React.FC<{ items: ReadyDelivery[]; canDeliver: boolean; limit?: number; open?: boolean }> = ({ items, canDeliver, limit = 6, open }) => {
   const { t } = useI18n();
   if (items.length === 0) return null;
   return (
+    <PhoneFold title={t('Ready to deliver')} note={items.length} open={open} remember="ready-to-deliver">
     <Surface as="section" id="ready-to-deliver" aria-labelledby="ready-to-deliver-title" className="scroll-mt-24 p-4 sm:p-5">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex items-baseline justify-between gap-3 max-sm:sr-only">
         <h2 id="ready-to-deliver-title" className="text-sm font-semibold text-ink">{t('Ready to deliver')}</h2>
         <span className="text-xs text-muted">{t('ui.readyToDeliverCount', { count: items.length })}</span>
       </div>
@@ -41,6 +43,7 @@ const ReadyToDeliverPanel: React.FC<{ items: ReadyDelivery[]; canDeliver: boolea
       </ul>
       {items.length > limit && <p className="mt-2 text-xs text-muted">{t('ui.showingOldest', { count: limit })}</p>}
     </Surface>
+    </PhoneFold>
   );
 };
 

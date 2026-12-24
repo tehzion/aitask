@@ -66,6 +66,8 @@ const zhCopy: Record<string, string> = {
   'Default task approval': '默认任务审批',
   'Only tasks set to Follow project default use this setting.': '只有设为“跟随项目默认设置”的任务才使用此配置。',
   'Action Centre': '行动中心',
+  'No company is behind this month.': '本月没有进度落后的公司。',
+  'Other companies': '其他公司',
   'Additional details': '更多详情',
   'Choose a saved view': '选择已保存的视图',
   'Decisions and next actions, drawn from your existing work queues.': '来自现有工作队列的待决事项和下一步操作。',

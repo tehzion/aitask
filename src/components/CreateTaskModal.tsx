@@ -325,6 +325,13 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
     ? users.find(user => user.id === rememberedFill.assignedTo)?.name || ''
     : '';
   const rememberedNote = rememberedStillUsed ? [rememberedFill.department, rememberedAssigneeName].filter(Boolean).join(', ') : '';
+  // The closed section still says what it will save, so a default is never a surprise.
+  const chosenDetails = [
+    serviceType,
+    `${t('Priority')}: ${t(priority)}`,
+    t(visibility === 'internal' ? 'Internal only' : 'Visible to client'),
+    users.find(user => user.id === secondaryAssigneeId)?.name,
+  ].filter(Boolean).join(' · ');
   const clearRememberedFill = () => {
     forgetCreateTaskChoice(currentUser?.id);
     setRememberedFill(null);
@@ -676,9 +683,8 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
             </div>
 
-            {/* Client & Customer Info */}
-            <div className="space-y-4 border-t border-slate-200/80 pt-5">
-              <h3 className="text-sm font-semibold text-slate-900">{t('Client and assets')}</h3>
+            {/* A project already names its company, so this is only asked without one. */}
+            {!selectedProject && (!isStaffTaskCreator || clientName) && <div className="space-y-4">
               
               <div>
                 <div>
@@ -700,22 +706,17 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   <select
                     id={clientSelectId}
                     required
-                    disabled={Boolean(selectedProject) || isStaffTaskCreator}
+                    disabled={isStaffTaskCreator}
                     value={clientName} onChange={e => setClientName(e.target.value)}
                     className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 outline-none shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                   >
                     <option value="">{t('Choose a company')}</option>
                     {clientOptions.map(option => <option key={option} value={option}>{option}</option>)}
                   </select>
-                  {selectedProject && (
-                    <p className="text-xs text-slate-500 mt-1">
-                      {t('Company follows')} <span data-i18n-skip>{selectedProject.projectName}</span>.
-                    </p>
-                  )}
                 </div>
               </div>
 
-            </div>
+            </div>}
 
             {/* Assignment & Scheduling */}
             <div className="space-y-4 border-t border-slate-200/80 pt-5">
@@ -771,28 +772,56 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     <p className="text-xs text-red-500 mt-1"><SystemMessage message={assignmentError} /></p>
                   )}
                 </div>
-                {showSecondaryAssignee && (
-                  <label className="block">
-                    <span className={fieldLabel}>{t('Second assignee')} <span className="font-normal text-muted">{t('(Optional)')}</span></span>
-                    <select
-                      value={secondaryAssigneeId}
-                      disabled={!assignedTo}
-                      onChange={event => setSecondaryAssigneeId(event.target.value)}
-                      className={`${inputBase} px-2.5`}
-                    >
-                      <option value="">{t('No second assignee')}</option>
-                      {eligibleHodDelegationStaff(users, rolePermissions).filter(user => user.id !== assignedTo).map(user => (
-                        <option key={user.id} data-i18n-skip value={user.id}>{formatTaskAssigneeName(user, rolePermissions, t('HOD'))}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
               </div>
               {rememberedNote && <p className="-mt-2 flex flex-wrap items-center gap-x-2 text-xs text-slate-500" data-remembered-defaults>
                 <span>{t('ui.lastUsed', { choice: rememberedNote })}</span>
                 <button type="button" onClick={clearRememberedFill} className="min-h-6 font-medium text-blue-700 underline-offset-2 hover:underline">{t('Clear')}</button>
               </p>}
 
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor={startDateInputId} className="block text-sm font-medium text-slate-700 mb-1">{t('Start Date')} <span className="text-red-500">*</span></label>
+                  <input 
+                    id={startDateInputId}
+                    type="date" required
+                    value={startDate} onChange={e => { setStartDate(e.target.value); if (dueSameAsStart) setDueDate(e.target.value); }}
+                    className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 outline-none shadow-sm"
+                  />
+                </div>
+                <div>
+                  <div className="mb-1 flex items-center justify-between gap-3">
+                    <label htmlFor={dueDateInputId} className="block text-sm font-medium text-slate-700">{t('Due Date')}</label>
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                      <input
+                        type="checkbox"
+                        data-testid="due-same-as-start"
+                        checked={dueSameAsStart}
+                        onChange={e => {
+                          setDueSameAsStart(e.target.checked);
+                          if (e.target.checked) setDueDate(startDate);
+                        }}
+                        className="h-4 w-4 rounded border-slate-300 accent-current"
+                      />
+                      {t('Same date')}
+                    </label>
+                  </div>
+                  <input 
+                    id={dueDateInputId}
+                    type="date"
+                    value={dueDate} onChange={e => setDueDate(e.target.value)}
+                    disabled={dueSameAsStart}
+                    aria-describedby={dueDate ? undefined : `${dueDateInputId}-hint`}
+                    className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 outline-none shadow-sm disabled:cursor-not-allowed disabled:opacity-70"
+                  />
+                  {!dueDate && <p id={`${dueDateInputId}-hint`} className="mt-1 text-xs text-slate-500">{t('Without a due date this task is never reported as overdue.')}</p>}
+                </div>
+              </div>
+
+            </div>
+
+            {/* Links and notes */}
+            <details ref={additionalDetailsRef} onInvalidCapture={() => { if (additionalDetailsRef.current) additionalDetailsRef.current.open = true; }}>
+              <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-semibold text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"><span>{t('Additional details')}</span><span className="font-normal text-muted"> · {chosenDetails}</span></summary>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">{t('Service Type')}</label>
@@ -858,52 +887,23 @@ const CreateTaskModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-60 text-slate-500" />
                   </div>
                 </div>
+                {showSecondaryAssignee && (
+                  <label className="block">
+                    <span className={fieldLabel}>{t('Second assignee')} <span className="font-normal text-muted">{t('(Optional)')}</span></span>
+                    <select
+                      value={secondaryAssigneeId}
+                      disabled={!assignedTo}
+                      onChange={event => setSecondaryAssigneeId(event.target.value)}
+                      className={`${inputBase} px-2.5`}
+                    >
+                      <option value="">{t('No second assignee')}</option>
+                      {eligibleHodDelegationStaff(users, rolePermissions).filter(user => user.id !== assignedTo).map(user => (
+                        <option key={user.id} data-i18n-skip value={user.id}>{formatTaskAssigneeName(user, rolePermissions, t('HOD'))}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor={startDateInputId} className="block text-sm font-medium text-slate-700 mb-1">{t('Start Date')} <span className="text-red-500">*</span></label>
-                  <input 
-                    id={startDateInputId}
-                    type="date" required
-                    value={startDate} onChange={e => { setStartDate(e.target.value); if (dueSameAsStart) setDueDate(e.target.value); }}
-                    className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 outline-none shadow-sm"
-                  />
-                </div>
-                <div>
-                  <div className="mb-1 flex items-center justify-between gap-3">
-                    <label htmlFor={dueDateInputId} className="block text-sm font-medium text-slate-700">{t('Due Date')}</label>
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-                      <input
-                        type="checkbox"
-                        data-testid="due-same-as-start"
-                        checked={dueSameAsStart}
-                        onChange={e => {
-                          setDueSameAsStart(e.target.checked);
-                          if (e.target.checked) setDueDate(startDate);
-                        }}
-                        className="h-4 w-4 rounded border-slate-300 accent-current"
-                      />
-                      {t('Same date')}
-                    </label>
-                  </div>
-                  <input 
-                    id={dueDateInputId}
-                    type="date"
-                    value={dueDate} onChange={e => setDueDate(e.target.value)}
-                    disabled={dueSameAsStart}
-                    aria-describedby={dueDate ? undefined : `${dueDateInputId}-hint`}
-                    className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 outline-none shadow-sm disabled:cursor-not-allowed disabled:opacity-70"
-                  />
-                  {!dueDate && <p id={`${dueDateInputId}-hint`} className="mt-1 text-xs text-slate-500">{t('Without a due date this task is never reported as overdue.')}</p>}
-                </div>
-              </div>
-
-            </div>
-
-            {/* Links and notes */}
-            <details ref={additionalDetailsRef} onInvalidCapture={() => { if (additionalDetailsRef.current) additionalDetailsRef.current.open = true; }}>
-              <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-semibold text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">{t('Additional details')}</summary>
               <div className="space-y-4 py-4">
                 <label htmlFor={briefId} className="block text-sm font-medium text-ink">{t('Description')}</label>
                 <textarea id={briefId} rows={3} value={description} onChange={e => setDescription(e.target.value)} className="w-full rounded-lg border border-line bg-surface p-2.5 text-sm text-ink" placeholder={t('Describe the task requirements...')} />

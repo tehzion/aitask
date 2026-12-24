@@ -13,6 +13,12 @@ describe('system notification presentation', () => {
     expect(translated.message).toContain('进行中');
     expect(presentNotification(notice, 'en').message).toBe(notice.message);
   });
+  it('keeps the reviewer\'s reason exactly as written in a sent back notice', () => {
+    const plain = 'Boss Koo requested a revision on "Menu".';
+    expect(presentNotification(notification('Revision Requested', plain), 'zh').message).toBe('Boss Koo请求修订“Menu”。');
+    const reason = 'Use "Sale".\nSee Reason: 2.';
+    expect(presentNotification(notification('Revision Requested', `${plain} Reason: ${reason}`), 'zh').message).toBe(`Boss Koo请求修订“Menu”。原因：${reason}`);
+  });
   it('preserves unknown and freeform messages even when they contain status words', () => {
     const notice = notification('Private note', 'Please keep In Progress and Designer exactly as written.');
     expect(presentNotification(notice, 'zh')).toMatchObject({ title: notice.title, message: notice.message });
