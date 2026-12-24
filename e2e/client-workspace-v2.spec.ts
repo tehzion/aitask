@@ -79,7 +79,7 @@ test('Client 2.0 is approval-first, mobile-safe, and fails closed', async ({ pag
     useStore.setState({ users: useStore.getState().users.map(user => user.role === 'Client' ? user : { ...user, name: 'PRIVATE STAFF IDENTITY' }) });
   });
   await expect(page.getByText('PRIVATE STAFF IDENTITY', { exact: true })).toHaveCount(0);
-  if (seeded.clientId) await expect(page.getByText('Growth Plan', { exact: true })).toBeVisible();
+  if (seeded.clientId) await expect(page.getByRole('link', { name: 'See your services' })).toBeVisible();
   const primaryAction = page.getByRole('link', { name: 'Review deliverable' }).first();
   await expect(primaryAction).toBeVisible();
   const primaryBox = await primaryAction.boundingBox();

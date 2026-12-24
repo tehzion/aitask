@@ -753,7 +753,7 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
           >
             {t('common.cancel')}
           </button>
-          <button
+          <button aria-busy={isSubmitting}
             type="submit" form="create-project-form"
             disabled={isSubmitting || pendingResolution || deletePending}
             className="px-5 py-2.5 text-sm font-medium text-white bg-brand rounded-lg hover:bg-brand/90 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"

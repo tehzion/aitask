@@ -209,7 +209,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
 
   const footer = canReview ? (
     <div className="grid gap-2 sm:grid-cols-2">
-      <Button disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void submitDecision('Approved')} className="min-h-12">
+      <Button aria-busy={isSaving} disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void submitDecision('Approved')} className="min-h-12">
         <CheckCircle2 className="h-4 w-4" />{isSaving ? t('Saving…') : t('Approve delivery')}
       </Button>
       <Button disabled={isSaving || Boolean(pendingSave) || mutationLocked} variant="secondary" onClick={() => void submitDecision('Rejected')} className="min-h-12 border-red-200 text-red-700 hover:bg-red-50">

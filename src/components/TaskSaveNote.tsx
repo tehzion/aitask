@@ -58,7 +58,7 @@ const TaskSaveNote = ({ taskId, className }: { taskId: string; className?: strin
       className,
     )}
   >
-    <Icon className={cn('h-3.5 w-3.5 shrink-0', state === 'saving' && 'motion-safe:animate-spin')} aria-hidden="true" />
+    <Icon className={cn('h-3.5 w-3.5 shrink-0', state === 'saving' && 'motion-safe:animate-spin', state === 'saved' && 'animate-fade-in')} aria-hidden="true" />
     {label}
   </span>;
 };

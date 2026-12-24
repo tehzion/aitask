@@ -72,12 +72,13 @@ test('Account reports include assigned work and exclude other departments', asyn
   });
 
   await expect(reportHeading.locator('..').getByText('Internal workspace', { exact: false })).toBeVisible();
-  const figures = page.getByLabel('Last 4 weeks', { exact: true });
+  const figures = page.locator('dl[aria-label="Last 4 weeks"]');
   await expect(figures.getByText('Due', { exact: true }).locator('..')).toContainText('1');
   await expect(figures.getByText('Still late', { exact: true }).locator('..')).toContainText('0');
 
   // One department needs no department table; its week lists the task.
-  await page.getByRole('region', { name: 'Week by week' }).getByRole('button').click();
+  // The first-visit guide can sit over the row, so use the keyboard.
+  await page.getByRole('region', { name: 'Week by week' }).getByRole('button').press('Enter');
   await expect(page.getByRole('link', { name: 'Account assigned report task' })).toBeVisible();
   await expect(page.getByText('Production task must stay out of Account reports')).toHaveCount(0);
 

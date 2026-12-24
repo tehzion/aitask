@@ -103,7 +103,6 @@ const hasNewClientDate = (task: Task) => {
 
 export const getClientDeliveryStage = (task: Task, now = new Date()): ClientDeliveryStage => {
   if (task.status === 'Cancelled') return 'cancelled';
-  if (task.status === 'Waiting Approval') return 'in_delivery';
   if (task.status === 'Approved') return task.clientApprovalStatus === 'Approved' ? 'in_delivery' : 'needs_review';
   if (task.clientApprovalStatus === 'Approved' && (task.status === 'Completed' || task.isCompleted)) return 'delivered';
   if (task.status === 'Completed' || task.isCompleted) return 'needs_review';
@@ -111,6 +110,7 @@ export const getClientDeliveryStage = (task: Task, now = new Date()): ClientDeli
   if (dueDate && localDateKey(dueDate) < localDateKey(now)) return 'running_late';
   if (hasNewClientDate(task)) return 'timing_changed';
   if (task.status === 'Pending') return 'scheduled';
+  // Includes work with our own reviewer, which a client is not told about.
   return 'in_delivery';
 };
 

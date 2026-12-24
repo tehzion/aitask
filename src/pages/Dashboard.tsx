@@ -500,7 +500,7 @@ const Dashboard: React.FC = () => {
         title={isBossKoo(currentUser) ? t('Agency operations') : currentUser?.role === 'Project Manager' ? t('Portfolio work') : showClientPortal ? t('Home') : t('Dashboard')}
         onboardingTarget="dashboard-overview"
         description={showClientPortal
-          ? <>{t('Deliveries waiting for review, upcoming work, and shared updates for')} <span data-i18n-skip>{currentUser?.companyName || 'your company'}</span>.</>
+          ? <>{t('What needs your review and what is coming up for')} <span data-i18n-skip>{currentUser?.companyName || 'your company'}</span>.</>
           : dashboardDescription}
         action={(
           <div className="flex flex-wrap items-center gap-2.5">

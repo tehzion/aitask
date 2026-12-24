@@ -985,7 +985,7 @@ registerUiTranslations({
   'Company operations': '公司运营',
   'Agency operations': '机构运营',
   'Open delivery tracker': '打开交付跟踪器',
-  'Deliveries waiting for review, upcoming work, and shared updates for': '等待您审阅的交付内容、即将开始的工作，以及共享更新：',
+  'What needs your review and what is coming up for': '待您审阅的内容和即将交付的工作：',
   'Plan details, months, deliverables, and shared files.': '方案详情、月份、交付物和共享文件。',
   'Plan details': '方案详情',
   'Renewal date': '续约日期',
@@ -2211,4 +2211,8 @@ registerUiTranslations({
   'Planned for an earlier month': '原计划在更早的月份交付',
   'See your services': '查看您的服务',
   'Also waiting on you': '其他待您处理的事项',
+  'Reload': '重新加载',
+  'This is taking longer than usual.': '所需时间比平常长。',
+  'Still saving. This is taking longer than usual. Please keep this page open.': '仍在保存，所需时间比平常长。请不要关闭此页面。',
+  'Still uploading. Large files can take a few minutes. Please keep this page open.': '仍在上传。较大的文件可能需要几分钟，请不要关闭此页面。',
 });

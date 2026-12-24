@@ -43,7 +43,7 @@ const seedBoss = async (page: Page, time = '2026-10-07T07:00:00Z') => {
 
 const expectReportMetric = async (page: Page, label: string, value: number) => {
   // The headline figures, then the column of the current week for the rest.
-  const figure = page.getByLabel('Last 4 weeks', { exact: true }).getByText(label, { exact: true });
+  const figure = page.locator('dl[aria-label="Last 4 weeks"]').getByText(label, { exact: true });
   if (label === 'Not due yet') {
     const table = page.getByRole('region', { name: 'Week by week' });
     const column = (await table.getByRole('columnheader').allTextContents()).indexOf(label);

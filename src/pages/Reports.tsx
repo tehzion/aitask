@@ -21,7 +21,6 @@ import MonthlyOperationalReport from '../components/MonthlyOperationalReport';
 import DueWorkTable, { type DueWorkRow } from '../components/DueWorkTable';
 import DeliveryQualityPanel from '../components/DeliveryQualityPanel';
 
-
 type ReportView = 'weeks' | 'monthly' | 'quality';
 
 const Reports: React.FC = () => {
@@ -41,7 +40,9 @@ const Reports: React.FC = () => {
   const dueTasks = performance.flatMap(week => week.tasks);
 
   const formatWeekLabel = (week: { start: Date; end: Date; isCurrent: boolean }) => {
-    const range = `${formatLocalizedDate(week.start, locale)} – ${formatLocalizedDate(week.end, locale)}`;
+    // The years are in the range under the page title.
+    const day = (value: Date) => formatLocalizedDate(value, locale).replace(locale === 'zh' ? /^\d+年/ : / \d+$/, '');
+    const range = `${day(week.start)} – ${day(week.end)}`;
     return week.isCurrent ? locale === 'zh' ? `${range}（${t('In progress')}）` : `${range} (${t('In progress')})` : range;
   };
 

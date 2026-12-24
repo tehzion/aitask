@@ -170,7 +170,7 @@ test('Customer progress uses the current plan and period while preserving delive
     useStore.setState({ clientPlans: [plan], serviceCycles: cycles, deliverables: [deliverable, { ...deliverable, id: 'delivered-output', status: 'Delivered' }, { ...deliverable, id: 'planned-output', status: 'Planned' }, { ...deliverable, id: 'planned-output-2', status: 'Planned' }, ...cycles.filter(item => item.id !== cycle.id).map(item => ({ ...deliverable, id: `output-${item.id}`, cycleId: item.id, status: 'Delivered' }))] });
   });
   await page.goto('/');
-  await expect(page.getByText('50%', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('2 of 4 done', { exact: true })).toBeVisible();
   await page.goto('/clients/role-company');
   await expect(page.getByText('50%', { exact: true }).first()).toBeVisible();
   await page.evaluate(async () => { const { useStore } = await import('/src/store/index.ts'); useStore.setState({ serviceCycles: useStore.getState().serviceCycles.filter(item => item.id !== 'current-cycle') }); });
@@ -178,7 +178,7 @@ test('Customer progress uses the current plan and period while preserving delive
   await expect(page.getByRole('progressbar')).toHaveCount(0);
   await page.goto('/');
   await expect(page.getByText('No month in progress', { exact: true })).toBeVisible();
-  await expect(page.getByText('50%', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^\d+ of \d+ done$/)).toHaveCount(0);
 });
 
 test('Customer workspace retry reconciles submitted feedback while retaining a newer draft', async ({ page }) => {

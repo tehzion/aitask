@@ -225,10 +225,6 @@ test('Account reports remain scoped to assigned work', async ({ page }) => {
   await expect(page.getByRole('row').filter({ hasText: 'Video Editor' })).toHaveCount(0);
   await expect(page.getByRole('row').filter({ hasText: 'Operation' })).toHaveCount(0);
 });
-  await expect(accountRow).toContainText('1');
-  await expect(page.getByRole('row').filter({ hasText: 'Video Editor' })).toHaveCount(0);
-  await expect(page.getByRole('row').filter({ hasText: 'Operation' })).toHaveCount(0);
-});
 
 test('assigned Staff can open only the service client linked to their work', async ({ page }) => {
   await signIn(page, 'OPERATION');

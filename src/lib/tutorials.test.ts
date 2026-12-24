@@ -1,3 +1,4 @@
+import '../test/chinese';
 import { describe, expect, it } from 'vitest';
 import { getLearningTrack, getVisibleTutorials, searchTutorials, tutorials } from './tutorials';
 

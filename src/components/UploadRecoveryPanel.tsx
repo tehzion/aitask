@@ -48,7 +48,7 @@ export default function UploadRecoveryPanel() {
     <h2 className="font-semibold text-ink">{t('Upload recovery')}</h2>
     <p className="mt-1 text-sm text-muted">{t('Check unresolved uploads before discarding them. Saved attachments are protected.')}</p>
     <ul className="my-3 space-y-1 text-sm text-ink">{files.map(file => <li key={file.path}><span data-i18n-skip>{file.fileName}</span> · {t('Needs confirmation')}</li>)}</ul>
-    <div className="flex flex-wrap gap-2"><Button variant="secondary" disabled={busy || !files.length} onClick={() => void run(false)}>{busy ? t('Loading…') : t('Check upload status')}</Button><Button variant="secondary" disabled={busy || !files.length} onClick={() => setConfirmDiscard(true)}>{t('Discard unresolved uploads')}</Button></div>
+    <div className="flex flex-wrap gap-2"><Button aria-busy={busy} variant="secondary" disabled={busy || !files.length} onClick={() => void run(false)}>{busy ? t('Loading…') : t('Check upload status')}</Button><Button variant="secondary" disabled={busy || !files.length} onClick={() => setConfirmDiscard(true)}>{t('Discard unresolved uploads')}</Button></div>
     {feedback && <div className="mt-3 text-sm text-muted" role={feedback.tone === 'error' ? 'alert' : 'status'}><p><SystemMessage message={feedback.message} /></p>{detail && <p className="mt-1"><SystemMessage message={detail} /></p>}</div>}
   </section>
   {confirmDiscard && <ConfirmDialog

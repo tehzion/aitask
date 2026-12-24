@@ -50,6 +50,8 @@ const ClientLink: React.FC = () => {
     }
     setError(null);
     setIsOpening(true);
+    // Fetch the workspace frame while the link is checked. A failed early download is reported when it opens.
+    void import('../components/Layout').catch(() => undefined);
     const result = await signIn(token, digits);
     if (result.ok) {
       navigate(result.taskId ? notificationRouteToPath({ page: 'tasks', entityId: result.taskId }) : '/', { replace: true });

@@ -80,7 +80,7 @@ const ClientSpecialNotes = ({ client }: { client: ClientProfile }) => {
           {error && <p role="alert" className="text-sm text-[rgb(var(--calm-danger))]">{t(error)}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" disabled={saving} onClick={() => { setDraft(saved); setEditing(false); setError(''); }}>{t('Cancel')}</Button>
-            <Button disabled={saving || draft === saved} onClick={() => void save()}>{saving ? t('Saving…') : t('Save notes')}</Button>
+            <Button aria-busy={saving} disabled={saving || draft === saved} onClick={() => void save()}>{saving ? t('Saving…') : t('Save notes')}</Button>
           </div>
         </div>
       ) : saved

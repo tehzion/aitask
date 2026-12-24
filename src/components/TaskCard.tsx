@@ -172,7 +172,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, allTasks, users = [], 
         {quickAction?.label === nextStep ? <span /> : <span className="text-sm font-semibold text-ink"><span className="font-medium text-muted">{t('Next')}:</span> {t(nextStep)}</span>}
         {quickAction
           // Sits above the card's full-size open target, so it acts without opening the task.
-          ? <button
+          ? <button aria-busy={quickAction.busy}
             type="button"
             disabled={quickAction.busy}
             aria-label={`${t(quickAction.label)}: ${task.title}`}

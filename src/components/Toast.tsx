@@ -32,8 +32,7 @@ const ToastItem: React.FC<{ toast: ToastType }> = ({ toast }) => {
       className={cn(
         // Clicks pass through the message to the page below (a toast often sits over
         // a dialog's action buttons); only its close button takes the pointer.
-        'flex w-full min-w-0 items-center gap-3 rounded-lg p-4 shadow-[0_10px_24px_rgba(15,23,42,0.12)] pointer-events-none transition-all duration-300 md:w-auto md:min-w-[300px] md:max-w-sm',
-        '',
+        'flex w-full min-w-0 items-center gap-3 rounded-lg p-4 shadow-[0_10px_24px_rgba(15,23,42,0.12)] pointer-events-none animate-fade-in md:w-auto md:min-w-[300px] md:max-w-sm',
         bgClasses[toast.type]
       )}
     >

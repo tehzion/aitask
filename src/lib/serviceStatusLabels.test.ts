@@ -1,3 +1,4 @@
+import '../test/chinese';
 import { describe, expect, it } from 'vitest';
 import type { ClientPlanStatus, ServiceCycleStatus } from '../types';
 import { translateUiText } from './i18n';

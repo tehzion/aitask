@@ -85,7 +85,7 @@ const TutorialFeedback: React.FC<TutorialFeedbackProps> = ({ tutorialId, userId 
               <label className="block pt-1"><span className="text-xs font-semibold text-muted">{t('Tell us more (optional)')}</span><textarea value={comment} onChange={event => setComment(event.target.value.slice(0, 2000))} maxLength={2000} rows={2} className="mt-1 min-h-11 w-full rounded-control border border-line bg-canvas px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/25" /></label>
             </fieldset>}
             {selection === true && <p className="mt-3 text-sm text-muted">{t('Thanks for the quick signal.')}</p>}
-            {selection !== null && <Button variant="secondary" className="mt-3" onClick={() => void submit()} disabled={saving}>{saving ? t('Saving...') : t('Send feedback')}</Button>}
+            {selection !== null && <Button aria-busy={saving} variant="secondary" className="mt-3" onClick={() => void submit()} disabled={saving}>{saving ? t('Saving...') : t('Send feedback')}</Button>}
             {status === 'saved' && <p role="status" className="mt-3 flex items-center gap-1.5 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{t('Thanks — your feedback was saved.')}</p>}
             {status === 'error' && <p role="alert" className="mt-3 text-sm text-red-700">{t('Unable to save tutorial feedback. Please try again.')}</p>}
           </>}

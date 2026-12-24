@@ -39,8 +39,8 @@ const DueWorkTable: React.FC<{ title: string; firstColumn: string; rows: DueWork
       <table className="w-full border-t border-line/70 text-left text-sm">
         <thead className="text-xs text-muted">
           <tr>
-            <th scope="col" className="px-4 py-2 font-semibold sm:px-5">{firstColumn}</th>
-            {columns.map(column => <th key={column.label} scope="col" className={cn('px-2 py-2 text-right font-semibold sm:px-4', column.wide && 'hidden md:table-cell')}>{t(column.label)}</th>)}
+            <th scope="col" className="whitespace-nowrap px-4 py-2 font-semibold sm:px-5">{firstColumn}</th>
+            {columns.map(column => <th key={column.label} scope="col" className={cn('whitespace-nowrap px-2 py-2 text-right font-semibold sm:px-4', column.wide && 'hidden md:table-cell')}>{t(column.label)}</th>)}
           </tr>
         </thead>
         <tbody className="divide-y divide-line/70">
