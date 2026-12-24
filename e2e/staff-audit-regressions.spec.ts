@@ -69,8 +69,14 @@ test('A background refresh does not swallow the review update click or move the 
   const ask = sheet.getByRole('button', { name: 'Request review update', exact: true }).first();
   await expect(ask).toBeEnabled();
   await ask.scrollIntoViewIfNeeded();
-  // The sheet slides in; measure once it has stopped.
-  await ask.click({ trial: true });
+  // The sheet slides in and its sections load; measure once nothing moves.
+  let lastTop = -1;
+  await expect.poll(async () => {
+    const top = (await ask.boundingBox())!.y;
+    const still = top === lastTop;
+    lastTop = top;
+    return still;
+  }, { intervals: [300] }).toBe(true);
   const before = (await ask.boundingBox())!;
   await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
   await page.mouse.down();

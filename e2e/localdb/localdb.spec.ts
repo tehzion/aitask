@@ -272,7 +272,17 @@ test('timing: plain task create from the project', async ({ page }) => {
   let reloads = 0;
   page.on('request', r => { if (r.url().includes('/auth/v1/user')) reloads += 1; });
   await dialog.getByRole('button', { name: 'Create & open task', exact: true }).click();
-  await expect(dialog).toHaveCount(0, { timeout: 30_000 });
+  await expect(dialog).toHaveCount(0, { timeout: 30_000 }).catch(async error => {
+    // Say why the form stayed open; the screenshot is not kept by the check.
+    console.log('[info] create form', JSON.stringify({
+      messages: await page.locator('[role=status],[role=alert]').allInnerTexts(),
+      buttons: await dialog.getByRole('button').allInnerTexts(),
+      fields: await dialog.locator('input,select').evaluateAll(items => items.map(item => (item as HTMLInputElement).value)),
+      backend: await page.evaluate(async () => { const { useStore } = await import('/src/store/index.ts'); const b = useStore.getState().backend; return [b.status, b.isSaving, b.isPulling, b.hasLocalChanges, b.pendingMutations, b.errorCode, b.error]; }),
+      saved: sql(`select count(*) from aitask_entities where entity_type='task' and data->>'title'='Plain unlinked task'`),
+    }));
+    throw error;
+  });
   console.log('[timing] plain create closed after', Date.now() - clicked, 'ms; auth/user calls', reloads);
 });
 
