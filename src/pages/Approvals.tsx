@@ -1225,9 +1225,6 @@ const Approvals: React.FC = () => {
     <div className={pageShell}>
       <PageHeader
         title={projectManager && !superAdmin ? t('Team members') : t('Approvals')}
-        description={projectManager && !superAdmin
-          ? t('Invite HOD and Staff accounts and manage who works on your projects.')
-          : t('Review access requests and manage workspace members, roles, and decisions.')}
         onboardingTarget="approvals-overview"
         action={(superAdmin || projectManager) ? (
           <Button onClick={() => setIsAddUserOpen(true)} disabled={isActionSaving || backend.isSaving}>
@@ -1250,7 +1247,7 @@ const Approvals: React.FC = () => {
         <MetricCard title={t('Recent decisions')} value={historyRegs.length} icon={History} tone="slate" footer={t('Approved or rejected')} />
       </section>}
 
-      {projectManager && <section className="rounded-panel border border-line bg-surface p-5"><h2 className="font-semibold text-ink">{t('Manage team')}</h2><p className="mt-1 text-sm leading-6 text-muted">{t('Invite HOD and Staff accounts, then assign them only to projects under your authority. Shared accounts keep their other project memberships.')}</p><div className="mt-3 flex flex-wrap gap-2">{managedProjects.map(project => <Badge key={project.id} tone="slate"><span data-i18n-skip>{project.projectName}</span></Badge>)}</div></section>}
+      {projectManager && <section className="rounded-panel border border-line bg-surface p-5"><h2 className="font-semibold text-ink">{t('Your projects')}</h2><div className="mt-3 flex flex-wrap gap-2">{managedProjects.map(project => <Badge key={project.id} tone="slate"><span data-i18n-skip>{project.projectName}</span></Badge>)}</div></section>}
 
       <SegmentedTabs
         items={(superAdmin ? approvalTabItems : approvalTabItems.filter(item => item.id === 'members')).map(item => ({
@@ -1313,7 +1310,6 @@ const Approvals: React.FC = () => {
               </IconButton>
             )}
           </div>
-          <p className="mt-2 text-xs text-muted">{t('Oldest requests appear first so aging access requests stay visible.')}</p>
         </div>
 
         {selectedBulkRegIds.size > 0 && (
@@ -1553,7 +1549,6 @@ const Approvals: React.FC = () => {
           <div className="max-w-sm">
             <ChevronRight className="mx-auto h-8 w-8 text-accent/60" aria-hidden="true" />
             <h2 className="mt-4 text-base font-semibold text-ink">{t('Select a registration to review')}</h2>
-            <p className="mt-2 text-sm leading-6 text-muted">{t('Choose an applicant from the queue to inspect their request and assign access.')}</p>
           </div>
         </aside>
       )}
@@ -1565,7 +1560,6 @@ const Approvals: React.FC = () => {
           <ShieldCheck className="w-5 h-5 text-blue-600" />
           <div>
             <h2 className="text-lg font-semibold text-slate-800">{t('Roles & Permissions')}</h2>
-            <p className="text-sm text-slate-500">{t('Manage Project Manager, HOD, Staff, and Client access. Boss Koo powers and HOD scope stay protected.')}</p>
           </div>
         </div>
 
@@ -1739,7 +1733,6 @@ const Approvals: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/80 px-4 py-4 sm:px-5">
             <div>
               <h2 className="text-base font-semibold text-ink sm:text-lg">{t('Decision history')}</h2>
-              <p className="mt-1 text-sm text-muted">{t('Review previously approved and rejected access requests.')}</p>
             </div>
             <Badge tone="slate">{historyRegs.length} {t('decisions')}</Badge>
           </div>

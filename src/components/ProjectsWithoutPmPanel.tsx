@@ -62,7 +62,7 @@ const ProjectsWithoutPmPanel = ({ embedded = false }: { embedded?: boolean }) =>
   if (!isBossKoo(currentUser) || rows.length === 0) return null;
   return <Surface className="overflow-hidden" aria-labelledby="projects-without-pm-title">
     <div className="flex items-start justify-between gap-3 border-b border-line/70 px-5 py-4">
-      <div><h2 id="projects-without-pm-title" className={embedded ? 'sr-only' : 'text-base font-semibold text-ink'}>{t('Projects without a Project Manager')}</h2><p className="mt-1 text-sm text-muted">{t('Assign a Project Manager so someone runs each project and approves its work.')}</p></div>
+      <div><h2 id="projects-without-pm-title" className={embedded ? 'sr-only' : 'text-base font-semibold text-ink'}>{t('Projects without a Project Manager')}</h2></div>
       {!embedded && <CountLabel>{rows.length}</CountLabel>}
     </div>
     <ul className="divide-y divide-line/60">{rows.slice(0, 8).map(row => <AssignRow key={row.project.id} project={row.project} openTasks={row.openTasks} />)}</ul>

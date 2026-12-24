@@ -89,7 +89,6 @@ const AgencyReports: React.FC = () => {
     <div className={pageShell}>
       <PageHeader
         title={t('Reports')}
-        description={t('Due work, monthly totals and delivery quality for the work you can see.')}
         onboardingTarget="reports-overview"
         meta={(
           <>

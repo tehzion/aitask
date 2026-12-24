@@ -5,6 +5,7 @@ import { useMonthlyServiceCycles } from '../hooks/useMonthlyServiceCycles';
 import { hasBlockingUnsavedChanges, hasUnsavedChanges, configurePendingWork, subscribeUnsavedChanges } from '../lib/unsavedChanges';
 import { clearWorkspaceSession, startBackendAutoSync, stopBackendAutoSync, useStore } from '../store';
 import { shouldUseSecureSupabase, supabase } from '../lib/supabaseClient';
+import { hasStoredSignIn } from '../lib/startupConnection';
 import { useI18n } from '../components/I18nProvider';
 
 /**
@@ -64,6 +65,9 @@ export const useAppLifecycle = () => {
   useEffect(() => {
     if (!shouldUseSecureSupabase()) return;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      // An expired sign-in that could not be renewed offline is still stored: it is
+      // not a sign-out, and opening the workspace reports the connection instead.
+      if (event === 'INITIAL_SESSION' && !session && hasStoredSignIn()) return;
       if (event === 'SIGNED_OUT' || !session?.user) {
         clearWorkspaceSession();
         return;

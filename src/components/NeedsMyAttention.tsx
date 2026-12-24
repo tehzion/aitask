@@ -106,7 +106,6 @@ const NeedsMyAttention: React.FC<NeedsMyAttentionProps> = ({ excludeProjectRisks
       <div className="flex flex-col gap-1 border-b border-line/70 px-5 py-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 id="needs-attention-title" className="text-base font-semibold text-ink">{t('Needs my attention')}</h2>
-          <p className="mt-1 text-sm text-muted">{t('Decisions and risks that need you today.')}</p>
         </div>
         <Link to="/tasks" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-accent hover:underline">
           {t('Open work')} <ArrowRight className="h-4 w-4" aria-hidden="true" />

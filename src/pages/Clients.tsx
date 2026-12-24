@@ -818,7 +818,6 @@ const Clients: React.FC = () => {
     <div className={pageShell}>
       <PageHeader
         title={isClientUser ? t('Company profile') : t('Companies')}
-        description={isClientUser ? t('Review your company details, services, contacts, and linked work.') : canSeeAllClients ? t('How each company is doing this month. Contacts and staff are under Details.') : t('Companies in your portfolio.')}
         onboardingTarget="projects-overview"
         meta={<div role="group" aria-label={t('Company summary')} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {([[t('Companies'), clients.length], [t('Open tasks'), openTasks]]

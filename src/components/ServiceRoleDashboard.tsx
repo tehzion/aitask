@@ -36,9 +36,9 @@ type WorkspaceTask = ReturnType<typeof useStore.getState>['tasks'][number];
 
 const DeliveryReviewPanel = React.lazy(() => import('./DeliveryReviewPanel'));
 
-const WorkbenchHeader = ({ id, title, description, action }: { id: string; title: string; description: string; action?: React.ReactNode }) => (
+const WorkbenchHeader = ({ id, title, action }: { id: string; title: string; action?: React.ReactNode }) => (
   <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-    <div><h2 id={id} className="text-xl font-semibold tracking-tight text-ink">{title}</h2><p className="mt-1 max-w-[65ch] text-sm leading-6 text-muted">{description}</p></div>
+    <div><h2 id={id} className="text-xl font-semibold tracking-tight text-ink">{title}</h2></div>
     {action}
   </div>
 );
@@ -86,7 +86,7 @@ const TaskQueueContent = ({ title, tasks, empty }: { title: string; tasks: Works
           key={task.id}
           titleI18nSkip={false}
           descriptionI18nSkip={false}
-          title={<Link to={`/tasks?taskId=${encodeURIComponent(task.id)}`} className="hover:text-accent"><span data-i18n-skip>{task.title}</span></Link>}
+          title={<Link to={`/tasks?taskId=${encodeURIComponent(task.id)}`} className="min-h-6 hover:text-accent"><span data-i18n-skip>{task.title}</span></Link>}
           description={<><span data-i18n-skip>{task.clientName}</span> · {dueDate ? formatLocalizedDate(dueDate, locale) : t('No deadline')}</>}
           meta={task.responsibleHodId
             ? `${t('Responsible HOD')}: ${users.find(user => user.id === task.responsibleHodId)?.name || t('Unavailable member')} · ${t(getAssignmentStateLabel(task))}${assignmentOverdue ? ` · ${t('Overdue assignment')}` : ''}`
@@ -255,7 +255,7 @@ const ServiceRoleDashboard = () => {
   if (persona === 'production') {
     const open = myTasks.filter(isTaskOpen);
     return <section className="space-y-5" aria-labelledby="production-workbench-title">
-      <WorkbenchHeader id="production-workbench-title" title={t('Assigned production work')} description={t('Deadlines, revisions, review queues, and completed output.')} />
+      <WorkbenchHeader id="production-workbench-title" title={t('Assigned production work')} />
       <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]"><SpotlightMetric label={t('My open tasks')} value={open.length} icon={Clock3} detail={t('Only tasks assigned to you are included.')} /><StatGroup className="grid-cols-3"><CompactStat label={t('Overdue')} value={overdue.length} icon={AlertTriangle} tone="danger" /><CompactStat label={t('Revisions')} value={revisions.length} icon={FileCheck2} tone="warning" /><CompactStat label={t('Completed')} value={completed.length} icon={CheckCircle2} tone="success" /></StatGroup></div>
       <div className="grid gap-4 xl:grid-cols-[1.25fr_1fr]"><TaskQueue title={t('Deadline')} tasks={[...open].sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'))} empty={t('No assigned deadlines.')} /><TaskQueue title={t('Revision / internal review')} tasks={[...revisions, ...waitingInternal.filter(task => !revisions.some(item => item.id === task.id))]} empty={t('No revision or review work.')} /></div>
       <React.Suspense fallback={null}><DeliveryReviewPanel /></React.Suspense>
@@ -263,15 +263,15 @@ const ServiceRoleDashboard = () => {
   }
 
   if (persona === 'operation') return <section className="space-y-5" aria-labelledby="operation-workbench-title">
-    <WorkbenchHeader id="operation-workbench-title" title={t('Production queue')} description={t('Delivery deadlines, review handoffs, and team workload.')} action={<Link to="/calendar" className="inline-flex min-h-10 items-center gap-2 rounded-control px-3 text-sm font-semibold text-accent hover:bg-accent-soft"><CalendarDays className="h-4 w-4" />{t('Open schedule')}</Link>} />
+    <WorkbenchHeader id="operation-workbench-title" title={t('Production queue')} action={<Link to="/calendar" className="inline-flex min-h-10 items-center gap-2 rounded-control px-3 text-sm font-semibold text-accent hover:bg-accent-soft"><CalendarDays className="h-4 w-4" />{t('Open schedule')}</Link>} />
     <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]"><SpotlightMetric label={t('Due today')} value={dueToday.length} icon={Clock3} detail={<>{overdue.length} {t('overdue tasks require attention.')}</>} /><StatGroup className="grid-cols-3"><CompactStat label={t('Overdue')} value={overdue.length} icon={AlertTriangle} tone="danger" /><CompactStat label={t('Internal review')} value={waitingInternal.length} icon={FileCheck2} tone="warning" /><CompactStat label={t('Client approval')} value={waitingClient.length} icon={UsersRound} /></StatGroup></div>
     <div className="grid gap-4 xl:grid-cols-3"><TaskQueue title={t('Urgent today')} tasks={[...overdue, ...dueToday]} empty={t('No urgent production work.')} /><TaskQueue title={t('Internal review')} tasks={waitingInternal} empty={t('The internal review queue is clear.')} /><TaskQueue title={t('Client approval')} tasks={waitingClient} empty={t('No client approval is waiting.')} /></div>
-    <Surface className="overflow-hidden"><div className="border-b border-line/70 px-5 py-4"><h3 className="font-semibold text-ink">{t('Team handoffs')}</h3><p className="mt-1 text-sm text-muted">{t('Open work and delivered output by person.')}</p></div><div className="grid divide-y divide-line/60 sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">{workers.slice(0, 4).map(item => <div key={item.user.id} className="p-4"><p data-i18n-skip className="font-semibold text-ink">{item.user.name}</p><p className="mt-1 text-xs text-muted">{item.open} {t('open')} · {item.completed} {t('completed')}</p><ProgressBar className="mt-4" label={t('Delivered output')} value={item.delivered} max={Math.max(1, item.completed)} /></div>)}</div></Surface>
+    <Surface className="overflow-hidden"><div className="border-b border-line/70 px-5 py-4"><h3 className="font-semibold text-ink">{t('Team handoffs')}</h3></div><div className="grid divide-y divide-line/60 sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">{workers.slice(0, 4).map(item => <div key={item.user.id} className="p-4"><p data-i18n-skip className="font-semibold text-ink">{item.user.name}</p><p className="mt-1 text-xs text-muted">{item.open} {t('open')} · {item.completed} {t('completed')}</p><ProgressBar className="mt-4" label={t('Delivered output')} value={item.delivered} max={Math.max(1, item.completed)} /></div>)}</div></Surface>
     <React.Suspense fallback={null}><DeliveryReviewPanel /></React.Suspense>
   </section>;
 
   if (persona === 'account') return <section className="space-y-5" aria-labelledby="account-workbench-title">
-    <WorkbenchHeader id="account-workbench-title" title={t('Accounts')} description={t('Client plans, renewals, commercial records, and delivery output.')} />
+    <WorkbenchHeader id="account-workbench-title" title={t('Accounts')} />
     <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]"><SpotlightMetric label={t('Monthly management value')} value={canSeePrices ? formatMoney(contractedMonthly, 'MYR', locale) : t('Restricted')} icon={WalletCards} detail={<>{activePlans.length} {t(activePlans.length === 1 ? 'active client package.' : 'active client packages.')}</>} /><StatGroup className="grid-cols-3"><CompactStat label={t('Active packages')} value={activePlans.length} icon={UsersRound} /><CompactStat label={t('Contract reminders')} value={renewalPlans.length} icon={CalendarDays} tone="warning" /><CompactStat label={t('Delivered outputs')} value={delivered.length} icon={CheckCircle2} tone="success" /></StatGroup></div>
     <div className="grid gap-4 xl:grid-cols-2"><Surface className="overflow-hidden"><div className="border-b border-line/70 px-5 py-4"><h3 className="font-semibold text-ink">{t('Plans and renewals')}</h3></div><div className="divide-y divide-line/60">{activePlans.map(plan => { const contractEnd = parseOptionalDate(plan.contractEndDate); return <DataRow key={plan.id} titleI18nSkip={false} descriptionI18nSkip={false} title={<Link to={`/clients/${encodeURIComponent(plan.clientId)}`} className="hover:text-accent"><span data-i18n-skip>{plan.clientName}</span></Link>} description={<><span data-i18n-skip>{plan.name}</span> · {t('renewal')} {contractEnd ? formatLocalizedDate(contractEnd, locale) : t('not set')}</>} action={canSeePrices ? <span className="calm-number text-sm font-semibold text-ink">{formatMoney(store.servicePricingSnapshots.find(item => item.parentId === plan.id)?.totalMinor || 0, 'MYR', locale)}</span> : undefined} />; })}</div></Surface><Surface className="overflow-hidden"><div className="border-b border-line/70 px-5 py-4"><h3 className="font-semibold text-ink">{t('Delivery output by worker')}</h3></div><div className="divide-y divide-line/60">{workers.map(item => <DataRow key={item.user.id} titleI18nSkip={false} descriptionI18nSkip={false} title={<span data-i18n-skip>{item.user.name}</span>} description={<span data-i18n-skip>{item.user.workerType || t('employee')}</span>} action={<span className="calm-number text-xs text-muted">{item.completed} {t('tasks')} · {item.delivered} {t('delivered')}</span>} />)}</div></Surface></div>
     <React.Suspense fallback={null}><DeliveryReviewPanel /></React.Suspense>
@@ -342,7 +342,7 @@ const ServiceRoleDashboard = () => {
       </Surface>}
       {renewingSoon.length > 0 && <Surface className="overflow-hidden" aria-labelledby="pm-renewals-title">
         <div className="flex items-start justify-between gap-3 border-b border-line/70 px-5 py-4">
-          <div><h3 id="pm-renewals-title" className="font-semibold text-ink">{t('Renewals in the next 30 days')}</h3><p className="mt-1 text-sm text-muted">{t('Their recent delivery record, to prepare the renewal conversation.')}</p></div>
+          <div><h3 id="pm-renewals-title" className="font-semibold text-ink">{t('Renewals in the next 30 days')}</h3></div>
           <CountLabel>{renewingSoon.length}</CountLabel>
         </div>
         <ul className="divide-y divide-line/60">{renewingSoon.map(({ plan, days }) => <li key={plan.id} className="flex items-start justify-between gap-3 px-5 py-3">
@@ -362,7 +362,7 @@ const ServiceRoleDashboard = () => {
       </section>}
       <Surface className="overflow-hidden" aria-labelledby="project-health-title">
         <div className="flex items-center justify-between gap-3 border-b border-line/70 px-5 py-4">
-          <div><h3 id="project-health-title" className="font-semibold text-ink">{t('Your projects')}</h3><p className="mt-1 text-sm text-muted">{t('Riskiest first. Open a project to see its tasks.')}</p></div>
+          <div><h3 id="project-health-title" className="font-semibold text-ink">{t('Your projects')}</h3></div>
           <CountLabel>{projectRows.length}</CountLabel>
         </div>
         <div className="divide-y divide-line/60">
@@ -403,7 +403,7 @@ const ServiceRoleDashboard = () => {
   }
 
   return <section className="space-y-4" aria-labelledby="management-workbench-title">
-    <WorkbenchHeader id="management-workbench-title" title={t('Company operations')} description={t("Contract value and this month's delivery for each company with a running plan.")} />
+    <WorkbenchHeader id="management-workbench-title" title={t('Company operations')} />
     <MetricStrip label={t('Company operations')} items={[
       { label: t('Contracted monthly value'), value: formatMoney(contractedMonthly, 'MYR', locale) },
       { label: t('Active companies'), value: activePlans.length, to: '/clients' },
@@ -413,14 +413,14 @@ const ServiceRoleDashboard = () => {
       { label: t('Months to tidy up'), value: monthsToTidy.length, to: '/clients', tone: monthsToTidy.length ? 'warning' : undefined },
     ]} />
     {store.currentUser?.isSuperAdmin && <Surface className="overflow-hidden" aria-labelledby="company-health-title">
-      <div className="border-b border-line/70 px-5 py-4"><h3 id="company-health-title" className="font-semibold text-ink">{t('Company health')}</h3><p className="mt-1 text-sm text-muted">{t('Open issues by company, as of now.')}</p></div>
+      <div className="border-b border-line/70 px-5 py-4"><h3 id="company-health-title" className="font-semibold text-ink">{t('Company health')}</h3></div>
       {clientHealth.length ? <ul className="divide-y divide-line/60">{clientHealth.map(({ item, overdueMonths, unpublished, missingHod, oldReviews }) => <li key={item.clientId} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"><Link to={`/clients/${encodeURIComponent(item.clientId)}`} data-i18n-skip className="font-semibold text-ink hover:text-accent">{item.clientName}</Link><span className="text-muted">{t('Overdue months')}: {overdueMonths} · {t('Never started')}: {unpublished} · {t('Projects without HOD')}: {missingHod} · {t('Reviews over 2 days')}: {oldReviews}</span></li>)}</ul> : <p className="px-5 py-4 text-sm text-muted">{t('No open issues.')}</p>}
     </Surface>}
     <MonthsToTidyPanel months={monthsToTidy} deliverables={store.deliverables} todayKey={getTodayInputDate(now)} canManage={canManageServiceCycles(store.currentUser, store.rolePermissions)} />
     {store.currentUser?.isSuperAdmin && <StaffingGapsPanel users={store.users} projects={store.projects} tasks={store.tasks} />}
     <Surface className="overflow-hidden">
       <div className="flex items-center justify-between border-b border-line/70 px-5 py-4">
-        <div><h3 className="font-semibold text-ink">{t('Monthly deliverables')}</h3><p className="mt-1 text-sm text-muted">{t("This month's delivery progress for each company with a running plan.")}</p></div>
+        <div><h3 className="font-semibold text-ink">{t('Monthly deliverables')}</h3></div>
         <CountLabel>{activeCompanies.length}</CountLabel>
       </div>
       <div className="divide-y divide-line/60">

@@ -69,7 +69,6 @@ const ManagementOverview: React.FC = () => {
           <div className="flex items-center justify-between gap-3 border-b border-line/70 px-5 py-4">
             <div>
               <h3 id="management-health-title" className="font-semibold text-ink">{t('Projects needing attention')}</h3>
-              <p className="mt-1 text-sm text-muted">{t('Open the relevant work instead of scanning every project.')}</p>
             </div>
             <span className="calm-number text-sm font-semibold text-muted">{snapshot.atRiskProjects + snapshot.projectRows.filter(row => row.health.health === 'attentionRequired').length}</span>
           </div>

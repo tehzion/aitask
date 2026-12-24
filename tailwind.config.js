@@ -1,3 +1,5 @@
+import plugin from 'tailwindcss/plugin';
+
 /** @type {import('tailwindcss').Config} */
 
 export default {
@@ -56,5 +58,9 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // desk: the side menu stays open beside the page; see src/lib/shellLayout.ts.
+    // A variant, not a screen: a custom screen would switch off every max-* class.
+    plugin(({ addVariant }) => addVariant('desk', '@media (min-width: 1024px), (min-width: 768px) and (min-height: 500px)')),
+  ],
 };

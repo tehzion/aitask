@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import BootScreen from '../components/BootScreen';
+import CannotReachScreen from '../components/CannotReachScreen';
 import { canAccessPath } from '../lib/access';
 import { hasPasswordResetBypass } from '../lib/auth';
 import { wasSignedOutOnPurpose } from '../lib/signOutIntent';
@@ -14,6 +15,7 @@ export const PrivateRoute: React.FC<{ children: React.ReactNode }> = ({ children
   const backend = useStore((state) => state.backend);
   const location = useLocation();
 
+  if (!currentUser && backend.startupUnreachable) return <CannotReachScreen />;
   if (backend.isLoading) return <BootScreen />;
   if (!currentUser) {
     // After a chosen sign-out, do not hand this page to the next account.

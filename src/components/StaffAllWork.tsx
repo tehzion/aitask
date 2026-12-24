@@ -223,8 +223,6 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
       <PageHeader
         compact
         title={t(isDepartmentLead ? 'Department tasks' : 'All work')}
-        description={t(isProjectManager ? 'Every task in your projects, ordered by risk and next action.' : isDepartmentLead ? 'Department and delegated tasks, including work awaiting your review.' : 'Your assigned and created tasks, ordered by next action.')}
-        hideDescriptionOnMobile
         meta={<><span className="calm-number">{filteredTasks.length} {t(filteredTasks.length === 1 ? 'task' : 'tasks')}</span>{viewsSlot}</>}
         action={<div className="flex flex-wrap items-center gap-2">
           {canCreateTask && <Button aria-keyshortcuts="N" onClick={() => setCreateTaskModalOpen(true)}><Plus className="h-4 w-4" />{t('New task')}<ShortcutKey className="ml-1">N</ShortcutKey></Button>}
@@ -313,7 +311,6 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
         isOpen={filtersOpen}
         onClose={() => setFiltersOpen(false)}
         title={t('Filter visible work')}
-        description={t('Choose which work to show.')}
         footer={<div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={clearFilters}>{t('Clear')}</Button><Button className="flex-1" onClick={() => setFiltersOpen(false)}>{t('Show')} {filteredTasks.length}</Button></div>}
       >
         <div className="space-y-5">

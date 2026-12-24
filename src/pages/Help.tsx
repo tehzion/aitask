@@ -114,7 +114,6 @@ const Help: React.FC = () => {
     <div className="mx-auto w-full max-w-workspace space-y-6">
       <PageHeader
         title={zh ? '帮助与教程' : 'Help & tutorials'}
-        description={zh ? '按您的角色查找实际工作流程、操作说明和状态规则。' : 'Find practical workflows, action guides, and status rules matched to your role.'}
         onboardingTarget="help-overview"
         action={(
           <Button onClick={restartOnboarding}>
@@ -161,7 +160,6 @@ const Help: React.FC = () => {
           <div>
             <div className="flex items-center gap-2 text-accent"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /><p className="calm-eyebrow">{t('Personal learning')}</p></div>
             <h2 id="learning-checklist-title" className="mt-1 text-xl font-semibold tracking-tight text-ink">{t('Your learning checklist')}</h2>
-            <p className="mt-1 text-sm leading-6 text-muted">{t('Work through the guides that match your role. Nothing is required, and completed guides stay available to revisit.')}</p>
           </div>
           <span className="text-sm font-semibold text-muted">{t('ui.completedOfTotal', { completed: completedLearningCount, total: learningTutorials.length })}</span>
         </div>
@@ -183,7 +181,6 @@ const Help: React.FC = () => {
           <div>
             <p className="calm-eyebrow">{t('Practical learning')}</p>
             <h2 id="tutorial-centre-title" className="mt-1 text-2xl font-semibold tracking-tight text-ink">{t('Tutorial centre')}</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{t('Find an action, read the exact steps, or let AiTask point out the safe place to begin.')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
             <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-accent" aria-hidden="true" />{visibleTutorials.filter(item => progress[item.id]?.completedAt).length} {t('completed')}</span>
@@ -246,7 +243,7 @@ const Help: React.FC = () => {
       </section>
 
       {visibleWorkflowGuides.length > 0 && <section className="rounded-panel bg-surface p-5 ring-1 ring-line/80 sm:p-6" aria-labelledby="workflow-guides-title">
-        <div className="flex items-start gap-3"><div className="flex h-6 w-6 shrink-0 items-center justify-center text-muted"><GitBranch className="h-5 w-5" aria-hidden="true" /></div><div><p className="calm-eyebrow">{t('Practical scenarios')}</p><h2 id="workflow-guides-title" className="mt-1 text-xl font-semibold tracking-tight text-ink">{t('Workflow learning guides')}</h2><p className="mt-1 text-sm leading-6 text-muted">{t('See who owns each handoff, what action is expected, and what outcome to check.')}</p></div></div>
+        <div className="flex items-start gap-3"><div className="flex h-6 w-6 shrink-0 items-center justify-center text-muted"><GitBranch className="h-5 w-5" aria-hidden="true" /></div><div><h2 id="workflow-guides-title" className="mt-1 text-xl font-semibold tracking-tight text-ink">{t('Workflow learning guides')}</h2></div></div>
         <div className="mt-5 grid gap-4 xl:grid-cols-3">
           {visibleWorkflowGuides.map(guide => <details key={guide.id} className="group rounded-control border border-line/80 bg-inset/35 p-4 open:bg-surface">
             <summary className="cursor-pointer list-none text-base font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/35">{getLocalizedCopy(guide.title, locale)}<span className="mt-1 block text-sm font-normal leading-5 text-muted">{getLocalizedCopy(guide.summary, locale)}</span></summary>
@@ -301,7 +298,7 @@ const TutorialCard: React.FC<{ tutorial: Tutorial; locale: 'en' | 'zh'; progress
 
 const TutorialDetail: React.FC<{ tutorial: Tutorial | null; locale: 'en' | 'zh'; userId?: string; progress?: { completedAt?: string; startedAt?: string; lastStep?: number }; visibleTutorialIds: ReadonlySet<string>; onOpen: (tutorial: Tutorial) => void; onStartGuide: (tutorial: Tutorial) => void; onClose: () => void }> = ({ tutorial, locale, userId, progress, visibleTutorialIds, onOpen, onStartGuide, onClose }) => {
   const { t } = useI18n();
-  if (!tutorial) return <aside className="rounded-control border border-dashed border-line bg-inset/45 p-5 lg:sticky lg:top-6 lg:self-start"><BookOpen className="h-5 w-5 text-accent" aria-hidden="true" /><h3 className="mt-3 text-base font-semibold text-ink">{t('Choose a tutorial')}</h3><p className="mt-1 text-sm leading-6 text-muted">{t('Select a guide to read its prerequisites, exact steps, rules, and common fixes.')}</p></aside>;
+  if (!tutorial) return <aside className="rounded-control border border-dashed border-line bg-inset/45 p-5 lg:sticky lg:top-6 lg:self-start"><BookOpen className="h-5 w-5 text-accent" aria-hidden="true" /><h3 className="mt-3 text-base font-semibold text-ink">{t('Choose a tutorial')}</h3></aside>;
   const category = getTutorialCategory(tutorial.category);
   const copy = (value: { en: string; zh: string }) => getLocalizedCopy(value, locale);
   return (

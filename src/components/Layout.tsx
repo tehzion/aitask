@@ -408,7 +408,7 @@ const Layout: React.FC = () => {
           ref={mainRef}
           id="main-content"
           tabIndex={-1}
-          className="app-main min-w-0 flex-1 scroll-mt-20 scroll-pb-[calc(5rem+env(safe-area-inset-bottom))] overflow-x-hidden overflow-y-auto bg-canvas p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none sm:p-6 md:pb-6 lg:p-8"
+          className="app-main min-w-0 flex-1 scroll-mt-20 scroll-pb-[calc(5rem+env(safe-area-inset-bottom))] overflow-x-hidden overflow-y-auto bg-canvas px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-4 outline-none sm:px-6 sm:pt-6 desk:pb-6 lg:px-8 lg:pb-8 lg:pt-8"
         >
           {/* A boundary of its own per page: the menu answers a click at once,
               and only this area waits for the page's code. */}
@@ -418,7 +418,7 @@ const Layout: React.FC = () => {
         </main>
 
         {/* Mobile Bottom Navigation Bar */}
-        <nav aria-label={t('Mobile navigation')} className="app-bottom-nav fixed bottom-0 left-0 right-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-start justify-around border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+        <nav aria-label={t('Mobile navigation')} className="app-bottom-nav fixed bottom-0 left-0 right-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-start justify-around border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] desk:hidden">
           {mobileNavItems.map(item => {
             const Icon = item.icon;
             const onboardingTarget = item.path === '/' ? 'dashboard' : item.path === '/tasks' ? 'tasks' : item.path === '/clients' ? 'clients' : item.path === '/reports' ? 'reports' : item.path === '/help' ? 'help' : undefined;

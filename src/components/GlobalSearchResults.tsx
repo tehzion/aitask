@@ -20,7 +20,6 @@ export default function GlobalSearchResults({ query, onClose }: { query: string;
       buttons[next]?.focus();
     }
   }}>
-    <p className="px-3 py-2 text-xs text-muted">{t('Search across your workspace')}</p>
     {!results.length && <p role="status" className="p-3 text-sm text-muted">{t('No accessible records match your search.')}</p>}
     {['Tasks', 'Projects', 'Companies', 'Clients', 'Service plans'].map(type => {
       const group = results.filter(result => result.type === type);

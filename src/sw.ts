@@ -4,7 +4,7 @@ import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { clientsClaim } from 'workbox-core';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { enable as enableNavigationPreload } from 'workbox-navigation-preload';
-import { cleanupOutdatedCaches, precacheAndRoute, PrecacheFallbackPlugin } from 'workbox-precaching';
+import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute, PrecacheFallbackPlugin } from 'workbox-precaching';
 import type { PrecacheEntry } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
 import { NetworkFirst, StaleWhileRevalidate } from 'workbox-strategies';
@@ -29,6 +29,8 @@ registerRoute(
         maxEntries: 20,
         maxAgeSeconds: 7 * 24 * 60 * 60,
       }),
+      // Use the page saved with this version: an older copy asks for files that are gone.
+      { cachedResponseWillBeUsed: async () => matchPrecache('/index.html') },
       new PrecacheFallbackPlugin({ fallbackURL: '/index.html' }),
     ],
   }),
