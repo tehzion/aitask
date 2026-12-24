@@ -107,6 +107,8 @@ const shared: Array<[Copy, string[]]> = [
 
 // One rule, one message: [server text, English shown, Chinese shown].
 const single: Array<[string, string, string]> = [
+  ['Upload reconciliation is not permitted.', 'The upload could not be confirmed. The file has been kept for another check.', '无法确认上传结果，文件已保留，等待再次核对。'],
+  ['Use a valid https:// output link without a username or password.', 'The output link must start with https:// and must not contain a username or password.', '成果链接必须以 https:// 开头，且不能包含用户名或密码。'],
   ['A Project Manager cannot assign a project to another Project Manager.', 'Only the Super Admin can give a project to another Project Manager.', '只有超级管理员可以将项目交给其他项目经理。'],
   ['A member with this name already exists', 'A member with this name already exists. Use a different name.', '已有同名成员，请使用其他姓名。'],
   ['A next-month plan already exists for this service plan.', 'Next month is already planned for this service plan. Refresh to see it.', '此服务方案的下个月已安排，请刷新查看。'],
