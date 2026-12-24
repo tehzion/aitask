@@ -1,3 +1,4 @@
+import { hasStoredSignIn, isConnectionFailure, withSignInLimit } from '../lib/startupConnection';
 import { nextDateChange } from '../lib/dateChange';
 import { dateChangeNoticeMessage, isLowClientRating, isRoutineWorkingMove, withoutBossOversightNotice, withoutRoutineBossNotice } from '../lib/notificationRules';
 import { normalizeIncludedRevisions } from '../lib/revisionAllowance';
@@ -182,6 +183,7 @@ import {
 import { isTaskCompleted, isTaskOpen, resolveTaskCompletedAt } from '../lib/taskCompletion';
 import { isAwaitingClientReview } from '../lib/clientPortal';
 import { findMentionedUserIds } from '../lib/mentions';
+import { clearClientLinkTab, markClientLinkTab, requestClientLinkSignIn, type ClientLinkSignIn } from '../lib/clientLink';
 import { canMessageClient, hasClientAccount, isClientFacingTask, type CommentAudience } from '../lib/clientMessages';
 import { applyExtensionDecision, buildExtensionRequest, extensionRequestError, pendingExtension, withoutStaleExtension } from '../lib/deadlineExtension';
 import { TASK_EFFORTS } from '../lib/taskEffort';
@@ -227,6 +229,8 @@ interface BackendRuntimeState {
   hasLocalChanges: boolean;
   pendingMutations: number;
   pendingCommandType?: SecureCommandType;
+  /** Opening the workspace failed on the connection; the person is still signed in. */
+  startupUnreachable?: boolean;
   upgradeRequired?: boolean;
   conflict?: MutationConflict;
   errorCode?: MutationErrorCode;
@@ -421,6 +425,8 @@ export interface StoreState {
    */
   commitPendingMutation: (commandType?: SecureCommandType) => Promise<{ ok: boolean; error?: string; code?: MutationErrorCode; queued?: boolean }>;
   login: (name: string, password?: string) => Promise<LoginResult>;
+  /** Signs a client in with the private link their PM sent and the last 6 phone digits. */
+  loginWithClientLink: (token: string, digits: string) => Promise<ClientLinkSignIn>;
   requestPasswordRecovery: (email: string) => Promise<{ ok: boolean; error?: string }>;
   completePasswordSetup: (data: { newPassword: string; confirmPassword: string }) => Promise<{ ok: boolean; error?: string }>;
   updateCurrentUserProfile: (data: Pick<User, 'name' | 'email' | 'avatar'>) => { ok: boolean; error?: string };
@@ -1455,6 +1461,72 @@ export const useStore = create<StoreState>()(
         // Per-task "Saving…/Saved" notes (role UX); outside the update so no store writes nest.
         markTasksChanged(changedTasks, savedBefore);
       };
+      // Loads the workspace after Auth accepted a password or a client link.
+      const finishSecureSignIn = async (
+        authUser: Parameters<typeof loadSecureWorkspace>[0],
+        sessionToken: ReturnType<typeof captureWorkspaceSession>,
+      ): Promise<LoginResult> => {
+        // A normal sign-in always discards any password-setup link mode left
+        // over from an abandoned invite/recovery link in this tab.
+        clearPasswordSetupMode();
+
+        try {
+          const retainedBeforeLogin = restoreSecureWorkspaceCommand(authUser.id);
+          const retainedMemberBeforeLogin = restoreSecureMemberMutation(authUser.id);
+          const [secure, compatibility] = await Promise.all([
+            loadSecureWorkspace(authUser, { preserveRetainedCommand: true }),
+            loadSecureBackendCapabilities(),
+          ]);
+          if (!isWorkspaceSessionCurrent(sessionToken)) return loginFailure('workspace_load_failed');
+          const restoredWorkspace = retainedBeforeLogin
+            ? overlayRetainedWorkspaceEntities(secure.state, secure.state, retainedBeforeLogin.operations)
+            : secure.state;
+          const restoredCurrentUser = restoredWorkspace.users.find(member => member.id === secure.currentUser.id)
+            || secure.currentUser;
+          isApplyingRemoteSnapshot = true;
+          const hasRetainedChange = retainedBeforeLogin !== null || retainedMemberBeforeLogin !== null;
+          set((state) => ({
+            ...makeWorkspacePatch(state, {
+              state: restoredWorkspace,
+              source: 'supabase',
+              version: 1,
+              message: 'Secure workspace loaded.',
+            }),
+            currentUser: restoredCurrentUser,
+            backend: {
+              ...state.backend,
+              status: compatibility.compatible
+                ? (hasRetainedChange ? 'retry_required' : 'live')
+                : compatibility.retryable ? 'retry_required' : 'upgrade_required',
+              isLoading: false,
+              workspaceVersion: secure.revision.version,
+              remoteVersion: secure.revision.version,
+              remoteUpdatedAt: secure.revision.updatedAt,
+              lastPulledAt: new Date().toISOString(),
+              pendingMutations: hasRetainedChange ? 1 : 0,
+              pendingCommandType: hasRetainedChange ? retainedBeforeLogin?.type : undefined,
+              hasLocalChanges: hasRetainedChange,
+              upgradeRequired: !compatibility.compatible && !compatibility.retryable,
+              error: compatibility.compatible ? undefined : compatibility.error,
+              message: compatibility.compatible
+                ? hasRetainedChange
+                  ? "You're signed in. Review and retry your unsaved change."
+                  : "You're securely connected."
+                : compatibility.error,
+            },
+          }));
+          isApplyingRemoteSnapshot = false;
+          if (typeof window !== 'undefined') startBackendAutoSync();
+          if (compatibility.compatible && hasRetainedChange) resendRestoredChange(sessionToken);
+          return { ok: true };
+        } catch (loadError) {
+          isApplyingRemoteSnapshot = false;
+          if (!isWorkspaceSessionCurrent(sessionToken)) return loginFailure('workspace_load_failed');
+          await supabase.auth.signOut({ scope: 'local' });
+          const message = loadError instanceof Error ? loadError.message : String(loadError || '');
+          return loginFailure(classifyLoginFailure(message, 'workspace'));
+        }
+      };
       // Checks and applies a running, paused or ended plan's date change locally.
       // Callers decide who may make it.
       const applyActivePlanDates = (
@@ -1566,6 +1638,8 @@ export const useStore = create<StoreState>()(
             hasLocalChanges: false,
             pendingMutations: 0,
             upgradeRequired: false,
+            // Stay on the "cannot reach" page while an automatic try is running.
+            startupUnreachable: get().backend.startupUnreachable,
             message: status.message,
             error: status.ready ? undefined : status.message,
           }
@@ -1575,7 +1649,9 @@ export const useStore = create<StoreState>()(
 
         try {
           if (shouldUseSecureSupabase()) {
-            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            // Without a connection the sign-in check only waits, so say so at once.
+            if (isOffline() && hasStoredSignIn()) throw new Error('Failed to fetch');
+            const { data: { session }, error: sessionError } = await withSignInLimit(supabase.auth.getSession());
             if (!isWorkspaceSessionCurrent(sessionToken)) return;
             if (sessionError) throw sessionError;
             if (!session?.user) {
@@ -1584,6 +1660,7 @@ export const useStore = create<StoreState>()(
                 backend: {
                   ...state.backend,
                   status: 'live',
+                  startupUnreachable: false,
                   isLoading: false,
                   message: 'Sign in to load your secure workspace.',
                 },
@@ -1591,7 +1668,7 @@ export const useStore = create<StoreState>()(
               return;
             }
 
-            const { data: { user: verifiedUser }, error: userError } = await supabase.auth.getUser();
+            const { data: { user: verifiedUser }, error: userError } = await withSignInLimit(supabase.auth.getUser());
             if (!isWorkspaceSessionCurrent(sessionToken)) return;
             if (userError) throw userError;
             if (!verifiedUser) throw new Error('Your session has expired. Sign in again.');
@@ -1623,6 +1700,7 @@ export const useStore = create<StoreState>()(
               notificationUnreadCount: secure.notificationFeed.unreadCount,
               backend: {
                 ...state.backend,
+                startupUnreachable: false,
                 status: compatibility.compatible
                   ? (hasRetainedChange ? 'retry_required' : 'live')
                   : compatibility.retryable ? 'retry_required' : 'upgrade_required',
@@ -1666,6 +1744,7 @@ export const useStore = create<StoreState>()(
               hasLocalChanges: hasRetainedChange,
               pendingMutations: hasRetainedChange ? 1 : 0,
               pendingCommandType: retainedCommand?.type,
+              startupUnreachable: !get().currentUser && hasStoredSignIn() && isConnectionFailure(error),
               message: hasRetainedChange
                 ? "We couldn't reach the server. Your unsaved change is kept here — please retry it."
                 : "We couldn't reach the server. You can keep working; changes will sync when you're back online.",
@@ -2552,8 +2631,23 @@ export const useStore = create<StoreState>()(
         };
       },
 
+      loginWithClientLink: async (token, digits) => {
+        // The person already signed in on this tab stays until the link is accepted.
+        const opened = await requestClientLinkSignIn(token, digits);
+        if (opened.ok === false) return opened;
+        if (get().currentUser) clearWorkspaceSession();
+        invalidateWorkspaceSession();
+        const sessionToken = captureWorkspaceSession();
+        const { data, error } = await supabase.auth.verifyOtp({ token_hash: opened.tokenHash, type: 'magiclink' });
+        if (error || !data.user || !isWorkspaceSessionCurrent(sessionToken)) return { ok: false, reason: 'retry' };
+        markClientLinkTab();
+        const result = await finishSecureSignIn(data.user, sessionToken);
+        return result.ok ? { ok: true, taskId: opened.taskId } : { ok: false, reason: 'retry' };
+      },
+
       login: async (name, password): Promise<LoginResult> => {
         if (shouldUseSecureSupabase() && get().currentUser) clearWorkspaceSession();
+        clearClientLinkTab();
         invalidateWorkspaceSession();
         const sessionToken = captureWorkspaceSession();
         if (shouldUseSecureSupabase()) {
@@ -2565,66 +2659,7 @@ export const useStore = create<StoreState>()(
           if (error || !data.user) {
             return loginFailure(classifyLoginFailure(error?.message || ''));
           }
-          // A normal sign-in always discards any password-setup link mode left
-          // over from an abandoned invite/recovery link in this tab.
-          clearPasswordSetupMode();
-
-          try {
-            const retainedBeforeLogin = restoreSecureWorkspaceCommand(data.user.id);
-            const retainedMemberBeforeLogin = restoreSecureMemberMutation(data.user.id);
-            const [secure, compatibility] = await Promise.all([
-              loadSecureWorkspace(data.user, { preserveRetainedCommand: true }),
-              loadSecureBackendCapabilities(),
-            ]);
-            if (!isWorkspaceSessionCurrent(sessionToken)) return loginFailure('workspace_load_failed');
-            const restoredWorkspace = retainedBeforeLogin
-              ? overlayRetainedWorkspaceEntities(secure.state, secure.state, retainedBeforeLogin.operations)
-              : secure.state;
-            const restoredCurrentUser = restoredWorkspace.users.find(member => member.id === secure.currentUser.id)
-              || secure.currentUser;
-            isApplyingRemoteSnapshot = true;
-            const hasRetainedChange = retainedBeforeLogin !== null || retainedMemberBeforeLogin !== null;
-            set((state) => ({
-              ...makeWorkspacePatch(state, {
-                state: restoredWorkspace,
-                source: 'supabase',
-                version: 1,
-                message: 'Secure workspace loaded.',
-              }),
-              currentUser: restoredCurrentUser,
-              backend: {
-                ...state.backend,
-                status: compatibility.compatible
-                  ? (hasRetainedChange ? 'retry_required' : 'live')
-                  : compatibility.retryable ? 'retry_required' : 'upgrade_required',
-                isLoading: false,
-                workspaceVersion: secure.revision.version,
-                remoteVersion: secure.revision.version,
-                remoteUpdatedAt: secure.revision.updatedAt,
-                lastPulledAt: new Date().toISOString(),
-                pendingMutations: hasRetainedChange ? 1 : 0,
-                pendingCommandType: hasRetainedChange ? retainedBeforeLogin?.type : undefined,
-                hasLocalChanges: hasRetainedChange,
-                upgradeRequired: !compatibility.compatible && !compatibility.retryable,
-                error: compatibility.compatible ? undefined : compatibility.error,
-                message: compatibility.compatible
-                  ? hasRetainedChange
-                    ? "You're signed in. Review and retry your unsaved change."
-                    : "You're securely connected."
-                  : compatibility.error,
-              },
-            }));
-            isApplyingRemoteSnapshot = false;
-            if (typeof window !== 'undefined') startBackendAutoSync();
-            if (compatibility.compatible && hasRetainedChange) resendRestoredChange(sessionToken);
-            return { ok: true };
-          } catch (loadError) {
-            isApplyingRemoteSnapshot = false;
-            if (!isWorkspaceSessionCurrent(sessionToken)) return loginFailure('workspace_load_failed');
-            await supabase.auth.signOut({ scope: 'local' });
-            const message = loadError instanceof Error ? loadError.message : String(loadError || '');
-            return loginFailure(classifyLoginFailure(message, 'workspace'));
-          }
+          return finishSecureSignIn(data.user, sessionToken);
         }
 
         // Match by name (case-insensitive) — never expose user IDs to the login UI
@@ -8020,7 +8055,7 @@ export const clearWorkspaceSession = (options: { discardPending?: boolean } = {}
       deletedUserIds: [], deletedRoleIds: [], deletedTaskStatuses: [], deletedClientIds: [],
     } : {}),
     isCreateTaskModalOpen: false,
-    backend: { ...state.backend, isLoading: false, isSaving: false, isPulling: false, isRestoring: false, hasLocalChanges: false, hasRemoteUpdate: false, pendingMutations: 0, pendingCommandType: undefined, conflict: undefined, status: shouldUseSupabase() ? 'live' : 'local' },
+    backend: { ...state.backend, startupUnreachable: false, isLoading: false, isSaving: false, isPulling: false, isRestoring: false, hasLocalChanges: false, hasRemoteUpdate: false, pendingMutations: 0, pendingCommandType: undefined, conflict: undefined, status: shouldUseSupabase() ? 'live' : 'local' },
   }));
 };
 

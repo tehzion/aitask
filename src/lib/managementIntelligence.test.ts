@@ -221,6 +221,42 @@ describe('management intelligence', () => {
 });
 
 
+describe('contracts and past months', () => {
+  const report = (month: Date, extra: Partial<Parameters<typeof getMonthlyOperationalReport>[0]>, today = new Date(2026, 11, 16, 10)) => getMonthlyOperationalReport({
+    projects: [], tasks: [], deliverables: [], clientPlans: [], serviceCycles: [], now: today, month, ...extra,
+  });
+  const december = new Date(2026, 11, 1);
+  const november = new Date(2026, 10, 1);
+
+  it('counts a contract that ends, not the next monthly cycle', () => {
+    const running = plan('a', { nextCycleStart: '2027-01-01', contractEndDate: '2027-05-01' });
+    expect(getManagementSnapshot({ projects: [], tasks: [], deliverables: [], clientPlans: [running], serviceCycles: [], now: new Date(2026, 11, 16) }).upcomingRenewals).toBe(0);
+    const ending = { nextCycleStart: '2027-01-01', contractEndDate: '2026-12-22' };
+    expect(report(december, { clientPlans: [plan('a', ending)] }).renewals).toBe(1);
+    expect(report(december, { clientPlans: [plan('a', { ...ending, status: 'Ended' }), plan('b', { ...ending, status: 'Draft' })] }).renewals).toBe(0);
+  });
+
+  it('counts work finished in a past month even when it was due or edited later', () => {
+    const past = report(november, { tasks: [task('t', 'a', { status: 'Completed', isCompleted: true, completedAt: '2026-11-28T04:00:00.000Z', dueDate: '2026-12-05', updatedAt: '2026-12-02T04:00:00.000Z' })] });
+    expect(past).toMatchObject({ completedTasks: 1, isPast: true });
+    expect(report(december, {}).isPast).toBe(false);
+  });
+
+  it('leaves out draft months and counts a month that crosses two only once', () => {
+    const crossing = { ...cycle('c', 'client-a', '2026-12-14'), periodStart: '2026-11-15', status: 'Published' as const };
+    const draft = { ...cycle('d', 'client-a', '2026-12-31'), periodStart: '2026-12-01', status: 'Draft' as const };
+    const items = { serviceCycles: [crossing, draft], deliverables: [deliverable('x', 'client-a', 'c'), deliverable('y', 'client-a', 'd')] };
+    expect(report(november, items).totalDeliverables).toBe(1);
+    expect(report(december, items).totalDeliverables).toBe(0);
+  });
+
+  it('counts late deliverables of a company with two projects once', () => {
+    const ended = { ...cycle('c', 'client-a', '2026-12-10'), periodStart: '2026-12-01', status: 'Published' as const };
+    const result = report(december, { projects: [project('a'), { ...project('b'), clientId: 'client-a' }], serviceCycles: [ended], deliverables: [deliverable('x', 'client-a', 'c')] });
+    expect(result.overdueItems).toBe(1);
+  });
+});
+
 describe('past deliverables needing the Project Manager', () => {
   const now = new Date(2026, 10, 2);
   const cycle = (status: 'Draft' | 'Published') => ({ id: `c-${status}`, clientId: 'co', clientName: 'Co', planId: 'p', planRevision: 1, periodStart: '2026-09-01', periodEnd: '2026-09-30', status, currency: 'MYR', serviceItems: [], discountType: 'none', discountValue: 0, taxRateBps: 0, createdAt: '', updatedAt: '' }) as ServiceCycle;

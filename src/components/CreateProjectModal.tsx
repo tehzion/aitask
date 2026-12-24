@@ -532,7 +532,6 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
             {(isBossKoo(currentUser) || currentUser.role === 'Project Manager') ? (
               <fieldset className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
                 <legend className="px-1 text-sm font-semibold text-slate-700">{t('Department leads (HOD)')}</legend>
-                <p className="mb-2 text-xs leading-5 text-slate-500">{t('Choose the HODs who oversee work in this project.')}</p>
                 <div className="max-h-32 space-y-1 overflow-y-auto">
                   {users.filter(user => isHodUser(user, rolePermissions)).map(user => (
                     <label key={user.id} className="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm text-slate-700 hover:bg-white">
@@ -556,7 +555,6 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
             {(isBossKoo(currentUser) || currentUser.role === 'Project Manager' || isHodUser(currentUser, rolePermissions)) && (
               <fieldset className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
                 <legend className="px-1 text-sm font-semibold text-slate-700">{t('Project staff')}</legend>
-                <p className="mb-2 text-xs leading-5 text-slate-500">{t('Assign shared employee accounts to this project without affecting their other projects.')}</p>
                 <div className="max-h-36 space-y-1 overflow-y-auto">
                   {users.filter(user => user.role === 'Staff' && !isHodUser(user, rolePermissions)).map(user => (
                     <label key={user.id} className="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm text-slate-700 hover:bg-white">
@@ -753,7 +751,7 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
           >
             {t('common.cancel')}
           </button>
-          <button
+          <button aria-busy={isSubmitting}
             type="submit" form="create-project-form"
             disabled={isSubmitting || pendingResolution || deletePending}
             className="px-5 py-2.5 text-sm font-medium text-white bg-brand rounded-lg hover:bg-brand/90 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"

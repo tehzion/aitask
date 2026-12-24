@@ -1,3 +1,4 @@
+import '../test/chinese';
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,7 +27,6 @@ describe('Chinese UI translations', () => {
     expect(translateUiText('Delivery tracker', 'en')).toBe('Delivery tracker');
     expect(translateUiText('Delivery tracker', 'zh')).toBe('交付跟踪');
     expect(translateUiText('Client work', 'zh')).toBe('客户工作');
-    expect(translateUiText('Track tasks, deliverables, deadlines, and completion by company.', 'zh')).toBe('按公司跟踪任务、交付物、截止日期和完成情况。');
     expect(translateUiText('System update in progress', 'zh')).toBe('系统正在更新');
     expect(translateUiText('Read only', 'zh')).toBe('只读');
     expect(translateUiText(
@@ -184,7 +184,7 @@ describe('Chinese translation coverage guards', () => {
   });
 
   it('has no duplicate dictionary keys with conflicting translations', () => {
-    const source = readFileSync(join(process.cwd(), 'src', 'lib', 'i18n.ts'), 'utf8');
+    const source = readFileSync(join(process.cwd(), 'src', 'lib', 'chineseCopy.ts'), 'utf8');
     const lines = source.split('\n');
     const entry = /^\s{2}(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|([A-Za-z_$][\w$]*))\s*:\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")\s*,?\s*$/;
     const seen = new Map<string, string>();
@@ -206,13 +206,11 @@ describe('Chinese translation coverage guards', () => {
   });
 
   it('keeps review and revision terms from drifting back to banned variants', () => {
-    const source = readFileSync(join(process.cwd(), 'src', 'lib', 'i18n.ts'), 'utf8');
+    const source = readFileSync(join(process.cwd(), 'src', 'lib', 'chineseCopy.ts'), 'utf8');
     expect(source).not.toContain('内部审阅');
     for (const key of ['Revision', 'Revisions']) {
       expect(translateUiText(key, 'zh')).toBe('修订');
     }
-    expect(translateUiText('Output, blockers, and revision work linked to your assignments.', 'zh'))
-      .not.toContain('修改');
   });
 
   it('translates every explicit t() literal', () => {
@@ -387,7 +385,7 @@ describe('UI revamp copy', () => {
   it.each([
     'Active work', 'All tasks', 'Requires your action', 'Waiting on others', 'With department review',
     'Company at a glance', 'Department tasks', 'Deliveries', 'No active tasks. Completed work stays under Completed.',
-    'What needs your attention today across your projects.', 'Assignments to delegate, team progress, and reviews waiting on you.',
+    'What needs your attention today across your projects.',
   ])('translates "%s" into Simplified Chinese', key => {
     expect(translateUiText(key, 'zh')).not.toBe(key);
   });

@@ -30,6 +30,7 @@ type DateFilter = 'any' | 'next_7' | 'this_month' | 'no_date';
 
 const stageTone: Record<ClientDeliveryStage, 'amber' | 'blue' | 'slate' | 'emerald' | 'red'> = {
   needs_review: 'amber',
+  running_late: 'amber',
   timing_changed: 'amber',
   in_delivery: 'blue',
   scheduled: 'slate',
@@ -126,7 +127,7 @@ const ClientDeliveries = () => {
 
   return (
     <div className={pageShell}>
-      <PageHeader onboardingTarget="clients-overview" title={t('Deliveries')} description={t({ id: 'delivery.pageDescription', values: { company: currentUser?.companyName || t('your company') } })} />
+      <PageHeader onboardingTarget="clients-overview" title={t('Deliveries')} />
 
       {taskId && !selectedTask && (
         <div role="status" className="flex items-center justify-between gap-3 rounded-control border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-100">
@@ -142,7 +143,7 @@ const ClientDeliveries = () => {
             <p className="text-sm text-muted">{formatLocalizedDateRange(month.currentCycle.periodStart, month.currentCycle.periodEnd, locale)}</p>
           </div>
           <ProgressBar className="mt-3" value={month.done} max={month.total} label={`${t('Done')} ${month.done}/${month.total}`} />
-          {month.client && month.activePlan && <Link to={`/clients/${encodeURIComponent(month.client.id)}`} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">{t('View services')}<ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>}
+          {month.client && month.activePlan && <Link to={`/clients/${encodeURIComponent(month.client.id)}`} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">{t('See your services')}<ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>}
         </section>
       )}
 
@@ -165,7 +166,7 @@ const ClientDeliveries = () => {
           {visibleStages.map(stage => (
             <section key={stage} className="overflow-hidden rounded-panel bg-surface ring-1 ring-line/80" aria-labelledby={`client-deliveries-${stage}`}>
               <header className="flex items-center justify-between gap-3 border-b border-line/70 px-4 py-4 sm:px-5">
-                <div className="flex items-center gap-2">{stage === 'timing_changed' ? <TimerReset className="h-4 w-4 text-amber-600" /> : stage === 'delivered' ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <CalendarDays className="h-4 w-4 text-accent" />}<h2 id={`client-deliveries-${stage}`} className="font-semibold text-ink">{stageLabel(stage)}</h2></div>
+                <div className="flex items-center gap-2">{stage === 'timing_changed' || stage === 'running_late' ? <TimerReset className="h-4 w-4 text-amber-600" /> : stage === 'delivered' ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <CalendarDays className="h-4 w-4 text-accent" />}<h2 id={`client-deliveries-${stage}`} className="font-semibold text-ink">{stageLabel(stage)}</h2></div>
                 <span className="calm-number text-sm text-muted">{groups[stage].length}</span>
               </header>
               <div className="divide-y divide-line/70">
@@ -176,8 +177,9 @@ const ClientDeliveries = () => {
                     <article key={task.id} className="group grid gap-4 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2"><Link data-i18n-skip to={taskUrl(task.id)} className="min-h-6 truncate text-sm font-semibold leading-6 text-ink transition-colors duration-160 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">{getClientTaskTitle(task)}</Link><StatusChip tone={stageTone[stage]}>{stageLabel(stage)}</StatusChip></div>
-                        <p className="mt-1 text-xs leading-5 text-muted"><span data-i18n-skip>{t(task.serviceType)}</span> · {contactName()}<span> · {dueDate ? formatLocalizedDate(dueDate, locale) : t('Date to be confirmed')}</span></p>
+                        <p className="mt-1 text-xs leading-5 text-muted"><span data-i18n-skip>{t(task.serviceType)}</span> · {contactName()}<span> · {dueDate ? (stage === 'running_late' ? t('clientPortal.wasDue', { date: formatLocalizedDate(dueDate, locale) }) : formatLocalizedDate(dueDate, locale)) : t('Date to be confirmed')}</span></p>
                         {stage === 'timing_changed' && <p className="mt-2 line-clamp-2 max-w-3xl text-sm leading-6 text-amber-800 dark:text-amber-200">{latestTeamComment?.text ? <span data-i18n-skip>{latestTeamComment.text}</span> : <>{t('The expected date has changed.')} {contactName()} {t('is your contact for timing.')}</>}</p>}
+                        {stage === 'running_late' && <p className="mt-2 text-sm leading-6 text-amber-800 dark:text-amber-200">{t('clientPortal.runningLateText')}</p>}
                       </div>
                       <Link to={taskUrl(task.id)} className={cn('inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control px-3 text-sm font-semibold transition-colors duration-160 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 active:translate-y-px', stage === 'needs_review' ? 'bg-brand text-white hover:brightness-95 dark:text-[rgb(var(--calm-accent-ink))]' : 'text-accent hover:bg-accent-soft')}>{stage === 'needs_review' ? t('delivery.review') : t('delivery.view')}<ArrowRight className="h-4 w-4" /></Link>
                     </article>
@@ -191,7 +193,7 @@ const ClientDeliveries = () => {
         <EmptyState title={tasks.length ? t('delivery.noMatch') : t('delivery.noneShared')} description={tasks.length ? t('delivery.tryAnother') : t('delivery.teamWillShare')} />
       )}
 
-      <SideSheet isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('delivery.filterTitle')} description={t('delivery.filterDescription')} footer={<div className="flex justify-between gap-2"><Button variant="secondary" onClick={clearFilters}>{t('delivery.clear')}</Button><Button onClick={() => setFiltersOpen(false)}>{t('delivery.showCount', { count: filteredTasks.length })}</Button></div>}>
+      <SideSheet isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('delivery.filterTitle')} footer={<div className="flex justify-between gap-2"><Button variant="secondary" onClick={clearFilters}>{t('delivery.clear')}</Button><Button onClick={() => setFiltersOpen(false)}>{t('delivery.showCount', { count: filteredTasks.length })}</Button></div>}>
         <div className="space-y-6">
           <fieldset><legend className="text-sm font-semibold text-ink">{t('delivery.stage')}</legend><div className="mt-3 grid gap-2">{(['all', ...CLIENT_DELIVERY_STAGE_ORDER] as const).map(stage => <label key={stage} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-line px-3 text-sm text-ink hover:bg-inset"><input type="radio" name="client-delivery-stage" checked={stageFilter === stage} onChange={() => setParam('stage', stage === 'all' ? undefined : stage)} className="h-4 w-4 accent-[rgb(var(--calm-accent))]" />{stageLabel(stage)}</label>)}</div></fieldset>
           <label className="block text-sm font-semibold text-ink">{t('delivery.service')}<select value={serviceFilter} onChange={event => setServiceFilter(event.target.value)} className={cn(inputBase, 'mt-2 min-h-11 px-3')}><option value="All">{t('delivery.allServices')}</option>{services.map(service => <option key={service} data-i18n-skip>{service}</option>)}</select></label>

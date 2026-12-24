@@ -128,7 +128,7 @@ const WorkflowTemplateManager = () => {
           </div>
           <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface/95 px-5 py-4 backdrop-blur sm:-mx-6 sm:-mb-6 sm:px-6">
             <Button variant="secondary" onClick={() => setDraft(current => ({ ...current, steps: [...current.steps, blankStep(current.steps.length + 1)] }))}><Plus className="h-4 w-4" />{t('Add step')}</Button>
-            <Button onClick={() => void save()} disabled={saving}><Save className="h-4 w-4" />{saving ? t('Saving...') : hasPending ? t('Retry save') : t('Save workflow')}</Button>
+            <Button aria-busy={saving} onClick={() => void save()} disabled={saving}><Save className="h-4 w-4" />{saving ? t('Saving...') : hasPending ? t('Retry save') : t('Save workflow')}</Button>
           </div>
           {message && <p className="text-sm font-medium text-blue-700" role="status"><SystemMessage message={message} /></p>}
         </div>

@@ -115,7 +115,13 @@ describe('Client portal reporting', () => {
   it('derives client delivery stages without exposing internal task statuses', () => {
     const now = new Date(2026, 7, 10, 12);
     expect(getClientDeliveryStage(makeTask({ status: 'Approved' }), now)).toBe('needs_review');
-    expect(getClientDeliveryStage(makeTask({ status: 'In Progress' }), now)).toBe('timing_changed');
+    expect(getClientDeliveryStage(makeTask({ status: 'In Progress' }), now)).toBe('running_late');
+    // The client was promised that date, so work still with our reviewer is late for them.
+    expect(getClientDeliveryStage(makeTask({ status: 'Waiting Approval', dueDate: '2026-08-09' }), now)).toBe('running_late');
+    expect(getClientDeliveryStage(makeTask({ status: 'Waiting Approval', dueDate: '2026-08-12' }), now)).toBe('in_delivery');
+    const moved = { proposedDueDate: '2026-08-12', fromDueDate: '2026-08-08', reason: 'x', requestedAt: '', status: 'accepted' as const };
+    expect(getClientDeliveryStage(makeTask({ status: 'In Progress', dueDate: '2026-08-12', extensionRequest: moved }), now)).toBe('timing_changed');
+    expect(getClientDeliveryStage(makeTask({ status: 'In Progress', dueDate: '2026-08-12', extensionRequest: { ...moved, status: 'pending' } }), now)).toBe('in_delivery');
     expect(getClientDeliveryStage(makeTask({ status: 'In Progress', dueDate: '2026-08-12' }), now)).toBe('in_delivery');
     expect(getClientDeliveryStage(makeTask({ status: 'Pending', dueDate: '2026-08-12' }), now)).toBe('scheduled');
     expect(getClientDeliveryStage(makeTask({ status: 'Completed', isCompleted: true, clientApprovalStatus: 'Approved' }), now)).toBe('delivered');
@@ -141,14 +147,14 @@ describe('Client portal reporting', () => {
     expect(getClientFocusTask(tasks.filter(task => task.status !== 'Approved'), now)?.id).toBe('delivery');
   });
 
-  it('groups timing changes separately from scheduled and active delivery work', () => {
+  it('groups late work separately from scheduled and active delivery work', () => {
     const now = new Date(2026, 7, 10, 12);
     const groups = groupClientDeliveries([
       makeTask({ id: 'late', dueDate: '2026-08-09' }),
       makeTask({ id: 'active', dueDate: '2026-08-11' }),
       makeTask({ id: 'scheduled', status: 'Pending', dueDate: '2026-08-12' }),
     ], now);
-    expect(groups.timing_changed.map(task => task.id)).toEqual(['late']);
+    expect(groups.running_late.map(task => task.id)).toEqual(['late']);
     expect(groups.in_delivery.map(task => task.id)).toEqual(['active']);
     expect(groups.scheduled.map(task => task.id)).toEqual(['scheduled']);
   });

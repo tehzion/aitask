@@ -25,13 +25,13 @@ test('reports open on one tab, and each tab has its own address', async ({ page 
   await page.goto('/reports');
   const tabs = page.getByRole('tablist', { name: 'Report views' });
   await expect(tabs.getByRole('tab')).toHaveText(['Last 4 weeks', 'Monthly', 'Quality']);
-  await expect(page.getByText('Due tasks', { exact: true })).toBeVisible();
+  await expect(page.getByText('Finished on time', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Delivery quality' })).toBeHidden();
 
   await tabs.getByRole('tab', { name: 'Monthly' }).click();
   await expect(page).toHaveURL(/\/reports\?view=monthly$/);
   await expect(page.getByRole('heading', { name: 'Monthly operational report' })).toBeVisible();
-  await expect(page.getByText('Due tasks', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Finished on time', { exact: true })).toHaveCount(0);
 
   await page.reload();
   await expect(page.getByRole('tab', { name: 'Monthly' })).toHaveAttribute('aria-selected', 'true');
@@ -39,16 +39,15 @@ test('reports open on one tab, and each tab has its own address', async ({ page 
   await expect(page.getByRole('region', { name: 'Delivery quality' })).toBeVisible();
 });
 
-test('a report number is red only when someone must act on it', async ({ page }) => {
+test('a report with nothing due says so instead of showing zeros', async ({ page }) => {
   await signIn(page, 'Project Manager Demo');
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
     useStore.setState({ tasks: [] });
   });
   await page.goto('/reports');
-  const overdue = page.locator('.app-metric-card').filter({ hasText: 'Overdue' }).locator('.calm-number');
-  await expect(overdue).toHaveText('0');
-  await expect(overdue).not.toHaveClass(/red|amber/);
+  await expect(page.getByText('No work was due in these four weeks.')).toBeVisible();
+  await expect(page.getByLabel('Last 4 weeks', { exact: true }).locator('dd')).toHaveCount(0);
 });
 
 test('settings keep an unfinished form while switching tabs', async ({ page }) => {

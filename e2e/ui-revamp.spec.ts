@@ -74,7 +74,6 @@ const main = (page: Page) => page.locator('main');
 const visibleText = (page: Page, text: string) => main(page).getByText(text, { exact: true }).filter({ visible: true });
 // The PM portfolio panels on /tasks (e.g. Unlinked work this month) can list the same task, so stage checks look only at the task list.
 const taskListText = (page: Page, text: string) => main(page).locator(`xpath=.//*[not(ancestor-or-self::section[@aria-labelledby="portfolio-workbench-title"])][normalize-space(text())="${text}"]`).filter({ visible: true });
-const queue = (page: Page, title: string) => page.getByRole('heading', { name: title, exact: true }).locator('../..');
 const metric = (page: Page, label: string) => main(page).getByRole('definition').locator('..').filter({ hasText: label }).getByRole('definition');
 
 test.describe('completed tasks leave active lists but stay in history', () => {
@@ -135,27 +134,30 @@ test.describe('review queues show only decisions the user can take', () => {
   test('PM sees PM-lane reviews as their own and follows HOD-lane reviews separately', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1200 });
     await seed(page, 'pm');
-    // All work carries the Project Manager's review queues; Manage work is their landing page.
+    // All work counts the decisions and links to Manage work, which lists them.
     await page.goto('/tasks');
     await expect(page.getByRole('heading', { name: 'All work', level: 1 })).toBeVisible();
-    await expect(queue(page, 'Awaiting your review').getByRole('link', { name: 'RV PM-approval submission' })).toBeVisible();
-    await expect(queue(page, 'Awaiting your review').getByRole('link', { name: 'RV department submission' })).toHaveCount(0);
-    await expect(queue(page, 'With department review').getByRole('link', { name: 'RV department submission' })).toBeVisible();
-    await expect(queue(page, 'Ready to finalize').getByRole('link', { name: 'RV approved poster' })).toBeVisible();
     await expect(metric(page, 'Awaiting your review')).toHaveText('1');
     await expect(metric(page, 'Ready to finalize')).toHaveText('1');
-    const projects = page.getByRole('heading', { name: 'Your projects' }).locator('../../..');
-    await expect(projects.getByText('1/6 tasks complete')).toBeVisible();
+    const openPortfolio = () => page.getByTestId('pm-portfolio-details').locator('summary').first().click();
+    await openPortfolio();
+    await expect(page.getByRole('heading', { name: 'Your projects' }).locator('../../..').getByText('1/6 tasks complete')).toBeVisible();
 
-    await queue(page, 'Ready to finalize').getByRole('link', { name: 'RV approved poster' }).click();
+    const list = page.locator('#manage-work-panel');
+    await page.goto('/manage?tab=waiting');
+    await expect(list.getByText('RV department submission', { exact: true })).toBeVisible();
+    await page.goto('/manage?tab=review');
+    await expect(list.getByText('RV PM-approval submission', { exact: true })).toBeVisible();
+    await expect(list.getByText('RV department submission', { exact: true })).toHaveCount(0);
+    await list.getByRole('button', { name: /RV approved poster/ }).first().click();
     await page.getByRole('dialog', { name: 'RV approved poster' }).getByRole('button', { name: 'Confirm completion', exact: true }).click();
     await expect.poll(() => page.evaluate(async () => {
       const { useStore } = await import('/src/store/index.ts');
       return useStore.getState().tasks.find(task => task.id === 'rv-approved')?.status;
     })).toBe('Completed');
     await page.goto('/tasks');
-    await expect(queue(page, 'Ready to finalize').getByRole('link', { name: 'RV approved poster' })).toHaveCount(0);
     await expect(metric(page, 'Ready to finalize')).toHaveText('0');
+    await openPortfolio();
     await expect(page.getByRole('heading', { name: 'Your projects' }).locator('../../..').getByText('2/6 tasks complete')).toBeVisible();
 
     await page.goto('/tasks');
@@ -279,6 +281,7 @@ test('task scope and dashboard labels are translated into Simplified Chinese', a
   await expect(filters.getByRole('button', { name: '全部任务' })).toBeVisible();
   await seed(page, 'pm', 'zh');
   await page.goto('/tasks');
-  await expect(page.getByRole('heading', { name: '我的一天' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '部门审核中' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '全部工作', level: 1 })).toBeVisible();
+  await page.getByText('月份、方案和项目').click();
+  await expect(page.getByRole('heading', { name: '您的项目' })).toBeVisible();
 });

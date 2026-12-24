@@ -163,7 +163,7 @@ test('client portal and workspace keep user-authored names untouched in Chinese 
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
   await expect(page.getByRole('heading', { name: '首页' })).toBeVisible();
   await expect(page.locator('main').getByText('需要您审阅').first()).toBeVisible();
-  await expect(page.locator('main').getByText('交付进行中').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: '即将开始' })).toBeVisible();
   await expect(page.locator('main').getByText('Dashboard').first()).toBeVisible();
   await expect(page.getByText('2026年8月18日', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('机构团队', { exact: true }).first()).toBeVisible();
@@ -179,7 +179,6 @@ test('client portal and workspace keep user-authored names untouched in Chinese 
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '打开交付筛选' }).click();
   await expect(page.getByRole('dialog', { name: '筛选交付内容' })).toBeVisible();
-  await expect(page.getByText('在不改变您公司可访问内容的前提下缩小列表范围。')).toBeVisible();
 
   await page.goto(`/clients/${seeded.clientId}`);
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();

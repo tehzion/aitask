@@ -166,7 +166,6 @@ const ManageWork: React.FC = () => {
       <PageHeader
         compact
         title={t('Manage work')}
-        description={t('Every task you manage, split by what it needs next.')}
         action={(
           <div className="flex flex-wrap items-center gap-2.5">
             <BackendFreshness />
@@ -356,7 +355,7 @@ const ManageWork: React.FC = () => {
                         </span>
                         <span className="block text-xs text-muted">
                           {row.finished === 0 ? t('Nothing finished yet') : <>{row.onTimePercent === undefined ? t('No due dates') : t('ui.onTimePercent', { percent: row.onTimePercent })} · {t('ui.finishedCount', { count: row.finished })}</>}
-                          {row.acceptanceHours !== undefined && <> · {t('ui.acceptsInHours', { hours: row.acceptanceHours })}</>}
+                          {row.acceptanceHours !== undefined && <> · {row.acceptanceHours >= 48 ? t('ui.acceptsInDays', { days: Math.round(row.acceptanceHours / 24) }) : t('ui.acceptsInHours', { hours: row.acceptanceHours })}</>}
                         </span>
                       </span>
                       {row.ratingAverage !== undefined && <span className="shrink-0 text-xs font-medium text-amber-700"><span aria-hidden="true">★</span> {row.ratingAverage.toFixed(1)}</span>}

@@ -73,9 +73,12 @@ describe('role capability matrix', () => {
   });
   it('restricts the approvals page to the PM and Boss', () => {
     expectOnly(user => canAccessPath(user, '/approvals'), who('boss', 'pm'));
-    for (const path of ['/', '/tasks', '/calendar', '/clients', '/projects', '/reports', '/settings']) {
+    for (const path of ['/', '/tasks', '/calendar', '/clients', '/reports', '/settings']) {
       for (const actor of ALL) expect(canAccessPath(actors[actor], path), `${actor} ${path}`).toBe(true);
     }
+  });
+  it('keeps the agency\'s company directory, which names staff, away from the Client', () => {
+    expectOnly(user => canAccessPath(user, '/projects'), who('boss', 'pm', 'hod', 'staff'));
   });
   it('never offers a navigation entry the role cannot open', () => {
     for (const actor of ALL) {

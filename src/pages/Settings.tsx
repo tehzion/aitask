@@ -8,6 +8,7 @@ import DiagnosticsPanel from '../components/DiagnosticsPanel';
 import CrashReportsPanel, { CRASH_REPORTS_ANCHOR } from '../components/CrashReportsPanel';
 import UploadRecoveryPanel from '../components/UploadRecoveryPanel';
 import { clearWorkspaceSession } from '../store';
+import { isClientLinkMember } from '../lib/clientLinkMember';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import React from 'react';
 import { AlertTriangle, ArrowRight, Bell, CheckCircle2, Cloud, Database, Download, Lock, PackageCheck, RefreshCw, ShieldCheck, SlidersHorizontal, Trash2, Upload, UserCircle, Volume2, VolumeX, X } from 'lucide-react';
@@ -254,9 +255,6 @@ const Settings: React.FC = () => {
     !isNotificationReadByUser(currentUser, notification)
   )).length;
   const unreadCount = shouldUseSecureSupabase() ? notificationUnreadCount : loadedUnreadCount;
-  const scopeDescription = currentUser?.role === 'Client'
-    ? `Manage your login details and review ${currentUser.companyName || 'your company'} account access.`
-    : 'Review your profile, your access and whether your work is saved.';
   const profileChanged = (
     profileName.trim() !== (currentUser?.name || '') ||
     profileEmail.trim() !== (currentUser?.email || '') ||
@@ -560,7 +558,6 @@ const Settings: React.FC = () => {
       <UploadRecoveryPanel />
       <PageHeader
         title={mustResetPassword ? t('Account Setup') : t('Settings')}
-        description={mustResetPassword ? t('Set your own password to unlock the workspace.') : t(scopeDescription)}
         onboardingTarget="settings-overview"
       />
 
@@ -609,9 +606,9 @@ const Settings: React.FC = () => {
 
       {/* Panels stay mounted, so an unfinished form is still there after switching tabs. */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3" {...panelProps('account')}>
-        <div className="xl:col-span-3">
+        {/* A private-link client has no name, email or password of their own to change. */}
+        {isClientLinkMember(currentUser) ? null : <><div className={tabs.length > 1 ? 'sr-only' : 'xl:col-span-3'}>
           <h2 className="text-lg font-semibold text-ink">{t('Account')}</h2>
-          <p className="mt-1 text-sm text-muted">{t('Profile, sign-in security, and your current access.')}</p>
         </div>
         <div className={`${isPasswordSetupOnly ? 'xl:col-span-3' : 'xl:col-span-2'} ${cardBase} overflow-hidden`}>
           {!isPasswordSetupOnly && (
@@ -830,11 +827,6 @@ const Settings: React.FC = () => {
               <Lock className="h-5 w-5 text-blue-600" />
               <div>
                 <h3 className="text-base font-semibold text-slate-900">{mustResetPassword ? t('Reset Password') : t('Password')}</h3>
-                <p className="text-sm text-slate-500">
-                  {mustResetPassword
-                    ? t('Set your own password before continuing to the workspace.')
-                    : t('Update the login password for this user profile.')}
-                </p>
               </div>
             </div>
 
@@ -896,6 +888,7 @@ const Settings: React.FC = () => {
             </div>
           </form>
       </div>
+        </>}
 
       {!isPasswordSetupOnly && (
         <>
@@ -979,7 +972,7 @@ const Settings: React.FC = () => {
                 setSoundEnabled(next);
               }}
               className={cn(
-                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2',
+                'touch-target relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2',
                 soundEnabled ? 'bg-blue-600' : 'bg-slate-200'
               )}
               role="switch"
@@ -1084,12 +1077,12 @@ const Settings: React.FC = () => {
                     className={cn(inputBase, 'flex-1 px-3 py-2 text-sm')}
                     maxLength={50}
                   />
-                  <Button type="submit" disabled={pendingStatusKind === 'delete' || (!newStatusInput.trim() && pendingStatusKind !== 'add') || isStatusSaving}>
+                  <Button aria-busy={isStatusSaving} type="submit" disabled={pendingStatusKind === 'delete' || (!newStatusInput.trim() && pendingStatusKind !== 'add') || isStatusSaving}>
                     {isStatusSaving ? t('Saving...') : pendingStatusKind === 'add' ? t('Retry save') : t('Add Status')}
                   </Button>
                 </form>
                 {pendingStatusKind === 'delete' && (
-                  <Button type="button" className="mt-2" onClick={() => void confirmStatus(true)} disabled={isStatusSaving}>
+                  <Button aria-busy={isStatusSaving} type="button" className="mt-2" onClick={() => void confirmStatus(true)} disabled={isStatusSaving}>
                     {isStatusSaving ? t('Saving...') : t('Retry save')}
                   </Button>
                 )}

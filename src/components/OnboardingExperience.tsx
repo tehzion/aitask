@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, CircleHelp, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { isClientLinkMember } from '../lib/clientLinkMember';
 import { useStore } from '../store';
 import { useI18n } from './I18nProvider';
 import {
@@ -18,6 +19,7 @@ import {
   type OnboardingStep,
 } from '../lib/onboarding';
 import { getLocalizedCopy, getTutorialById, getVisibleTutorials, TUTORIAL_GUIDE_START_EVENT, type TutorialGuideStep } from '../lib/tutorials';
+import { SIDE_MENU_QUERY } from '../lib/shellLayout';
 import { cn } from '../lib/utils';
 
 type ExperienceMode = 'welcome' | 'tour' | null;
@@ -89,7 +91,8 @@ const OnboardingExperience: React.FC = () => {
     }
     if (previousUserId.current === currentUser.id) return;
     previousUserId.current = currentUser.id;
-    if (shouldAutoOpenOnboarding(currentUser.id)) {
+    // A client who opened a private link came to review work; Help still has the tour.
+    if (!isClientLinkMember({ id: currentUser.id }) && shouldAutoOpenOnboarding(currentUser.id)) {
       setStepIndex(0);
       setMode('welcome');
     }
@@ -168,7 +171,7 @@ const OnboardingExperience: React.FC = () => {
 
   const isTour = mode === 'tour';
   const progress = isTour && activeSteps.length > 0 ? ((stepIndex + 1) / activeSteps.length) * 100 : 0;
-  const isCompactViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+  const isCompactViewport = typeof window !== 'undefined' && !window.matchMedia(SIDE_MENU_QUERY).matches;
   const cardPosition = targetRect && !isCompactViewport
     ? {
         top: Math.min(Math.max(targetRect.bottom + 16, 20), Math.max(20, window.innerHeight - 360)),
@@ -192,7 +195,7 @@ const OnboardingExperience: React.FC = () => {
             aria-label={isTour ? `${ui.progress}: ${activeStepTitle}` : welcome.title}
         className={cn(
           'onboarding-tour-card pointer-events-auto fixed max-h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] w-[calc(100%-2rem)] max-w-[25rem] overflow-y-auto rounded-panel border border-line bg-surface text-ink shadow-float',
-          targetRect && !isCompactViewport ? 'md:w-[25rem]' : 'bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 md:bottom-6 md:left-1/2 md:-translate-x-1/2',
+          targetRect && !isCompactViewport ? 'md:w-[25rem]' : 'bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 desk:bottom-6 desk:left-1/2 desk:-translate-x-1/2',
         )}
         style={cardPosition}
       >

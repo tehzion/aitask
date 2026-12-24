@@ -19,7 +19,7 @@ const VISIBLE_ROWS = 10;
  * a plan the team writes and schedules, so PMs and the Boss need to see the
  * ones coming due, and any that already missed their start.
  */
-const NextMonthPlansPanel = () => {
+const NextMonthPlansPanel = ({ embedded = false }: { embedded?: boolean }) => {
   const { t, locale } = useI18n();
   const localToday = useLocalToday();
   const { currentUser, clientPlans, clients, tasks, projects, rolePermissions } = useStore(useShallow(state => ({
@@ -49,13 +49,13 @@ const NextMonthPlansPanel = () => {
   return <Surface className="overflow-hidden" aria-labelledby="next-month-plans-title" data-next-month-plans>
     <div className="flex items-start justify-between gap-3 border-b border-line/70 px-5 py-4">
       <div>
-        <h2 id="next-month-plans-title" className="text-base font-semibold text-ink">{t('Next month’s plans needed')}</h2>
+        <h2 id="next-month-plans-title" className={embedded ? 'sr-only' : 'text-base font-semibold text-ink'}>{t('Next month’s plans needed')}</h2>
         <p className="mt-1 text-sm text-muted">
           {t('Running plans due in the next {days} days with no next month scheduled. A month starts only after its plan is scheduled.').replace('{days}', String(NEXT_MONTH_PLAN_HORIZON_DAYS))}
         </p>
         {missed > 0 && <p className="mt-1 text-sm font-semibold text-red-700">{missed} {t(missed === 1 ? 'company has not started its month.' : 'companies have not started their month.')}</p>}
       </div>
-      <CountLabel>{rows.length}</CountLabel>
+      {!embedded && <CountLabel>{rows.length}</CountLabel>}
     </div>
     <ul className="divide-y divide-line/60">
       {shown.map(row => (

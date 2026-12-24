@@ -15,7 +15,6 @@ import {
   ExternalLink,
   FileCheck2,
   Info,
-  LoaderCircle,
   MessageSquareText,
   RefreshCw,
   ShieldCheck,
@@ -42,6 +41,7 @@ import { formatLocalizedDistanceToNow } from '../../../lib/relativeTime';
 import { useI18n } from '../../../components/I18nProvider';
 import { useStore } from '../../../store';
 import type { AppNotification, NotificationCategory, NotificationCursor, Task } from '../../../types';
+import { ListSkeleton } from '../../../components/PageSkeleton';
 
 type NotificationTab = 'all' | 'unread' | 'action';
 
@@ -244,10 +244,9 @@ const Notifications: React.FC = () => {
     <div className={pageShell}>
       <PageHeader
         title={t('notifications.title')}
-        description={t('notifications.description')}
         onboardingTarget="notifications-overview"
         action={displayedUnreadCount > 0 ? (
-          <Button
+          <Button aria-busy={notificationReadActions.isUpdating}
             variant="secondary"
             onClick={() => void markAllRead()}
             disabled={notificationReadActions.isUpdating}
@@ -314,10 +313,7 @@ const Notifications: React.FC = () => {
         )}
 
         {isLoading && items.length === 0 ? (
-          <div className="flex min-h-64 items-center justify-center gap-2 text-sm font-medium text-slate-500" role="status">
-            <LoaderCircle className="h-5 w-5 animate-spin" />
-            {t('Loading notifications...')}
-          </div>
+          <ListSkeleton />
         ) : groups.length === 0 ? (
           <div className="flex min-h-64 flex-col items-center justify-center px-6 text-center">
             <h2 className="text-base font-semibold text-ink">{tab === 'action' ? t('Nothing needs your action') : tab === 'unread' ? t('No unread notifications') : t('No notifications found')}</h2>
@@ -418,8 +414,8 @@ const Notifications: React.FC = () => {
 
         {nextCursor && (
           <div className="flex justify-center border-t border-slate-200 p-4">
-            <Button variant="secondary" onClick={() => void loadMore()} disabled={isLoadingMore}>
-              {isLoadingMore ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ChevronDown className="h-4 w-4" />}
+            <Button aria-busy={isLoadingMore} variant="secondary" onClick={() => void loadMore()} disabled={isLoadingMore}>
+              <ChevronDown className="h-4 w-4" />
               {isLoadingMore ? t('Loading...') : t('Load more')}
             </Button>
           </div>

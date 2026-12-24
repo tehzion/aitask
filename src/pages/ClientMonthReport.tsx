@@ -6,10 +6,18 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
 import { canOpenServiceClient, getVisibleTasks, isBossKoo } from '../lib/access';
 import { buildClientMonthReport, parseReportMonth } from '../lib/clientMonthReport';
-import { formatLocalizedDate, formatLocalizedMonth } from '../lib/i18n';
+import { getClientTaskTitle } from '../lib/clientPortal';
+import { formatLocalizedDate, formatLocalizedMonth, type AppLocale } from '../lib/i18n';
 import { useI18n } from '../components/I18nProvider';
 import { Button, MetricStrip, Surface } from '../components/ui';
 import { pageShell, inputBase } from '../components/uiTokens';
+
+const ReportRow: React.FC<{ title: string; note?: string; date?: string; locale: AppLocale }> = ({ title, note, date, locale }) => (
+  <li className="flex items-baseline justify-between gap-3 py-2 text-sm">
+    <span className="min-w-0"><span data-i18n-skip className="font-medium text-ink">{title}</span>{note && <span className="block text-xs text-muted">{note}</span>}</span>
+    <span className="shrink-0 text-xs text-muted">{date ? formatLocalizedDate(new Date(date), locale) : ''}</span>
+  </li>
+);
 
 /**
  * A one-page monthly report for a client, ready to print or save as PDF and
@@ -38,7 +46,9 @@ const ClientMonthReport: React.FC = () => {
     && canOpenServiceClient(currentUser, client.clientName, tasks, rolePermissions, clients, projects, client.id));
   if (!allowed || !client || !report) return <Navigate to={client ? `/clients/${encodeURIComponent(clientId)}` : '/clients'} replace />;
 
-  const onTimePercent = report.onTime.measured ? Math.round((report.onTime.onTime / report.onTime.measured) * 100) : null;
+  // A finished task is not a delivery: it can still be waiting for the client's answer.
+  const deliveredIds = new Set([...report.deliverables.delivered, ...report.deliverables.earlier].map(item => item.id));
+  const finished = report.completed.filter(task => !task.deliverableId || !deliveredIds.has(task.deliverableId));
   return (
     <div className={`${pageShell} max-w-4xl print:max-w-none print:p-0`}>
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -66,9 +76,9 @@ const ClientMonthReport: React.FC = () => {
       </header>
 
       <MetricStrip label={t('Monthly report')} items={[
-        { label: t('Delivered'), value: report.deliverables.planned ? `${report.deliverables.delivered.length} / ${report.deliverables.planned}` : report.deliverables.delivered.length },
+        { label: t('Delivered'), value: report.deliverables.planned ? `${report.deliverables.deliveredFromPlan} / ${report.deliverables.planned}` : report.deliverables.delivered.length },
         { label: t('Work completed'), value: report.completed.length },
-        { label: t('On time'), value: onTimePercent === null ? '–' : `${onTimePercent}%` },
+        { label: t('On time'), value: report.onTime.measured ? `${report.onTime.onTime} / ${report.onTime.measured}` : '–' },
         { label: t('Approved by you'), value: report.approvals },
         { label: t('Changes requested'), value: report.changesRequested },
         { label: t('Average rating'), value: report.rating ? `${report.rating.average.toFixed(1)} ★` : '–' },
@@ -76,25 +86,22 @@ const ClientMonthReport: React.FC = () => {
 
       <Surface className="p-5">
         <h2 className="text-base font-semibold text-ink">{t('Delivered this month')}</h2>
-        {report.deliverables.delivered.length === 0 && report.completed.length === 0 ? (
+        {report.deliverables.delivered.length === 0 && report.deliverables.earlier.length === 0 ? (
           <p className="mt-2 text-sm text-muted">{t('Nothing was delivered in this month.')}</p>
         ) : (
           <ul className="mt-3 divide-y divide-line/60">
-            {report.deliverables.delivered.map(item => (
-              <li key={item.id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
-                <span data-i18n-skip className="font-medium text-ink">{item.title}</span>
-                <span className="shrink-0 text-xs text-muted">{item.deliveredAt ? formatLocalizedDate(new Date(item.deliveredAt), locale) : ''}</span>
-              </li>
-            ))}
-            {report.completed.filter(task => !task.deliverableId || !report.deliverables.delivered.some(item => item.id === task.deliverableId)).map(task => (
-              <li key={task.id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
-                <span data-i18n-skip className="text-ink">{task.title}</span>
-                <span className="shrink-0 text-xs text-muted">{task.completedAt ? formatLocalizedDate(new Date(task.completedAt), locale) : ''}</span>
-              </li>
-            ))}
+            {report.deliverables.delivered.map(item => <ReportRow key={item.id} title={getClientTaskTitle(item)} date={item.deliveredAt} locale={locale} />)}
+            {report.deliverables.earlier.map(item => <ReportRow key={item.id} title={getClientTaskTitle(item)} note={t('Planned for an earlier month')} date={item.deliveredAt} locale={locale} />)}
           </ul>
         )}
       </Surface>
+
+      {finished.length > 0 && <Surface className="p-5">
+        <h2 className="text-base font-semibold text-ink">{t('Work finished')}</h2>
+        <ul className="mt-3 divide-y divide-line/60">
+          {finished.map(task => <ReportRow key={task.id} title={getClientTaskTitle(task)} date={task.completedAt} locale={locale} />)}
+        </ul>
+      </Surface>}
 
       <Surface className="p-5">
         <h2 className="text-base font-semibold text-ink">{t('Coming up')}</h2>
@@ -102,7 +109,7 @@ const ClientMonthReport: React.FC = () => {
           <ul className="mt-3 divide-y divide-line/60">
             {report.comingUp.map(task => (
               <li key={task.id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
-                <span data-i18n-skip className="text-ink">{task.title}</span>
+                <span data-i18n-skip className="text-ink">{getClientTaskTitle(task)}</span>
                 <span className="shrink-0 text-xs text-muted">{t('Due')} {formatLocalizedDate(new Date(`${task.dueDate}T12:00:00`), locale)}</span>
               </li>
             ))}

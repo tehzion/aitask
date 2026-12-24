@@ -1,5 +1,6 @@
 import { reportClientError } from '../lib/errorReporting';
 import React from 'react';
+import { settleBootScreen } from '../lib/bootScreen';
 import { isChunkLoadError, recoverFromChunkLoadError } from '../lib/chunkRecovery';
 import { useI18n } from './I18nProvider';
 
@@ -31,6 +32,7 @@ class ErrorBoundaryImpl extends React.Component<LocalizedErrorBoundaryProps, Err
   }
 
   componentDidCatch(error: unknown, info?: { componentStack?: string | null }) {
+    settleBootScreen();
     const message = error instanceof Error ? error.message : String(error);
     // A newer deploy removed the chunk this tab is trying to load. Reload once
     // into the new bundle instead of stranding the user on the error screen.

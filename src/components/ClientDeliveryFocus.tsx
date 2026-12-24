@@ -209,7 +209,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
 
   const footer = canReview ? (
     <div className="grid gap-2 sm:grid-cols-2">
-      <Button disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void submitDecision('Approved')} className="min-h-12">
+      <Button aria-busy={isSaving} disabled={isSaving || Boolean(pendingSave) || mutationLocked} onClick={() => void submitDecision('Approved')} className="min-h-12">
         <CheckCircle2 className="h-4 w-4" />{isSaving ? t('Saving…') : t('Approve delivery')}
       </Button>
       <Button disabled={isSaving || Boolean(pendingSave) || mutationLocked} variant="secondary" onClick={() => void submitDecision('Rejected')} className="min-h-12 border-red-200 text-red-700 hover:bg-red-50">
@@ -229,7 +229,6 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
       onClose={() => void requestClose()}
       closeDisabled={isSaving}
       title={t('Delivery details')}
-      description={t('Review the outcome, timing, files, and conversation in one place.')}
       className="max-w-2xl"
       footer={footer}
     >
@@ -264,6 +263,7 @@ const ClientDeliveryFocusForm = ({ task, onClose }: ClientDeliveryFocusProps) =>
               {t(revisionLabelKey(revisionAllowance), { used: revisionAllowance.used, included: revisionAllowance.included ?? 0 })}
             </p>
           )}
+          {stage === 'running_late' && <div className="mt-4 rounded-control border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm leading-6 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-100"><p className="font-semibold">{t('clientPortal.runningLate')}</p><p className="mt-1">{t('clientPortal.runningLateText')}</p></div>}
           {stage === 'timing_changed' && <div className="mt-4 rounded-control border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm leading-6 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-100"><p className="font-semibold">{t('Expected timing has changed')}</p><p className="mt-1">{t('The date above is the latest shared date. Contact the agency team through the conversation below if you need more context.')}</p></div>}
         </section>
 

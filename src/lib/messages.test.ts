@@ -1,3 +1,5 @@
+import '../test/chinese';
+import { zhMessages } from './messagesZh';
 import { describe, expect, it } from 'vitest';
 import {
   enMessages,
@@ -5,7 +7,6 @@ import {
   getMessagePlaceholders,
   messageIds,
   msg,
-  zhMessages,
 } from './messages';
 import { zhTerminology } from './terminology';
 

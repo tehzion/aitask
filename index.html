@@ -23,9 +23,45 @@
         })
       }
     </script>
+    <style>
+      /* First-load screen: painted before the app's own CSS and code arrive.
+         src/lib/bootScreen.ts takes it away once the first page is ready. */
+      #boot { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; background: #f8f7f4; color: #66605b; font: 500 14px/1.5 ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; text-align: center; transition: opacity 160ms ease-out; }
+      #boot[data-leaving] { opacity: 0; pointer-events: none; }
+      #boot p { margin: 0; }
+      .boot-mark { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 8px; background: #c11c15; color: #fff; font-size: 20px; font-weight: 600; }
+      .boot-name { margin-top: 12px; color: #23201e; font-size: 20px; font-weight: 600; }
+      .boot-bar { width: 112px; height: 3px; margin: 20px 0 12px; overflow: hidden; border-radius: 3px; background: #e1dbd5; }
+      .boot-bar::before { display: block; width: 40%; height: 100%; border-radius: inherit; background: #66605b; content: ""; animation: boot-slide 1.4s ease-in-out infinite; }
+      .boot-slow { display: flex; min-height: 72px; flex-direction: column; align-items: center; animation: boot-show 200ms ease-out 8s both; }
+      .boot-slow a { display: inline-flex; min-height: 44px; align-items: center; padding: 0 12px; color: #23201e; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+      #boot [lang="zh-CN"], html[lang^="zh"] #boot [lang="en"] { display: none; }
+      html[lang^="zh"] #boot [lang="zh-CN"] { display: inline; }
+      html.dark #boot { background: #151617; color: #a19e99; }
+      html.dark .boot-mark { background: #f87171; color: #1a1614; }
+      html.dark .boot-name, html.dark .boot-slow a { color: #eeebe7; }
+      html.dark .boot-bar { background: #363432; }
+      html.dark .boot-bar::before { background: #a19e99; }
+      @keyframes boot-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @keyframes boot-show { from { visibility: hidden; opacity: 0; } to { visibility: visible; opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) {
+        #boot { transition: none; }
+        .boot-bar::before { width: 100%; animation: none; opacity: 0.4; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="boot">
+      <div class="boot-mark" aria-hidden="true">AT</div>
+      <p class="boot-name" aria-hidden="true">AiTask</p>
+      <div class="boot-bar" aria-hidden="true"></div>
+      <p role="status"><span lang="en">Loading AiTask...</span><span lang="zh-CN">正在加载 AiTask…</span></p>
+      <div class="boot-slow">
+        <p role="status"><span lang="en">This is taking longer than usual.</span><span lang="zh-CN">所需时间比平常长。</span></p>
+        <a href=""><span lang="en">Reload</span><span lang="zh-CN">重新加载</span></a>
+      </div>
+    </div>
+    <div id="root" aria-busy="true"></div>
     <div id="i18n-portals"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

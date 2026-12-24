@@ -7,40 +7,80 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { RefreshCw, WifiOff } from 'lucide-react';
 import { useI18n } from '../components/I18nProvider';
 import { useAppLifecycle } from './useAppLifecycle';
-import { PrivateRoute, RoleRoute, RouteLoading } from './routeGuards';
+import { PrivateRoute, RoleRoute } from './routeGuards';
+import BootScreen from '../components/BootScreen';
+import { getPageKind, type PageKind } from '../lib/pageKind';
+import { isClientLinkTab } from '../lib/clientLinkMember';
+import { useStore } from '../store';
 import { hasUnsavedChanges } from '../lib/unsavedChanges';
 
-const Layout = React.lazy(() => import('../components/Layout'));
-const Dashboard = React.lazy(() => import('../pages/Dashboard'));
+const loadLayout = () => import('../components/Layout');
+const pages = {
+  home: () => import('../pages/Dashboard'),
+  tasks: () => import('../pages/Tasks'),
+  manage: () => import('../pages/ManageWork'),
+  calendar: () => import('../pages/Calendar'),
+  clients: () => import('../pages/DeliveryTracker'),
+  client: () => import('../pages/ClientWorkspace'),
+  clientReport: () => import('../pages/ClientMonthReport'),
+  projects: () => import('../pages/Clients'),
+  reports: () => import('../pages/Reports'),
+  approvals: () => import('../pages/Approvals'),
+  notifications: () => import('../modules/notifications/pages/Notifications'),
+  settings: () => import('../pages/Settings'),
+  help: () => import('../pages/Help'),
+} satisfies Record<PageKind, () => Promise<{ default: React.ComponentType }>>;
+
+const Layout = React.lazy(loadLayout);
+const Dashboard = React.lazy(pages.home);
+const Tasks = React.lazy(pages.tasks);
+const ManageWork = React.lazy(pages.manage);
+const Calendar = React.lazy(pages.calendar);
+const DeliveryTracker = React.lazy(pages.clients);
+const ClientWorkspace = React.lazy(pages.client);
+const ClientMonthReport = React.lazy(pages.clientReport);
+const Companies = React.lazy(pages.projects);
+const Reports = React.lazy(pages.reports);
+const Approvals = React.lazy(pages.approvals);
+const Notifications = React.lazy(pages.notifications);
+const Settings = React.lazy(pages.settings);
+const Help = React.lazy(pages.help);
 const Login = React.lazy(() => import('../pages/Login'));
-const Calendar = React.lazy(() => import('../pages/Calendar'));
-const ManageWork = React.lazy(() => import('../pages/ManageWork'));
-const DeliveryTracker = React.lazy(() => import('../pages/DeliveryTracker'));
-const ClientWorkspace = React.lazy(() => import('../pages/ClientWorkspace'));
-const ClientMonthReport = React.lazy(() => import('../pages/ClientMonthReport'));
-const Companies = React.lazy(() => import('../pages/Clients'));
-const Reports = React.lazy(() => import('../pages/Reports'));
-const Approvals = React.lazy(() => import('../pages/Approvals'));
-const Settings = React.lazy(() => import('../pages/Settings'));
 const AccountPassword = React.lazy(() => import('../pages/AccountPassword'));
+const ClientLink = React.lazy(() => import('../pages/ClientLink'));
 const Feedback = React.lazy(() => import('../pages/Feedback'));
 const FeedbackResults = React.lazy(() => import('../pages/FeedbackResults'));
-const Notifications = React.lazy(() => import('../modules/notifications/pages/Notifications'));
-const Tasks = React.lazy(() => import('../pages/Tasks'));
-const Help = React.lazy(() => import('../pages/Help'));
+
+const PUBLIC_PATH = /^\/(?:login|client-link|account|feedback)(?:\/|$)/;
+
+/** A signed-in person waits for their work and the page together, not one after the other. */
+const preloadOpeningPage = () => {
+  try {
+    const signedIn = Object.keys(window.sessionStorage).some(key => /^sb-.+-auth-token$/.test(key));
+    if (!signedIn || PUBLIC_PATH.test(window.location.pathname)) return;
+  } catch { return; }
+  // A failed early download is reported when the page itself is opened.
+  void loadLayout().catch(() => undefined);
+  void pages[getPageKind(window.location.pathname)]().catch(() => undefined);
+};
+preloadOpeningPage();
 
 function AppContent() {
   const { t } = useI18n();
   const { hasDrafts, isOnline, isUpdateReady } = useAppLifecycle();
+  const isStartupUnreachable = useStore(state => !state.currentUser && Boolean(state.backend.startupUnreachable));
+  const isSignedIn = useStore(state => Boolean(state.currentUser));
 
   return (
     <>
       <NavigationGuard />
       <ConfirmHost />
       <TaskEntryTracker />
-      <React.Suspense fallback={<RouteLoading />}>
+      <React.Suspense fallback={<BootScreen />}>
         <Routes>
-          <Route path="/login" element={<Login />} />
+          {/* A client who came in through a private link has no password to sign in with. */}
+          <Route path="/login" element={isClientLinkTab() ? <Navigate to="/client-link" replace /> : <Login />} />
+          <Route path="/client-link" element={<ClientLink />} />
           <Route path="/account/password" element={<AccountPassword />} />
           <Route path="/feedback" element={<Feedback />} />
           <Route path="/feedback/results" element={<FeedbackResults />} />
@@ -71,7 +111,7 @@ function AppContent() {
         </Routes>
       </React.Suspense>
 
-      {!isOnline && (
+      {!isOnline && !isStartupUnreachable && (
         <div
           role="status"
           aria-live="polite"
@@ -80,7 +120,7 @@ function AppContent() {
           <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-sky-300" />
           <div>
             <p className="text-sm font-semibold">{t('shell.offlineTitle')}</p>
-            <p className="mt-0.5 text-xs leading-5 text-slate-300">{t('shell.offlineDescription')}</p>
+            <p className="mt-0.5 text-xs leading-5 text-slate-300">{t(isSignedIn ? 'shell.offlineDescription' : 'shell.offlineSignedOut')}</p>
           </div>
         </div>
       )}

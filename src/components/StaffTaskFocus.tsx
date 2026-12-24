@@ -1,5 +1,6 @@
 import '../lib/pageCopy';
 import { appendFileMark } from '../lib/fileMarks';
+import { getTaskDueText } from '../lib/taskDueText';
 import TaskOutputFiles, { ReviewSettingsDisclosure, type OutputUploadState } from './TaskOutputFiles';
 import { formatLocalizedDateRange } from '../lib/i18n';
 import { useReviewCoverExpiry } from '../hooks/useReviewCoverExpiry';
@@ -23,7 +24,6 @@ import type { CommentAudience } from '../lib/clientMessages';
 import { WORK_FIELD_LABELS } from '../lib/taskTimeline';
 import { getStaffGuidedAction, getTaskBlockers, getUnavailableTaskDependencyCount } from '../lib/staffWorkspace';
 import { safeHttpsUrl } from '../lib/security';
-import { getRelativeDueDateString } from '../lib/utils';
 import { inputBase } from './uiTokens';
 import { Button } from './ui';
 import { TaskStatusBadges, TaskWorkflowSteps } from './TaskCard';
@@ -32,6 +32,7 @@ import BackendFreshness from './BackendFreshness';
 import SessionRecoveryButton from './SessionRecoveryButton';
 import { useI18n } from './I18nProvider';
 import TaskRatingControl from './TaskRatingControl';
+import ClientLinkForDelivery from './ClientLinkForDelivery';
 import TaskBriefPanel from './TaskBriefPanel';
 import TaskTimeline from './TaskTimeline';
 import ReviewReplyChips from './ReviewReplyChips';
@@ -367,18 +368,18 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           {onOpenFullEditor && <Button variant="secondary" disabled={isSaving || outputUpload.busy || Boolean(pendingSave)} onClick={() => requestExit(onOpenFullEditor)}>{t('Edit task')}</Button>}
-          {revisionAvailable && <Button variant="secondary" data-onboarding-target={revisionNoteOpen ? undefined : 'task-review'} disabled={mutationLocked || isSaving || Boolean(pendingSave)} onClick={() => void requestRevisionNow()}>
+          {revisionAvailable && <Button aria-busy={isSaving} variant="secondary" data-onboarding-target={revisionNoteOpen ? undefined : 'task-review'} disabled={mutationLocked || isSaving || Boolean(pendingSave)} onClick={() => void requestRevisionNow()}>
             <RotateCcw className="h-4 w-4" />{isSaving ? t('Requesting...') : t('Request revision')}
           </Button>}
           {revisionAvailable && !revisionNoteOpen && <Button variant="quiet" onClick={() => setRevisionNoteOpen(true)}>{t('Add note')}</Button>}
         </div>
-        {reviewAction ? <Button
+        {reviewAction ? <Button aria-busy={isSaving}
           className="sm:min-w-40"
           disabled={mutationLocked || !canEdit || isSaving || Boolean(pendingSave) || Boolean(transitionError('Approved')) || pendingStatus !== null}
           onClick={() => void persistStatus('Approved')}
         >
           <CheckCircle2 className="h-4 w-4" />{isSaving ? t('Saving…') : t('Approve internal review')}
-        </Button> : guidedAction.kind === 'advance' && guidedAction.targetStatus ? <Button
+        </Button> : guidedAction.kind === 'advance' && guidedAction.targetStatus ? <Button aria-busy={isSaving}
           className="sm:min-w-40"
           disabled={mutationLocked || !canEdit || isSaving || Boolean(pendingSave) || guidedAction.disabled || Boolean(guidedActionError) || pendingStatus !== null}
           aria-describedby={guidedActionError ? completionHintId : undefined}
@@ -457,13 +458,14 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
             <TaskStatusBadges task={liveTask} />
             <span className="text-muted">{t(liveTask.priority)} {t('priority')}</span>
-            <span className={overdue ? 'font-semibold text-red-700 dark:text-red-300' : 'text-muted'}>{getRelativeDueDateString(liveTask.dueDate, liveTask.isCompleted, liveTask.status, locale)}</span>
+            <span className={overdue ? 'font-semibold text-red-700 dark:text-red-300' : 'text-muted'}>{getTaskDueText(liveTask, locale)}</span>
             {liveTask.revisionCount > 0 && <span className="font-medium text-amber-700">{revision.label}{revision.allowance.over ? ` · ${t('Beyond the revisions included in this project.')}` : ''}</span>}
           </div>
           <TeamExtensionControl task={liveTask} />
         </section>
         {liveTask.status !== 'Cancelled' && <TaskWorkflowSteps task={liveTask} label={t('Task progress')} progress={taskProgress} />}
         <TaskBriefPanel task={liveTask} canEdit={currentUser?.role === 'Project Manager' && canEdit && isTaskOpen(liveTask)} />
+        <ClientLinkForDelivery task={liveTask} />
         {liveTask.visibility !== 'internal' && (liveTask.isCompleted || liveTask.status === 'Completed') && (
           <TaskRatingControl task={liveTask} canRate={currentUser?.role === 'Project Manager' && canEdit} />
         )}

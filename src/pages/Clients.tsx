@@ -828,7 +828,6 @@ const Clients: React.FC = () => {
     <div className={pageShell}>
       <PageHeader
         title={isClientUser ? t('Company profile') : t('Companies')}
-        description={isClientUser ? t('Review your company details, services, contacts, and linked work.') : canSeeAllClients ? t('Every company, with its details, contacts, accounts, services and linked work.') : t('Companies in your portfolio.')}
         onboardingTarget="projects-overview"
         meta={<div role="group" aria-label={t('Company summary')} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {(isClientUser
@@ -1271,7 +1270,7 @@ const Clients: React.FC = () => {
                           ))}
                         </select>
                         {pendingClientChange?.kind === 'owner' && (
-                          <Button type="button" variant="secondary" disabled={isSavingClient} onClick={() => void saveClientOwner()} className="mt-2">
+                          <Button aria-busy={isOwnerSaving} type="button" variant="secondary" disabled={isSavingClient} onClick={() => void saveClientOwner()} className="mt-2">
                             {isOwnerSaving ? t('Saving…') : t('Retry save')}
                           </Button>
                         )}
@@ -1386,7 +1385,7 @@ const Clients: React.FC = () => {
                     >
                       {t('Cancel')}
                     </button>
-                    <button
+                    <button aria-busy={isSavingClient}
                       type="button"
                       onClick={() => void handleRenameSave()}
                       disabled={isSavingClient}
@@ -1405,7 +1404,7 @@ const Clients: React.FC = () => {
                       >
                         {t('Cancel')}
                       </button>
-                      <button
+                      <button aria-busy={isSavingClient}
                         type="button"
                         onClick={() => void handleProfileSave()}
                         disabled={isSavingClient}
@@ -1426,7 +1425,7 @@ const Clients: React.FC = () => {
                       >
                         {t('Cancel')}
                       </button>
-                      <button
+                      <button aria-busy={isSavingClient}
                         type="button"
                         onClick={() => void handleDeleteClient()}
                         disabled={isSavingClient}

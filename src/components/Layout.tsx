@@ -9,9 +9,10 @@ import { Outlet, NavLink, Link, useLocation, useNavigate } from 'react-router-do
 import { useShallow } from 'zustand/react/shallow';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
+import { isClientLinkMember } from '../lib/clientLinkMember';
 import { clearWorkspaceSession, isPendingMutationResolution, useStore } from '../store';
 import { useNotificationReadActions } from '../modules/notifications/hooks/useNotificationReadActions';
-import { canAccessPath, getUnreadNotifications, canCreateTasksFromAnywhere } from '../lib/access';
+import { canAccessPath, getUnreadNotifications, canCreateTasksFromAnywhere, isPortfolioHomeUser } from '../lib/access';
 import { getBackendStatus } from '../lib/backend';
 import { X, AlertCircle, RefreshCw, RotateCcw, Menu } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -23,6 +24,10 @@ import { useToastStore } from '../store/useToastStore';
 import { getMobileNavigation } from '../lib/navigation';
 import { useHodWaitingCounts } from '../hooks/useHodWaitingCounts';
 import OnboardingExperience from './OnboardingExperience';
+import PageSkeleton, { DialogSkeleton } from './PageSkeleton';
+import SlowSaveNotice from './SlowSaveNotice';
+import { getPageKind } from '../lib/pageKind';
+import { keepBusyButtonWidth } from '../lib/busyButtonWidth';
 import { useIdleSignOut } from '../hooks/useIdleSignOut';
 
 const CreateTaskModal = React.lazy(() => import('./CreateTaskModal'));
@@ -57,7 +62,8 @@ const Layout: React.FC = () => {
   const [syncActionError, setSyncActionError] = useState('');
   const actorId = useStore(state => state.currentUser?.id);
   useEffect(() => { setSyncActionError(''); }, [actorId]);
-  useIdleSignOut(Boolean(actorId));
+  // A client link has its own end date and cannot be reopened with a password.
+  useIdleSignOut(Boolean(actorId) && !isClientLinkMember({ id: actorId }));
   const resolveSync = async (retry: boolean) => {
     setSyncActionError('');
     const result = await runSync(async () => {
@@ -238,6 +244,8 @@ const Layout: React.FC = () => {
       main.scrollTop = 0;
       // A user may already have chosen a control before this deferred route focus runs.
       if (document.activeElement !== main && main.contains(document.activeElement)) return;
+      // A guide or dialog that opened this page keeps the keyboard.
+      if (document.activeElement?.closest('[role="dialog"]')) return;
       main.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
@@ -315,6 +323,9 @@ const Layout: React.FC = () => {
     if (key && !refusedSave && key !== previousTelemetryBanner.current && currentUser) void recordClientEvent(currentUser, { type: 'banner_shown', banner: telemetryBanner });
     previousTelemetryBanner.current = key;
   }, [syncNeedsAttention, currentUser, telemetryBanner, refusedSave]);
+
+  useEffect(keepBusyButtonWidth, []);
+  const pageKind = getPageKind(location.pathname);
 
   return (
     <div className="app-frame relative flex h-[100dvh] overflow-hidden bg-canvas font-sans text-ink">
@@ -397,13 +408,17 @@ const Layout: React.FC = () => {
           ref={mainRef}
           id="main-content"
           tabIndex={-1}
-          className="app-main min-w-0 flex-1 scroll-mt-20 scroll-pb-[calc(5rem+env(safe-area-inset-bottom))] overflow-x-hidden overflow-y-auto bg-canvas p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none sm:p-6 md:pb-6 lg:p-8"
+          className="app-main min-w-0 flex-1 scroll-mt-20 scroll-pb-[calc(5rem+env(safe-area-inset-bottom))] overflow-x-hidden overflow-y-auto bg-canvas px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-4 outline-none sm:px-6 sm:pt-6 desk:pb-6 lg:px-8 lg:pb-8 lg:pt-8"
         >
-          <Outlet context={{ notificationReadActions }} />
+          {/* A boundary of its own per page: the menu answers a click at once,
+              and only this area waits for the page's code. */}
+          <React.Suspense key={pageKind} fallback={<PageSkeleton kind={pageKind} portfolio={isPortfolioHomeUser(currentUser)} />}>
+            <Outlet context={{ notificationReadActions }} />
+          </React.Suspense>
         </main>
 
         {/* Mobile Bottom Navigation Bar */}
-        <nav aria-label={t('Mobile navigation')} className="app-bottom-nav fixed bottom-0 left-0 right-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-start justify-around border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+        <nav aria-label={t('Mobile navigation')} className="app-bottom-nav fixed bottom-0 left-0 right-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-start justify-around border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] desk:hidden">
           {mobileNavItems.map(item => {
             const Icon = item.icon;
             const onboardingTarget = item.path === '/' ? 'dashboard' : item.path === '/tasks' ? 'tasks' : item.path === '/clients' ? 'clients' : item.path === '/reports' ? 'reports' : item.path === '/help' ? 'help' : undefined;
@@ -460,14 +475,14 @@ const Layout: React.FC = () => {
       )}
       {currentUser && !backend.isLoading && (
         <React.Suspense fallback={null}>
-          <ReleaseNotice currentUser={currentUser} isReady />
+          <ReleaseNotice currentUser={isClientLinkMember(currentUser) ? null : currentUser} isReady />
         </React.Suspense>
       )}
       <React.Suspense fallback={null}>
         <ToastContainer />
       </React.Suspense>
       {isCreateTaskModalOpen && (
-        <React.Suspense fallback={null}>
+        <React.Suspense fallback={<DialogSkeleton />}>
           <CreateTaskModal isOpen onClose={() => setCreateTaskModalOpen(false)} />
         </React.Suspense>
       )}
@@ -489,6 +504,7 @@ const Layout: React.FC = () => {
           />
         </React.Suspense>
       )}
+      <SlowSaveNotice />
       <OnboardingExperience />
     </div>
   );

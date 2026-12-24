@@ -79,13 +79,13 @@ export const defaultManageTab = (counts: Record<ManageTabId, number>): ManageTab
   counts.review > 0 ? 'review' : 'active'
 );
 
-/** Matches the title, company, project or the assignee's name. */
+/** Matches the title, company, project or anyone it is assigned to. */
 export const filterManageTasks = (tasks: readonly Task[], query: string, users: readonly User[]): Task[] => {
   const needle = query.trim().toLowerCase();
   if (!needle) return [...tasks];
   return tasks.filter(task => {
-    const assignee = users.find(user => user.id === task.assignedTo)?.name || '';
-    return [task.title, task.clientName, task.projectName || '', assignee].some(value => value.toLowerCase().includes(needle));
+    const people = getTaskAssigneeIds(task).map(id => users.find(user => user.id === id)?.name || '');
+    return [task.title, task.clientName, task.projectName || '', ...people].some(value => value.toLowerCase().includes(needle));
   });
 };
 

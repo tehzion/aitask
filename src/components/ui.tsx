@@ -14,17 +14,15 @@ interface PageHeaderProps {
   meta?: React.ReactNode;
   compact?: boolean;
   onboardingTarget?: string;
-  /** Hide the description on phones, where list pages need the space for content. */
-  hideDescriptionOnMobile?: boolean;
 }
 
-export const PageHeader: React.FC<PageHeaderProps> = ({ title, description, action, breadcrumb, meta, compact = false, onboardingTarget, hideDescriptionOnMobile = false }) => (
+export const PageHeader: React.FC<PageHeaderProps> = ({ title, description, action, breadcrumb, meta, compact = false, onboardingTarget }) => (
   <header {...(onboardingTarget ? { 'data-onboarding-target': onboardingTarget } : {})} className={cn('app-page-header flex flex-col gap-5 border-b border-line/70', compact ? 'pb-4' : 'pb-6', 'lg:flex-row lg:items-end lg:justify-between')}>
     {/* The title keeps a readable minimum; the actions wrap instead of squeezing it to zero width. */}
     <div className="min-w-0 lg:min-w-[14rem] lg:flex-1">
       {breadcrumb && <div className="mb-2 text-xs font-medium text-muted">{breadcrumb}</div>}
       <h1 className={cn('app-page-title text-balance font-semibold text-ink', compact ? 'text-2xl leading-8' : 'text-2xl leading-9 sm:leading-10')}>{title}</h1>
-      {description && <p className={cn('mt-1.5 max-w-[65ch] text-pretty text-sm leading-6 text-muted', hideDescriptionOnMobile && 'hidden sm:block')}>{description}</p>}
+      {description && <p className="mt-1.5 max-w-[65ch] text-pretty text-sm leading-6 text-muted">{description}</p>}
       {meta && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">{meta}</div>}
     </div>
     {action && <div className="min-w-0 lg:max-w-[65%] lg:shrink-0">{action}</div>}
@@ -318,10 +316,10 @@ export const SegmentedTabs = <T extends string,>({ items, value, onChange, label
   );
 };
 
-export const ProgressBar: React.FC<{ value: number; max?: number; label: string; className?: string }> = ({ value, max = 100, label, className }) => {
+export const ProgressBar: React.FC<{ value: number; max?: number; label: string; className?: string; /** For a page that already says the figures in words. */ hideLabel?: boolean }> = ({ value, max = 100, label, className, hideLabel = false }) => {
   const percent = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
   return <div className={className}>
-    <div className="mb-1.5 flex items-center justify-between gap-3 text-xs"><span className="font-medium text-muted">{label}</span><span className="calm-number font-semibold text-ink">{Math.round(percent)}%</span></div>
+    {!hideLabel && <div className="mb-1.5 flex items-center justify-between gap-3 text-xs"><span className="font-medium text-muted">{label}</span><span className="calm-number font-semibold text-ink">{Math.round(percent)}%</span></div>}
     <div className="app-progress h-2 overflow-hidden rounded-full bg-inset ring-1 ring-line/60" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value}>
       <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${percent}%` }} />
     </div>

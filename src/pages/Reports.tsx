@@ -2,34 +2,24 @@ import '../lib/pageCopy';
 import { getLocalizedDepartment } from '../lib/localeLabels';
 import { reportAssigneeName, createCsvBlob } from '../lib/csv';
 import React, { useMemo } from 'react';
-import { AlertCircle, CheckCircle2, Clock, Download, Users } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { useStore } from '../store';
 import { getReviewWaitDays, SLOW_REVIEW_DAYS } from '../lib/reviewAge';
-import { Button, ChartEmptyState, MetricCard, PageHeader, SegmentedTabs } from '../components/ui';
+import { Button, MetricStrip, PageHeader, SegmentedTabs } from '../components/ui';
 import { useI18n } from '../components/I18nProvider';
-import { cardBase, pageShell } from '../components/uiTokens';
+import { pageShell } from '../components/uiTokens';
 import { getClientApprovalDate, getClientDeliveryStageLabel, getClientTaskStage } from '../lib/clientPortal';
 import { isTaskCompleted } from '../lib/taskCompletion';
-import { cn, parseOptionalDate } from '../lib/utils';
+import { parseOptionalDate } from '../lib/utils';
 import { useSearchParams } from 'react-router-dom';
 import { getVisibleTasks } from '../lib/access';
-import { getDueWorkDepartmentPerformance, getDueWorkPerformance, type DueWorkOutcome } from '../lib/taskReporting';
-import type { ReportChartColors } from '../components/ReportsCharts';
+import { getDueWorkPerformance, OUTCOME_LABELS } from '../lib/taskReporting';
 import { formatLocalizedDate } from '../lib/i18n';
-import { themeTokenColor } from '../lib/utils';
-import { useColorTheme } from '../hooks/useColorTheme';
 import { useLocalToday } from '../hooks/useLocalToday';
 import ContextualTutorialLink from '../components/ContextualTutorialLink';
 import MonthlyOperationalReport from '../components/MonthlyOperationalReport';
+import DueWorkTable, { type DueWorkRow } from '../components/DueWorkTable';
 import DeliveryQualityPanel from '../components/DeliveryQualityPanel';
-
-
-/** A rate with nothing tracked yet reads as "—", not a failing 0% (role audit). */
-const rateText = (rate: number, tracked: number) => (tracked > 0 ? `${rate}%` : '—');
-/** Red only when at least half of the finished work was late. */
-const rateBar = (rate: number, tracked: number) => (tracked > 0 && rate < 50 ? 'bg-red-500' : 'bg-accent');
-const ReportsTrendChart = React.lazy(() => import('../components/ReportsCharts').then(module => ({ default: module.ReportsTrendChart })));
-const ReportsDepartmentChart = React.lazy(() => import('../components/ReportsCharts').then(module => ({ default: module.ReportsDepartmentChart })));
 
 type ReportView = 'weeks' | 'monthly' | 'quality';
 
@@ -42,22 +32,6 @@ const Reports: React.FC = () => {
     () => getVisibleTasks(currentUser, allTasks, rolePermissions, { clients, projects }),
     [allTasks, clients, currentUser, projects, rolePermissions]
   );
-  const { resolvedTheme } = useColorTheme();
-  const chartColors: ReportChartColors = useMemo(() => {
-    void resolvedTheme;
-    return {
-      grid: themeTokenColor('--calm-line', '#e2e8f0'),
-      tick: themeTokenColor('--calm-muted', '#64748b'),
-      cursor: themeTokenColor('--calm-inset', '#f8fafc'),
-      surface: themeTokenColor('--calm-surface', '#ffffff'),
-      ink: themeTokenColor('--calm-ink', '#1a1a1a'),
-      onTime: themeTokenColor('--calm-success', '#10b981'),
-      late: themeTokenColor('--calm-danger', '#ef4444'),
-      upcoming: themeTokenColor('--calm-accent', '#c11c15'),
-      open: themeTokenColor('--calm-warning', '#f59e0b'),
-      overdue: themeTokenColor('--calm-danger', '#ef4444'),
-    };
-  }, [resolvedTheme]);
   const isClientUser = currentUser?.role === 'Client';
   const requestedView = searchParams.get('view');
   const view: ReportView = !isClientUser && (requestedView === 'monthly' || requestedView === 'quality') ? requestedView : 'weeks';
@@ -66,39 +40,15 @@ const Reports: React.FC = () => {
   const dueTasks = performance.flatMap(week => week.tasks);
 
   const formatWeekLabel = (week: { start: Date; end: Date; isCurrent: boolean }) => {
-    const range = `${formatLocalizedDate(week.start, locale)} – ${formatLocalizedDate(week.end, locale)}`;
+    // The years are in the range under the page title.
+    const day = (value: Date) => formatLocalizedDate(value, locale).replace(locale === 'zh' ? /^\d+年/ : / \d+$/, '');
+    const range = `${day(week.start)} – ${day(week.end)}`;
     return week.isCurrent ? locale === 'zh' ? `${range}（${t('In progress')}）` : `${range} (${t('In progress')})` : range;
   };
 
-  const trendData = performance.map(week => ({
-    name: formatWeekLabel(week),
-    onTime: week.onTime,
-    late: week.late,
-    upcoming: week.upcoming,
-    open: week.open,
-    overdue: week.overdue,
-  }));
-
   const overview = useMemo(() => {
-    const onTime = performance.reduce((total, week) => total + week.onTime, 0);
-    const late = performance.reduce((total, week) => total + week.late, 0);
-    const upcoming = performance.reduce((total, week) => total + week.upcoming, 0);
-    const open = performance.reduce((total, week) => total + week.open, 0);
-    const overdue = performance.reduce((total, week) => total + week.overdue, 0);
-    const untracked = performance.reduce((total, week) => total + week.untracked, 0);
-    const tracked = onTime + late;
-    return {
-      due: dueTasks.length,
-      onTime,
-      late,
-      upcoming,
-      open,
-      overdue,
-      untracked,
-      tracked,
-      completionRate: tracked ? Math.round((onTime / tracked) * 100) : 0,
-      assigneesInPeriod: new Set(dueTasks.map(task => task.assignedTo).filter(Boolean)).size,
-    };
+    const total = (key: 'onTime' | 'late' | 'overdue') => performance.reduce((sum, week) => sum + week[key], 0);
+    return { due: dueTasks.length, onTime: total('onTime'), late: total('late'), overdue: total('overdue') };
   }, [dueTasks, performance]);
 
   // Reviews waiting right now (not limited to the report period): how many, how long the oldest has waited, and how many are slow.
@@ -107,8 +57,17 @@ const Reports: React.FC = () => {
     return { waiting: tasks.filter(task => task.status === 'Waiting Approval').length, longest: days.length ? Math.max(...days) : undefined, slow: days.filter(value => value >= SLOW_REVIEW_DAYS).length };
   }, [tasks]);
 
-  // Department totals derive from the same cohort outcomes so they always reconcile.
-  const departmentStats = useMemo(() => getDueWorkDepartmentPerformance(performance), [performance]);
+  const weekRows: DueWorkRow[] = performance.map(week => ({ id: week.label, name: formatWeekLabel(week), items: week.outcomes }));
+  const departmentRows: DueWorkRow[] = useMemo(() => {
+    const rows = new Map<string, DueWorkRow>();
+    performance.forEach(week => week.outcomes.forEach(item => {
+      const id = item.task.department || 'Unassigned';
+      const row = rows.get(id) || { id, name: item.task.department ? getLocalizedDepartment(item.task.department, locale) : t('Unassigned'), items: [] };
+      row.items.push(item);
+      rows.set(id, row);
+    }));
+    return [...rows.values()].sort((left, right) => right.items.filter(item => item.outcome === 'overdue').length - left.items.filter(item => item.outcome === 'overdue').length || right.items.length - left.items.length);
+  }, [locale, performance, t]);
   const firstWeek = performance[0];
   const lastWeek = performance[performance.length - 1];
   const reportRangeLabel = firstWeek && lastWeek
@@ -117,14 +76,6 @@ const Reports: React.FC = () => {
   const timezone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', []);
 
   const exportReport = () => {
-    const outcomeLabels: Record<DueWorkOutcome, string> = {
-      onTime: t('On time'),
-      late: t('Late'),
-      upcoming: t('Upcoming'),
-      open: t('Open today'),
-      overdue: t('Overdue'),
-      untracked: t('Untracked'),
-    };
     const headers = isClientUser
       ? [t('Week'), t('Task'), t('Outcome'), t('clientReport.agencyDate'), t('clientReport.approvalDate'), t('clientReport.stage')]
       : [t('Week'), t('Task'), t('Company'), t('Assignee'), t('Department'), t('Outcome')];
@@ -135,8 +86,8 @@ const Reports: React.FC = () => {
         t(getClientDeliveryStageLabel(task)),
       ];
       return isClientUser
-        ? [formatWeekLabel(week), task.title, outcomeLabels[outcome], ...clientFields]
-        : [formatWeekLabel(week), task.title, task.clientName, reportAssigneeName(task.assignedTo, users, { unassigned: t('Unassigned'), unavailable: t('Unavailable member') }), task.department ? getLocalizedDepartment(task.department, locale) : t('Unassigned'), outcomeLabels[outcome]];
+        ? [formatWeekLabel(week), task.title, t(OUTCOME_LABELS[outcome]), ...clientFields]
+        : [formatWeekLabel(week), task.title, task.clientName, reportAssigneeName(task.assignedTo, users, { unassigned: t('Unassigned'), unavailable: t('Unavailable member') }), task.department ? getLocalizedDepartment(task.department, locale) : t('Unassigned'), t(OUTCOME_LABELS[outcome])];
     }));
     const url = URL.createObjectURL(createCsvBlob([headers, ...rows]));
     const anchor = document.createElement('a');
@@ -146,21 +97,10 @@ const Reports: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const tooltipStyle = {
-    borderRadius: '8px',
-    border: `1px solid ${chartColors.grid}`,
-    backgroundColor: chartColors.surface,
-    color: chartColors.ink,
-    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
-  };
-
   return (
     <div className={pageShell}>
       <PageHeader
         title={t(isClientUser ? 'Four-Week Performance Report' : 'Reports')}
-        description={t(isClientUser
-          ? 'Review delivery timing across the latest four Monday-to-Saturday weeks.'
-          : 'Due work, monthly totals and delivery quality for the work you can see.')}
         onboardingTarget="reports-overview"
         meta={(
           <>
@@ -212,199 +152,21 @@ const Reports: React.FC = () => {
       </section>}
 
       {view === 'weeks' && <div className="space-y-6" {...(isClientUser ? {} : { id: 'reports-panel-weeks', role: 'tabpanel', 'aria-labelledby': 'reports-tab-weeks' })}>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
-        <MetricCard title={t('Due tasks')} value={overview.due} icon={Clock} tone="slate" />
-        <MetricCard title={t('On time')} value={overview.onTime} icon={CheckCircle2} tone="slate" />
-        <MetricCard title={t('Late')} value={overview.late} icon={AlertCircle} tone="slate" />
-        <MetricCard title={t('Overdue')} value={overview.overdue} icon={AlertCircle} tone={overview.overdue > 0 ? 'red' : 'slate'} />
-        <MetricCard title={t('Upcoming')} value={overview.upcoming} icon={Clock} tone="slate" />
-        <MetricCard title={t('Open today')} value={overview.open} icon={Clock} tone="slate" />
-        <MetricCard title={t('On-time completion rate')} value={rateText(overview.completionRate, overview.tracked)} icon={CheckCircle2} tone="slate" footer={`${overview.tracked} ${t('Tracked').toLowerCase()}`} />
-        {!isClientUser && <MetricCard title={t('Assignees in period')} value={overview.assigneesInPeriod} icon={Users} tone="slate" />}
-        {!isClientUser && <MetricCard title={t('Waiting for review')} value={reviewWait.waiting} icon={Clock} tone={reviewWait.slow ? 'amber' : 'slate'} footer={reviewWait.longest === undefined ? (reviewWait.waiting ? undefined : t('Nothing waiting')) : `${t('Oldest')}: ${reviewWait.longest} ${t('days')} · ${reviewWait.slow} ${t('slow')}`} />}
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="min-w-0 space-y-3">
-          <React.Suspense fallback={<div className="flex min-h-[320px] items-center justify-center text-sm text-muted" role="status">{t('Loading charts...')}</div>}>
-            <ReportsTrendChart chartColors={chartColors} tooltipStyle={tooltipStyle} data={trendData} hasTasks={dueTasks.length > 0} />
-          </React.Suspense>
-
-          {dueTasks.length > 0 && (
-            <details className="rounded-control border border-line bg-surface px-4 py-3">
-              <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
-                {t('View weekly data table')}
-              </summary>
-              <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label={t('Weekly due-work data')}>
-                <table className="min-w-[680px] w-full text-left text-sm">
-                  <caption className="sr-only">{t('Weekly due-work data')}</caption>
-                  <thead className="text-xs tracking-wide text-muted">
-                    <tr>
-                      <th scope="col" className="px-3 py-2 font-semibold">{t('Week')}</th>
-                      <th scope="col" className="px-3 py-2 text-right font-semibold">{t('On time')}</th>
-                      <th scope="col" className="px-3 py-2 text-right font-semibold">{t('Late')}</th>
-                      <th scope="col" className="px-3 py-2 text-right font-semibold">{t('Upcoming')}</th>
-                      <th scope="col" className="px-3 py-2 text-right font-semibold">{t('Open today')}</th>
-                      <th scope="col" className="px-3 py-2 text-right font-semibold">{t('Overdue')}</th>
-                      <th scope="col" className="px-3 py-2 text-right font-semibold">{t('Untracked')}</th>
-                      <th scope="col" className="px-3 py-2 text-right font-semibold">{t('On-time completion rate')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line/70">
-                    {performance.map(week => (
-                      <tr key={week.label}>
-                        <th scope="row" className="whitespace-nowrap px-3 py-3 font-medium text-ink">{formatWeekLabel(week)}</th>
-                        <td className="px-3 py-3 text-right text-ink">{week.onTime}</td>
-                        <td className="px-3 py-3 text-right text-ink">{week.late}</td>
-                        <td className="px-3 py-3 text-right text-ink">{week.upcoming}</td>
-                        <td className="px-3 py-3 text-right text-ink">{week.open}</td>
-                        <td className={cn('px-3 py-3 text-right', week.overdue > 0 ? 'text-red-700 dark:text-red-300' : 'text-ink')}>{week.overdue}</td>
-                        <td className="px-3 py-3 text-right text-muted">{week.untracked}</td>
-                        <td className="px-3 py-3 text-right font-semibold text-ink">{rateText(week.completionRate, week.onTime + week.late)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          )}
+      {dueTasks.length === 0 && reviewWait.waiting === 0 ? <p className="rounded-panel bg-surface px-5 py-10 text-center text-sm text-muted ring-1 ring-line/70">{t('No work was due in these four weeks.')}</p> : <>
+        <div className="space-y-2">
+          <MetricStrip label={t('Last 4 weeks')} items={[
+            { label: t('Due'), value: overview.due },
+            { label: t('Finished on time'), value: overview.onTime },
+            { label: t('Still late'), value: overview.overdue, tone: 'danger' },
+            isClientUser
+              ? { label: t('Finished late'), value: overview.late }
+              : { label: t('With reviewers'), value: reviewWait.waiting, tone: reviewWait.slow ? 'warning' : undefined },
+          ]} />
+          {!isClientUser && <p className="text-sm text-muted">{overview.late > 0 ? t('report.finishedLate', { count: overview.late }) : overview.onTime > 0 ? t('Nothing was finished late.') : null}{reviewWait.longest !== undefined && <> {t('report.oldestReview', { days: reviewWait.longest })}</>}</p>}
         </div>
-
-        {!isClientUser && (
-          <div className="min-w-0 space-y-3">
-            <React.Suspense fallback={<div className="flex min-h-[320px] items-center justify-center text-sm text-muted" role="status">{t('Loading charts...')}</div>}>
-              <ReportsDepartmentChart chartColors={chartColors} tooltipStyle={tooltipStyle} data={departmentStats} />
-            </React.Suspense>
-
-            {departmentStats.length > 0 && (
-              <details className="rounded-control border border-line bg-surface px-4 py-3">
-                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
-                  {t('View department data table')}
-                </summary>
-                <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label={t('Department performance data')}>
-                  <table className="min-w-[680px] w-full text-left text-sm">
-                    <caption className="sr-only">{t('Department performance data')}</caption>
-                  <thead className="text-xs tracking-wide text-muted">
-                      <tr>
-                        <th scope="col" className="px-3 py-2 font-semibold">{t('Department')}</th>
-                        <th scope="col" className="px-3 py-2 text-right font-semibold">{t('Total Tasks')}</th>
-                        <th scope="col" className="px-3 py-2 text-right font-semibold">{t('On time')}</th>
-                        <th scope="col" className="px-3 py-2 text-right font-semibold">{t('Late')}</th>
-                        <th scope="col" className="px-3 py-2 text-right font-semibold">{t('Upcoming')}</th>
-                        <th scope="col" className="px-3 py-2 text-right font-semibold">{t('Open today')}</th>
-                        <th scope="col" className="px-3 py-2 text-right font-semibold">{t('Overdue')}</th>
-                        <th scope="col" className="px-3 py-2 text-right font-semibold">{t('On-time completion rate')}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line/70">
-                      {departmentStats.map(dept => (
-                        <tr key={dept.name}>
-                          <th scope="row" className="whitespace-nowrap px-3 py-3 font-medium text-ink">{dept.name}</th>
-                          <td className="px-3 py-3 text-right text-ink">{dept.total}</td>
-                          <td className="px-3 py-3 text-right text-ink">{dept.onTime}</td>
-                          <td className="px-3 py-3 text-right text-ink">{dept.late}</td>
-                          <td className="px-3 py-3 text-right text-ink">{dept.upcoming}</td>
-                          <td className="px-3 py-3 text-right text-ink">{dept.open}</td>
-                          <td className={cn('px-3 py-3 text-right', dept.overdue > 0 ? 'text-red-700 dark:text-red-300' : 'text-ink')}>{dept.overdue}</td>
-                          <td className="px-3 py-3 text-right font-semibold text-ink">{rateText(dept.completionRate, dept.onTime + dept.late)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </details>
-            )}
-          </div>
-        )}
-      </div>
-
-      {!isClientUser && (
-        <div className={`${cardBase} overflow-hidden`}>
-          <div className="flex items-center justify-between border-b border-line/70 bg-inset/50 px-6 py-5">
-            <div>
-              <h2 className="text-lg font-semibold text-ink">{t('Department Performance Details')}</h2>
-              <p className="mt-1 text-sm text-muted">{t('Detailed breakdown for the selected report scope.')}</p>
-            </div>
-          </div>
-          <div className="hidden overflow-x-auto xl:block">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="bg-inset text-xs tracking-wide text-muted">
-                  <th scope="col" className="border-b border-line px-6 py-4 font-semibold">{t('Department')}</th>
-                  <th scope="col" className="border-b border-line px-6 py-4 text-center font-semibold">{t('Total Tasks')}</th>
-                  <th scope="col" className="border-b border-line px-6 py-4 text-center font-semibold">{t('On time')}</th>
-                  <th scope="col" className="border-b border-line px-6 py-4 text-center font-semibold">{t('Late')}</th>
-                  <th scope="col" className="border-b border-line px-6 py-4 text-center font-semibold">{t('Upcoming')}</th>
-                  <th scope="col" className="border-b border-line px-6 py-4 text-center font-semibold">{t('Open today')}</th>
-                  <th scope="col" className="border-b border-line px-6 py-4 text-center font-semibold">{t('Overdue')}</th>
-                  <th scope="col" className="border-b border-line px-6 py-4 text-center font-semibold">{t('Untracked')}</th>
-                  <th scope="col" className="border-b border-line px-6 py-4 text-right font-semibold">{t('On-time completion rate')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line/70">
-                {departmentStats.map(dept => (
-                  <tr key={dept.name} className="transition-colors hover:bg-inset">
-                    <th scope="row" className="px-6 py-4 text-left">
-                      <div className="flex items-center gap-2">
-                        <Users className="h-4 w-4 text-accent" aria-hidden="true" />
-                        <span className="text-sm font-semibold text-ink">{dept.name}</span>
-                      </div>
-                    </th>
-                    <td className="px-6 py-4 text-center font-medium text-ink">{dept.total}</td>
-                    <td className="px-6 py-4 text-center font-medium text-ink">{dept.onTime}</td>
-                    <td className="px-6 py-4 text-center font-medium text-ink">{dept.late}</td>
-                    <td className="px-6 py-4 text-center font-medium text-ink">{dept.upcoming}</td>
-                    <td className="px-6 py-4 text-center font-medium text-ink">{dept.open}</td>
-                    <td className={cn('px-6 py-4 text-center font-medium', dept.overdue > 0 ? 'text-red-700 dark:text-red-300' : 'text-ink')}>{dept.overdue}</td>
-                    <td className="px-6 py-4 text-center font-medium text-muted">{dept.untracked}</td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center justify-end gap-3">
-                        <div className="h-2 w-full max-w-[100px] rounded-full bg-line/60">
-                          <div
-                            className={`h-2 rounded-full ${rateBar(dept.completionRate, dept.onTime + dept.late)}`}
-                            style={{ width: `${dept.completionRate}%` }}
-                          />
-                        </div>
-                        <span className="w-10 text-right text-sm font-bold text-ink">{rateText(dept.completionRate, dept.onTime + dept.late)}</span>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="grid gap-3 p-3 xl:hidden">
-            {departmentStats.length === 0 ? (
-              <ChartEmptyState>{t('No department data yet')}</ChartEmptyState>
-            ) : departmentStats.map(dept => (
-              <article key={dept.name} className="rounded-control bg-inset/60 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Users className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-                    <h3 className="min-w-0 break-words text-sm font-semibold text-ink">{dept.name}</h3>
-                  </div>
-                  <span className="shrink-0 text-sm font-bold text-ink">{rateText(dept.completionRate, dept.onTime + dept.late)}</span>
-                </div>
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-line/60" aria-label={t('On-time completion rate')} role="img">
-                  <div
-                    className={`h-full rounded-full ${rateBar(dept.completionRate, dept.onTime + dept.late)}`}
-                    style={{ width: `${dept.completionRate}%` }}
-                  />
-                </div>
-                <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
-                  <div><dt className="text-xs text-muted">{t('Total Tasks')}</dt><dd className="mt-0.5 font-semibold text-ink">{dept.total}</dd></div>
-                  <div><dt className="text-xs text-muted">{t('On time')}</dt><dd className="mt-0.5 font-semibold text-ink">{dept.onTime}</dd></div>
-                  <div><dt className="text-xs text-muted">{t('Late')}</dt><dd className="mt-0.5 font-semibold text-ink">{dept.late}</dd></div>
-                  <div><dt className="text-xs text-muted">{t('Upcoming')}</dt><dd className="mt-0.5 font-semibold text-ink">{dept.upcoming}</dd></div>
-                  <div><dt className="text-xs text-muted">{t('Open today')}</dt><dd className="mt-0.5 font-semibold text-ink">{dept.open}</dd></div>
-                  <div><dt className="text-xs text-muted">{t('Overdue')}</dt><dd className={cn('mt-0.5 font-semibold', dept.overdue > 0 ? 'text-red-700 dark:text-red-300' : 'text-ink')}>{dept.overdue}</dd></div>
-                  <div><dt className="text-xs text-muted">{t('Untracked')}</dt><dd className="mt-0.5 font-semibold text-muted">{dept.untracked}</dd></div>
-                </dl>
-              </article>
-            ))}
-          </div>
-        </div>
-      )}
+        <DueWorkTable title={t('Week by week')} firstColumn={t('Week')} rows={weekRows} skipTranslateNames />
+        {!isClientUser && departmentRows.length > 1 && <DueWorkTable title={t('By department')} firstColumn={t('Department')} rows={departmentRows} skipTranslateNames />}
+      </>}
       </div>}
     </div>
   );

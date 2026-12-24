@@ -1,6 +1,7 @@
 import '../lib/pageCopy';
 import ChartLegend from '../components/ChartLegend';
 import { getLocalizedTaskStatus, getLocalizedDepartment } from '../lib/localeLabels';
+import { getTaskDueText } from '../lib/taskDueText';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
@@ -11,7 +12,6 @@ import {
 } from 'recharts';
 import { isSameDay } from 'date-fns/isSameDay';
 import { isWithinInterval } from 'date-fns/isWithinInterval';
-import { isBefore } from 'date-fns/isBefore';
 import { ArrowRight, ChevronDown, Plus, FolderKanban } from 'lucide-react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { Button, ChartCard, ChartEmptyState, PageHeader, SegmentedTabs } from '../components/ui';
@@ -24,11 +24,11 @@ import { getReviewHolders } from '../lib/reviewHolders';
 import ClientProfitabilityPanel from '../components/ClientProfitabilityPanel';
 import { getClientProfitability } from '../lib/clientProfitability';
 import { getBillingToday } from '../lib/monthlyRecords';
-import { cn, getRelativeDueDateString, parseOptionalDate, themeTokenColor } from '../lib/utils';
+import { cn, parseOptionalDate, themeTokenColor } from '../lib/utils';
 import { useColorTheme } from '../hooks/useColorTheme';
 import type { User } from '../types';
 import OperationsGlance from '../components/OperationsGlance';
-import { getTrackedMonthlyCompletions, isTaskOpen } from '../lib/taskReporting';
+import { getTrackedMonthlyCompletions, isTaskOpen, isTaskOverdue } from '../lib/taskReporting';
 import { isTaskCompleted } from '../lib/taskCompletion';
 import ClientPortalDashboard from '../components/ClientPortalDashboard';
 import TeamWorkload from '../components/TeamWorkload';
@@ -39,9 +39,7 @@ import AgencyDeliveryHealth from '../components/AgencyDeliveryHealth';
 import ManagementOverview from '../components/ManagementOverview';
 
 const DeliveryReviewPanel = React.lazy(() => import('../components/DeliveryReviewPanel'));
-import NeedsMyAttention from '../components/NeedsMyAttention';
-import ProjectsWithoutPmPanel from '../components/ProjectsWithoutPmPanel';
-import NextMonthPlansPanel from '../components/NextMonthPlansPanel';
+import BossOverview from '../components/BossOverview';
 import RenewalSignals from '../components/RenewalSignals';
 import { useI18n } from '../components/I18nProvider';
 import { isLocalServiceDemoEnabled, LOCAL_SERVICE_DEMO_URBAN_CLIENT_ID } from '../mock/localServiceDemo';
@@ -68,7 +66,7 @@ const StatCard = ({ title, value, to }: StatCardProps) => (
 const PORTFOLIO_PAGE_SIZE = 25;
 
 const Dashboard: React.FC = () => {
-  const { projects, tasks: allTasks, users, currentUser, rolePermissions, backend, setCreateTaskModalOpen, hasLocalServiceDemo, registrations, clientPlans, serviceCycles, clientProfiles, pricingSnapshots } = useStore(useShallow(state => ({
+  const { projects, tasks: allTasks, users, currentUser, rolePermissions, backend, setCreateTaskModalOpen, hasLocalServiceDemo, clientPlans, serviceCycles, clientProfiles, pricingSnapshots } = useStore(useShallow(state => ({
     projects: state.projects,
     tasks: state.tasks,
     users: state.users,
@@ -77,7 +75,6 @@ const Dashboard: React.FC = () => {
     backend: state.backend,
     setCreateTaskModalOpen: state.setCreateTaskModalOpen,
     hasLocalServiceDemo: state.clients.some(client => client.id === LOCAL_SERVICE_DEMO_URBAN_CLIENT_ID),
-    registrations: state.registrations,
     clientPlans: state.clientPlans,
     serviceCycles: state.serviceCycles,
     clientProfiles: state.clients,
@@ -235,19 +232,18 @@ const Dashboard: React.FC = () => {
   const showStaffOperations = currentUser?.role === 'Staff' || currentUser?.role === 'HOD';
   const showClientPortal = currentUser?.role === 'Client';
 
+  const [showBossMore, setShowBossMore] = React.useState(false);
   const bossBriefing = useMemo(() => {
     if (!showBossOperations) return null;
-    const pendingRegs = (registrations || []).filter(reg => reg.status === 'Pending');
     const renewing = (clientPlans || []).filter(plan => {
       if (plan.status !== 'Active' || !plan.contractEndDate) return false;
       const days = getContractDaysRemaining(plan.contractEndDate, today);
       return days !== null && days >= 0 && days <= 30;
     });
     return {
-      pendingRegs,
       renewals: renewing.sort((a, b) => (a.contractEndDate || '').localeCompare(b.contractEndDate || '')),
     };
-  }, [clientPlans, registrations, showBossOperations, today]);
+  }, [clientPlans, showBossOperations, today]);
 
   const onboardingSteps = useMemo(() => {
     if (!showBossOperations) return [];
@@ -269,12 +265,6 @@ const Dashboard: React.FC = () => {
     setCreateTaskModalOpen(true);
   }, [setCreateTaskModalOpen]);
 
-  const dashboardDescription = showBossOperations
-    ? t('Exceptions, approvals, and renewals that need a decision today.')
-    : hasTaskData
-      ? t('Open work, deadlines, and recent activity in your scope.')
-      : t('Your live workspace is ready.');
-
   const stats = useMemo(() => {
     const weekRange = getDueWeekRange(today);
     let pendingTasks = 0;
@@ -292,7 +282,7 @@ const Dashboard: React.FC = () => {
       if (!open) return;
       const dueDate = parseOptionalDate(task.dueDate);
       if (!dueDate) return;
-      if (isBefore(dueDate, today)) overdueTasks += 1;
+      if (isTaskOverdue(task, today)) overdueTasks += 1;
       if (isSameDay(dueDate, today)) dueTodayTasks += 1;
       if (isWithinInterval(dueDate, weekRange)) dueThisWeekTasks += 1;
     });
@@ -380,7 +370,6 @@ const Dashboard: React.FC = () => {
           <div className="flex items-end justify-between gap-4">
             <div>
               <h2 id="workspace-analytics-title" className="text-lg font-semibold text-slate-950">{t('Workspace analytics')}</h2>
-              <p className="mt-1 text-sm text-slate-500">{t('Current workload distribution and completion trend.')}</p>
             </div>
           </div>
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -445,7 +434,6 @@ const Dashboard: React.FC = () => {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 id="recent-activity-title" className="text-base font-semibold text-slate-950">{t('Recent workspace activity')}</h2>
-              <p className="mt-1 text-sm text-slate-500">{t('Latest tasks across the work you can access.')}</p>
             </div>
             <Link to="/clients?period=all" className="flex items-center text-sm font-semibold text-blue-600 hover:text-blue-700">
               {t('View tasks')} <ArrowRight className="ml-1 h-4 w-4" />
@@ -453,8 +441,7 @@ const Dashboard: React.FC = () => {
           </div>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
             {recentTasks.map(task => {
-              const dueDateParsed = parseOptionalDate(task.dueDate);
-              const isOverdue = Boolean(dueDateParsed && isTaskOpen(task) && isBefore(dueDateParsed, today));
+              const isOverdue = isTaskOverdue(task, today);
 
               return (
                 <Link key={task.id} to={`/tasks?taskId=${encodeURIComponent(task.id)}`} className="min-w-0 rounded-control bg-inset/70 p-3 transition-colors hover:bg-inset">
@@ -462,7 +449,7 @@ const Dashboard: React.FC = () => {
                   <p data-i18n-skip className="mt-1 truncate text-xs text-slate-500">{task.clientName} - {task.projectName || t('Independent task')}</p>
                   <div className="mt-3 flex items-center justify-between gap-2 text-xs">
                     <span className={cn('truncate text-slate-500', isOverdue && 'font-semibold text-red-600')}>
-                      {getRelativeDueDateString(task.dueDate, task.isCompleted, task.status, locale)}
+                      {getTaskDueText(task, locale)}
                     </span>
                     <span className={cn(
                       'shrink-0 rounded-md bg-slate-100 px-2 py-1 font-semibold text-slate-700',
@@ -500,9 +487,6 @@ const Dashboard: React.FC = () => {
       <PageHeader
         title={isBossKoo(currentUser) ? t('Agency operations') : currentUser?.role === 'Project Manager' ? t('Portfolio work') : showClientPortal ? t('Home') : t('Dashboard')}
         onboardingTarget="dashboard-overview"
-        description={showClientPortal
-          ? <>{t('Deliveries waiting for review, upcoming work, and shared updates for')} <span data-i18n-skip>{currentUser?.companyName || 'your company'}</span>.</>
-          : dashboardDescription}
         action={(
           <div className="flex flex-wrap items-center gap-2.5">
             <BackendFreshness />
@@ -595,7 +579,6 @@ const Dashboard: React.FC = () => {
               <span id="onboarding-checklist-title" className="text-sm font-semibold text-ink">{t('Finish setup')} <span className="font-normal text-muted">· {t('setup.stepsLeft', { count: onboardingSteps.length })}</span></span>
               <ChevronDown aria-hidden="true" className="h-4 w-4 text-muted transition-transform group-open:rotate-180" />
             </summary>
-            <p className="mt-1 text-sm text-muted">{t('A few steps to get the workspace moving.')}</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {onboardingSteps.map(step => (
                 <Link key={step.key} to={step.to} className="group flex min-h-11 items-center justify-between gap-3 rounded-control border border-line bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-inset">
@@ -625,38 +608,27 @@ const Dashboard: React.FC = () => {
 
             {bossTab === 'overview' && (
               <div id="boss-panel-overview" role="tabpanel" aria-labelledby="boss-tab-overview" tabIndex={0} className="space-y-6">
-                {bossBriefing && bossBriefing.pendingRegs.length > 0 && (
-                  <Link to="/approvals" className={cn(cardBase, 'flex flex-wrap items-center gap-4 p-5 transition-colors hover:bg-inset/50')}>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold text-ink">{t('Registrations waiting for approval')}</span>
-                      <span className="mt-0.5 block text-sm text-muted">
-                        {bossBriefing.pendingRegs.length} {t('pending registrations need your review.')}
-                      </span>
-                    </span>
-                    <span className="inline-flex min-h-9 items-center rounded-control bg-accent px-3 text-sm font-semibold text-white">{t('Review')}</span>
-                  </Link>
-                )}
-
-                <NeedsMyAttention />
-                <NextMonthPlansPanel />
-                <ProjectsWithoutPmPanel />
-                <ManagementOverview part="summary" />
-                <AgencyDeliveryHealth />
-                <React.Suspense fallback={null}><DeliveryReviewPanel /></React.Suspense>
-                {recentActivitySection}
+                <BossOverview />
+                <details className="group" data-testid="boss-more" onToggle={event => setShowBossMore(event.currentTarget.open)}>
+                  <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control text-sm font-semibold text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 [&::-webkit-details-marker]:hidden">{t('Delivery health, records and activity')}<ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" /></summary>
+                  {showBossMore && <div className="mt-3 space-y-6">
+                    <AgencyDeliveryHealth />
+                    <React.Suspense fallback={null}><DeliveryReviewPanel /></React.Suspense>
+                    {recentActivitySection}
+                  </div>}
+                </details>
               </div>
             )}
 
             {bossTab === 'portfolio' && (
               <div id="boss-panel-portfolio" role="tabpanel" aria-labelledby="boss-tab-portfolio" tabIndex={0} className="space-y-6">
-                <ManagementOverview part="portfolio" />
+                <ManagementOverview />
                 <ServiceRoleDashboard />
 
                 <section className={cn(cardBase, 'overflow-hidden')} aria-labelledby="portfolio-monitor-title">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 px-5 py-4">
                     <div>
                       <h2 id="portfolio-monitor-title" className="text-base font-semibold text-ink">{t('Company & project monitor')}</h2>
-                      <p className="mt-1 text-sm text-muted">{t('Every company and project with its Project Manager owner.')}</p>
                     </div>
                     <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                       <label className="flex items-center gap-2 text-sm text-muted">

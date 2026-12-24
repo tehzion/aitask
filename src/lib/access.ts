@@ -891,6 +891,8 @@ export const canAccessPath = (user: User | null | undefined, path: string, custo
   const firstSegment = path.split('?')[0].replace(/^\/+/, '').split('/')[0];
   const route = (firstSegment ? `/${firstSegment}` : '/') as AppPath;
 
+  // The agency's company directory shows staff names; clients use /clients.
+  if (route === '/projects' && user.role === 'Client') return false;
   if (route === '/approvals' && user.role === 'Project Manager') return true;
   // Manage work is for people who manage others' work: Boss, Project Managers and department leads.
   if (route === '/manage' && !(isBossKoo(user) || user.role === 'Project Manager' || isDepartmentScopedUser(user, customRoles))) return false;

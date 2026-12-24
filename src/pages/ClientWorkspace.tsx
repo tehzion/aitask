@@ -31,8 +31,7 @@ import {
   CalendarClock,
   StopCircle,
   Trash2,
-  X,
-} from "lucide-react";
+  X, ChevronDown } from "lucide-react";
 import { Link, Navigate, useParams, useSearchParams, useLocation } from "react-router-dom";
 import { isPendingMutationResolution, useStore } from "../store";
 import type {
@@ -98,6 +97,7 @@ import {
 import DraftServicePlanEditor from "../components/DraftServicePlanEditor";
 import ClientSpecialNotes from "../components/ClientSpecialNotes";
 import ClientContactDetails from "../components/ClientContactDetails";
+import ClientLinkPanel from "../components/ClientLinkPanel";
 import SideSheet from "../components/SideSheet";
 import ClientServiceWorkspace from "../components/ClientServiceWorkspace";
 import CreateClientPlanModal from "../components/CreateClientPlanModal";
@@ -116,6 +116,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import MonthlyPlanSchedule from "../components/MonthlyPlanSchedule";
 import CorrectDeliverableName from "../components/CorrectDeliverableName";
 import ContextualTutorialLink from "../components/ContextualTutorialLink";
+import UploadProgress from '../components/UploadProgress';
 
 // Team feedback B (9 Nov 2026): Plan, Cycles and Overview are one tab.
 type Tab = "delivery" | "activity";
@@ -156,6 +157,7 @@ const OperationsClientWorkspace = () => {
   const [activityCycleId, setActivityCycleId] = React.useState<string | null>(null);
   const [planModalOpen, setPlanModalOpen] = React.useState(false);
   const [planDatesId, setPlanDatesId] = React.useState<string | null>(null);
+  const [unfoldedDeliverables, setUnfoldedDeliverables] = React.useState<string[]>([]);
   const [editMonthId, setEditMonthId] = React.useState<string | null>(null);
   const [editPlanId, setEditPlanId] = React.useState<string | null>(null);
   const [deletePlanId, setDeletePlanId] = React.useState<string | null>(null);
@@ -649,7 +651,6 @@ const OperationsClientWorkspace = () => {
       <PageHeader
         compact
         title={<span data-i18n-skip>{client.clientName}</span>}
-        description={t("Plan details, months, deliverables, and shared files.")}
         onboardingTarget="service-plan"
         meta={
           <>
@@ -718,7 +719,7 @@ const OperationsClientWorkspace = () => {
               draft={!isClient && allCycles.some(item => item.status === 'Draft' && parseOptionalDate(item.periodStart) && parseOptionalDate(item.periodEnd) && parseOptionalDate(item.periodStart)! <= today && today <= parseOptionalDate(item.periodEnd)!)} />
             {!isClient && <div id="delivery-review" className="scroll-mt-36"><React.Suspense fallback={null}><DeliveryReviewPanel clientId={client.id} includeOpenTasks /></React.Suspense></div>}
           </Surface>
-            {!isClient && <div className="space-y-5"><ClientContactDetails client={client} /><ClientSpecialNotes client={client} /></div>}
+            {!isClient && <div className="space-y-5"><ClientContactDetails client={client} /><ClientLinkPanel client={client} /><ClientSpecialNotes client={client} /></div>}
           </div>
           {activePlan && <MonthlyPlanSchedule plan={activePlan} cycles={cycles} deliverables={store.deliverables} today={today} canManagePlans={canManagePlans} canEditPlanDates={canEditPlanDates} canManageCycles={!isClient && canManageCycles} busy={serviceSaving} onSetCycleStatus={(id, status) => void setMonthStatus(id, status)} onEditDetails={activePlan.status !== 'Ended' || datesInSchedule ? () => void editDetails() : undefined} upcomingPlan={scheduledRevision} onCreateNextPlan={() => void createRevision()} onViewNextPlan={viewNextPlan} onViewCycle={id => selectMonth(id)} onViewHistory={() => selectMonth(null)} onEditMonth={canEditMonths ? setEditMonthId : undefined} isMonthLocked={isMonthLocked} />}
           {(selectedCycle ? [selectedCycle] : []).map((cycle) => {
@@ -821,6 +822,9 @@ const OperationsClientWorkspace = () => {
                     const serviceItem = cycle.serviceItems.find(
                       (item) => item.id === deliverable.serviceItemId,
                     );
+                    // On a phone each deliverable starts as its name and status.
+                    const isUnfolded = unfoldedDeliverables.includes(deliverable.id);
+                    const foldedOnPhone = isUnfolded ? undefined : "max-sm:hidden";
                     return (
                       <div
                         key={deliverable.id}
@@ -837,7 +841,7 @@ const OperationsClientWorkspace = () => {
                               : ""}
                           </p>
                           {linkedTasks.length > 0 && (
-                            <ol className="relative mt-4 space-y-0 border-l border-line pl-5">
+                            <ol className={cn("relative mt-4 space-y-0 border-l border-line pl-5", foldedOnPhone)}>
                               {linkedTasks.map((task) => {
                                 const waiting = (
                                   task.predecessorTaskIds || []
@@ -866,7 +870,7 @@ const OperationsClientWorkspace = () => {
                                     <Link
                                       to={`/clients?client=${encodeURIComponent(task.clientName)}&taskId=${encodeURIComponent(task.id)}`}
                                       data-i18n-skip
-                                      className="min-w-0 font-medium text-ink hover:text-accent"
+                                      className="touch-target min-w-0 font-medium text-ink hover:text-accent"
                                     >
                                       {getClientTaskTitle(task)}
                                     </Link>
@@ -874,7 +878,7 @@ const OperationsClientWorkspace = () => {
                                     {!isClient && canManageCycles && nextCycle && isTaskOpen(task) && (
                                       alreadyCarried
                                         ? <span className="text-xs font-medium text-[rgb(var(--calm-success))]">{t('Carried forward')}</span>
-                                        : <Button variant="secondary" className="min-h-9 px-2.5 py-1 text-xs" disabled={carryPending === task.id || Boolean(carryPending)} onClick={() => void carryForward(task.id, nextCycle.id, targetDeliverable?.id)}>
+                                        : <Button aria-busy={carryPending === task.id} variant="secondary" className="min-h-9 px-2.5 py-1 text-xs" disabled={carryPending === task.id || Boolean(carryPending)} onClick={() => void carryForward(task.id, nextCycle.id, targetDeliverable?.id)}>
                                             {carryPending === task.id ? t('Saving…') : t('Carry forward')}
                                           </Button>
                                     )}
@@ -884,6 +888,18 @@ const OperationsClientWorkspace = () => {
                             </ol>
                           )}
                         </div>
+                        {(!isClient || linkedTasks.length > 0) && (
+                          <button
+                            type="button"
+                            aria-expanded={isUnfolded}
+                            aria-label={`${t(isUnfolded ? "Hide details" : "Show details")}: ${deliverable.title}`}
+                            onClick={() => setUnfoldedDeliverables(current => isUnfolded ? current.filter(id => id !== deliverable.id) : [...current, deliverable.id])}
+                            className="order-last inline-flex min-h-11 items-center gap-1 justify-self-start rounded-control text-sm font-semibold text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 sm:hidden"
+                          >
+                            {t(isUnfolded ? "Hide details" : "Show details")}
+                            <ChevronDown className={cn("h-4 w-4 transition-transform", isUnfolded && "rotate-180")} aria-hidden="true" />
+                          </button>
+                        )}
                         {isClient ? (
                           <Badge
                             tone={
@@ -922,13 +938,13 @@ const OperationsClientWorkspace = () => {
                                 <option key={value} value={value} disabled={!canSetDeliverableStatus(deliverable, value, store.tasks, store.serviceCycles, store.backend.mode === 'supabase')}>{t(value)}</option>
                               ))}
                             </select>
-                            <p id={`delivery-status-help-${deliverable.id}`} className="mt-2 text-xs text-muted">{t(linkedTasks.length || serviceItem?.workflow?.steps.some(step => step.required !== false)
+                            <p id={`delivery-status-help-${deliverable.id}`} className={cn("mt-2 text-xs text-muted", foldedOnPhone)}>{t(linkedTasks.length || serviceItem?.workflow?.steps.some(step => step.required !== false)
                               ? 'Available statuses follow required task progress.'
                               : 'No linked tasks. Update this status manually.')}</p>
                           </div>
                         )}
                         {!isClient && (
-                          <div className="flex flex-wrap gap-2">
+                          <div className={cn("flex flex-wrap gap-2", foldedOnPhone)}>
                             {canManageCycles && deliverable.status !== "Delivered" &&
                               serviceItem?.workflow &&
                               linkedTasks.length === 0 && (
@@ -1253,7 +1269,6 @@ const OperationsClientWorkspace = () => {
         closeDisabled={activitySaving}
         onClose={() => { if (!activitySaving) setActivitySheetOpen(false); }}
         title={t("Add activity")}
-        description={t("Share an internal note or a client-visible update with an optional private file.")}
         footer={<div className="flex flex-col-reverse justify-end gap-2 sm:flex-row"><Button variant="secondary" onClick={() => setActivitySheetOpen(false)} disabled={activitySaving}>{t("Cancel")}</Button><Button type="submit" form="add-activity-form" disabled={activitySaving} aria-busy={activitySaving}><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{activityStage === "uploading" ? t("Uploading…") : activityStage === "saving" ? t("Saving…") : activityFeedback?.action === "save" ? t("Retry save") : t("Add activity")}</Button></div>}
       >
         <form ref={activityFormRef} id="add-activity-form" noValidate={Boolean(pendingActivity.current)} onSubmit={activityFeedback?.action === "save" ? (event) => { event.preventDefault(); void retryActivitySave(); } : submitComment} className="space-y-5" aria-busy={activitySaving}>
@@ -1297,14 +1312,7 @@ const OperationsClientWorkspace = () => {
             </div>
           )}
           {activityStage === "uploading" && (
-            <div
-              className="overflow-hidden rounded-full bg-inset"
-              role="progressbar"
-              aria-label={t("Uploading file…")}
-              aria-valuetext={t("Uploading file…")}
-            >
-              <div className="motion-safe:animate-pulse h-1.5 w-1/3 rounded-full bg-accent" />
-            </div>
+            <UploadProgress label={t("Uploading file…")} />
           )}
           <label className="block text-sm font-medium text-ink">{t("Update")}<textarea required className={cn(inputBase, "mt-1.5 min-h-32 px-3 py-2.5")} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t("Share an update...")} /></label>
           <label className="block text-sm font-medium text-ink">{t("Visibility")}<select className={cn(inputBase, "mt-1.5 px-3 py-2.5")} value={visibility} onChange={(e) => setVisibility(e.target.value as CommentVisibility)}><option value="internal">{t("Internal only")}</option><option value="client-visible">{t("Visible to client")}</option></select></label>

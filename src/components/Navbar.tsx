@@ -249,7 +249,7 @@ const Navbar: React.FC<NavbarProps> = ({
           onClick={onMenuClick}
           aria-label={t('Open menu')}
           title={t('Open menu')}
-          className="mr-1 inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-control px-2 text-muted sm:mr-2 sm:px-3 transition-[background-color,color,transform] duration-160 hover:bg-inset hover:text-ink active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 md:hidden"
+          className="mr-1 inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-control px-2 text-muted sm:mr-2 sm:px-3 transition-[background-color,color,transform] duration-160 hover:bg-inset hover:text-ink active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 desk:hidden"
         >
           <Menu aria-hidden="true" className="h-5 w-5" />
           <span className="hidden text-sm font-semibold min-[360px]:inline">{t('Menu')}</span>
@@ -372,7 +372,7 @@ const Navbar: React.FC<NavbarProps> = ({
                   {t('View all notifications')}
                 </Link>
                 {unreadCount > 0 && (
-                  <button
+                  <button aria-busy={notificationReadActions.isUpdating}
                     type="button"
                     onClick={() => void notificationReadActions.markAllRead()}
                     disabled={notificationReadActions.isUpdating}
