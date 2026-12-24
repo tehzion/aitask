@@ -1,11 +1,11 @@
 {
-  "manifestVersion": "2027-01-01.1",
+  "manifestVersion": "2027-01-03.1",
   "manifestKind": "aitask-release-candidate",
-  "supersedes": "aitask_release_manifest_20261231_client_login_company_link_production.json",
+  "supersedes": "aitask_release_manifest_20270102_faster_task_details_production.json",
   "immutable": false,
-  "capturedAt": "2027-01-01T00:00:00Z",
+  "capturedAt": "2027-01-03T00:00:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: production needs 20270101100000_client_month_report after 20261231100000_client_login_company_link. It sends a client the date each deliverable was delivered and whether finished work was on time, so they can open their own report for a closed month.",
+  "status": "PENDING: production needs 20270103100000_client_month_report after 20270102110000_clean_up_leftover_links (212 entries recorded; 213 after apply). It sends a client the date each deliverable was delivered and whether finished work was on time, so they can open their own report for a closed month.",
   "validatedMigrationTail": [
     "20261102150000_task_assigned_at_format",
     "20261102160000_company_rename_with_projects",
@@ -84,18 +84,20 @@
     "20261229100000_client_review_links",
     "20261230100000_client_event_details",
     "20261231100000_client_login_company_link",
-    "20270101100000_client_month_report"
+    "20270102100000_faster_task_workflow_details",
+    "20270102110000_clean_up_leftover_links",
+    "20270103100000_client_month_report"
   ],
   "pendingProductionMigrations": [
-    "20270101100000_client_month_report"
+    "20270103100000_client_month_report"
   ],
   "productionVerification": {
     "historyAligned": false,
-    "historyThrough": "20261231100000_client_login_company_link",
-    "latestAppliedMigration": "20261231100000_client_login_company_link",
-    "historyCount": 210,
+    "historyThrough": "20270102110000_clean_up_leftover_links",
+    "latestAppliedMigration": "20270102110000_clean_up_leftover_links",
+    "historyCount": 212,
     "productionOnlyMigrations": [],
-    "checks": "Pending. The two migrations before this one were reported applied on 2026-12-24 by the session that released them; not read from production here, so confirm the history (210 entries) before applying. CI database suite: client_month_report.test.sql.",
-    "beforeHistoryCount": 210
+    "checks": "Pending. Read only in production on 24 December 2026: 212 entries through 20270102110000_clean_up_leftover_links, and both functions this replaces match the repository before it. CI database suite: client_month_report.test.sql.",
+    "beforeHistoryCount": 212
   }
 }
