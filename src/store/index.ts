@@ -5316,7 +5316,7 @@ export const useStore = create<StoreState>()(
           userId: currentUser.id,
           text: safeText,
           createdAt: new Date().toISOString(),
-          ...(toClient ? {} : { visibility: 'internal' as const }),
+          visibility: toClient ? 'client-visible' : 'internal',
         };
 
         const newTasks = state.tasks.map(t => {

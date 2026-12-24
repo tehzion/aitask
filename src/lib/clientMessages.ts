@@ -33,7 +33,5 @@ export const hasClientAccount = (
     && !(isClientLinkMember(user) && user.hasLogin === false));
 };
 
-/** Matches the client portal's filter: these never reach the client. */
-export const isTeamOnlyComment = (comment: Pick<TaskComment, 'visibility' | 'text'>) => (
-  comment.visibility === 'internal' || comment.text.startsWith('Revision requested: ')
-);
+/** Matches the client portal's filter: a team comment reaches the client only when it was sent to them. */
+export const isTeamOnlyComment = (comment: Pick<TaskComment, 'visibility'>) => comment.visibility !== 'client-visible';

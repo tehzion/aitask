@@ -78,19 +78,16 @@ const compareClientDeliveryTasks = (left: Task, right: Task) => (
   || left.id.localeCompare(right.id)
 );
 
-// Notes saved before comments carried a visibility flag start with this.
-const INTERNAL_REVISION_NOTE_PREFIX = 'Revision requested: ';
-
 /**
- * Comments a client may read. Team-only notes, such as a PM's revision request
- * to the assignee, stay inside the team; the client still sees its own words.
+ * Comments a client may read: what the team sent to them, and their own words.
+ * A comment with no mark stays inside the team.
  */
 export const getClientVisibleComments = (
   comments: readonly TaskComment[] | undefined,
   clientUserId: string | undefined,
 ): TaskComment[] => (comments || []).filter(comment => (
   comment.userId === clientUserId
-  || (comment.visibility !== 'internal' && !comment.text?.startsWith(INTERNAL_REVISION_NOTE_PREFIX))
+  || comment.visibility === 'client-visible'
 ));
 
 /** The date really moved: the agreed new date is the one the task now has. */

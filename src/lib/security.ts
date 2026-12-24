@@ -217,7 +217,7 @@ const parseComment = (value: unknown): TaskComment | null => {
     createdAt,
     version: Math.max(1, Number(value.version) || 1),
     updatedAt: safeIsoTimestamp(value.updatedAt),
-    ...(value.visibility === 'internal' ? { visibility: 'internal' as const } : {}),
+    ...(value.visibility === 'internal' || value.visibility === 'client-visible' ? { visibility: value.visibility } : {}),
   } : null;
 };
 

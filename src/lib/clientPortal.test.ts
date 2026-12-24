@@ -250,7 +250,8 @@ describe('getClientVisibleComments', () => {
     const comments = [
       { id: 'c1', userId: 'pm', text: 'Revision requested: tighten the copy', createdAt: at, visibility: 'internal' as const },
       { id: 'c2', userId: 'pm', text: 'Revision requested: older note without a flag', createdAt: at },
-      { id: 'c3', userId: 'pm', text: 'Draft is ready for you', createdAt: at },
+      { id: 'c3', userId: 'pm', text: 'Draft is ready for you', createdAt: at, visibility: 'client-visible' as const },
+      { id: 'c5', userId: 'staff', text: 'Older note with no mark', createdAt: at },
       { id: 'c4', userId: 'client', text: 'Revision requested: my own words', createdAt: at },
     ];
     expect(getClientVisibleComments(comments, 'client').map(comment => comment.id)).toEqual(['c3', 'c4']);
