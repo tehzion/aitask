@@ -93,7 +93,7 @@ test('an HOD uses quick replies for a revision note and keeps their own', async 
   await seed(page, 'hod');
   await page.goto('/manage?taskId=u-review');
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Add note' }).click();
+  await dialog.getByRole('button', { name: 'Request revision' }).click();
   const note = dialog.getByLabel('Revision note (optional)');
   await dialog.getByRole('button', { name: 'There are wording or spelling mistakes to fix.' }).click();
   await expect(note).toHaveValue('There are wording or spelling mistakes to fix.');
@@ -106,7 +106,7 @@ test('an HOD uses quick replies for a revision note and keeps their own', async 
   await page.reload();
   await page.goto('/manage?taskId=u-review');
   const again = page.getByRole('dialog');
-  await again.getByRole('button', { name: 'Add note' }).click();
+  await again.getByRole('button', { name: 'Request revision' }).click();
   await expect(again.getByRole('button', { name: 'Keep the logo clear of the edge', exact: true })).toBeVisible();
   await again.getByRole('button', { name: 'Remove saved reply: Keep the logo clear of the edge' }).click();
   await expect(again.getByRole('button', { name: 'Keep the logo clear of the edge', exact: true })).toHaveCount(0);

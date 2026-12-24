@@ -112,6 +112,7 @@ export const zhMessages: Record<keyof typeof enMessages, string> = {
   'ui.overdueNotDone': '已逾期：{count} 项未完成',
   'ui.cancelMonths': '要取消 {count} 个月份吗？',
   'ui.shortcut': '快捷键：{keys}',
+  'ui.moveToStatus': '改为“{status}”',
   'ui.toAssignToReview': '{assign} 待分配 · {review} 待审核',
   'ui.noStaffInDepartment': '{department} 还没有员工。您可以自己完成此任务，或请项目经理为该部门添加员工。',
   'ui.approvedOf': '已批准 {saved}/{total}。',

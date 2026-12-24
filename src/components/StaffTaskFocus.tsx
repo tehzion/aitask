@@ -13,7 +13,7 @@ import '../lib/staffWorkflowCopy';
 import { getTaskProgress } from '../lib/taskProgress';
 import { getTaskStatusControls } from '../lib/taskStatusControls';
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Clock3, ExternalLink, RotateCcw, Send } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock3, ExternalLink, Paperclip, RotateCcw, Send } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Task, TaskStatus } from '../types';
 import { getMentionCandidates, isPendingMutationResolution, useStore } from '../store';
@@ -42,6 +42,7 @@ import { getVisibleTasks, getTaskAccess } from '../lib/access';
 import { canRequestTaskRevision, getDepartmentReviewers, getInternalReviewLane } from '../lib/taskWorkflowAccess';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import ConfirmDialog from './ConfirmDialog';
+import { askConfirm } from '../lib/askConfirm';
 import { captureWorkspaceSession, isWorkspaceSessionCurrent } from '../lib/workspaceSession';
 import { useRecoverableForm } from '../hooks/useRecoverableForm';
 import DraftRecoveryNotice from './DraftRecoveryNotice';
@@ -101,6 +102,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
   const [helpReason, setHelpReason] = React.useState('');
   const [revisionNote, setRevisionNote] = React.useState('');
   const [revisionNoteOpen, setRevisionNoteOpen] = React.useState(false);
+  const revisionNoteField = React.useRef<HTMLTextAreaElement>(null);
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [helpMode, setHelpMode] = React.useState<'help' | 'review'>('help');
   const commentRef = React.useRef(comment); commentRef.current = comment;
@@ -143,7 +145,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
     if (currentTaskId.current !== submitted.taskId) return;
     if (submitted.reviewUpdate && helpRef.current === submitted.text) { setHelpReason(''); setHelpOpen(false); recovery.clear(); }
     if (submitted.text !== undefined && !submitted.reviewUpdate) setComment(current => current === submitted.text ? '' : current);
-    if (submitted.revisionRequest && revisionNoteRef.current === submitted.revisionNote) setRevisionNote('');
+    if (submitted.revisionRequest && revisionNoteRef.current === submitted.revisionNote) { setRevisionNote(''); setRevisionNoteOpen(false); }
     if (submitted.workIntent?.kind === 'block' && helpRef.current === submitted.workIntent.reason) { setHelpReason(''); setHelpOpen(false); }
     if ((submitted.reviewUpdate || submitted.text === undefined || commentRef.current === submitted.text) && (!helpRef.current.trim() || helpRef.current === submitted.workIntent?.reason)) recovery.clear();
     acknowledgeActionFeedback(useStore.getState());
@@ -300,6 +302,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
     const gateError = transitionError(status);
     if (gateError) { setError(t(gateError)); return; }
     if (!skipDependencyPrompt && incompletePredecessors.length > 0 && !['Pending', 'Cancelled'].includes(status)) { setPendingStatus(status); return; }
+    if (status === 'Cancelled' && !await askConfirm({ title: t('Cancel this task?'), description: t('Work on it stops, and it leaves everyone’s to-do list.'), confirmLabel: t('Cancel task'), cancelLabel: t('Keep task') })) return;
     const localResult = updateTaskStatus(liveTask.id, status);
     if (!localResult.ok) { setError(String(t(localResult.error || 'Unable to update the task status.'))); return; }
     await performSave({ taskId: liveTask.id, status });
@@ -352,6 +355,15 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
     await performSave({ taskId: liveTask.id, revisionRequest: true, revisionCount: updatedTask?.revisionCount, revisionNote: note });
   };
 
+  const writingRevision = revisionAvailable && revisionNoteOpen;
+  const openRevisionNote = () => {
+    setRevisionNoteOpen(true);
+    window.setTimeout(() => revisionNoteField.current?.focus(), 0);
+  };
+  // Starting or handing in belongs to the person doing the work, so it is not the big button for anyone else.
+  const doingForSomeoneElse = ['In Progress', 'Waiting Approval'].includes(guidedAction.targetStatus || '')
+    && ![liveTask.assignedTo, liveTask.secondaryAssigneeId].includes(currentUser?.id);
+
   // Only a genuinely missing requirement gets a footer message; evidence is
   // required solely for delivery-linked work.
   const footerHint = guidedActionError;
@@ -361,27 +373,35 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
       {/* Kept in the footer: above the content it moved every button as a refresh came and went. */}
       {(backend.isSaving || backend.isPulling) && !isSaving && <p role="status" className="text-sm text-muted">{t('feedback.savingLocked')}</p>}
       {footerHint && <p id={completionHintId} className="text-sm text-amber-800 dark:text-[#fff2c2]">{t(footerHint)}</p>}
-      {revisionAvailable && revisionNoteOpen && <form onSubmit={event => void requestRevisionNow(event)} data-onboarding-target="task-review">
+      {writingRevision && <form onSubmit={event => void requestRevisionNow(event)} data-onboarding-target="task-review">
         <label className="block text-xs font-medium text-muted">{t('Revision note (optional)')}
-          <textarea value={revisionNote} onChange={event => setRevisionNote(event.target.value)} rows={2} maxLength={2000} className={`${inputBase} mt-1.5 resize-none px-3 py-2`} />
+          <textarea ref={revisionNoteField} value={revisionNote} onChange={event => setRevisionNote(event.target.value)} rows={2} maxLength={2000} className={`${inputBase} mt-1.5 resize-none px-3 py-2`} />
         </label>
         {currentUser && <ReviewReplyChips userId={currentUser.id} value={revisionNote} onChange={setRevisionNote} />}
       </form>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          {onOpenFullEditor && <Button variant="secondary" disabled={isSaving || outputUpload.busy || Boolean(pendingSave)} onClick={() => requestExit(onOpenFullEditor)}>{t('Edit task')}</Button>}
-          {revisionAvailable && <Button aria-busy={isSaving} variant="secondary" data-onboarding-target={revisionNoteOpen ? undefined : 'task-review'} disabled={mutationLocked || isSaving || Boolean(pendingSave)} onClick={() => void requestRevisionNow()}>
-            <RotateCcw className="h-4 w-4" />{isSaving ? t('Requesting...') : t('Request revision')}
-          </Button>}
-          {revisionAvailable && !revisionNoteOpen && <Button variant="quiet" onClick={() => setRevisionNoteOpen(true)}>{t('Add note')}</Button>}
+          {writingRevision ? <>
+            <Button aria-busy={isSaving} disabled={mutationLocked || isSaving || Boolean(pendingSave)} onClick={() => void requestRevisionNow()}>
+              <RotateCcw className="h-4 w-4" />{isSaving ? t('Requesting...') : t('Send back')}
+            </Button>
+            <Button variant="ghost" disabled={isSaving} onClick={() => { setRevisionNote(''); setRevisionNoteOpen(false); }}>{t('common.cancel')}</Button>
+          </> : <>
+            {onOpenFullEditor && <Button variant="secondary" disabled={isSaving || outputUpload.busy || Boolean(pendingSave)} onClick={() => requestExit(onOpenFullEditor)}>{t('Edit task')}</Button>}
+            {/* Opens the note first: work sent back in one tap told Staff nothing about what to fix. */}
+            {revisionAvailable && <Button variant="secondary" data-onboarding-target="task-review" disabled={mutationLocked || isSaving || Boolean(pendingSave)} onClick={openRevisionNote}>
+              <RotateCcw className="h-4 w-4" />{t('Request revision')}
+            </Button>}
+          </>}
         </div>
-        {reviewAction ? <Button aria-busy={isSaving}
+        {writingRevision ? null : reviewAction ? <Button aria-busy={isSaving}
           className="sm:min-w-40"
           disabled={mutationLocked || !canEdit || isSaving || Boolean(pendingSave) || Boolean(transitionError('Approved')) || pendingStatus !== null}
           onClick={() => void persistStatus('Approved')}
         >
           <CheckCircle2 className="h-4 w-4" />{isSaving ? t('Saving…') : t('Approve internal review')}
         </Button> : guidedAction.kind === 'advance' && guidedAction.targetStatus ? <Button aria-busy={isSaving}
+          variant={doingForSomeoneElse ? 'secondary' : 'primary'}
           className="sm:min-w-40"
           disabled={mutationLocked || !canEdit || isSaving || Boolean(pendingSave) || guidedAction.disabled || Boolean(guidedActionError) || pendingStatus !== null}
           aria-describedby={guidedActionError ? completionHintId : undefined}
@@ -397,7 +417,7 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
             disabled={mutationLocked || !canEdit || isSaving || Boolean(pendingSave) || Boolean(option.disabledReason) || pendingStatus !== null}
             title={option.disabledReason ? t(option.disabledReason) : undefined}
             onClick={() => void persistStatus(option.status as TaskStatus)}
-          >{getLocalizedTaskStatus(option.status, locale)}</Button>)}
+          >{option.status === 'Cancelled' ? t('Cancel task') : t('ui.moveToStatus', { status: getLocalizedTaskStatus(option.status, locale) })}</Button>)}
         </div> : null}
       </div>
     </div>
@@ -534,7 +554,9 @@ const StaffTaskFocusContent: React.FC<StaffTaskFocusProps> = ({ isOpen, task, on
           {/* Output is optional for every task, including delivery-linked work. */}
           {linkedOutput && evidenceAvailable
             ? <p className="text-sm text-muted">{t('Output added for this deliverable.')}</p>
-            : !liveTask.attachmentLink && <p className="text-sm text-muted">{t(canEdit ? 'Add files or links in Edit task if needed.' : 'No attachments.')}</p>}
+            : !liveTask.attachmentLink && (canEdit && onOpenFullEditor
+              ? <Button variant="secondary" className="min-h-10 px-3 py-1.5" disabled={isSaving || outputUpload.busy || Boolean(pendingSave)} onClick={() => requestExit(onOpenFullEditor)}><Paperclip className="h-4 w-4" aria-hidden="true" />{t('Add a file or link')}</Button>
+              : <p className="text-sm text-muted">{t(canEdit ? 'Add files or links in Edit task if needed.' : 'No attachments.')}</p>)}
           {liveTask.attachmentLink && (attachment
             ? <a href={attachment} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-line px-3 text-sm font-medium text-ink hover:bg-inset hover:text-accent"><span className="truncate">{liveTask.attachmentName ? <span data-i18n-skip>{liveTask.attachmentName}</span> : t('Open attachment')}</span><ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" /></a>
             : <p className="text-sm text-red-700">{t('This attachment link is invalid.')}</p>)}

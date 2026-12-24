@@ -1855,7 +1855,6 @@ registerUiTranslations({
   'Monthly renewals in 30 days': '30 天内到期的月度续期',
   'Request revision': '请求修订',
   'Add note': '添加备注',
-  'Add a revision note (optional)': '添加修改说明（可选）',
   'Revision note (optional)': '修改说明（可选）',
   'No description.': '暂无描述。',
   'Attachments and links': '附件和链接',
@@ -2174,4 +2173,10 @@ registerUiTranslations({
   'Now': '当前',
   'Plan settings': '方案设置',
   'Plan history and payments': '方案记录与付款',
+  'Cancel this task?': '要取消这个任务吗？',
+  'Work on it stops, and it leaves everyone’s to-do list.': '任务将停止进行，并从所有人的待办列表中移除。',
+  'Cancel task': '取消任务',
+  'Keep task': '保留任务',
+  'Send back': '退回修改',
+  'Add a file or link': '添加文件或链接',
 });

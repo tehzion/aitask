@@ -75,3 +75,32 @@ for (const locale of ['en', 'zh'] as const) {
     }
   });
 }
+
+test('sending work back asks what to fix, and cancelling a task asks first', async ({ page }) => {
+  await openAs(page, 'Boss Koo');
+  await addTasks(page, 1, { assignedTo: 'u-staff-demo-local', department: 'Designer', status: 'Waiting Approval', workState: { reviewRequestedAt: new Date().toISOString() } });
+  await page.goto('/tasks?taskId=rx-0');
+  const status = () => page.evaluate(async () => (await import('/src/store/index.ts')).useStore.getState().tasks.find(task => task.id === 'rx-0')!.status);
+  const panel = page.getByRole('dialog', { name: 'Role check 1' });
+  await panel.getByRole('button', { name: 'Request revision' }).click();
+  const note = panel.getByLabel('Revision note (optional)');
+  await expect(note).toBeFocused();
+  expect(await status()).toBe('Waiting Approval');
+  await note.fill('The logo is too small.');
+  await panel.getByRole('button', { name: 'Send back' }).click();
+  await expect.poll(status).toBe('In Progress');
+  await expect(panel.getByText('The logo is too small.').first()).toBeAttached();
+
+  // The list of statuses shows for a status with no usual next step.
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    useStore.setState({ tasks: useStore.getState().tasks.map(task => task.id === 'rx-0' ? { ...task, status: 'QA review' } : task) });
+  });
+  await panel.getByRole('button', { name: 'Cancel task' }).click();
+  const question = page.getByRole('dialog', { name: 'Cancel this task?' });
+  await question.getByRole('button', { name: 'Keep task' }).click();
+  expect(await status()).toBe('QA review');
+  await panel.getByRole('button', { name: 'Cancel task' }).click();
+  await question.getByRole('button', { name: 'Cancel task' }).click();
+  await expect.poll(status).toBe('Cancelled');
+});

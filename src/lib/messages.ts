@@ -134,6 +134,7 @@ export const enMessages = {
   'ui.overdueNotDone': 'Overdue: {count} not done',
   'ui.cancelMonths': 'Cancel {count} months?',
   'ui.shortcut': 'Shortcut: {keys}',
+  'ui.moveToStatus': 'Move to {status}',
   'ui.toAssignToReview': '{assign} to assign · {review} to review',
   'ui.noStaffInDepartment': 'No Staff in {department} yet. You can do this task yourself, or ask your project manager to add Staff to this department.',
   'ui.approvedOf': '{saved} of {total} approved.',

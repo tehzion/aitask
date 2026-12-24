@@ -169,6 +169,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
   const [attachmentName, setAttachmentName] = useState('');
   const [approvalNote, setApprovalNote] = useState('');
   const [revisionNote, setRevisionNote] = useState('');
+  const [revisionOpen, setRevisionOpen] = useState(false);
   const [isEditingDetails, setIsEditingDetails] = useState(false);
   const [editError, setEditError] = useState('');
   const [mutationError, setMutationError] = useState('');
@@ -249,6 +250,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
     attachmentBaseline.current = { link: draftTask?.attachmentLink || '', name: draftTask?.attachmentName || '' };
     setApprovalNote('');
     setRevisionNote('');
+    setRevisionOpen(false);
     setEditError('');
     setMutationError('');
     setIsEditingDetails(false);
@@ -544,7 +546,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
       setMutationError(String(t(localResult.error || 'Unable to request a revision.')));
       return;
     }
-    if (await confirmPendingMutation('approval.revision')) setRevisionNote('');
+    if (await confirmPendingMutation('approval.revision')) { setRevisionNote(''); setRevisionOpen(false); }
   };
 
   const handleStatusAction = async (nextStatus: TaskStatus) => {
@@ -553,6 +555,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
       setMutationError(String(t(guidedActionError)));
       return;
     }
+    if (nextStatus === 'Cancelled' && !await askConfirm({ title: t('Cancel this task?'), description: t('Work on it stops, and it leaves everyone’s to-do list.'), confirmLabel: t('Cancel task'), cancelLabel: t('Keep task') })) return;
     if (incompletePredecessors.length > 0 && !['Pending', 'Cancelled'].includes(nextStatus)) {
       setConfirmation({
         title: t('Earlier steps are unfinished'),
@@ -821,7 +824,7 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
                     disabled={isSubmitting || Boolean(option.disabledReason)}
                     title={option.disabledReason ? t(option.disabledReason) : undefined}
                     onClick={() => void handleStatusAction(option.status as TaskStatus)}
-                  >{getLocalizedTaskStatus(option.status, locale)}</Button>)}
+                  >{option.status === 'Cancelled' ? t('Cancel task') : t('ui.moveToStatus', { status: getLocalizedTaskStatus(option.status, locale) })}</Button>)}
                 </div>}
               </div>}
 
@@ -1304,22 +1307,27 @@ const InternalTaskDetailsModal: React.FC<Props> = ({ isOpen: requestedOpen, onCl
 
               {canEditTask && ['Waiting Approval', 'Approved', 'Completed'].includes(task.status) && canRequestTaskRevision(currentUser, task, rolePermissions, { users, clients, projects }) && (
                 <form onSubmit={handleRevisionRequest} data-onboarding-target="task-review" className="pt-4 border-t border-slate-100 space-y-2">
-                  <details className="group">
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 [&::-webkit-details-marker]:hidden"><span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>{t('Add a revision note (optional)')}</summary>
-                    <label className="mt-1 block">
-                      <span className="sr-only">{t('Revision note (optional)')}</span>
+                  {/* The note comes first: work sent back without one leaves Staff guessing what to fix. */}
+                  {revisionOpen ? <>
+                    <label className="block text-xs font-medium text-muted">{t('Revision note (optional)')}
                       <textarea
+                        autoFocus
                         value={revisionNote}
                         onChange={(e) => setRevisionNote(e.target.value)}
                         rows={2}
-                        className={cn(inputBase, 'resize-none px-3 py-2')}
+                        className={cn(inputBase, 'mt-1.5 resize-none px-3 py-2')}
                       />
                     </label>
                     {currentUser && <ReviewReplyChips userId={currentUser.id} value={revisionNote} onChange={setRevisionNote} />}
-                  </details>
-                  <Button aria-busy={isSubmitting} type="submit" variant="secondary" disabled={isSubmitting}>
-                    <RotateCcw className="h-4 w-4" /> {isSubmitting ? t('Requesting...') : t('Request revision')}
-                  </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button aria-busy={isSubmitting} type="submit" disabled={isSubmitting}>
+                        <RotateCcw className="h-4 w-4" /> {isSubmitting ? t('Requesting...') : t('Send back')}
+                      </Button>
+                      <Button type="button" variant="ghost" disabled={isSubmitting} onClick={() => { setRevisionNote(''); setRevisionOpen(false); }}>{t('common.cancel')}</Button>
+                    </div>
+                  </> : <Button type="button" variant="secondary" disabled={isSubmitting} onClick={() => setRevisionOpen(true)}>
+                    <RotateCcw className="h-4 w-4" /> {t('Request revision')}
+                  </Button>}
                 </form>
               )}
 
