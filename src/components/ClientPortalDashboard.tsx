@@ -145,7 +145,8 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
         </Surface>
       </section>
 
-      <section className="overflow-hidden rounded-panel bg-surface ring-1 ring-line/80" aria-labelledby="needs-review-title">
+      {/* The panel above already says so when nothing is waiting at all. */}
+      {(focusTask || reviewQueue.length > 0) && <section className="overflow-hidden rounded-panel bg-surface ring-1 ring-line/80" aria-labelledby="needs-review-title">
         <header className={`flex flex-wrap items-end justify-between gap-3 px-4 py-4 sm:px-5 ${reviewQueue.length > 0 ? 'border-b border-line/70' : ''}`}>
           <div><h2 id="needs-review-title" className="font-semibold text-ink">{t('Waiting on you')}</h2><p className="mt-1 text-sm text-muted">{t('clientPortal.reviewCount', { count: reviewQueue.length })}</p></div>
           {reviewQueue.length > 0 && <Link to="/tasks?stage=needs_review" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent">{t('clientPortal.viewAllReviews', { count: reviewQueue.length })}<ArrowRight className="h-4 w-4" /></Link>}
@@ -156,11 +157,11 @@ const ClientPortalDashboard = ({ tasks }: ClientPortalDashboardProps) => {
             <button type="button" onClick={() => setReviewTaskId(task.id)} className="min-h-11 rounded-control px-3 text-sm font-semibold text-accent hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">{t('Review deliverable')} <ArrowRight className="ml-1 inline h-4 w-4" /></button>
           </article>)}
         </div>
-      </section>
+      </section>}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)]">
         <section className="overflow-hidden rounded-panel bg-surface ring-1 ring-line/80" aria-labelledby="in-delivery-title">
-          <header className="border-b border-line/70 px-4 py-4 sm:px-5"><h2 id="in-delivery-title" className="font-semibold text-ink">{t('clientPortal.inDelivery')}</h2><p className="mt-1 text-sm text-muted">{t('clientPortal.expectedWork')}</p></header>
+          <header className="border-b border-line/70 px-4 py-4 sm:px-5"><h2 id="in-delivery-title" className="font-semibold text-ink">{t('clientPortal.inDelivery')}</h2></header>
           <div className="divide-y divide-line/70">{activeQueue.map(task => deliveryRow(task))}{activeQueue.length === 0 && <p className="px-5 py-8 text-sm text-muted">{t('clientPortal.noActiveDeliveries')}</p>}</div>
         </section>
 

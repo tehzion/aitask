@@ -269,12 +269,6 @@ const Dashboard: React.FC = () => {
     setCreateTaskModalOpen(true);
   }, [setCreateTaskModalOpen]);
 
-  const dashboardDescription = showBossOperations
-    ? t('Exceptions, approvals, and renewals that need a decision today.')
-    : hasTaskData
-      ? t('Open work, deadlines, and recent activity in your scope.')
-      : t('Your live workspace is ready.');
-
   const stats = useMemo(() => {
     const weekRange = getDueWeekRange(today);
     let pendingTasks = 0;
@@ -380,7 +374,6 @@ const Dashboard: React.FC = () => {
           <div className="flex items-end justify-between gap-4">
             <div>
               <h2 id="workspace-analytics-title" className="text-lg font-semibold text-slate-950">{t('Workspace analytics')}</h2>
-              <p className="mt-1 text-sm text-slate-500">{t('Current workload distribution and completion trend.')}</p>
             </div>
           </div>
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -445,7 +438,6 @@ const Dashboard: React.FC = () => {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 id="recent-activity-title" className="text-base font-semibold text-slate-950">{t('Recent workspace activity')}</h2>
-              <p className="mt-1 text-sm text-slate-500">{t('Latest tasks across the work you can access.')}</p>
             </div>
             <Link to="/clients?period=all" className="flex items-center text-sm font-semibold text-blue-600 hover:text-blue-700">
               {t('View tasks')} <ArrowRight className="ml-1 h-4 w-4" />
@@ -500,9 +492,6 @@ const Dashboard: React.FC = () => {
       <PageHeader
         title={isBossKoo(currentUser) ? t('Agency operations') : currentUser?.role === 'Project Manager' ? t('Portfolio work') : showClientPortal ? t('Home') : t('Dashboard')}
         onboardingTarget="dashboard-overview"
-        description={showClientPortal
-          ? <>{t('Deliveries waiting for review, upcoming work, and shared updates for')} <span data-i18n-skip>{currentUser?.companyName || 'your company'}</span>.</>
-          : dashboardDescription}
         action={(
           <div className="flex flex-wrap items-center gap-2.5">
             <BackendFreshness />
@@ -595,7 +584,6 @@ const Dashboard: React.FC = () => {
               <span id="onboarding-checklist-title" className="text-sm font-semibold text-ink">{t('Finish setup')} <span className="font-normal text-muted">· {t('setup.stepsLeft', { count: onboardingSteps.length })}</span></span>
               <ChevronDown aria-hidden="true" className="h-4 w-4 text-muted transition-transform group-open:rotate-180" />
             </summary>
-            <p className="mt-1 text-sm text-muted">{t('A few steps to get the workspace moving.')}</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {onboardingSteps.map(step => (
                 <Link key={step.key} to={step.to} className="group flex min-h-11 items-center justify-between gap-3 rounded-control border border-line bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-inset">
@@ -656,7 +644,6 @@ const Dashboard: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 px-5 py-4">
                     <div>
                       <h2 id="portfolio-monitor-title" className="text-base font-semibold text-ink">{t('Company & project monitor')}</h2>
-                      <p className="mt-1 text-sm text-muted">{t('Every company and project with its Project Manager owner.')}</p>
                     </div>
                     <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                       <label className="flex items-center gap-2 text-sm text-muted">

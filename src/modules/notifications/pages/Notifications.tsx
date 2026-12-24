@@ -244,7 +244,6 @@ const Notifications: React.FC = () => {
     <div className={pageShell}>
       <PageHeader
         title={t('notifications.title')}
-        description={t('notifications.description')}
         onboardingTarget="notifications-overview"
         action={displayedUnreadCount > 0 ? (
           <Button aria-busy={notificationReadActions.isUpdating}

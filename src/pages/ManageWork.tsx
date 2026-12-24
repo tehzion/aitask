@@ -166,7 +166,6 @@ const ManageWork: React.FC = () => {
       <PageHeader
         compact
         title={t('Manage work')}
-        description={t('Every task you manage, split by what it needs next.')}
         action={(
           <div className="flex flex-wrap items-center gap-2.5">
             <BackendFreshness />

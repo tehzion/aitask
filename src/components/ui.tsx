@@ -14,17 +14,15 @@ interface PageHeaderProps {
   meta?: React.ReactNode;
   compact?: boolean;
   onboardingTarget?: string;
-  /** Hide the description on phones, where list pages need the space for content. */
-  hideDescriptionOnMobile?: boolean;
 }
 
-export const PageHeader: React.FC<PageHeaderProps> = ({ title, description, action, breadcrumb, meta, compact = false, onboardingTarget, hideDescriptionOnMobile = false }) => (
+export const PageHeader: React.FC<PageHeaderProps> = ({ title, description, action, breadcrumb, meta, compact = false, onboardingTarget }) => (
   <header {...(onboardingTarget ? { 'data-onboarding-target': onboardingTarget } : {})} className={cn('app-page-header flex flex-col gap-5 border-b border-line/70', compact ? 'pb-4' : 'pb-6', 'lg:flex-row lg:items-end lg:justify-between')}>
     {/* The title keeps a readable minimum; the actions wrap instead of squeezing it to zero width. */}
     <div className="min-w-0 lg:min-w-[14rem] lg:flex-1">
       {breadcrumb && <div className="mb-2 text-xs font-medium text-muted">{breadcrumb}</div>}
       <h1 className={cn('app-page-title text-balance font-semibold text-ink', compact ? 'text-2xl leading-8' : 'text-2xl leading-9 sm:leading-10')}>{title}</h1>
-      {description && <p className={cn('mt-1.5 max-w-[65ch] text-pretty text-sm leading-6 text-muted', hideDescriptionOnMobile && 'hidden sm:block')}>{description}</p>}
+      {description && <p className="mt-1.5 max-w-[65ch] text-pretty text-sm leading-6 text-muted">{description}</p>}
       {meta && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">{meta}</div>}
     </div>
     {action && <div className="min-w-0 lg:max-w-[65%] lg:shrink-0">{action}</div>}

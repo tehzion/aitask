@@ -255,9 +255,6 @@ const Settings: React.FC = () => {
     !isNotificationReadByUser(currentUser, notification)
   )).length;
   const unreadCount = shouldUseSecureSupabase() ? notificationUnreadCount : loadedUnreadCount;
-  const scopeDescription = currentUser?.role === 'Client'
-    ? `Manage your login details and review ${currentUser.companyName || 'your company'} account access.`
-    : 'Review your profile, your access and whether your work is saved.';
   const profileChanged = (
     profileName.trim() !== (currentUser?.name || '') ||
     profileEmail.trim() !== (currentUser?.email || '') ||
@@ -561,7 +558,6 @@ const Settings: React.FC = () => {
       <UploadRecoveryPanel />
       <PageHeader
         title={mustResetPassword ? t('Account Setup') : t('Settings')}
-        description={mustResetPassword ? t('Set your own password to unlock the workspace.') : t(scopeDescription)}
         onboardingTarget="settings-overview"
       />
 
@@ -611,9 +607,8 @@ const Settings: React.FC = () => {
       {/* Panels stay mounted, so an unfinished form is still there after switching tabs. */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3" {...panelProps('account')}>
         {/* A private-link client has no name, email or password of their own to change. */}
-        {isClientLinkMember(currentUser) ? null : <><div className="xl:col-span-3">
+        {isClientLinkMember(currentUser) ? null : <><div className={tabs.length > 1 ? 'sr-only' : 'xl:col-span-3'}>
           <h2 className="text-lg font-semibold text-ink">{t('Account')}</h2>
-          <p className="mt-1 text-sm text-muted">{t('Profile, sign-in security, and your current access.')}</p>
         </div>
         <div className={`${isPasswordSetupOnly ? 'xl:col-span-3' : 'xl:col-span-2'} ${cardBase} overflow-hidden`}>
           {!isPasswordSetupOnly && (
@@ -832,11 +827,6 @@ const Settings: React.FC = () => {
               <Lock className="h-5 w-5 text-blue-600" />
               <div>
                 <h3 className="text-base font-semibold text-slate-900">{mustResetPassword ? t('Reset Password') : t('Password')}</h3>
-                <p className="text-sm text-slate-500">
-                  {mustResetPassword
-                    ? t('Set your own password before continuing to the workspace.')
-                    : t('Update the login password for this user profile.')}
-                </p>
               </div>
             </div>
 

@@ -651,7 +651,6 @@ const OperationsClientWorkspace = () => {
       <PageHeader
         compact
         title={<span data-i18n-skip>{client.clientName}</span>}
-        description={t("Plan details, months, deliverables, and shared files.")}
         onboardingTarget="service-plan"
         meta={
           <>
@@ -1270,7 +1269,6 @@ const OperationsClientWorkspace = () => {
         closeDisabled={activitySaving}
         onClose={() => { if (!activitySaving) setActivitySheetOpen(false); }}
         title={t("Add activity")}
-        description={t("Share an internal note or a client-visible update with an optional private file.")}
         footer={<div className="flex flex-col-reverse justify-end gap-2 sm:flex-row"><Button variant="secondary" onClick={() => setActivitySheetOpen(false)} disabled={activitySaving}>{t("Cancel")}</Button><Button type="submit" form="add-activity-form" disabled={activitySaving} aria-busy={activitySaving}><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{activityStage === "uploading" ? t("Uploading…") : activityStage === "saving" ? t("Saving…") : activityFeedback?.action === "save" ? t("Retry save") : t("Add activity")}</Button></div>}
       >
         <form ref={activityFormRef} id="add-activity-form" noValidate={Boolean(pendingActivity.current)} onSubmit={activityFeedback?.action === "save" ? (event) => { event.preventDefault(); void retryActivitySave(); } : submitComment} className="space-y-5" aria-busy={activitySaving}>

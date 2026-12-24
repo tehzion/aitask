@@ -160,9 +160,6 @@ const Reports: React.FC = () => {
     <div className={pageShell}>
       <PageHeader
         title={t(isClientUser ? 'Four-Week Performance Report' : 'Reports')}
-        description={t(isClientUser
-          ? 'Review delivery timing across the latest four Monday-to-Saturday weeks.'
-          : 'Due work, monthly totals and delivery quality for the work you can see.')}
         onboardingTarget="reports-overview"
         meta={(
           <>
@@ -325,7 +322,6 @@ const Reports: React.FC = () => {
           <div className="flex items-center justify-between border-b border-line/70 bg-inset/50 px-6 py-5">
             <div>
               <h2 className="text-lg font-semibold text-ink">{t('Department Performance Details')}</h2>
-              <p className="mt-1 text-sm text-muted">{t('Detailed breakdown for the selected report scope.')}</p>
             </div>
           </div>
           <div className="hidden overflow-x-auto xl:block">

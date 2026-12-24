@@ -179,7 +179,6 @@ test('client portal and workspace keep user-authored names untouched in Chinese 
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '打开交付筛选' }).click();
   await expect(page.getByRole('dialog', { name: '筛选交付内容' })).toBeVisible();
-  await expect(page.getByText('在不改变您公司可访问内容的前提下缩小列表范围。')).toBeVisible();
 
   await page.goto(`/clients/${seeded.clientId}`);
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();

@@ -491,11 +491,7 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
     <div className={pageShell}>
       <PageHeader
         title={isClientUser ? t('Company Tasks') : isBossKoo(currentUser) ? t('All tasks') : isPortfolioHomeUser(currentUser) ? t('All work') : t('Tasks')}
-        description={isClientUser
-          ? t('Track your company work, review deliverables, and share feedback.')
-          : t('Active assignments, reviews, and deadlines across the agency.')}
         onboardingTarget="tasks-overview"
-        hideDescriptionOnMobile
         meta={viewsSlot}
         action={canCreateTasksFromAnywhere(currentUser, rolePermissions) ? (
           <Button data-onboarding-target="create-task" aria-keyshortcuts="N" onClick={() => setCreateTaskModalOpen(true)}>
@@ -991,7 +987,6 @@ const TasksWorkspace: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }
         isOpen={filtersOpen}
         onClose={() => setFiltersOpen(false)}
         title={t('Filter visible work')}
-        description={t('Choose which work to show.')}
         footer={<div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={clearAllFilters}>{t('Clear')}</Button><Button className="flex-1" onClick={() => setFiltersOpen(false)}>{t('Show')} {filteredTasks.length}</Button></div>}
       >
               <div className="grid grid-cols-1 gap-4">

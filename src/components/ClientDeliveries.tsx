@@ -126,7 +126,7 @@ const ClientDeliveries = () => {
 
   return (
     <div className={pageShell}>
-      <PageHeader onboardingTarget="clients-overview" title={t('Deliveries')} description={t({ id: 'delivery.pageDescription', values: { company: currentUser?.companyName || t('your company') } })} />
+      <PageHeader onboardingTarget="clients-overview" title={t('Deliveries')} />
 
       {taskId && !selectedTask && (
         <div role="status" className="flex items-center justify-between gap-3 rounded-control border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-100">
@@ -191,7 +191,7 @@ const ClientDeliveries = () => {
         <EmptyState title={tasks.length ? t('delivery.noMatch') : t('delivery.noneShared')} description={tasks.length ? t('delivery.tryAnother') : t('delivery.teamWillShare')} />
       )}
 
-      <SideSheet isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('delivery.filterTitle')} description={t('delivery.filterDescription')} footer={<div className="flex justify-between gap-2"><Button variant="secondary" onClick={clearFilters}>{t('delivery.clear')}</Button><Button onClick={() => setFiltersOpen(false)}>{t('delivery.showCount', { count: filteredTasks.length })}</Button></div>}>
+      <SideSheet isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('delivery.filterTitle')} footer={<div className="flex justify-between gap-2"><Button variant="secondary" onClick={clearFilters}>{t('delivery.clear')}</Button><Button onClick={() => setFiltersOpen(false)}>{t('delivery.showCount', { count: filteredTasks.length })}</Button></div>}>
         <div className="space-y-6">
           <fieldset><legend className="text-sm font-semibold text-ink">{t('delivery.stage')}</legend><div className="mt-3 grid gap-2">{(['all', ...CLIENT_DELIVERY_STAGE_ORDER] as const).map(stage => <label key={stage} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-line px-3 text-sm text-ink hover:bg-inset"><input type="radio" name="client-delivery-stage" checked={stageFilter === stage} onChange={() => setParam('stage', stage === 'all' ? undefined : stage)} className="h-4 w-4 accent-[rgb(var(--calm-accent))]" />{stageLabel(stage)}</label>)}</div></fieldset>
           <label className="block text-sm font-semibold text-ink">{t('delivery.service')}<select value={serviceFilter} onChange={event => setServiceFilter(event.target.value)} className={cn(inputBase, 'mt-2 min-h-11 px-3')}><option value="All">{t('delivery.allServices')}</option>{services.map(service => <option key={service} data-i18n-skip>{service}</option>)}</select></label>
