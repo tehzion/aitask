@@ -87,17 +87,15 @@
     "20270101100000_client_month_report"
   ],
   "pendingProductionMigrations": [
-    "20261230100000_client_event_details",
-    "20261231100000_client_login_company_link",
     "20270101100000_client_month_report"
   ],
   "productionVerification": {
     "historyAligned": false,
-    "historyThrough": "20261229100000_client_review_links",
-    "latestAppliedMigration": "20261229100000_client_review_links",
-    "historyCount": 208,
+    "historyThrough": "20261231100000_client_login_company_link",
+    "latestAppliedMigration": "20261231100000_client_login_company_link",
+    "historyCount": 210,
     "productionOnlyMigrations": [],
-    "checks": "Pending. CI database suite: client_month_report.test.sql.",
-    "beforeHistoryCount": 208
+    "checks": "Pending. The two migrations before this one were reported applied on 2026-12-24 by the session that released them; not read from production here, so confirm the history (210 entries) before applying. CI database suite: client_month_report.test.sql.",
+    "beforeHistoryCount": 210
   }
 }
