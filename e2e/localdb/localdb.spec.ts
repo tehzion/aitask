@@ -400,7 +400,12 @@ test('independent and opener-copied tabs retain a pending task without a duplica
     attempted.push(id);
     if (blocked) { await route.abort('connectionreset'); return; }
     delivered.push(id);
-    await route.continue();
+    const tab = route.request().frame().page() === page ? 'first tab' : 'copied tab';
+    const body = route.request().postDataJSON() as { p_expected_workspace_version?: number };
+    const response = await route.fetch();
+    const answer = await response.json().catch(() => null) as { ok?: boolean; code?: string; replayed?: boolean; workspaceVersion?: number } | null;
+    console.log('[info] delivered', Date.now(), tab, id.slice(0, 8), 'expected', body.p_expected_workspace_version, 'status', response.status(), JSON.stringify({ ok: answer?.ok, code: answer?.code, replayed: answer?.replayed, version: answer?.workspaceVersion }));
+    await route.fulfill({ response });
   });
   await page.getByRole('button', { name: 'Start work: Loose design task', exact: true }).click();
   await expect.poll(() => attempted.length, { timeout: 15_000 }).toBeGreaterThan(0);
