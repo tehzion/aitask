@@ -12,9 +12,11 @@ const signInAs = async (page: Page, change: { canSeePrices: boolean }) => {
     const user = canSeePrices ? boss : { ...pm, isSuperAdmin: false, permissions: { ...defaultRolePermissions['Project Manager'], viewServicePrices: false } };
     localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${user.id}`, 'acknowledged');
     const late = { ...state.tasks[0], id: 'health-late', title: 'Late poster', clientName: 'UrbanEats', status: 'In Progress' as const, isCompleted: false, dueDate: '2020-01-01', workState: undefined };
-    useStore.setState({ currentUser: { ...user, mustResetPassword: false }, tasks: [...state.tasks, late] });
+    useStore.setState({ currentUser: { ...user, mustResetPassword: false }, tasks: [...state.tasks, late], projects: canSeePrices ? state.projects : [],
+      clients: state.clients.map(client => (client.clientName === 'UrbanEats' ? { ...client, createdBy: user.id } : client)) });
   }, change);
-  await page.goto('/projects');
+  // Click, do not reload: a reload would restore the demo person's own access.
+  await page.getByRole('link', { name: 'Companies', exact: true }).click();
 };
 
 test('Companies shows how each company is doing, with contacts and staff in Details', async ({ page }) => {
@@ -34,8 +36,12 @@ test('someone without price access never learns that a company has not paid', as
   await signInAs(page, { canSeePrices: false });
   const card = page.getByTestId('company-card').filter({ hasText: 'UrbanEats' });
   await expect(card).toContainText('3 of 7 done');
+  expect(await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    return useStore.getState().currentUser?.permissions?.viewServicePrices;
+  })).toBe(false);
   await expect(card).not.toContainText('unpaid');
-  await page.goto('/clients/demo-service-client-urban');
+  await card.getByRole('link', { name: 'Workspace' }).click();
   await expect(page.getByText('Plan History', { exact: true })).toBeVisible();
   await expect(page.getByText(/months? unpaid/)).toHaveCount(0);
 });

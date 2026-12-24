@@ -110,7 +110,7 @@ test('creates a client profile first, then a named project', async ({ page }) =>
   await projectDialog.locator('fieldset', { hasText: 'Project managers' }).getByRole('checkbox').first().check();
   await projectDialog.getByRole('button', { name: 'Create project', exact: true }).click();
   await expect(projectDialog).toBeHidden();
-  await expect(page.getByText('Projects: Q4 Launch', { exact: true }).last()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Flow Test Company', level: 2 })).toBeVisible();
 
   const project = await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
@@ -159,7 +159,8 @@ test('can add a client inside project creation and continue the same form', asyn
   await projectDialog.locator('fieldset', { hasText: 'Project managers' }).getByRole('checkbox').first().check();
   await projectDialog.getByRole('button', { name: 'Create project', exact: true }).click();
   await expect(projectDialog).toBeHidden();
-  await expect(page.getByText('Projects: Inline Project', { exact: true }).last()).toBeVisible();
+  await page.getByTestId('company-card').filter({ hasText: 'Inline Company' }).getByRole('button', { name: 'Details' }).click();
+  await expect(page.getByRole('dialog').getByText('Inline Project', { exact: true }).first()).toBeVisible();
 });
 
 test('leaving the page with an unsaved project still asks first', async ({ page }) => {
