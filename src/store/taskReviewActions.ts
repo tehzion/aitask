@@ -10,20 +10,40 @@ import { SECURE_WORKSPACE_ID } from '../lib/secureWorkspace';
 import { getEffectiveTaskApprovalMode } from '../lib/projectManagement';
 import { isTaskAssignee } from '../lib/taskAssignees';
 
-export const attachTaskOutput = (state: StoreState, set: (patch: Partial<StoreState>) => void, pendingMessage: string, taskId: string, attachment: AttachmentRef): MutationActionResult => {
+/** Why this person cannot change the task's files now; the server applies the same rules. */
+const outputFilesBlocked = (state: StoreState, pendingMessage: string, taskId: string): string | null => {
   const task = state.tasks.find(item => item.id === taskId); const actor = state.currentUser;
-  if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMessage };
+  if (isWorkspaceMutationLocked(state)) return pendingMessage;
   const scope = { users: state.users, clients: state.clients, projects: state.projects };
   if (!task || !actor || actor.role === 'Client' || !canEditTask(actor, task, state.rolePermissions, scope)
-    || (!isTaskAssignee(task, actor.id) && !canManageTaskReview(actor, task, state.rolePermissions, scope))) return { ok: false, error: 'Only the assigned worker or responsible project manager can upload output.' };
-  if (['Waiting Approval', 'Approved', 'Completed', 'Cancelled'].includes(task.status)) return { ok: false, error: 'Return this task for revision before changing its output files.' };
+    || (!isTaskAssignee(task, actor.id) && !canManageTaskReview(actor, task, state.rolePermissions, scope))) return 'Only the assigned worker or responsible project manager can upload output.';
+  return ['Waiting Approval', 'Approved', 'Completed', 'Cancelled'].includes(task.status) ? 'Return this task for revision before changing its output files.' : null;
+};
+
+const saveOutputFiles = (state: StoreState, set: (patch: Partial<StoreState>) => void, task: Task, actorId: string, outputAttachments: AttachmentRef[]) => {
+  const next = recordTaskWorkTransition(task, { ...task, outputAttachments, updatedAt: new Date().toISOString() }, actorId);
+  set({ tasks: state.tasks.map(item => item.id === task.id ? next : item), ...(state.backend.mode === 'supabase' ? { backend: { ...state.backend, hasLocalChanges: true, pendingMutations: 1, pendingCommandType: 'task.update' as const } } : {}) });
+};
+
+export const attachTaskOutput = (state: StoreState, set: (patch: Partial<StoreState>) => void, pendingMessage: string, taskId: string, attachment: AttachmentRef): MutationActionResult => {
+  const blocked = outputFilesBlocked(state, pendingMessage, taskId);
+  const task = state.tasks.find(item => item.id === taskId); const actor = state.currentUser;
+  if (blocked || !task || !actor) return { ok: false, error: blocked || pendingMessage };
   const parts = attachment.path.split('/');
   if (!task.clientId || !task.serviceCycleId || !state.deliverables.some(item => (item.id === task.deliverableId || item.taskIds.includes(task.id)) && item.clientId === task.clientId && item.cycleId === task.serviceCycleId)
     || attachment.bucket !== 'client-service-files' || attachment.uploadedBy !== actor.id || parts.length !== 4 || parts[0] !== SECURE_WORKSPACE_ID || parts[1] !== task.clientId || parts[2] !== task.serviceCycleId || parts.some(part => !part || part === '.' || part === '..') || attachment.path.includes('\\')) return { ok: false, error: 'Choose an output file belonging to this task and cycle.' };
   if (task.outputAttachments?.some(file => file.path === attachment.path)) return { ok: true };
   if ((task.outputAttachments?.length || 0) >= 50) return { ok: false, error: 'A task can contain at most 50 output files.' };
-  const next = recordTaskWorkTransition(task, { ...task, outputAttachments: [...(task.outputAttachments || []), attachment], updatedAt: new Date().toISOString() }, actor.id);
-  set({ tasks: state.tasks.map(item => item.id === task.id ? next : item), ...(state.backend.mode === 'supabase' ? { backend: { ...state.backend, hasLocalChanges: true, pendingMutations: 1, pendingCommandType: 'task.update' as const } } : {}) });
+  saveOutputFiles(state, set, task, actor.id, [...(task.outputAttachments || []), attachment]);
+  return { ok: true };
+};
+
+export const removeTaskOutput = (state: StoreState, set: (patch: Partial<StoreState>) => void, pendingMessage: string, taskId: string, attachment: AttachmentRef): MutationActionResult => {
+  const blocked = outputFilesBlocked(state, pendingMessage, taskId);
+  const task = state.tasks.find(item => item.id === taskId); const actor = state.currentUser;
+  if (blocked || !task || !actor) return { ok: false, error: blocked || pendingMessage };
+  const kept = (task.outputAttachments || []).filter(file => file.bucket !== attachment.bucket || file.path !== attachment.path);
+  if (kept.length !== (task.outputAttachments || []).length) saveOutputFiles(state, set, task, actor.id, kept);
   return { ok: true };
 };
 

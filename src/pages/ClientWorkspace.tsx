@@ -19,7 +19,6 @@ import React from "react";
 import {
   ArrowLeft,
   CheckCircle2,
-  FileUp,
   GitBranchPlus,
   Link2,
   ListChecks,
@@ -35,7 +34,7 @@ import {
   Trash2,
   X, ChevronDown } from "lucide-react";
 import { Link, Navigate, useParams, useSearchParams, useLocation } from "react-router-dom";
-import { isPendingMutationResolution, useStore } from "../store";
+import { isPendingMutationResolution, isWorkspaceMutationLocked, useStore } from "../store";
 import type {
   AttachmentRef,
   CommentVisibility,
@@ -88,15 +87,15 @@ import { SECURE_WORKSPACE_ID } from "../lib/secureWorkspace";
 import { useI18n } from "../components/I18nProvider";
 import {
   SERVICE_FILE_ACCEPT,
-  SERVICE_FILE_MAX_BYTES,
-  SERVICE_FILE_TYPE_ERROR,
   SERVICE_FILE_UPLOAD_UNAVAILABLE_ERROR,
   forgetPendingServiceFile,
   downloadServiceFile,
-  getServiceFileMimeType,
+  formatFileSize,
+  getServiceFileProblem,
   removeServiceFile,
   uploadServiceFile,
 } from "../lib/serviceFiles";
+import SharedFiles from "../components/SharedFiles";
 import DraftServicePlanEditor from "../components/DraftServicePlanEditor";
 import ClientSpecialNotes from "../components/ClientSpecialNotes";
 import ClientContactDetails from "../components/ClientContactDetails";
@@ -134,11 +133,6 @@ type ActivityFeedback = {
   action?: "upload" | "save";
 };
 
-const formatFileSize = (bytes: number) => {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-};
 const deliverableStatuses: DeliverableStatus[] = [
   "Planned",
   "In Progress",
@@ -417,8 +411,14 @@ const OperationsClientWorkspace = () => {
     const cycle = cycles.find(item => item.id === activityCycleId);
     if (!cycle)
       return setActivityFeedback({ tone: "error", text: canManageCycles ? "Create a month before adding activity." : "No month is available for this activity. Ask your project manager to start one." });
-    if (file && file.size > SERVICE_FILE_MAX_BYTES) {
-      setActivityFeedback({ tone: "error", text: t("Files must be 100 MB or smaller."), action: pendingActivity.current ? "save" : undefined });
+    const fileProblem = file && getServiceFileProblem(file);
+    if (fileProblem) {
+      setActivityFeedback({ tone: "error", text: fileProblem });
+      return;
+    }
+    // Sending a large file only to find that nothing can be saved yet wastes minutes.
+    if (file && isWorkspaceMutationLocked(useStore.getState())) {
+      setActivityFeedback({ tone: "error", text: "Another change is still waiting to be saved. Finish it first, then send this file.", action: "upload" });
       return;
     }
     const submitted = { comment, file, visibility, cycleId: cycle.id };
@@ -1256,20 +1256,7 @@ const OperationsClientWorkspace = () => {
                     {item.text}
                   </p>
                 )}
-                {item.attachments.map((attachment) => (
-                  <button
-                    key={attachment.id}
-                    data-i18n-skip
-                    type="button"
-                    disabled={Boolean(downloadingFileId)}
-                    aria-busy={downloadingFileId === attachment.id}
-                    onClick={() => void download(attachment)}
-                    className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-control border border-line px-3 py-2 text-sm font-semibold text-accent transition-colors hover:bg-inset focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 disabled:cursor-wait disabled:opacity-60"
-                  >
-                  <FileUp className="h-4 w-4" aria-hidden="true" />
-                    {attachment.fileName}
-                  </button>
-                ))}
+                <SharedFiles files={item.attachments} downloadingId={downloadingFileId} onDownload={file => void download(file)} />
               </article>
             ))}
             {comments.length === 0 && (
@@ -1339,7 +1326,7 @@ const OperationsClientWorkspace = () => {
           <label className="block text-sm font-medium text-ink">{t("Update")}<textarea required className={cn(inputBase, "mt-1.5 min-h-32 px-3 py-2.5")} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t("Share an update...")} /></label>
           <label className="block text-sm font-medium text-ink">{t("Visibility")}<select className={cn(inputBase, "mt-1.5 px-3 py-2.5")} value={visibility} onChange={(e) => setVisibility(e.target.value as CommentVisibility)}><option value="internal">{t("Internal only")}</option><option value="client-visible">{t("Visible to client")}</option></select></label>
           <div>
-            <label htmlFor="activity-file" className="block text-sm font-medium text-ink">{t("File")} <span className="font-normal text-muted">{t("(maximum 100 MB)")}</span></label>
+            <label htmlFor="activity-file" className="block text-sm font-medium text-ink">{t("File")} <span className="font-normal text-muted">{t("(maximum 50 MB)")}</span></label>
             <input
               id="activity-file"
               ref={activityFileInputRef}
@@ -1348,16 +1335,11 @@ const OperationsClientWorkspace = () => {
               aria-describedby="activity-file-help activity-file-selection"
               onChange={(e) => {
                 const selected = e.target.files?.[0];
-                if (selected && selected.size > SERVICE_FILE_MAX_BYTES) {
+                const problem = selected && getServiceFileProblem(selected);
+                if (problem) {
                   e.target.value = "";
                   setFile(undefined);
-                  setActivityFeedback({ tone: "error", text: t("Files must be 100 MB or smaller."), action: pendingActivity.current ? "save" : undefined });
-                  return;
-                }
-                if (selected && !getServiceFileMimeType(selected)) {
-                  e.target.value = "";
-                  setFile(undefined);
-                  setActivityFeedback({ tone: "error", text: t(SERVICE_FILE_TYPE_ERROR), action: pendingActivity.current ? "save" : undefined });
+                  setActivityFeedback({ tone: "error", text: problem, action: pendingActivity.current ? "save" : undefined });
                   return;
                 }
                 setFile(selected);

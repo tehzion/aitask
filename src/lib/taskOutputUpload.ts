@@ -1,7 +1,8 @@
 import type { AttachmentRef, Task } from '../types';
 import { isWorkspaceMutationLocked, useStore } from '../store';
 import { BACKEND_UPGRADE_REQUIRED_MESSAGE, loadSecureBackendCapabilities, SECURE_WORKSPACE_ID } from './secureWorkspace';
-import { forgetPendingServiceFile, removeServiceFile, uploadServiceFile } from './serviceFiles';
+import { forgetPendingServiceFile, removeServiceFile, trackPendingServiceFile, uploadServiceFile } from './serviceFiles';
+import { shouldUseSecureSupabase } from './supabaseClient';
 import { userFacingText } from './userFacingMessage';
 
 export const requireReviewRemediation = async () => {
@@ -44,5 +45,25 @@ export const saveTaskOutputFile = async (task: Task, file: File, isCurrent: () =
   if (!saved.ok) return { ...saved, attachment };
   if (!useStore.getState().tasks.some(item => item.id === task.id && item.outputAttachments?.some(output => output.path === attachment!.path))) return { ok: false, error: 'The output file has not been confirmed. Retry the save.', attachment };
   forgetPendingServiceFile(attachment);
+  return { ok: true };
+};
+
+/** Takes a file off the task, then deletes the stored copy if this person uploaded it. */
+export const removeTaskOutputFile = async (task: Task, attachment: AttachmentRef, isCurrent: () => boolean): Promise<{ ok: boolean; error?: string }> => {
+  await requireReviewRemediation();
+  if (!isCurrent()) return { ok: false };
+  const actorId = useStore.getState().currentUser?.id;
+  const result = await useStore.getState().removeTaskOutput(task.id, attachment);
+  if (!result.ok) return { ok: false, error: userFacingText(result.error, 'The change is waiting to be saved.') };
+  const saved = await useStore.getState().commitPendingMutation('task.update');
+  if (!isCurrent()) return { ok: false };
+  if (!saved.ok) return { ok: false, error: userFacingText(saved.error, 'The change is waiting to be saved.') };
+  if (useStore.getState().tasks.some(item => item.id === task.id && item.outputAttachments?.some(file => file.path === attachment.path))) return { ok: false, error: 'The file is still on this task. Try removing it again.' };
+  // Storage lets only the uploader delete, and keeps a file that other work still
+  // uses. If the delete fails, Upload recovery in Settings can finish it later.
+  if (shouldUseSecureSupabase() && attachment.uploadedBy === actorId) {
+    trackPendingServiceFile(attachment);
+    await removeServiceFile(attachment);
+  }
   return { ok: true };
 };
