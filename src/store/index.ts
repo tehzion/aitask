@@ -531,6 +531,15 @@ const markIntendedChange = (entityType: IntendedRowChange['entityType'], entityI
   intendedRowChanges.set(`${entityType}:${entityId}`, { entityType, entityId, label });
 };
 onWorkspaceSessionInvalidated(() => intendedRowChanges.clear());
+// The latest save the server refused for good. The screen restores the saved data
+// by itself at once, so by the time a waiting form looks, the status is "live"
+// again. The form compares this instead, or it would report "Saved" and close.
+let lastRefusal: { code?: MutationErrorCode; error?: string } | null = null;
+const refusedSince = (before: typeof lastRefusal) => (
+  lastRefusal && lastRefusal !== before
+    ? { ok: false as const, code: lastRefusal.code, error: lastRefusal.error || 'The change has not been saved yet.' }
+    : null
+);
 // Called once a save is confirmed with nothing newer waiting: returns the intended
 // changes the server copy still does not match, and forgets the rest.
 const takeUnsavedIntendedChanges = (saved: PersistedWorkspaceState) => {
@@ -1147,8 +1156,13 @@ const excludedServiceMetadataEntityTypes = (user: User | null | undefined, roleP
 // look "changed" locally; sending that update is refused by the server and, as
 // a command is all-or-nothing, blocks every other change in the same save
 // (assign, accept and submit all fail together).
+const CLIENT_READ_ONLY_ROWS = new Set(['client', 'project', 'client_plan', 'service_cycle', 'deliverable']);
 export const unwritableRows = (user: User | null | undefined, state: Pick<StoreState, 'tasks' | 'rolePermissions' | 'clients'>) => {
-  if (!user || isBossKoo(user) || user.role === 'Client') return undefined;
+  if (!user || isBossKoo(user)) return undefined;
+  // The portal sends clients a trimmed copy of these records. Filling the gaps on
+  // load (a project without its company ID) made them look changed, and the
+  // refused update blocked the client's approval or comment sent with it.
+  if (user.role === 'Client') return (row: { entityType: string }) => CLIENT_READ_ONLY_ROWS.has(row.entityType);
   const isStaffOnly = user.role !== 'Project Manager' && !isHodUser(user, state.rolePermissions);
   return (row: { entityType: string; entityId: string; data: Record<string, unknown> }, previous?: { data: Record<string, unknown> }) => (
     (row.entityType === 'project' && isStaffOnly)
@@ -1663,6 +1677,7 @@ export const useStore = create<StoreState>()(
               if (stateToSave.currentUser) void recordClientEvent(stateToSave.currentUser, { type: 'save_failure', code: result.code, ...getLastSaveAttempt(), reason: result.reason });
               const upgradeRequired = result.error === BACKEND_UPGRADE_REQUIRED_MESSAGE;
               if (!upgradeRequired && scheduleAutomaticRecovery(result, sessionToken)) return;
+              if (isTerminalMutationError(result.code)) lastRefusal = { code: result.code, error: result.error };
               markTaskSavesFailed(get().backend.lastSavedAt, false);
               apply((state) => ({
                 backend: {
@@ -1698,6 +1713,7 @@ export const useStore = create<StoreState>()(
             const unsaved = hasChangesAfterSave ? [] : takeUnsavedIntendedChanges(savedWorkspace);
             if (unsaved.length > 0) {
               const error = unsavedChangeMessage(unsaved);
+              lastRefusal = { code: 'FORBIDDEN', error };
               if (stateToSave.currentUser) void recordClientEvent(stateToSave.currentUser, { type: 'save_failure', code: 'FORBIDDEN', entityTypes: [...new Set(unsaved.map(item => item.entityType))].sort() });
               apply((state) => ({
                 backend: {
@@ -2423,12 +2439,15 @@ export const useStore = create<StoreState>()(
             ? { ok: true }
             : { ok: false, code: refreshed.errorCode, error: refreshed.error || refreshed.message || 'Unable to reload saved data. Try again.' };
         }
+        const refusalBefore = lastRefusal;
         await get().syncBackendNow(commandType || before.pendingCommandType);
         // The save can be stored while a newer edit or a refresh is still
         // running. Judging it then tells the form a saved change was not saved.
         // A dropped save still being resent stops the wait and is reported as unsaved.
         if (isSyncBusy(get())) await waitForSyncIdleOrQueued();
         if (!isWorkspaceSessionCurrent(sessionToken)) return { ok: false, error: 'Your session changed. Sign in again.' };
+        const refused = refusedSince(refusalBefore);
+        if (refused) return refused;
         const after = get().backend;
         return !after.hasLocalChanges && after.pendingMutations === 0 && ['live', 'refresh_required'].includes(after.status)
           ? { ok: true }
@@ -2443,6 +2462,8 @@ export const useStore = create<StoreState>()(
           if (typeof window !== 'undefined' && browserPersistFailed) return { ok: false, error: 'This change could not be saved on this device. Keep this page open and try again.' };
           acknowledgeActionFeedback(get()); return { ok: true };
         }
+        // Taken before any wait: a refusal of the save already on its way undoes this edit too.
+        const refusalBefore = lastRefusal;
         // A form stages its local edit before requesting confirmation. A
         // background pull (or an earlier save) must finish before we send it;
         // syncBackendNow intentionally returns immediately while either is busy.
@@ -2483,6 +2504,8 @@ export const useStore = create<StoreState>()(
           if (waited === 'timeout') return { ok: false, code: 'RETRY_REQUIRED', error: 'Another synchronization request is still running.' };
         }
         if (!isWorkspaceSessionCurrent(sessionToken)) return { ok: false, error: 'Your session changed. Sign in again.' };
+        const refused = refusedSince(refusalBefore);
+        if (refused) return refused;
         const backend = get().backend;
         if (!backend.hasLocalChanges && backend.pendingMutations === 0 && ['live', 'refresh_required'].includes(backend.status)) { acknowledgeActionFeedback(get()); return { ok: true }; }
         return {

@@ -214,6 +214,18 @@ describe('client profile store authorization', () => {
     expect(skip({ ...handedOver, data: { ...handedOver.data, createdBy: owner.id } }, { data: { createdBy: owner.id } })).toBe(false);
   });
 
+  it('never sends the trimmed company records of a client login', () => {
+    const client: User = { id: 'client-login', name: 'Customer', role: 'Client', companyName: 'Acme', departments: ['Client'], department: 'Client' };
+    const skip = unwritableRows(client, { ...initialState, tasks: [], clients: [] })!;
+    for (const entityType of ['client', 'project', 'client_plan', 'service_cycle', 'deliverable']) {
+      expect(skip({ entityType, entityId: 'row-1', data: { clientName: 'Acme' } })).toBe(true);
+    }
+    // What a client really does: approve, comment, and change their own profile.
+    for (const entityType of ['task', 'approval', 'comment', 'cycle_comment', 'member', 'notification']) {
+      expect(skip({ entityType, entityId: 'row-2', data: {} })).toBe(false);
+    }
+  });
+
   it('treats a legacy Staff + built-in HOD member as an eligible company owner', () => {
     const boss: User = { id: 'boss-owner-legacy', name: 'Boss Koo', role: 'Project Manager', isSuperAdmin: true, departments: ['Management'], department: 'Management' };
     const legacyHod: User = { id: 'legacy-hod-owner', name: 'Legacy HOD', role: 'Staff', customRoleId: 'builtin-hod', departments: ['Designer'], department: 'Designer' };
