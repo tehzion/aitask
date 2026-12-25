@@ -83,7 +83,8 @@ test('A background refresh does not swallow the review update click or move the 
   await setRefreshing(true);
   const during = (await ask.boundingBox())!;
   await page.mouse.up();
-  expect.soft(Math.abs(during.y - before.y)).toBeLessThan(1);
+  // The pressed button itself sinks by 1.3px; anything more means the page moved.
+  expect.soft(Math.abs(during.y - before.y)).toBeLessThan(2);
   await expect(sheet.getByLabel('What review update do you need?')).toBeVisible();
   // Sending still waits for the refresh, and the page says why.
   await sheet.getByLabel('What review update do you need?').fill('Please share the review result');
