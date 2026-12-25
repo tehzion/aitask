@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(20);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -209,43 +209,12 @@ select is(
 );
 
 select is(
-  (public.aitask_consume_feedback_rate_limit(repeat('a', 64), 2, 60) ->> 'allowed')::boolean,
-  true,
-  'the first feedback request is allowed'
-);
-select is(
-  (public.aitask_consume_feedback_rate_limit(repeat('a', 64), 2, 60) ->> 'remaining')::integer,
-  0,
-  'the feedback limiter reports the remaining atomic capacity'
-);
-select is(
-  (public.aitask_consume_feedback_rate_limit(repeat('a', 64), 2, 60) ->> 'allowed')::boolean,
-  false,
-  'the feedback limiter blocks the request at the configured limit'
-);
-select ok(
-  (public.aitask_consume_feedback_rate_limit(repeat('a', 64), 2, 60) ->> 'retryAfterSeconds')::integer > 0,
-  'blocked feedback requests receive a retry interval'
-);
-select is(
-  (select attempt_count from public.aitask_feedback_rate_limits where key_hash = repeat('a', 64)),
-  2,
-  'blocked feedback requests do not increment the atomic counter'
-);
-select ok(not has_table_privilege('anon', 'public.aitask_feedback_rate_limits', 'select'),
-  'anonymous users cannot read feedback limiter rows');
-select ok(not has_function_privilege('anon', 'public.aitask_consume_feedback_rate_limit(text,integer,integer)', 'execute'),
-  'anonymous users cannot execute the feedback limiter RPC');
-select ok(has_function_privilege('service_role', 'public.aitask_consume_feedback_rate_limit(text,integer,integer)', 'execute'),
-  'service_role can execute the feedback limiter RPC');
-select is(
   (select count(*)::integer from cron.job where jobname in (
     'aitask-task-deadline-reminders',
-    'aitask-task-deadline-reminder-cleanup',
-    'aitask-feedback-rate-limit-cleanup'
+    'aitask-task-deadline-reminder-cleanup'
   )),
-  3,
-  'server reminder, ledger cleanup, and rate-limit cleanup cron jobs are registered'
+  2,
+  'server reminder and ledger cleanup cron jobs are registered'
 );
 
 select * from finish();

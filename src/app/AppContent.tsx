@@ -48,10 +48,8 @@ const Help = React.lazy(pages.help);
 const Login = React.lazy(() => import('../pages/Login'));
 const AccountPassword = React.lazy(() => import('../pages/AccountPassword'));
 const ClientLink = React.lazy(() => import('../pages/ClientLink'));
-const Feedback = React.lazy(() => import('../pages/Feedback'));
-const FeedbackResults = React.lazy(() => import('../pages/FeedbackResults'));
 
-const PUBLIC_PATH = /^\/(?:login|client-link|account|feedback)(?:\/|$)/;
+const PUBLIC_PATH = /^\/(?:login|client-link|account)(?:\/|$)/;
 
 /** A signed-in person waits for their work and the page together, not one after the other. */
 const preloadOpeningPage = () => {
@@ -82,8 +80,6 @@ function AppContent() {
           <Route path="/login" element={isClientLinkTab() ? <Navigate to="/client-link" replace /> : <Login />} />
           <Route path="/client-link" element={<ClientLink />} />
           <Route path="/account/password" element={<AccountPassword />} />
-          <Route path="/feedback" element={<Feedback />} />
-          <Route path="/feedback/results" element={<FeedbackResults />} />
           <Route path="/dashboard" element={<Navigate to="/" replace />} />
 
           <Route path="/" element={

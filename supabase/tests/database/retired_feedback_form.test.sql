@@ -1,0 +1,12 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(7);
+select hasnt_table('public', 'aitask_feedback_submissions', 'the old feedback answers table is gone');
+select hasnt_table('public', 'aitask_feedback_rate_limits', 'the old feedback limiter table is gone');
+select hasnt_function('public', 'aitask_consume_feedback_rate_limit', 'the old feedback limiter is gone');
+select is((select count(*)::integer from cron.job where jobname = 'aitask-feedback-rate-limit-cleanup'), 0, 'its nightly cleanup is gone');
+select has_table('public', 'aitask_tutorial_feedback', 'tutorial feedback stays');
+select has_table('public', 'aitask_entity_history', 'change history stays');
+select is((select count(*)::integer from cron.job where jobname = 'aitask-task-deadline-reminders'), 1, 'deadline reminders stay scheduled');
+select * from finish();
+rollback;

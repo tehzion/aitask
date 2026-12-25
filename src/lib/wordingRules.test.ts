@@ -112,8 +112,7 @@ describe('text shown in Chinese', () => {
       }
       raw.push(`${name}:${line(tree, node)} ${node.expression.getText()}`);
     });
-    // The results page is an English-only list for the launch team; the form's t is its own copy object.
-    expect(raw.filter(item => !/^pages\/Feedback(?:Results)?\.tsx/.test(item))).toEqual([]);
+    expect(raw).toEqual([]);
   });
 });
 

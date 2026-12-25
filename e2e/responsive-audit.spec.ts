@@ -11,12 +11,12 @@ const auditRoles: AuditRole[] = [
   {
     id: 'boss',
     username: 'Boss Koo',
-    routes: ['/', '/tasks', '/calendar', '/clients', '/clients/demo-service-client-urban', '/projects', '/reports', '/approvals', '/notifications', '/settings', '/feedback'],
+    routes: ['/', '/tasks', '/calendar', '/clients', '/clients/demo-service-client-urban', '/projects', '/reports', '/approvals', '/notifications', '/settings'],
   },
   {
     id: 'project-manager',
     username: 'Project Manager Demo',
-    routes: ['/', '/tasks', '/calendar', '/clients', '/projects', '/reports', '/approvals', '/notifications', '/settings', '/feedback'],
+    routes: ['/', '/tasks', '/calendar', '/clients', '/projects', '/reports', '/approvals', '/notifications', '/settings'],
   },
   {
     id: 'hod',
@@ -151,7 +151,7 @@ test.describe('responsive role and route audit', () => {
       }, scenario);
       await page.reload();
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      for (const route of ['/','/tasks','/calendar','/clients','/projects','/reports','/approvals','/notifications','/settings','/feedback']) {
+      for (const route of ['/','/tasks','/calendar','/clients','/projects','/reports','/approvals','/notifications','/settings']) {
         await page.goto(route, { waitUntil: 'domcontentloaded' });
         await expect(page.locator('main')).toBeVisible();
         await expectNoHorizontalOverflow(page, `${scenario.name} ${scenario.locale} ${scenario.theme} ${route}`);
