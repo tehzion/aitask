@@ -1,6 +1,7 @@
 import '../lib/pageCopy';
 import { Globe, Mail, MapPin, Phone, UserRound } from 'lucide-react';
 import type { ClientProfile } from '../types';
+import { safeHttpsUrl, safeMailtoHref } from '../lib/security';
 import { useI18n } from './I18nProvider';
 import { Surface } from './ui';
 
@@ -13,10 +14,10 @@ const ClientContactDetails = ({ client }: { client: ClientProfile }) => {
   const rows = [
     { key: 'person', icon: UserRound, value: client.contactPerson, label: 'Contact person' },
     { key: 'phone', icon: Phone, value: client.phone, label: 'Phone', href: client.phone ? `tel:${client.phone.replace(/[^\d+]/g, '')}` : undefined },
-    { key: 'email', icon: Mail, value: client.email, label: 'Email', href: client.email ? `mailto:${client.email}` : undefined },
+    { key: 'email', icon: Mail, value: client.email, label: 'Email', href: safeMailtoHref(client.email) },
     { key: 'address', icon: MapPin, value: client.address, label: 'Address' },
-    { key: 'website', icon: Globe, value: client.website, label: 'Website', href: client.website },
-    { key: 'facebook', icon: Globe, value: client.facebookPage, label: 'Facebook page', href: client.facebookPage },
+    { key: 'website', icon: Globe, value: client.website, label: 'Website', href: safeHttpsUrl(client.website) ? client.website : undefined },
+    { key: 'facebook', icon: Globe, value: client.facebookPage, label: 'Facebook page', href: safeHttpsUrl(client.facebookPage) ? client.facebookPage : undefined },
   ].filter(row => row.value);
 
   return (

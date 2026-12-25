@@ -26,6 +26,7 @@ import { cardBase, inputBase, pageShell } from '../components/uiTokens';
 import { useClientDeliveries } from '../hooks/useClientDeliveries';
 import { canManageServiceCatalog, canManageTaskTemplates, getDefaultAccessiblePath, getEffectivePermissions, getEffectiveRoleName, getRoleDisplayName, getVisibleProjects, getVisibleTasks, isNotificationReadByUser, isNotificationVisible, permissionLabels, isBossKoo } from '../lib/access';
 import { getBackendStatus } from '../lib/backend';
+import { sampleAvatarUrl } from '../lib/security';
 import { cn } from '../lib/utils';
 import { formatLocalizedDateTime, translateUiText } from '../lib/i18n';
 import BackendFreshness from '../components/BackendFreshness';
@@ -440,8 +441,7 @@ const Settings: React.FC = () => {
   };
 
   const useGeneratedAvatar = () => {
-    const seed = encodeURIComponent((profileName || currentUser?.name || 'AiTask User').replace(/\s/g, ''));
-    setAvatarUrl(`https://i.pravatar.cc/150?u=${seed}`);
+    setAvatarUrl(sampleAvatarUrl());
     setAvatarPreviewFailed(false);
     setProfileMessage(null);
     setAvatarUploadMessage({ tone: 'status', text: 'Photo change ready. Save profile to apply it.' });

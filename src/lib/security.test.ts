@@ -5,7 +5,10 @@ import {
   parseNotification,
   parseTask,
   parseWorkspaceSnapshot,
+  safeAvatarSource,
   safeHttpsUrl,
+  safeMailtoHref,
+  sampleAvatarUrl,
 } from './security';
 
 const taskFixture = {
@@ -268,5 +271,24 @@ describe('remote snapshot validation', () => {
     expect(parsed.deliverables[0]).toMatchObject({ id: 'd-1' });
     expect(parsed.rolePermissions).toHaveLength(1);
     expect(parsed.rolePermissions[0]).toMatchObject({ id: 'role-1' });
+  });
+});
+
+describe('safeMailtoHref', () => {
+  it('links to one plain address', () => {
+    expect(safeMailtoHref('adam+work@example.com')).toBe('mailto:adam%2Bwork@example.com');
+  });
+
+  it.each(['a@example.com?bcc=b@example.com', 'a@example.com,b@example.com', 'a@example.com&body=x', 'not an email', '', undefined])('refuses %s', value => {
+    expect(safeMailtoHref(value)).toBeUndefined();
+  });
+});
+
+describe('sampleAvatarUrl', () => {
+  it('sends only a random code that the app accepts as a photo', () => {
+    const url = sampleAvatarUrl();
+    expect(url).toMatch(/^https:\/\/i\.pravatar\.cc\/150\?u=[0-9a-f]{16}$/);
+    expect(safeAvatarSource(url)).toBe(url);
+    expect(sampleAvatarUrl()).not.toBe(url);
   });
 });
