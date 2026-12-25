@@ -71,10 +71,12 @@ test('every live guide completes safely or explains an unavailable record-specif
         for (const [index, step] of (tutorial.guide || []).entries()) {
           await expect(tutorialDialog.getByText(`Step ${index + 1} of ${tutorial.guide?.length}`, { exact: true })).toBeVisible();
           if (step.path) {
+            // A Project Manager's home sends them straight on to Manage work.
+            const landing = step.path === '/' && profile.persona === 'projectManager' ? '/manage' : step.path;
             await expect.poll(() => {
               const current = new URL(page.url());
               return `${current.pathname}${current.search}`;
-            }, { message: `${tutorial.id} should navigate to ${step.path}` }).toBe(step.path);
+            }, { message: `${tutorial.id} should navigate to ${landing}` }).toBe(landing);
           }
 
           await page.waitForTimeout(100);

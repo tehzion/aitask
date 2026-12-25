@@ -6,7 +6,8 @@ import { nextRevisionBoundary } from '../lib/serviceManagement';
 
 const initial = useStore.getState();
 const pm: User = { id: 'monthly-pm', name: 'Monthly PM', role: 'Project Manager', department: 'Management', departments: ['Management'] };
-const setDay = (year: number, month: number, day: number) => vi.setSystemTime(new Date(year, month - 1, day, 12));
+// Noon in Malaysia, the business calendar, whatever timezone the computer uses.
+const setDay = (year: number, month: number, day: number) => vi.setSystemTime(new Date(Date.UTC(year, month - 1, day, 4)));
 const createPlan = (startDate = '2026-09-09', billingDay = 9) => {
   const created = useStore.getState().createClientWithPlan({
     clientName: `Monthly Company ${useStore.getState().clients.length + 1}`, planName: 'Monthly Plan', origin: 'custom', startDate, billingDay,

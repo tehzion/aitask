@@ -80,7 +80,8 @@ const projectionToEntityRow = (
         recurrenceFrequency: 'None',
         dueReminderSent: false,
       }
-    : projection;
+    // The portal leaves out the internal task list; pages expect it to exist.
+    : entityType === 'deliverable' ? { taskIds: [], ...projection } : projection;
   return {
     workspace_id: SECURE_WORKSPACE_ID,
     entity_type: entityType,

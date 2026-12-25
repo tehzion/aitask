@@ -6,7 +6,8 @@ const initial = useStore.getState();
 const pm: User = { id: 'months-pm', name: 'Months PM', role: 'Project Manager', department: 'Management', departments: ['Management'] };
 const hod: User = { id: 'months-hod', name: 'Months HOD', role: 'HOD', department: 'Video Editor', departments: ['Video Editor'] };
 const staff: User = { id: 'months-staff', name: 'Months Staff', role: 'Staff', department: 'Video Editor', departments: ['Video Editor'] };
-const setDay = (year: number, month: number, day: number) => vi.setSystemTime(new Date(year, month - 1, day, 12));
+// Noon in Malaysia, the business calendar, whatever timezone the computer uses.
+const setDay = (year: number, month: number, day: number) => vi.setSystemTime(new Date(Date.UTC(year, month - 1, day, 4)));
 
 /** A plan with two months, 1 Nov and 1 Dec, the way the client's RM3000 plan looked. */
 const twoMonths = () => {

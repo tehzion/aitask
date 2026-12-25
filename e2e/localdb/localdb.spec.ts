@@ -445,3 +445,28 @@ test('independent and opener-copied tabs retain a pending task and save it once'
   expect(taskVersion()).toBe(versionBefore + 1);
   for (const tab of [page, popup]) await expect(tab.getByRole('button', { name: /Retry my changes|Restore saved data/ })).toHaveCount(0);
 });
+
+test('a release notice already read is asked about once, not on every page', async ({ page, browser }) => {
+  await signIn(page, 'pm');
+  await expect.poll(() => sql("select count(*) from public.aitask_release_notice_acknowledgements")).not.toBe('0');
+  // A new window has no memory of the notice; only the server knows it was read.
+  const later = await (await browser.newContext()).newPage();
+  let asked = 0;
+  later.on('request', request => {
+    if (request.method() === 'POST' && request.url().includes('aitask_get_release_notice_acknowledgement')) asked += 1;
+  });
+  await later.goto('/login');
+  await later.getByLabel('Email').fill('pm@local.test');
+  await later.getByLabel('Password').fill(PASSWORD);
+  await later.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  await expectSettled(later);
+  asked = 0;
+  for (const path of ['/calendar', '/projects', '/reports']) {
+    await later.locator(`nav a[href="${path}"]`).first().click();
+    await expect(later).toHaveURL(new RegExp(`${path}$`));
+    await later.waitForTimeout(400);
+  }
+  expect(asked).toBe(0);
+  await later.context().close();
+});

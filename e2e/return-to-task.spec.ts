@@ -93,10 +93,38 @@ test('closing a task opened from a project returns to that project\'s tasks', as
   await expect(page.getByRole('dialog', { name: 'EcoLife' })).toBeVisible();
 });
 
+test('Back closes a task opened from All work and keeps the list', async ({ page }) => {
+  await signIn(page, 'Project Manager Demo');
+  await page.goto('/notifications');
+  await page.locator('nav a[href="/tasks"]').first().click();
+  await page.getByPlaceholder('Search visible work').fill('UrbanEats');
+  await expect(page).toHaveURL(/\/tasks\?search=UrbanEats$/);
+  const opener = page.locator('#all-work-panel [data-opens-task]').first();
+  await opensAndReturns(page, opener, () => page.goBack());
+  // Closing leaves nothing behind in history: the next Back leaves the list.
+  await opensAndReturns(page, opener, closeTask(page));
+  await opensAndReturns(page, opener, closeTask(page));
+  await page.goBack();
+  await expect(page).toHaveURL(/\/notifications$/);
+});
+
 test('closing a task opened from a staff home returns to the chosen tab', async ({ page }) => {
   await signIn(page, 'Staff Demo');
   const tabs = page.getByRole('tablist', { name: 'Staff work queue' });
-  const other = tabs.getByRole('tab', { selected: false }).filter({ hasNotText: /\b0$/ }).first();
+  await expect(tabs).toBeVisible({ timeout: 20_000 });
+  // The demo tasks have fixed dates, so which tabs hold work depends on the day.
+  // Keep one task to do now and one for later, whatever today is.
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const { currentUser, tasks } = useStore.getState();
+    const ahead = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    const [now, later] = tasks.filter(task => task.assignedTo === currentUser!.id && !task.isCompleted);
+    const plain = { revisionCount: 0, workState: undefined, predecessorTaskIds: [], dueDate: ahead };
+    useStore.setState({ tasks: tasks.map(task => task.id === now.id ? { ...task, ...plain, status: 'In Progress' }
+      : task.id === later.id ? { ...task, ...plain, status: 'Pending' } : task) });
+  });
+  const other = tabs.getByRole('tab', { selected: false }).filter({ hasNotText: /\D0$/ }).first();
+  await expect(other).toContainText('Up next');
   const name = (await other.textContent())!;
   await other.click();
   await opensAndReturns(page, page.locator('#staff-queue-panel [data-opens-task]').first(), closeTask(page));

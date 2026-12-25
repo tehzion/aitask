@@ -75,4 +75,32 @@ describe('a company change the save left out', () => {
     expect(result.ok).toBe(true);
     expect(mocks.findUnsaved).toHaveBeenCalledWith(expect.anything(), []);
   });
+
+  it('is reported as not saved when the server refuses it and the page restores itself first', async () => {
+    mocks.findUnsaved.mockReturnValue([]);
+    mocks.save.mockResolvedValue({ ok: false, code: 'VALIDATION', error: 'Another company already uses that name.' });
+    // What Layout does: as soon as a save is refused, the saved data is put back.
+    const stop = useStore.subscribe(state => {
+      if (state.backend.status !== 'refresh_required') return;
+      queueMicrotask(() => useStore.setState(current => ({ backend: { ...current.backend, status: 'live', hasLocalChanges: false, pendingMutations: 0, error: undefined, errorCode: undefined } })));
+    });
+    expect(useStore.getState().renameClient(company.clientName, 'Taken Co').ok).toBe(true);
+
+    const result = await useStore.getState().commitPendingMutation();
+    stop();
+
+    expect(useStore.getState().backend.status).toBe('live');
+    expect(result).toMatchObject({ ok: false, code: 'VALIDATION', error: 'Another company already uses that name.' });
+  });
+
+  it('does not hold an old refusal against the next save', async () => {
+    mocks.findUnsaved.mockReturnValue([]);
+    mocks.save.mockResolvedValueOnce({ ok: false, code: 'VALIDATION', error: 'Refused.' });
+    useStore.getState().upsertClientProfile(company.clientName, { phone: '+60 12 000 0002' });
+    expect((await useStore.getState().commitPendingMutation()).ok).toBe(false);
+    useStore.setState(current => ({ backend: { ...current.backend, status: 'live', hasLocalChanges: false, pendingMutations: 0, error: undefined, errorCode: undefined } }));
+
+    expect(useStore.getState().upsertClientProfile(company.clientName, { phone: '+60 12 000 0003' }).ok).toBe(true);
+    expect((await useStore.getState().commitPendingMutation()).ok).toBe(true);
+  });
 });
