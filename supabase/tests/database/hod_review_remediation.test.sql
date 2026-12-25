@@ -102,6 +102,8 @@ reset role;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000005361',true);
 set local role authenticated;
 select is((pg_temp.audit_update('file-task','{"outputAttachments":[{"id":"file","bucket":"client-service-files","path":"hod-handoff-test/file-client/file-cycle/owned.pdf","fileName":"Artwork.pdf","uploadedBy":"handoff-staff"}]}')->>'ok')::boolean,true,'assigned worker saves an owned task-output reference');
+select is((pg_temp.audit_update('file-task','{"outputAttachments":[]}')->>'ok')::boolean,true,'assigned worker can take a wrong file off before handing in');
+select is((pg_temp.audit_update('file-task','{"outputAttachments":[{"id":"file","bucket":"client-service-files","path":"hod-handoff-test/file-client/file-cycle/owned.pdf","fileName":"Artwork.pdf","uploadedBy":"handoff-staff"}]}')->>'ok')::boolean,true,'the same worker can attach the right file afterwards');
 select is((pg_temp.audit_update('file-task','{"status":"Waiting Approval"}')->>'ok')::boolean,true,'task-owned file supplies submission evidence');
 select is((pg_temp.audit_update('file-task','{"outputAttachments":[]}')->>'ok')::boolean,false,'submitted output cannot be replaced or removed');
 reset role;

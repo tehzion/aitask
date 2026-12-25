@@ -20,6 +20,12 @@ describe('ClientContactDetails', () => {
     expect(html).toContain('href="https://facebook.com/metalk"');
   });
 
+  it('shows unsafe saved links as plain text', () => {
+    const html = render({ website: 'javascript:alert(1)', facebookPage: 'data:text/html,x', email: 'a@example.com?bcc=b@example.com' });
+    expect(html).toContain('javascript:alert(1)');
+    expect(html).not.toContain('href=');
+  });
+
   it('says so when nothing has been saved', () => {
     expect(render({})).toContain('No contact details saved yet.');
   });

@@ -99,12 +99,12 @@ begin
           continue;
         end if;
         return jsonb_build_object('ok', false, 'code', 'CONFLICT', 'error', 'The record already exists.',
-          'conflict', jsonb_build_object('entityType', v_entity_type, 'entityId', v_entity_id, 'expectedVersion', 0, 'actualVersion', v_actual_version, 'current', v_old_data));
+          'conflict', jsonb_build_object('entityType', v_entity_type, 'entityId', v_entity_id, 'expectedVersion', 0, 'actualVersion', v_actual_version, 'current', private.aitask_conflict_current(p_workspace_id, v_entity_type, v_entity_id, v_old_parent_id, v_old_data)));
       elsif v_action in ('update', 'delete') and v_actual_version is null then
         return jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'error', 'The record no longer exists.');
       elsif v_action in ('update', 'delete') and v_actual_version <> v_expected_version then
         return jsonb_build_object('ok', false, 'code', 'CONFLICT', 'error', 'A newer version of this record is available.',
-          'conflict', jsonb_build_object('entityType', v_entity_type, 'entityId', v_entity_id, 'expectedVersion', v_expected_version, 'actualVersion', v_actual_version, 'current', v_old_data, 'attempted', v_new_data));
+          'conflict', jsonb_build_object('entityType', v_entity_type, 'entityId', v_entity_id, 'expectedVersion', v_expected_version, 'actualVersion', v_actual_version, 'current', private.aitask_conflict_current(p_workspace_id, v_entity_type, v_entity_id, v_old_parent_id, v_old_data), 'attempted', v_new_data));
       end if;
 
       if not private.aitask_can_mutate_entity(

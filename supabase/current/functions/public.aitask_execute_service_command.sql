@@ -65,7 +65,7 @@ begin
       return jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'error', 'The record no longer exists.');
     elsif v_action in ('update','delete') and v_actual <> v_expected then
       return jsonb_build_object('ok', false, 'code', 'CONFLICT', 'error', 'A newer record is available.', 'conflict',
-        jsonb_build_object('entityType',v_type,'entityId',v_id,'expectedVersion',v_expected,'actualVersion',v_actual,'current',v_old));
+        jsonb_build_object('entityType',v_type,'entityId',v_id,'expectedVersion',v_expected,'actualVersion',v_actual,'current',private.aitask_conflict_current(p_workspace_id,v_type,v_id,null,v_old)));
     end if;
     v_client_id := coalesce(v_new ->> 'clientId', v_old ->> 'clientId');
     if not private.aitask_service_target_in_scope(

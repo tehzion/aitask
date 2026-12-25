@@ -87,6 +87,7 @@ const shared: Array<[Copy, string[]]> = [
   [['Only Project Managers can rename companies.', '只有项目经理可以重命名公司。'], ['Only Project Managers can rename clients', 'Only admins can rename clients']],
   [['This company is outside your portfolio.', '该公司不在您的管理范围内。'], ['This client is outside your assigned scope.', 'This company is outside your portfolio']],
   [['Enter a name and a valid email address.', '请输入姓名和有效的邮箱地址。'], ['A verified Auth user, name, and email are required', 'Linked member and valid email required.', 'A valid email and name are required']],
+  [['Change your sign-in email first. Your profile email follows it.', '请先更改登录邮箱，个人资料中的邮箱会随之更新。'], []],
   [['Enter a valid email address.', '请输入有效的邮箱地址。'], ['Valid email required', 'Enter a valid email address', 'The Auth account does not have an email address']],
   [['Choose the client’s company.', '请选择客户所属的公司。'], ['Client company is required']],
   [['The invitation could not be sent. Your draft is kept. Try again.', '无法发送邀请。您的草稿已保留，请重试。'], [

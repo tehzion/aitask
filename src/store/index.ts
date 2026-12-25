@@ -424,6 +424,8 @@ export interface StoreState {
   updateTaskDueDate: (taskId: string, newDueDate: string, reason?: string) => MutationActionResult;
   updateTaskAttachment: (taskId: string, attachmentLink: string, attachmentName?: string) => MutationActionResult;
   attachTaskOutput: (taskId: string, attachment: AttachmentRef) => Promise<MutationActionResult>;
+  /** Takes one file off work that has not been handed in or approved. */
+  removeTaskOutput: (taskId: string, attachment: AttachmentRef) => Promise<MutationActionResult>;
   setTaskReviewConfig: (taskId: string, config: { cover?: Task['reviewCover'] | null; accountableLeadId?: string; requiresInternalApproval?: boolean; approvalMode?: Task['approvalMode'] }) => Promise<MutationActionResult>;
   updateTask: (taskId: string, data: TaskUpdateInput) => { ok: boolean; error?: string };
   deleteTask: (taskId: string) => { ok: boolean; error?: string };
@@ -3506,6 +3508,12 @@ export const useStore = create<StoreState>()(
         const actions = await import('./taskReviewActions');
         if (!isWorkspaceSessionCurrent(session)) return { ok: false, error: 'Your session changed. Sign in again.' };
         return actions.attachTaskOutput(get(), set, pendingMutationMessage, taskId, attachment);
+      },
+      removeTaskOutput: async (taskId, attachment) => {
+        const session = captureWorkspaceSession();
+        const actions = await import('./taskReviewActions');
+        if (!isWorkspaceSessionCurrent(session)) return { ok: false, error: 'Your session changed. Sign in again.' };
+        return actions.removeTaskOutput(get(), set, pendingMutationMessage, taskId, attachment);
       },
       setTaskReviewConfig: async (taskId, config) => {
         const session = captureWorkspaceSession();

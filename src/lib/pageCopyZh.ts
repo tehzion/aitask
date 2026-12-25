@@ -1261,7 +1261,7 @@ registerUiTranslations({
   'Try another period or clear the current search and status filters.': '请尝试其他周期，或清除当前搜索和状态筛选条件。',
   'Search tasks, companies, assignees...': '搜索任务、公司、负责人...',
   'Task details, status, dates, links and comments for': '任务详情、状态、日期、链接和评论：',
-  '(maximum 100 MB)': '（最大 100 MB）',
+  '(maximum 50 MB)': '（最大 50 MB）',
   'Detailed breakdown for': '详细明细：',
   'contract reminder': '合同提醒',
   'Approvals — Boss Koo only': '审批 — 仅限 Boss Koo',

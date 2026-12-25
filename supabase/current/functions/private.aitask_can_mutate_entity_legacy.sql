@@ -80,7 +80,8 @@ begin
         and private.aitask_project_client_is_valid(p_workspace_id, p_new_data ->> 'clientId', v_client_key)
       when p_entity_type = 'client' then private.aitask_can_create_client(p_workspace_id)
       when p_entity_type in ('comment', 'approval') then
-        v_creator = v_member_id
+        p_new_data ->> 'userId' = v_member_id
+        and coalesce(p_new_data ->> 'createdBy', v_member_id) = v_member_id
         and (
           (v_role <> 'Client' and private.aitask_can_edit_task(p_workspace_id, p_parent_id))
           or (v_role = 'Client' and v_client_command_allowed)
@@ -97,7 +98,7 @@ begin
     return case
       when p_entity_type = 'task' then private.aitask_can_delete_task(p_workspace_id, p_entity_id)
       when p_entity_type = 'project' then private.aitask_can_manage_project(p_workspace_id, p_entity_id)
-      when p_entity_type in ('comment', 'approval') then v_creator = v_member_id and v_role <> 'Client'
+      when p_entity_type in ('comment', 'approval') then coalesce(p_old_data ->> 'userId', p_old_data ->> 'createdBy') = v_member_id and v_role <> 'Client'
       when p_entity_type = 'client' then
         private.aitask_can_delete_client(p_workspace_id)
         and private.aitask_can_view_client(p_workspace_id, v_client_key)
@@ -146,7 +147,10 @@ begin
         and lower(btrim(coalesce(p_new_data ->> 'clientName', ''))) = lower(btrim(coalesce(p_old_data ->> 'clientName', '')))
         or private.aitask_project_client_is_valid(p_workspace_id, p_new_data ->> 'clientId', v_client_key)
       )
-    when p_entity_type in ('comment', 'approval') then v_creator = v_member_id and v_role <> 'Client'
+    when p_entity_type in ('comment', 'approval') then v_role <> 'Client'
+      and coalesce(p_old_data ->> 'userId', p_old_data ->> 'createdBy') = v_member_id
+      and p_new_data -> 'userId' is not distinct from p_old_data -> 'userId'
+      and p_new_data -> 'createdBy' is not distinct from p_old_data -> 'createdBy'
     when p_entity_type in ('registration', 'custom_role', 'task_status') then private.aitask_is_super_admin(p_workspace_id)
     else false
   end;

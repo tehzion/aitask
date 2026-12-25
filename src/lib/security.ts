@@ -126,6 +126,18 @@ export const safeHttpsUrl = (value: unknown): string | null => {
   }
 };
 
+/** An email link that can only open a message to that one address, never add copied-in people or text. */
+export const safeMailtoHref = (value: unknown): string | undefined => {
+  const address = cleanText(value, 254);
+  if (!/^[^\s@,;:<>"]+@[^\s@,;:<>"?&]+$/.test(address)) return undefined;
+  return `mailto:${encodeURIComponent(address).replace('%40', '@')}`;
+};
+
+/** The sample-photo service only gets a random code, never the person's name. */
+export const sampleAvatarUrl = () => `https://i.pravatar.cc/150?u=${Array.from(
+  crypto.getRandomValues(new Uint8Array(8)), byte => byte.toString(16).padStart(2, '0'),
+).join('')}`;
+
 export const safeAvatarSource = (value: unknown): string | undefined => {
   const candidate = cleanText(value, 64_000);
   if (!candidate) return undefined;

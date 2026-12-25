@@ -3,12 +3,11 @@ import type { AttachmentRef } from '../types';
 import { shouldUseSecureSupabase, supabase } from './supabaseClient';
 import { getLocalServiceDemoFile, getLocalServiceDemoFileUrl } from '../mock/localServiceDemo';
 import { userFacingText } from './userFacingMessage';
-import { getServiceFileMimeType, SERVICE_FILE_TYPE_ERROR } from './serviceFileTypes';
+import { getServiceFileContentProblem, getServiceFileMimeType, getServiceFileProblem, SERVICE_FILE_SIZE_ERROR, SERVICE_FILE_TYPE_ERROR } from './serviceFileTypes';
 
 export * from './serviceFileTypes';
 
 export const SERVICE_FILES_BUCKET = 'client-service-files';
-export const SERVICE_FILE_MAX_BYTES = 100 * 1024 * 1024;
 export const SERVICE_FILE_UPLOAD_UNAVAILABLE_ERROR = "File uploads aren't available in this workspace.";
 
 const PENDING_SERVICE_FILES_KEY = 'aitask:pending-service-files:v2';
@@ -167,6 +166,19 @@ export const reconcilePendingServiceFiles = (actorId: string, canonical: unknown
 
 const safeName = (value: string) => value.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(-160) || 'file';
 
+/** Shortens a long name without losing the ending that says what the file is. */
+const displayName = (value: string) => {
+  if (value.length <= 240) return value;
+  const ending = value.match(/\.[a-zA-Z0-9]{1,8}$/)?.[0] || '';
+  return `${value.slice(0, 240 - ending.length)}${ending}`;
+};
+
+/**
+ * Storage answers most refusals with HTTP 400 and puts the real reason in
+ * `statusCode`, so "already there" arrives as status 400 with statusCode "409".
+ */
+const storageStatus = (error: { status?: unknown; statusCode?: unknown }) => Number(error.statusCode) || Number(error.status) || 0;
+
 const triggerBrowserDownload = (blob: Blob, fileName: string) => {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
@@ -190,10 +202,11 @@ export const uploadServiceFile = async (input: {
   userId: string;
 }): Promise<{ ok: true; attachment: AttachmentRef } | { ok: false; error: string }> => {
   if (!shouldUseSecureSupabase()) return { ok: false, error: SERVICE_FILE_UPLOAD_UNAVAILABLE_ERROR };
-  if (input.file.size > SERVICE_FILE_MAX_BYTES) return { ok: false, error: 'Files must be 100 MB or smaller.' };
+  const sessionToken = captureWorkspaceSession();
+  const problem = getServiceFileProblem(input.file) || await getServiceFileContentProblem(input.file);
+  if (problem) return { ok: false, error: problem };
   const contentType = getServiceFileMimeType(input.file);
   if (!contentType) return { ok: false, error: SERVICE_FILE_TYPE_ERROR };
-  const sessionToken = captureWorkspaceSession();
   const scope = JSON.stringify([input.workspaceId, input.clientId, input.cycleId, input.userId]);
   const attempts = uncertainUploads.get(input.file) || new Map<string, AttachmentRef>();
   uncertainUploads.set(input.file, attempts);
@@ -204,13 +217,14 @@ export const uploadServiceFile = async (input: {
     id,
     bucket: SERVICE_FILES_BUCKET,
     path,
-    fileName: input.file.name.slice(0, 240),
+    fileName: displayName(input.file.name),
     mimeType: contentType,
     sizeBytes: input.file.size,
     uploadedBy: input.userId,
     uploadedAt: new Date().toISOString(),
   };
   try {
+    assertWorkspaceSession(sessionToken);
     // Record the intent before the network write so a lost success response
     // (timeout/abort) still leaves a recoverable pending record instead of a
     // permanent orphan in the bucket.
@@ -224,8 +238,8 @@ export const uploadServiceFile = async (input: {
       // A lost reply or server failure does not prove that Storage rejected the
       // write. Keep the recovery record unless the response is a definitive
       // client-side rejection; otherwise a successfully written object is orphaned.
-      const status = Number(error.status);
-      if (retained && status === 409 && /duplicate|already exists/i.test(error.message)) {
+      const status = storageStatus(error);
+      if (retained && (status === 409 || /duplicate|already exists/i.test(error.message))) {
         assertWorkspaceSession(sessionToken);
         attempts.delete(scope);
         return { ok: true, attachment };
@@ -234,6 +248,7 @@ export const uploadServiceFile = async (input: {
         forgetPendingServiceFile(attachment);
         attempts.delete(scope);
       } else attempts.set(scope, attachment);
+      if (status === 413 || /exceeded the maximum/i.test(error.message)) return { ok: false, error: SERVICE_FILE_SIZE_ERROR };
       return { ok: false, error: userFacingText(error, 'The file could not be uploaded.') };
     }
     assertWorkspaceSession(sessionToken);

@@ -9,6 +9,7 @@ CREATE TRIGGER aitask_00_guard_member_role_scope BEFORE INSERT OR UPDATE ON publ
 CREATE TRIGGER aitask_00_guard_pm_task_company BEFORE INSERT OR UPDATE ON public.aitask_entities FOR EACH ROW WHEN ((new.entity_type = 'task'::text)) EXECUTE FUNCTION private.aitask_guard_pm_task_company();
 CREATE TRIGGER aitask_00_guard_scoped_staff_service_write BEFORE INSERT OR DELETE OR UPDATE ON public.aitask_entities FOR EACH ROW WHEN ((current_setting('aitask.cascade_delete'::text, true) IS DISTINCT FROM 'true'::text)) EXECUTE FUNCTION private.aitask_guard_scoped_staff_service_write();
 CREATE TRIGGER aitask_00_guard_staff_notification_insert BEFORE INSERT ON public.aitask_entities FOR EACH ROW WHEN ((new.entity_type = 'notification'::text)) EXECUTE FUNCTION private.aitask_guard_staff_notification_insert();
+CREATE TRIGGER aitask_00_guard_staff_task_company BEFORE INSERT OR UPDATE OF data ON public.aitask_entities FOR EACH ROW WHEN ((new.entity_type = 'task'::text)) EXECUTE FUNCTION private.aitask_guard_staff_task_company();
 CREATE TRIGGER aitask_00_guard_task_approval_requirement BEFORE INSERT OR UPDATE OF data ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_guard_task_approval_requirement();
 CREATE TRIGGER aitask_00_guard_task_creation_permission BEFORE INSERT ON public.aitask_entities FOR EACH ROW WHEN ((new.entity_type = 'task'::text)) EXECUTE FUNCTION private.aitask_guard_task_creation_permission();
 CREATE TRIGGER aitask_00_merge_client_approval_task BEFORE UPDATE OF data ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_merge_client_approval_task();
@@ -38,6 +39,7 @@ CREATE TRIGGER aitask_guard_comment_file_publication BEFORE INSERT OR UPDATE ON 
 CREATE TRIGGER aitask_guard_cycle_payment BEFORE INSERT OR DELETE OR UPDATE ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_guard_cycle_payment();
 CREATE TRIGGER aitask_guard_entity BEFORE INSERT OR UPDATE ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_guard_entity();
 CREATE TRIGGER aitask_guard_entity_history_immutable BEFORE DELETE OR UPDATE ON public.aitask_entity_history FOR EACH ROW EXECUTE FUNCTION private.aitask_guard_entity_history_immutable();
+CREATE TRIGGER aitask_guard_member_email BEFORE UPDATE OF email ON public.aitask_members FOR EACH ROW EXECUTE FUNCTION private.aitask_guard_member_email();
 CREATE TRIGGER aitask_guard_member_security BEFORE INSERT OR DELETE OR UPDATE ON public.aitask_members FOR EACH ROW EXECUTE FUNCTION private.aitask_guard_member_security();
 CREATE TRIGGER aitask_guard_member_update BEFORE UPDATE ON public.aitask_members FOR EACH ROW EXECUTE FUNCTION private.aitask_guard_member_update();
 CREATE TRIGGER aitask_guard_pending_plan_revision BEFORE INSERT OR UPDATE OF data ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_guard_pending_plan_revision();

@@ -12,7 +12,9 @@ const signInAs = async (page: Page, change: { canSeePrices: boolean }) => {
     const user = canSeePrices ? boss : { ...pm, isSuperAdmin: false, permissions: { ...defaultRolePermissions['Project Manager'], viewServicePrices: false } };
     localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${user.id}`, 'acknowledged');
     const late = { ...state.tasks[0], id: 'health-late', title: 'Late poster', clientName: 'UrbanEats', status: 'In Progress' as const, isCompleted: false, dueDate: '2020-01-01', workState: undefined };
-    useStore.setState({ currentUser: { ...user, mustResetPassword: false }, tasks: [...state.tasks, late], projects: canSeePrices ? state.projects : [],
+    // Sample due dates pass as the calendar moves on; only the task added here may be late.
+    const current = state.tasks.map(task => (task.clientName === 'UrbanEats' ? { ...task, dueDate: '2099-12-31' } : task));
+    useStore.setState({ currentUser: { ...user, mustResetPassword: false }, tasks: [...current, late], projects: canSeePrices ? state.projects : [],
       clients: state.clients.map(client => (client.clientName === 'UrbanEats' ? { ...client, createdBy: user.id } : client)) });
   }, change);
   // Signing in opens the person's own home page; leaving before that finishes would be undone.

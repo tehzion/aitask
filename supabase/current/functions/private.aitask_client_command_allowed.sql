@@ -47,6 +47,7 @@ begin
 
     return v_old_task is not null
       and lower(btrim(coalesce(v_old_task ->> 'clientName', ''))) = v_client_key
+      and coalesce(v_old_task ->> 'visibility', 'client-visible') = 'client-visible'
       and v_child_data ->> 'id' = v_child_operation ->> 'entityId'
       and v_child_data ->> 'taskId' = v_task_id
       and v_child_data ->> 'userId' = v_member_id

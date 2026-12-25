@@ -75,7 +75,7 @@ describe('Chinese UI translations', () => {
     expect(translateUiText('Filter visible work', 'zh')).toBe('筛选可查看工作');
     expect(translateUiText('Website reference', 'zh')).toBe('网站参考');
     expect(translateUiText('The recovery service could not be reached. Please try again.', 'zh')).toBe('无法连接密码恢复服务，请重试。');
-    expect(translateUiText('Files must be 100 MB or smaller.', 'zh')).toBe('文件大小必须不超过 100 MB。');
+    expect(translateUiText('Files must be 50 MB or smaller. For a larger file, share a link instead.', 'zh')).toBe('文件必须不超过 50 MB。更大的文件请改为分享链接。');
   });
 
   it('translates interpolated toast messages while keeping user titles intact', () => {
