@@ -32,7 +32,7 @@ for (const resume of [false, true]) test(`Delivery tracker refreshes at ${resume
   const overdue = page.locator('[aria-label="Delivery tracker summary"] > span').filter({hasText:'Overdue'});
   await expect(overdue).toContainText('0');
   // The total counts finished deliverables only, so its label has to say so.
-  await expect(page.locator('[aria-label="Delivery tracker summary"] > span').last()).toHaveText(/^0\s*Deliverables done$/);
+  await expect(page.locator('[aria-label="Delivery tracker summary"] > span').last()).toHaveText(/^0\s*Delivered$/);
   if (resume) await page.clock.setSystemTime(new Date('2026-10-07T17:00:01Z'));
   else await page.clock.fastForward(10000);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));

@@ -253,7 +253,7 @@ const DeliveryTracker: React.FC = () => {
       />
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-line/70 py-3 text-sm" aria-label={t('Delivery tracker summary')}>
-        {[['Open work', totals.open], ['Overdue', totals.overdue], ['Completed', totals.completed], ['Deliverables done', totals.delivered]].map(([label, value]) => <span key={String(label)} className="inline-flex items-baseline gap-1.5"><strong className="calm-number text-base text-ink">{value}</strong><span className="text-muted">{t(String(label))}</span></span>)}
+        {[['Open work', totals.open], ['Overdue', totals.overdue], ['Completed', totals.completed], ['Delivered', totals.delivered]].map(([label, value]) => <span key={String(label)} className="inline-flex items-baseline gap-1.5"><strong className="calm-number text-base text-ink">{value}</strong><span className="text-muted">{t(String(label))}</span></span>)}
       </div>
 
       <section className={tableShell} aria-label={t('Delivery tracker')}>
