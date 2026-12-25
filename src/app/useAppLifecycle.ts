@@ -95,7 +95,6 @@ export const useAppLifecycle = () => {
     let isMounted = true;
 
     const boot = async () => {
-      if (['/feedback', '/feedback/results'].includes(window.location.pathname)) return;
       await initializeBackend();
       if (!isMounted) return;
       startBackendAutoSync();

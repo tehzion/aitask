@@ -25,9 +25,9 @@ The root cause is an authorization/configuration gap, not evidence that the stag
 ## 1. Database architecture
 
 - **Schema:** `public` (app tables) + `private` (helpers/triggers).
-- **Core tables:** `aitask_workspaces`, `aitask_members`, `aitask_entities` (polymorphic), `aitask_feedback_submissions`, `aitask_command_receipts`, `aitask_audit_events`, `aitask_task_deadline_reminders`, `aitask_feedback_rate_limits`, plus `private.aitask_internal_review_decisions` / `private.aitask_member_onboarding`.
+- **Core tables:** `aitask_workspaces`, `aitask_members`, `aitask_entities` (polymorphic), `aitask_command_receipts`, `aitask_audit_events`, `aitask_task_deadline_reminders`, plus `private.aitask_internal_review_decisions` / `private.aitask_member_onboarding`.
 - **Polymorphic model:** `aitask_entities` discriminates by `entity_type` (`task, project, client, service_package, client_plan, service_cycle, deliverable, cycle_comment, addon, service_workflow_template, service_pricing_snapshot, custom_role, notification`) with `data jsonb` + denormalized `parent_id/client_key/assigned_to/created_by/target_*`.
-- **Constraints:** `members.auth_user_id UNIQUE → auth.users SET NULL`; `members.role CHECK`; `entities.entity_type CHECK`; partial unique indexes (one-active-plan, one-cycle-per-period); feedback unique `(campaign, lower(email))`.
+- **Constraints:** `members.auth_user_id UNIQUE → auth.users SET NULL`; `members.role CHECK`; `entities.entity_type CHECK`; partial unique indexes (one-active-plan, one-cycle-per-period).
 - **Soft FKs:** `parent_id/assigned_to/created_by/client_id/plan_id/cycle_id` have **no FK** — enforced by triggers + app cleanup (accepted design).
 - **Functions/triggers (all SECURITY DEFINER, `SET search_path = ''`):** `aitask_has_permission`, `aitask_can_view_task/edit_task/view_client/edit_client/view_project`, `aitask_guard_member_update` (blocks self-escalation), `aitask_guard_entity` (secret-key block + admin-only client rename + denormalization), `aitask_guard_service_status`, `aitask_guard_task_stage_progress`.
 
@@ -60,12 +60,11 @@ The root cause is an authorization/configuration gap, not evidence that the stag
 | Function | JWT | Deploy state |
 | --- | --- | --- |
 | `invite-aitask-member` | `verify_jwt=true` | needs redeploy (request-parse guard + CORS allowlist replaces wildcard; set `AITASK_ALLOWED_ORIGINS`) |
-| `aitask-feedback` | `verify_jwt=false` (service-role key) | needs redeploy (results-branch rate limit) |
 
 ## 6. Environment variables (names only — never store values here)
 
 - **Frontend (Vercel):** `VITE_AITASK_BACKEND`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_AITASK_SHOW_DEMO_LOGIN`, `VITE_AITASK_ALLOW_PASSWORD_RESET_BYPASS`.
-- **Edge functions:** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `AITASK_PUBLIC_URL`, `AITASK_ALLOWED_ORIGINS`, `AITASK_FEEDBACK_REVIEWER_AUTH_USER_IDS`.
+- **Edge functions:** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `AITASK_PUBLIC_URL`, `AITASK_ALLOWED_ORIGINS`.
 - **Staging (separate):** `STAGING_SUPABASE_URL`, `STAGING_SUPABASE_PUBLISHABLE_KEY`, `STAGING_SUPABASE_SERVICE_ROLE_KEY`, `STAGING_SUPABASE_PROJECT_REF`.
 
 ## 7. Known risks

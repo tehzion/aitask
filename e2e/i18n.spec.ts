@@ -268,15 +268,3 @@ test('client delivery search preserves Chinese IME composition without repeating
   await expect.poll(() => new URL(page.url()).searchParams.get('search')).toBe('客户');
   expect(runtimeErrors).toEqual([]);
 });
-
-test('public feedback keeps its language control touch-safe in Chinese', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/feedback?role=Client&lang=zh');
-
-  const languageControl = page.getByRole('button', { name: 'English', exact: true });
-  await expect(languageControl).toBeVisible();
-  const box = await languageControl.boundingBox();
-  expect(box?.width).toBeGreaterThanOrEqual(44);
-  expect(box?.height).toBeGreaterThanOrEqual(44);
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-});

@@ -56,7 +56,6 @@ describe('task return path', () => {
     expect(resolveTaskReturnTo(null, 't1')).toBeNull();
     expect(readTaskReturnTo({ returnTo: '/login?next=1' })).toBeNull();
     expect(readTaskReturnTo({ returnTo: '/account/password' })).toBeNull();
-    expect(readTaskReturnTo({ returnTo: '/feedback/results' })).toBeNull();
     expect(readTaskReturnTo({ returnTo: '/loginhelp' })).toBe('/loginhelp');
   });
 

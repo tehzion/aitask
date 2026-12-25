@@ -30,32 +30,14 @@ const switchDemoAccount = async (page: import('@playwright/test').Page, username
 
 test('first login reaches the app and critical responsive routes remain usable', async ({ page }) => {
   test.setTimeout(180_000);
-
-  await page.goto('/feedback?role=Client&lang=zh');
-  await expect(page.getByRole('heading', { name: 'AiTask 一周使用反馈' })).toBeVisible();
-  await expect(page.getByLabel('角色')).toHaveValue('Client');
-  await expect(page.getByText('请在2026年7月30日前提交。')).toBeVisible();
-  await expect(page.getByText('超级管理员检查')).toHaveCount(0);
-
   const publicViewports = [
     { width: 390, height: 844 },
     { width: 768, height: 1024 },
     { width: 1280, height: 800 },
     { width: 1536, height: 864 },
   ];
-  for (const viewport of publicViewports) {
-    await page.setViewportSize(viewport);
-    for (const route of ['/feedback?role=Client&lang=zh', '/feedback/results']) {
-      await page.goto(route);
-      const widths = await page.evaluate(() => ({
-        viewport: document.documentElement.clientWidth,
-        content: document.documentElement.scrollWidth,
-      }));
-      expect(widths.content, `${route} should not overflow at ${viewport.width}px`).toBeLessThanOrEqual(widths.viewport);
-    }
-  }
-  await expect(page.getByRole('heading', { name: '反馈审阅者登录' })).toBeVisible();
 
+  await page.goto('/login');
   await page.evaluate(() => localStorage.setItem('aitask:locale', 'en'));
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Sign in to AiTask' })).toBeVisible();

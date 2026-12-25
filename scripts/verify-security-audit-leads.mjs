@@ -79,30 +79,14 @@ const validateEmailTransition = async () => {
   const memberId = `email-staff-${suffix}`;
   const originalEmail = `email-old-${suffix}@aitask.local`;
   const replacementEmail = `email-new-${suffix}@aitask.local`;
-  const feedbackEmail = `feedback-${suffix}@aitask.local`;
   const password = `Local-${suffix}!`;
   const authIds = [];
-  let feedbackId;
   try {
     const authUser = await createAuthUser(originalEmail, password);
     authIds.push(authUser.id);
     sql(`insert into public.aitask_workspaces(id,name) values ('${workspace}','Local email transition QA');
       insert into public.aitask_members(id,workspace_id,auth_user_id,name,email,role,department,departments,is_super_admin,must_reset_password)
       values ('${memberId}','${workspace}','${authUser.id}','Local email staff','${originalEmail}','Staff','Designer',array['Designer'],false,false);`);
-
-    const answers = Object.fromEntries([
-      'login', 'account_details', 'role_access', 'dashboard', 'navigation', 'responsive',
-      'task_scope', 'task_actions', 'task_fields', 'calendar', 'client_scope', 'client_details',
-      'client_actions', 'comments', 'approvals', 'save_status', 'sync', 'offline_pwa',
-    ].map(id => [id, 'pass']));
-    const feedback = await admin.from('aitask_feedback_submissions').insert({
-      campaign: 'launch-week-2026-07', name: 'Local dummy reviewer row', email: feedbackEmail,
-      role: 'Staff', organization: 'Disposable local QA', device: 'Desktop', language: 'en',
-      answers, issue_details: {}, ratings: { overall: 5, usability: 5, reliability: 5, mobile: null },
-      most_useful: 'Local boundary check', most_confusing: '', recommendation: 'pass', is_late: false,
-    }).select('id').single();
-    assert.ifError(feedback.error);
-    feedbackId = feedback.data.id;
 
     const signed = await signIn(originalEmail, password);
     const unchecked = await admin.auth.admin.updateUserById(authUser.id, { email: replacementEmail, email_confirm: true });
@@ -138,26 +122,6 @@ const validateEmailTransition = async () => {
     assert.ifError(authState.error);
     assert.equal(authState.data.user.email, originalEmail, 'Auth email changed before confirmation');
     assert.equal(sqlScalar(`select email from public.aitask_members where id='${memberId}'`), originalEmail);
-    const reviewerHandler = loadEdgeHandler('supabase/functions/aitask-feedback/index.ts', {
-      SUPABASE_URL: localUrl.replace(/\/$/, ''), SUPABASE_SERVICE_ROLE_KEY: localSecretKey,
-      AITASK_PUBLIC_URL: 'https://app.test', AITASK_ALLOWED_ORIGINS: 'https://app.test',
-      AITASK_FEEDBACK_REVIEWER_EMAILS: originalEmail,
-    });
-    const review = await reviewerHandler(new Request('https://app.test/feedback', {
-      method: 'POST', headers: { Authorization: `Bearer ${signed.session.access_token}`, Origin: 'https://app.test', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'results' }),
-    }));
-    assert.equal(review.status, 403, 'Mutable email must not grant reviewer access');
-    const trustedHandler = loadEdgeHandler('supabase/functions/aitask-feedback/index.ts', {
-      SUPABASE_URL: localUrl.replace(/\/$/, ''), SUPABASE_SERVICE_ROLE_KEY: localSecretKey,
-      AITASK_PUBLIC_URL: 'https://app.test', AITASK_ALLOWED_ORIGINS: 'https://app.test',
-      AITASK_FEEDBACK_REVIEWER_AUTH_USER_IDS: authUser.id,
-    });
-    const trusted = await trustedHandler(new Request('https://app.test/feedback', {
-      method: 'POST', headers: { Authorization: `Bearer ${signed.session.access_token}`, Origin: 'https://app.test', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'results' }),
-    }));
-    assert.equal(trusted.status, 200, 'Immutable reviewer ID should grant access');
     // Follow the real dummy confirmation links in the disposable Mailpit.
     // Supabase may require confirmation of both old and new addresses.
     const mailUrl = new URL(localUrl);
@@ -184,9 +148,8 @@ const validateEmailTransition = async () => {
     assert.ifError(confirmed.error);
     assert.equal(confirmed.data.user.email, replacementEmail, 'Auth email must update after confirmation');
     assert.equal(sqlScalar(`select email from public.aitask_members where id='${memberId}'`), replacementEmail);
-    console.log('[security-audit] Pending email, immutable reviewer identity, and confirmed member synchronization passed.');
+    console.log('[security-audit] Pending email and confirmed member synchronization passed.');
   } finally {
-    if (feedbackId) await admin.from('aitask_feedback_submissions').delete().eq('id', feedbackId);
     await cleanupWorkspace(workspace, authIds);
   }
 };

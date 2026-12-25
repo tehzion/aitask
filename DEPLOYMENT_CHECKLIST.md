@@ -37,7 +37,6 @@ Do not substitute production credentials or the production project for staging. 
    - Run pgTAP `supabase/tests/database/pm_client_scope_and_ownership.test.sql` + full suite.
 2. **Edge functions** (after setting env vars):
    - `invite-aitask-member` (needs `AITASK_ALLOWED_ORIGINS`; confirm `AITASK_PUBLIC_URL`/`publicAppUrl`)
-   - `aitask-feedback` (results-branch rate limit)
 3. **Git push + PR** (plain push, no force; open PR to release base).
 4. **Vercel deploy** (reviewed `master` merge → auto-deploy; or tagged release workflow).
 5. **Post-deployment verification** (§4).
