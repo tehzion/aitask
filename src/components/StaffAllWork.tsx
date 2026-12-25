@@ -191,21 +191,32 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
   const selectedTask = taskId ? visibleTasks.find(task => task.id === taskId) || null : null;
   const activeFilterCount = [helpOnly, unacceptedOnly, Boolean(searchInput.value.trim()), client !== 'All', project !== 'All', assignee !== 'All', department !== 'All', creator !== 'All', status !== 'All', priority !== 'All', Boolean(dueFrom), Boolean(dueTo)].filter(Boolean).length;
 
-  const setTaskId = (taskIdValue?: string) => {
-    setSearchParams(previous => {
-      const next = new URLSearchParams(previous);
-      if (taskIdValue) next.set('taskId', taskIdValue);
-      else next.delete('taskId');
-      return next;
-    }, { replace: true });
-  };
+  // Opening a task adds a step to the browser's history, so Back (or the phone's
+  // back swipe) closes the task and shows this list again.
+  const openTask = (id: string) => setSearchParams(previous => {
+    const next = new URLSearchParams(previous);
+    next.set('taskId', id);
+    return next;
+  }, { state: { openedFromList: true } });
+  const isLeavingTask = React.useRef(false);
+  React.useEffect(() => { isLeavingTask.current = false; }, [taskId]);
   const closeTask = () => {
     const returnTo = resolveTaskReturnTo(location.state, taskId);
     if (returnTo) {
       navigate(returnTo, { replace: true });
       return;
     }
-    setTaskId();
+    if ((location.state as { openedFromList?: boolean } | null)?.openedFromList) {
+      // Take the step back out again, once, however many times Close is pressed.
+      if (!isLeavingTask.current) navigate(-1);
+      isLeavingTask.current = true;
+      return;
+    }
+    setSearchParams(previous => {
+      const next = new URLSearchParams(previous);
+      next.delete('taskId');
+      return next;
+    }, { replace: true });
   };
 
   const clearFilters = () => {
@@ -297,7 +308,7 @@ const StaffAllWork: React.FC<{ viewsSlot?: React.ReactNode }> = ({ viewsSlot }) 
 
           {taskId && !selectedTask && <UnavailableWork onDismiss={closeTask} />}
           <Surface as="div" id="all-work-panel" className="overflow-hidden divide-y divide-line/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
-            {filteredTasks.slice(0, shownCount).map(task => <StaffWorkItem key={task.id} task={task} allTasks={visibleTasks} users={users} onOpen={item => setTaskId(item.id)} />)}
+            {filteredTasks.slice(0, shownCount).map(task => <StaffWorkItem key={task.id} task={task} allTasks={visibleTasks} users={users} onOpen={item => openTask(item.id)} />)}
             {filteredTasks.length === 0 && <div className="px-5 py-16 text-center"><ListFilter aria-hidden="true" className="mx-auto h-6 w-6 text-muted" /><p className="mt-3 font-semibold text-ink">{t(activeFilterCount > 0 || needsActionOnly || overdueOnly || unassignedOnly ? 'feedback.noMatches' : tasks.length === 0 ? 'feedback.noAssignments' : stage === 'active' ? 'No active tasks. Completed work stays under Completed.' : 'No tasks in this stage.')}</p>{activeFilterCount > 0 ? <button type="button" onClick={clearFilters} className="mt-2 min-h-11 px-2 text-sm font-semibold text-accent hover:underline">{t('Clear filters')}</button> : tasks.length > 0 && stage !== 'active' && <p className="mt-1 text-sm text-muted">{t('Try another stage or clear your filters.')}</p>}</div>}
           </Surface>
           {hasMoreTasks && <div className="flex flex-wrap items-center justify-center gap-3 text-sm text-muted">

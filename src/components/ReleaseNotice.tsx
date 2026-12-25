@@ -59,6 +59,8 @@ const ReleaseNotice: React.FC<ReleaseNoticeProps> = ({ currentUser, isReady }) =
 
       const result = await getSecureReleaseNoticeAcknowledgement(RELEASE_NOTICE_ID);
       if (!active || dismissedThisSession.current.has(currentUser.id)) return;
+      // Already read: remember it, or every page change asks the server again.
+      if (result.ok && result.acknowledged) dismissedThisSession.current.add(currentUser.id);
       // A failed lookup must never block work. Showing the update again is safer
       // than treating an unverified acknowledgement as read.
       setIsOpen(result.ok ? !result.acknowledged : true);
