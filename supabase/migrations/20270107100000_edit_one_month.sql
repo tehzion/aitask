@@ -164,7 +164,8 @@ $function$;
 -- 3. One month's services, prices, discount and tax.
 create or replace function public.aitask_edit_month_services(
   p_workspace_id text, p_cycle_id text, p_service_items jsonb,
-  p_discount_type text, p_discount_value bigint, p_tax_rate_bps integer
+  p_discount_type text, p_discount_value bigint, p_tax_rate_bps integer,
+  p_expected_version bigint default null
 )
 returns jsonb
 language plpgsql
@@ -173,6 +174,7 @@ set search_path = ''
 as $$
 declare
   v_cycle public.aitask_entities%rowtype;
+  v_items jsonb;
   v_command text := current_setting('aitask.command_type', true);
 begin
   select * into v_cycle from public.aitask_entities
@@ -192,12 +194,24 @@ begin
     raise check_violation using message = 'This month has a payment recorded. Void the payment before changing its services or price.';
   end if;
 
+  v_items := private.aitask_clean_service_items(p_service_items);
+  -- Two people can have the same month open: the second save must not replace the first.
+  if p_expected_version is not null and v_cycle.version is distinct from p_expected_version then
+    -- The same edit sent again after a lost reply is already saved.
+    if private.aitask_service_price_terms(v_cycle) = jsonb_build_object(
+      'serviceItems', v_items, 'discountType', p_discount_type,
+      'discountValue', case when p_discount_type = 'none' then 0 else coalesce(p_discount_value, 0) end,
+      'taxRateBps', p_tax_rate_bps) then
+      return jsonb_build_object('ok', true);
+    end if;
+    raise check_violation using message = 'This month was changed by someone else while you had it open. Close this window and open it again to see the latest.';
+  end if;
+
   perform set_config('aitask.command_type', 'service_cycle.edit_services', true);
   perform set_config('aitask.month_edit', 'allowed', true);
   perform set_config('aitask.edit_closed_month', p_cycle_id, true);
   perform private.aitask_set_month_services(p_workspace_id, p_cycle_id,
-    private.aitask_clean_service_items(p_service_items),
-    p_discount_type, coalesce(p_discount_value, 0), p_tax_rate_bps);
+    v_items, p_discount_type, coalesce(p_discount_value, 0), p_tax_rate_bps);
   perform set_config('aitask.edit_closed_month', '', true);
   perform set_config('aitask.month_edit', '', true);
   perform set_config('aitask.command_type', coalesce(v_command, ''), true);
@@ -205,8 +219,8 @@ begin
   return jsonb_build_object('ok', true);
 end;
 $$;
-revoke all on function public.aitask_edit_month_services(text, text, jsonb, text, bigint, integer) from public, anon;
-grant execute on function public.aitask_edit_month_services(text, text, jsonb, text, bigint, integer) to authenticated;
+revoke all on function public.aitask_edit_month_services(text, text, jsonb, text, bigint, integer, bigint) from public, anon;
+grant execute on function public.aitask_edit_month_services(text, text, jsonb, text, bigint, integer, bigint) to authenticated;
 
 -- 4. A plan edit stays out of next month's plan and out of a month with its own terms.
 CREATE OR REPLACE FUNCTION public.aitask_edit_running_plan(p_workspace_id text, p_plan_id text, p_name text, p_service_items jsonb, p_discount_type text, p_discount_value bigint, p_tax_rate_bps integer)

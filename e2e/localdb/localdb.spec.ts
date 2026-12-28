@@ -471,7 +471,7 @@ test('a release notice already read is asked about once, not on every page', asy
   await later.context().close();
 });
 
-test('each month keeps its own services and price', async ({ page }, testInfo) => {
+test('each month keeps its own services and price', async ({ page, browser }, testInfo) => {
   const total = (parent: string) => sql(`select data->>'totalMinor' from aitask_entities where entity_type='service_pricing_snapshot' and data->>'parentId'='${parent}'`);
   const services = (id: string) => sql(`select string_agg((i->>'name')||' x'||(i->>'quantity'), ', ') from aitask_entities e, jsonb_array_elements(e.data->'serviceItems') i where e.entity_id='${id}'`);
   await signIn(page, 'pm');
@@ -523,4 +523,28 @@ test('each month keeps its own services and price', async ({ page }, testInfo) =
   await page.goto('/clients/CL-qa?tab=services&cycleId=SC-qa-oct');
   await expect(page.getByText('RM 2,728.00').first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('last-month.png'), fullPage: true });
+
+  // The boss sees what the month costs, not the plan's RM 10.
+  const context = await browser.newContext();
+  const boss = await context.newPage();
+  await signIn(boss, 'boss');
+  await boss.goto('/?tab=portfolio');
+  const operations = boss.getByRole('region', { name: /Company operations/ });
+  await expect(operations).toContainText('Contracted monthly value');
+  await expect(operations).toContainText('3,000.00');
+
+  // Both have last month open: the second save is refused, not written over the first.
+  await boss.goto('/clients/CL-qa?tab=services&cycleId=SC-qa-oct');
+  await boss.getByRole('button', { name: 'Edit services and price' }).click();
+  const bossDialog = boss.getByRole('dialog', { name: 'Edit services and price' });
+  await bossDialog.getByLabel('Unit price (MYR)').first().fill('1');
+  await page.getByRole('button', { name: 'Edit services and price' }).click();
+  await dialog.getByLabel('Unit price (MYR)').first().fill('900');
+  await dialog.getByRole('button', { name: 'Save this month' }).click();
+  await expect(dialog).toHaveCount(0);
+  await bossDialog.getByRole('button', { name: 'Save this month' }).click();
+  await expect(bossDialog).toContainText('This month was changed by someone else while you had it open.');
+  await boss.screenshot({ path: testInfo.outputPath('changed-elsewhere.png') });
+  expect(total('SC-qa-oct')).toBe('280000');
+  await context.close();
 });

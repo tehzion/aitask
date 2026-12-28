@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(28);
 
 -- Each month keeps its own services and price (28 Dec 2026).
 insert into public.aitask_workspaces(id, name) values ('pgtap-one-month', 'Plan edit');
@@ -95,7 +95,7 @@ set local role authenticated;
 select throws_ok($$select pg_temp.edit_month('month-last', '[{"id":"reel","name":"Reel","unit":"video","quantity":2,"unitPriceMinor":1}]')$$,
   '42501', null, 'a client login cannot change a month');
 reset role;
-select ok(not has_function_privilege('anon', 'public.aitask_edit_month_services(text,text,jsonb,text,bigint,integer)', 'execute'), 'nobody signed out can call it');
+select ok(not has_function_privilege('anon', 'public.aitask_edit_month_services(text,text,jsonb,text,bigint,integer,bigint)', 'execute'), 'nobody signed out can call it');
 
 -- A new price for last month changes last month only.
 select pg_temp.act_as('00000000-0000-0000-0000-000000009801');
@@ -132,6 +132,24 @@ select is(public.aitask_edit_running_plan('pgtap-one-month', 'edit-plan', 'Cheap
   '[{"id":"reel","name":"Reel","unit":"video","quantity":1,"unitPriceMinor":100,"platforms":["IG"]}]', 'none', 0, 0) ->> 'month', 'kept', 'a plan edit leaves a month with its own terms');
 reset role;
 select is(pg_temp.total('price-this'), 140000::bigint, 'its price stays');
+
+-- Two people have this month open: the second save does not replace the first.
+create temporary table om_opened as select version from public.aitask_entities where workspace_id = 'pgtap-one-month' and entity_id = 'month-this';
+grant select on om_opened to authenticated;
+create function pg_temp.edit_opened(p_price integer) returns jsonb language sql as $$
+  select public.aitask_edit_month_services('pgtap-one-month', 'month-this', jsonb_build_array(
+    jsonb_build_object('id','reel','name','Reel','unit','video','quantity',2,'unitPriceMinor',p_price,'platforms',jsonb_build_array('IG')),
+    jsonb_build_object('id','post','name','Post','unit','post','quantity',1,'unitPriceMinor',20000,'platforms','[]'::jsonb)), 'none', 0, 0, (select version from om_opened));
+$$;
+select pg_temp.act_as('00000000-0000-0000-0000-000000009801');
+set local role authenticated;
+select lives_ok($$select pg_temp.edit_opened(70000)$$, 'the first save goes through');
+select throws_ok($$select pg_temp.edit_opened(90000)$$, '23514',
+  'This month was changed by someone else while you had it open. Close this window and open it again to see the latest.', 'the second is refused');
+select lives_ok($$select pg_temp.edit_opened(70000)$$, 'the first save sent again is not an error');
+reset role;
+select is(pg_temp.total('price-this'), 160000::bigint, 'the first save stays');
+select is(pg_temp.deliveries('month-this'), 'Post 1, Reel 1, Reel 2', 'nothing is added twice');
 
 -- Work, payments and add-ons.
 select pg_temp.act_as('00000000-0000-0000-0000-000000009801');

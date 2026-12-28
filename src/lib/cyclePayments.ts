@@ -1,4 +1,4 @@
-import type { ServiceCycle, ServiceCyclePayment, ServicePricingSnapshot } from '../types';
+import type { ClientServicePlan, ServiceCycle, ServiceCyclePayment, ServicePricingSnapshot } from '../types';
 import { applyPricingSnapshot, calculatePlanTotalMinor } from './serviceManagement';
 
 // Never resolve through a plan: a cycle's own prices are its financial history.
@@ -8,6 +8,11 @@ export const cycleChargeMinor = (cycle: ServiceCycle, snapshots: ServicePricingS
   const frozen = applyPricingSnapshot(cycle, pricing);
   return calculatePlanTotalMinor(frozen.serviceItems, frozen.discountType, frozen.discountValue, frozen.taxRateBps).total;
 };
+/** What a company pays now: its running month's own price, or its plan's price when no month is running. */
+export const planMonthlyMinor = (plan: ClientServicePlan, month: ServiceCycle | undefined, snapshots: ServicePricingSnapshot[]): number | undefined => (
+  (month && snapshots.find(item => item.parentType === 'service_cycle' && item.parentId === month.id && item.clientId === plan.clientId)?.totalMinor)
+    ?? snapshots.find(item => item.parentType === 'client_plan' && item.parentId === plan.id)?.totalMinor
+);
 export const cyclePaymentSummary = (cycle: ServiceCycle, snapshots: ServicePricingSnapshot[], payments: ServiceCyclePayment[]) => {
   const receipts = payments.filter(item => item.cycleId === cycle.id && item.clientId === cycle.clientId);
   const total = cycleChargeMinor(cycle, snapshots);

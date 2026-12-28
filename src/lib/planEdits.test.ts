@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientServicePlan, Deliverable, ServiceCycle, ServiceItem } from '../types';
-import { addMonthAddon, deleteClientPlan, editMonthServices, editRunningPlan, planDeletionScope, removeMonthAddon, type PlanEditState } from './planEdits';
+import { addMonthAddon, deleteClientPlan, editMonthServices, editRunningPlan, planDeletionScope, removeMonthAddon, type PlanEditState, termsChangedElsewhere } from './planEdits';
 
 const now = '2026-12-14T00:00:00.000Z';
 const reel: ServiceItem = { id: 'reel', name: 'Reel', unit: 'video', quantity: 2, unitPriceMinor: 50_000, platforms: ['IG'] };
@@ -108,6 +108,17 @@ describe('each month keeps its own services and price', () => {
     const edited = editRunningPlan(state({ clientPlans: [plan(), next] }), 'plan', { name: 'RM3000', serviceItems: [{ ...reel, unitPriceMinor: 10_000 }], ...none }, '2026-12-14', now);
     expect(edited.value!.outcome.nextPlan).toBe('kept');
     expect(edited.value!.state.clientPlans.find(item => item.id === 'next')).toBe(next);
+  });
+});
+
+describe('two people editing at once', () => {
+  const terms = (unitPriceMinor: number) => ({ serviceItems: [{ id: 'reel', name: 'Reel', platforms: [], unit: 'video', quantity: 1, unitPriceMinor }], discountType: 'none' as const, discountValue: 0, taxRateBps: 0 });
+
+  it('stops a save over a change made while the window was open', () => {
+    expect(termsChangedElsewhere(terms(100), terms(200), terms(300))).toBe(true);
+    expect(termsChangedElsewhere(terms(100), terms(100), terms(300))).toBe(false);
+    // The same edit already saved, after a lost reply.
+    expect(termsChangedElsewhere(terms(100), terms(300), terms(300))).toBe(false);
   });
 });
 

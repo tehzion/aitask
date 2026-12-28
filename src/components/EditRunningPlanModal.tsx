@@ -12,7 +12,7 @@ import { useToastStore } from '../store/useToastStore';
 import { useI18n } from './I18nProvider';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { calculatePlanTotalMinor, formatMoney } from '../lib/serviceManagement';
-import { checkPlanPricing, cleanServiceItems, monthForPlanEdit, monthHasOwnTerms, newServiceItem } from '../lib/planEdits';
+import { checkPlanPricing, cleanServiceItems, monthForPlanEdit, monthHasOwnTerms, MONTH_CHANGED_MESSAGE, newServiceItem, PLAN_CHANGED_MESSAGE, termsChangedElsewhere } from '../lib/planEdits';
 import { getBillingToday } from '../lib/monthlyRecords';
 import { formatLocalizedDate, formatLocalizedDateRange } from '../lib/i18n';
 import { parseOptionalDate } from '../lib/utils';
@@ -23,6 +23,8 @@ type Props = { onClose: () => void } & ({ plan: ClientServicePlan; onlyMonth?: u
 /** Edits the services and price of a running plan, from this month, or of one month only. */
 const EditRunningPlanModal: React.FC<Props> = ({ plan, onlyMonth, onClose }) => {
   const source: ServiceCycle | ClientServicePlan = onlyMonth || plan!;
+  // What this window opened with: a change saved by someone else meanwhile must not be overwritten.
+  const [opened] = React.useState(source);
   const planName = plan?.name || '';
   const { t, locale } = useI18n();
   const titleId = React.useId();
@@ -55,12 +57,14 @@ const EditRunningPlanModal: React.FC<Props> = ({ plan, onlyMonth, onClose }) => 
     const checked = cleanServiceItems(items);
     const problem = plan && !name.trim() ? 'Give the plan a name.' : checked.error || checkPlanPricing({ discountType, discountValue, taxRateBps });
     if (problem) { setError(t(problem)); return; }
+    const terms = { serviceItems: items, discountType, discountValue: discountType === 'none' ? 0 : discountValue, taxRateBps };
+    const latest = onlyMonth ? useStore.getState().serviceCycles.find(value => value.id === opened.id) : useStore.getState().clientPlans.find(value => value.id === opened.id);
+    if (termsChangedElsewhere(opened, latest, terms)) { setError(t(onlyMonth ? MONTH_CHANGED_MESSAGE : PLAN_CHANGED_MESSAGE)); return; }
     setError('');
     setSaving(true);
     try {
-      const terms = { serviceItems: items, discountType, discountValue: discountType === 'none' ? 0 : discountValue, taxRateBps };
       if (onlyMonth) {
-        const saved = await editMonthServices(onlyMonth.id, terms);
+        const saved = await editMonthServices(onlyMonth.id, terms, latest?.version);
         if (!mounted.current) return;
         if (!saved.ok) { setError(t(saved.error || 'Unable to save this change.')); return; }
         useToastStore.getState().addToast(t('This month was updated. Other months were not changed.'), 'success');

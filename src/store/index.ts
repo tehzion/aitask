@@ -466,7 +466,7 @@ export interface StoreState {
   /** Edits a running plan's services and price from this month (PM). */
   editRunningPlan: (planId: string, edit: RunningPlanEdit) => Promise<{ ok: boolean; error?: string; outcome?: RunningPlanEditOutcome }>;
   /** Changes one month's services and price only; the plan and other months stay as they are (PM). */
-  editMonthServices: (cycleId: string, edit: PlanPricing & { serviceItems: ServiceItem[] }) => Promise<{ ok: boolean; error?: string }>;
+  editMonthServices: (cycleId: string, edit: PlanPricing & { serviceItems: ServiceItem[] }, expectedVersion?: number) => Promise<{ ok: boolean; error?: string }>;
   /** Deletes a plan with its revisions and months, unless a payment is recorded (PM). */
   deleteClientPlan: (planId: string) => Promise<{ ok: boolean; error?: string }>;
   /** Adds a one-off add-on to one month (PM). */

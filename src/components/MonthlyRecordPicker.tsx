@@ -27,7 +27,7 @@ const MonthlyRecordPicker = ({ records, selected, current, unavailable, forClien
     </div>
     {!(forClient && selected && selected.id === current?.id && !unavailable) && <p className="mt-3 text-sm leading-6 text-muted" role="status">{unavailable
       ? t(forClient ? 'This month cannot be shown. Choose another month.' : 'This monthly record is unavailable for your account. Choose another billing period.')
-      : selected ? t(selected.id === current?.id ? 'This month’s scope and prices are saved with this record. Plan changes apply from next month.' : forClient ? 'You are looking at an earlier month.' : 'Historical scope and prices are preserved. Delivery progress and late files stay with this period.')
+      : selected ? t(selected.id === current?.id ? 'This month keeps its own services and price. Changing it does not change other months.' : forClient ? 'You are looking at an earlier month.' : 'Historical scope and prices are preserved. Delivery progress and late files stay with this period.')
         : t(forClient ? 'This month has no plan yet. You can still look at earlier months.' : 'No month is available for the current billing period. You can still browse earlier records.')}</p>}
   </section>;
 };

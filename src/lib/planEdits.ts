@@ -140,6 +140,16 @@ const writePlanPricing = (snapshots: ServicePricingSnapshot[], plan: ClientServi
   return existing ? snapshots.map(item => item.id === existing.id ? snapshot : item) : [...snapshots, snapshot];
 };
 
+export const MONTH_CHANGED_MESSAGE = 'This month was changed by someone else while you had it open. Close this window and open it again to see the latest.';
+export const PLAN_CHANGED_MESSAGE = 'This plan was changed by someone else while you had it open. Close this window and open it again to see the latest.';
+
+/** True when a record's services or price are no longer what the edit window opened with, nor what it is saving. */
+export const termsChangedElsewhere = (opened: PlanPricing & { serviceItems: ServiceItem[] }, saved: (PlanPricing & { serviceItems: ServiceItem[] }) | undefined, edit: PlanPricing & { serviceItems: ServiceItem[] }) => {
+  if (!saved) return false;
+  const key = (value: PlanPricing & { serviceItems: ServiceItem[] }) => JSON.stringify([value.serviceItems, value.discountType, value.discountValue, value.taxRateBps]);
+  return key(saved) !== key(opened) && key(saved) !== key(edit);
+};
+
 /** True once a month was given services or a price of its own; its one-off add-ons do not count. */
 export const monthHasOwnTerms = (month: ServiceCycle, plan: ClientServicePlan) => {
   const terms = (value: ServiceCycle | ClientServicePlan) => JSON.stringify([value.serviceItems.filter(item => !item.oneOff), value.discountType, value.discountValue, value.taxRateBps]);

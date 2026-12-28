@@ -528,7 +528,7 @@ export const createServicePlanActions = ({ set, get, isWorkspaceMutationLocked, 
     return { ok: true, outcome: checked.value.outcome };
   },
 
-  editMonthServices: async (cycleId, edit) => {
+  editMonthServices: async (cycleId, edit, expectedVersion) => {
     const state = get();
     if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
     if (!canEditClientPlans(state.currentUser, state.rolePermissions)) return { ok: false, error: PLAN_EDIT_ROLE_MESSAGE };
@@ -538,7 +538,7 @@ export const createServicePlanActions = ({ set, get, isWorkspaceMutationLocked, 
     const checked = editMonthServicesState(state, cycleId, edit.serviceItems, edit, new Date().toISOString());
     if (!checked.ok) return checked;
     if (shouldUseSecureSupabase()) {
-      const result = await editSecureMonthServices(cycleId, edit);
+      const result = await editSecureMonthServices(cycleId, edit, expectedVersion);
       if (!result.ok) return result;
       await get().pullBackendNow({ force: true, silent: true });
       return { ok: true };
