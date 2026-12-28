@@ -5,7 +5,7 @@
   "immutable": false,
   "capturedAt": "2027-01-07T00:00:00Z",
   "projectRef": "ohjhwyiffgzyatcmmdql",
-  "status": "PENDING: production needs 20270107100000_edit_one_month after 20270106100000_retire_feedback_form (216 entries recorded; 217 after apply). It lets a Project Manager change one month's services and price without touching the plan or other months, and stops a plan edit from rewriting next month's plan. It changes no stored data.",
+  "status": "APPLIED 2026-12-28: production records 20270107100000_edit_one_month after 20270106100000_retire_feedback_form (217 entries recorded). It lets a Project Manager change one month's services and price without touching the plan or other months, and stops a plan edit from rewriting next month's plan. It changes no stored data.",
   "validatedMigrationTail": [
     "20261102150000_task_assigned_at_format",
     "20261102160000_company_rename_with_projects",

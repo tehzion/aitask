@@ -78,7 +78,7 @@ const shared: Array<[Copy, string[]]> = [
   [['Another member already uses this email. Use a different one.', '其他成员已使用此邮箱，请换一个。'], ['Email already belongs to another member', 'Auth user is already linked to another member', 'Another account already uses this email address', 'Another user already uses that email.']],
   [['The company of an existing record cannot be changed.', '现有记录所属的公司不能更改。'], ['Service company identity cannot be changed.', 'Service records must belong to the same company as their parent.']],
   [['Only the Super Admin can change who owns a company.', '只有超级管理员可以更改公司负责人。'], ['Company ownership cannot be changed', 'Company ownership cannot be changed.']],
-  [['The prices of a started month cannot be changed. Edit the plan or add an add-on instead.', '已开始月份的价格不能更改，请改为编辑方案或添加附加项。'], ['A published service cycle keeps its frozen pricing snapshot.', 'A service cycle pricing snapshot cannot be changed after creation.']],
+  [['This month’s price cannot be changed this way. Open the month and use Edit services and price.', '不能用这种方式更改此月份的价格。请打开该月份，使用“编辑服务和价格”。'], ['A published service cycle keeps its frozen pricing snapshot.', 'A service cycle pricing snapshot cannot be changed after creation.']],
   [['A recorded payment cannot be edited. Void it and record a new one.', '已记录的付款不能编辑，请作废后重新记录。'], ['Receipts are immutable; void and replace.']],
   [['Project Managers on a project must be active Project Manager accounts.', '项目的项目经理必须是启用中的项目经理账号。'], ['Project Managers must be active non-Super-Admin Project Manager accounts.']],
   [['Department leads on a project must be active HOD accounts.', '项目的部门负责人必须是启用中的部门主管账号。'], ['Project department leads must be HOD accounts.', 'Project department leads must be active HOD accounts.']],
