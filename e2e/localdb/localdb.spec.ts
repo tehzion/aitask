@@ -31,6 +31,13 @@ test.beforeEach(() => {
   execFileSync('psql', [DB, '-f', '-'], { input: resetSql, stdio: ['pipe', 'pipe', 'pipe'] });
 });
 
+// Makes the database itself refuse every save of one record type, until it is allowed again.
+const allowSaves = () => sql('drop trigger if exists qa_refuse on public.aitask_entities; drop function if exists public.qa_refuse()');
+const refuseSaves = (entityType: string) => sql(`
+  create or replace function public.qa_refuse() returns trigger language plpgsql as $$ begin raise exception 'You do not have permission to make this change.' using errcode = '42501'; end $$;
+  create trigger qa_refuse before insert or update on public.aitask_entities for each row when (new.entity_type = '${entityType}') execute function public.qa_refuse()`);
+test.afterEach(() => { allowSaves(); });
+
 const signIn = async (page: Page, who: string) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(`${who}@local.test`);
@@ -62,7 +69,16 @@ const timed = async <T>(label: string, run: () => Promise<T>) => {
 
 test('PM actions from the team feedback save to Supabase', async ({ page }) => {
   const errors: string[] = [];
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('console', message => { if (message.type() === 'error') errors.push(`${message.text()} ${message.location().url}`); });
+  // On a busy computer the containers' clocks can differ for a moment, so a request
+  // sent right after sign-in is refused once and the app repeats it. Only that reply is ignored.
+  const clockRefusals: string[] = [];
+  page.on('response', async response => {
+    if (response.status() === 401 && /JWT issued at future/.test(await response.text().catch(() => ''))) {
+      clockRefusals.push(response.url());
+      console.log('[info] refused once, sign-in newer than the database clock:', response.url());
+    }
+  });
   await signIn(page, 'pm');
   await page.goto('/clients/CL-qa');
   await expect(page.getByRole('tab', { name: 'Plan & delivery', exact: true })).toBeVisible();
@@ -111,7 +127,9 @@ test('PM actions from the team feedback save to Supabase', async ({ page }) => {
     await expectSettled(page);
   });
   expect(sql(`select data->>'title' from aitask_entities where entity_id='DEL-qa-nov-2'`)).toBe('Reel 2');
-  expect(sql(`select (data->>'visibility')||'|'||(data->>'text') from aitask_entities where entity_type='cycle_comment'`)).toBe('internal|Name corrected from "Social Posts 2" to "Reel 2". Reason: Client asked for a reel');
+  // The note is a second save that starts once the new name is confirmed.
+  await expect.poll(() => sql(`select (data->>'visibility')||'|'||(data->>'text') from aitask_entities where entity_type='cycle_comment'`)).toBe('internal|Name corrected from "Social Posts 2" to "Reel 2". Reason: Client asked for a reel');
+  await expectSettled(page);
 
   // F3: cancel a never-published month and close a finished one.
   await expect(page.getByText('Never started', { exact: true })).toHaveCount(2);
@@ -133,7 +151,81 @@ test('PM actions from the team feedback save to Supabase', async ({ page }) => {
   await expect(page.getByText('Reel 2', { exact: true }).first()).toBeVisible();
   await expectSettled(page);
   // The rollout check starts its database without live updates.
-  expect(errors.filter(text => !/favicon|DevTools|\/realtime\/v1\/websocket/.test(text))).toEqual([]);
+  const unexpected = errors.filter(text => !/favicon|DevTools|\/realtime\/v1\/websocket/.test(text));
+  clockRefusals.forEach(url => {
+    const index = unexpected.findIndex(text => text.includes('401') && text.endsWith(url));
+    if (index >= 0) unexpected.splice(index, 1);
+  });
+  expect(unexpected).toEqual([]);
+});
+
+test('an edit made while the page is still loading in the background is saved', async ({ page }) => {
+  await signIn(page, 'pm');
+  // Wait for the new page to begin, so a request of the last page is not counted.
+  await page.goto('/clients/CL-qa', { waitUntil: 'commit' });
+  // Every workspace load after the one that opens the page arrives late.
+  let loads = 0;
+  await page.route('**/rest/v1/aitask_members*', async route => {
+    loads += 1;
+    if (loads > 1) await new Promise(resolve => setTimeout(resolve, 3000));
+    await route.continue().catch(() => undefined);
+  });
+  await page.getByRole('combobox', { name: 'Link a task: Social Posts 2' }).selectOption({ label: `Loose design task · ${seedDate('2026-11-20')}` });
+  await expect.poll(() => sql(`select data->>'deliverableId' from aitask_entities where entity_id='TASK-qa-loose'`)).toBe('DEL-qa-nov-2');
+  await expectSettled(page);
+  await expect(page.getByRole('combobox', { name: 'Link a task: Social Posts 2' })).toHaveCount(0);
+  expect(sql(`select data->'taskIds' ? 'TASK-qa-loose' from aitask_entities where entity_id='DEL-qa-nov-2'`)).toBe('t');
+});
+
+const notSaved = (page: Page) => page.getByRole('alert').filter({ hasText: /not saved|do not have permission|don't have permission/i }).first();
+const correctName = async (page: Page) => {
+  await page.getByRole('button', { name: 'Correct name: Social Posts 2' }).click();
+  const form = page.getByRole('form', { name: /^Correct name: / });
+  await form.getByLabel('New name').fill('Reel 2');
+  await form.getByLabel('Reason (required)').fill('Client asked for a reel');
+  await form.getByRole('button', { name: 'Save correction' }).click();
+};
+
+test('a task link or new name the database refuses is reported, not shown as saved', async ({ page }) => {
+  await signIn(page, 'pm');
+  await page.goto('/clients/CL-qa');
+  const link = page.getByRole('combobox', { name: 'Link a task: Social Posts 2' });
+  const loose = { label: `Loose design task · ${seedDate('2026-11-20')}` };
+  refuseSaves('task');
+  await link.selectOption(loose);
+  await expect(notSaved(page)).toBeVisible();
+  await expect(page.getByText('Changes saved', { exact: false })).toHaveCount(0);
+  await expect(link).toBeVisible();
+  expect(sql(`select coalesce(data->>'deliverableId','none') from aitask_entities where entity_id='TASK-qa-loose'`)).toBe('none');
+
+  allowSaves();
+  refuseSaves('deliverable');
+  await page.reload();
+  await correctName(page);
+  await expect(notSaved(page)).toBeVisible();
+  await expect(page.getByText('Changes saved', { exact: false })).toHaveCount(0);
+  await expect(page.getByText('Social Posts 2', { exact: true }).first()).toBeVisible();
+  expect(sql(`select data->>'title' from aitask_entities where entity_id='DEL-qa-nov-2'`)).toBe('Social Posts 2');
+  expect(sql(`select count(*) from aitask_entities where entity_type='cycle_comment'`)).toBe('0');
+
+  // Nothing stays stuck: the same link is accepted once the database allows it.
+  allowSaves();
+  await page.reload();
+  await link.selectOption(loose);
+  await expect.poll(() => sql(`select data->>'deliverableId' from aitask_entities where entity_id='TASK-qa-loose'`)).toBe('DEL-qa-nov-2');
+  await expectSettled(page);
+});
+
+test('a refused reason note is reported although the new name is saved', async ({ page }) => {
+  await signIn(page, 'pm');
+  await page.goto('/clients/CL-qa');
+  refuseSaves('cycle_comment');
+  await correctName(page);
+  await expect.poll(() => sql(`select data->>'title' from aitask_entities where entity_id='DEL-qa-nov-2'`)).toBe('Reel 2');
+  await expect(page.getByRole('alert').filter({ hasText: 'the reason note was not saved' })).toContainText('Client asked for a reel');
+  await expect(page.getByText(/reason note is still saving/)).toHaveCount(0);
+  await expect(page.getByText('Reel 2', { exact: true }).first()).toBeVisible();
+  expect(sql(`select count(*) from aitask_entities where entity_type='cycle_comment'`)).toBe('0');
 });
 
 test('a save whose response is lost is retried without duplicating it', async ({ page }) => {

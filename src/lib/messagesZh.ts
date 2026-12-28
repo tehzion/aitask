@@ -135,6 +135,7 @@ export const zhMessages: Record<keyof typeof enMessages, string> = {
   'ui.followRolePermissions': '跟随 {role} 的权限及今后的角色更新。',
   'ui.previewPermissions': '预览保存此选择后将生效的权限。基准：{role}。',
   'ui.nameCorrected': '名称已从“{from}”更正为“{to}”。原因：{reason}',
+  'ui.reasonNoteNotSaved': '新名称已保存，但原因备注未能保存。请重新添加为内部备注：{reason}',
   'delivery.revision': '修订 {used}',
   'delivery.revisionOf': '修订 {used}/{included}',
   'timeline.revisionRound': '第 {count} 轮修改',
