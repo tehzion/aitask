@@ -62,7 +62,16 @@ const timed = async <T>(label: string, run: () => Promise<T>) => {
 
 test('PM actions from the team feedback save to Supabase', async ({ page }) => {
   const errors: string[] = [];
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('console', message => { if (message.type() === 'error') errors.push(`${message.text()} ${message.location().url}`); });
+  // On a busy computer the containers' clocks can differ for a moment, so a request
+  // sent right after sign-in is refused once and the app repeats it. Only that reply is ignored.
+  const clockRefusals: string[] = [];
+  page.on('response', async response => {
+    if (response.status() === 401 && /JWT issued at future/.test(await response.text().catch(() => ''))) {
+      clockRefusals.push(response.url());
+      console.log('[info] refused once, sign-in newer than the database clock:', response.url());
+    }
+  });
   await signIn(page, 'pm');
   await page.goto('/clients/CL-qa');
   await expect(page.getByRole('tab', { name: 'Plan & delivery', exact: true })).toBeVisible();
@@ -111,7 +120,9 @@ test('PM actions from the team feedback save to Supabase', async ({ page }) => {
     await expectSettled(page);
   });
   expect(sql(`select data->>'title' from aitask_entities where entity_id='DEL-qa-nov-2'`)).toBe('Reel 2');
-  expect(sql(`select (data->>'visibility')||'|'||(data->>'text') from aitask_entities where entity_type='cycle_comment'`)).toBe('internal|Name corrected from "Social Posts 2" to "Reel 2". Reason: Client asked for a reel');
+  // The note is a second save that starts once the new name is confirmed.
+  await expect.poll(() => sql(`select (data->>'visibility')||'|'||(data->>'text') from aitask_entities where entity_type='cycle_comment'`)).toBe('internal|Name corrected from "Social Posts 2" to "Reel 2". Reason: Client asked for a reel');
+  await expectSettled(page);
 
   // F3: cancel a never-published month and close a finished one.
   await expect(page.getByText('Never started', { exact: true })).toHaveCount(2);
@@ -133,7 +144,29 @@ test('PM actions from the team feedback save to Supabase', async ({ page }) => {
   await expect(page.getByText('Reel 2', { exact: true }).first()).toBeVisible();
   await expectSettled(page);
   // The rollout check starts its database without live updates.
-  expect(errors.filter(text => !/favicon|DevTools|\/realtime\/v1\/websocket/.test(text))).toEqual([]);
+  const unexpected = errors.filter(text => !/favicon|DevTools|\/realtime\/v1\/websocket/.test(text));
+  clockRefusals.forEach(url => {
+    const index = unexpected.findIndex(text => text.includes('401') && text.endsWith(url));
+    if (index >= 0) unexpected.splice(index, 1);
+  });
+  expect(unexpected).toEqual([]);
+});
+
+test('an edit made while the page is still loading in the background is saved', async ({ page }) => {
+  await signIn(page, 'pm');
+  // Wait for the new page to begin, so a request of the last page is not counted.
+  await page.goto('/clients/CL-qa', { waitUntil: 'commit' });
+  // Every workspace load after the one that opens the page arrives late.
+  let loads = 0;
+  await page.route('**/rest/v1/aitask_members*', async route => {
+    loads += 1;
+    if (loads > 1) await new Promise(resolve => setTimeout(resolve, 3000));
+    await route.continue().catch(() => undefined);
+  });
+  await page.getByRole('combobox', { name: 'Link a task: Social Posts 2' }).selectOption({ label: `Loose design task · ${seedDate('2026-11-20')}` });
+  await expect.poll(() => sql(`select data->>'deliverableId' from aitask_entities where entity_id='TASK-qa-loose'`)).toBe('DEL-qa-nov-2');
+  await expectSettled(page);
+  await expect(page.getByRole('combobox', { name: 'Link a task: Social Posts 2' })).toHaveCount(0);
 });
 
 test('a save whose response is lost is retried without duplicating it', async ({ page }) => {

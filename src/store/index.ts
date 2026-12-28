@@ -768,6 +768,19 @@ let isApplyingNotificationRead = false;
 // Monotonic counter of local workspace mutations. A pull captures it before its
 // network work and refuses to overwrite edits that landed while it was in flight.
 let localMutationEpoch = 0;
+// Opening the app replaces the whole workspace. A second start for the same
+// session (React's development mode starts the app twice) joins the one already
+// running: if it loaded again, its older copy would arrive after the page opened
+// and erase an edit made meanwhile, with nothing left to send or report.
+const joinRunningStart = (start: () => Promise<void>) => {
+  let running: { session: ReturnType<typeof captureWorkspaceSession>; done: Promise<void> } | null = null;
+  return () => {
+    if (running && isWorkspaceSessionCurrent(running.session)) return running.done;
+    const current = { session: captureWorkspaceSession(), done: start().finally(() => { if (running === current) running = null; }) };
+    running = current;
+    return current.done;
+  };
+};
 const legacyDemoTaskIdSet = new Set<string>(legacyDemoTaskIds);
 const retiredDemoUserIdSet = new Set<string>(retiredDemoUserIds);
 const allowedPriorities = new Set<Priority>(['Low', 'Medium', 'High', 'Urgent']);
@@ -1489,7 +1502,7 @@ export const useStore = create<StoreState>()(
       rolePermissions: BUILTIN_BASE_ROLES.map(makeBuiltinRole),
       backend: makeBackendRuntimeState(),
 
-      initializeBackend: async () => {
+      initializeBackend: joinRunningStart(async () => {
         const sessionToken = captureWorkspaceSession();
         const apply: typeof set = (patch) => { if (isWorkspaceSessionCurrent(sessionToken)) set(patch); };
 
@@ -1620,7 +1633,7 @@ export const useStore = create<StoreState>()(
             }
           });
         }
-      },
+      }),
 
       syncBackendNow: async (commandType) => {
         const sessionToken = captureWorkspaceSession();
