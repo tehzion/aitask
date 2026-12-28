@@ -26,7 +26,10 @@ begin
   if v_cycle.entity_id is null then
     raise check_violation using message = 'Month not found.';
   end if;
-  if coalesce(v_cycle.data ->> 'status', 'Draft') not in ('Draft', 'Published') then
+  -- A closed month changes only through aitask_edit_month_services.
+  if coalesce(v_cycle.data ->> 'status', 'Draft') not in ('Draft', 'Published')
+    and not (v_cycle.data ->> 'status' = 'Completed'
+      and coalesce(current_setting('aitask.edit_closed_month', true), '') = p_cycle_id) then
     raise check_violation using message = 'Only an open month can change its services. Reopen it first.';
   end if;
 

@@ -2323,7 +2323,15 @@ export const removeSecureServiceMonth = (cycleId: string, moveToCycleId?: string
   'Reconnect before changing the month.',
 );
 
-/** Edits a running plan; this month takes the change unless a payment is recorded for it. */
+/** Changes one month's services and price; the plan and other months stay as they are. */
+export const editSecureMonthServices = (cycleId: string, data: { serviceItems: ServiceItem[]; discountType: string; discountValue: number; taxRateBps: number }, expectedVersion?: number) => callMonthRpc(
+  'aitask_edit_month_services',
+  { p_cycle_id: cycleId, p_service_items: data.serviceItems, p_discount_type: data.discountType, p_discount_value: data.discountValue, p_tax_rate_bps: data.taxRateBps, p_expected_version: expectedVersion ?? null },
+  "We couldn't save the month. Please try again.",
+  'Reconnect before changing the month.',
+);
+
+/** Edits a running plan; this month takes the change unless it is paid or has its own services or price. */
 export const editSecureRunningPlan = (planId: string, data: { name: string; serviceItems: ServiceItem[]; discountType: string; discountValue: number; taxRateBps: number }) => callMonthRpc(
   'aitask_edit_running_plan',
   { p_plan_id: planId, p_name: data.name, p_service_items: data.serviceItems, p_discount_type: data.discountType, p_discount_value: data.discountValue, p_tax_rate_bps: data.taxRateBps },

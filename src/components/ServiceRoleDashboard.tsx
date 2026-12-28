@@ -9,6 +9,7 @@ import { useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
 import { canLinkTaskDelivery, canViewServicePrices, getClientKey, getDashboardPersona, getOwnedPortfolioClientKeys, getVisibleClientNames, getVisibleProjects, getVisibleTasks, isProjectAssignedToUser } from '../lib/access';
 import { formatMoney } from '../lib/serviceManagement';
+import { planMonthlyMinor } from '../lib/cyclePayments';
 import { getBillingToday } from '../lib/monthlyRecords';
 import { cn, getTodayInputDate, parseOptionalDate } from '../lib/utils';
 import { getRoleWorkSummary } from '../lib/roleWorkSummary';
@@ -194,7 +195,6 @@ const ServiceRoleDashboard = () => {
       : commercialClientKeys.has(getClientKey(item.clientName))
   );
   const activePlans = store.clientPlans.filter(plan => plan.status === 'Active' && inCommercialScope(plan));
-  const contractedMonthly = canSeePrices ? activePlans.reduce((sum, plan) => sum + (store.servicePricingSnapshots.find(item => item.parentType === 'client_plan' && item.parentId === plan.id)?.totalMinor || 0), 0) : 0;
   const delivered = store.deliverables.filter(item => item.status === 'Delivered' && inCommercialScope(item));
   const monthKey = getTodayInputDate(now).slice(0, 7);
   const deliveredThisMonth = delivered.filter(item => item.deliveredAt && getBillingToday(new Date(item.deliveredAt)).startsWith(monthKey)).length;
@@ -221,11 +221,14 @@ const ServiceRoleDashboard = () => {
     };
   }).map(item => ({ ...item, pace: item.currentCycle ? getCyclePace(item.currentCycle, item.delivered + item.ready, item.total, now) : undefined })),
   [activePlans, store.deliverables, store.serviceCycles, visibleTasks, store.users, now]);
+  // A month can have its own price, so the running month counts before the plan.
+  const monthlyValue = new Map(activeCompanies.map(item => [item.plan.id, planMonthlyMinor(item.plan, item.currentCycle || item.draftCycle, store.servicePricingSnapshots)]));
+  const contractedMonthly = canSeePrices ? activePlans.reduce((sum, plan) => sum + (monthlyValue.get(plan.id) || 0), 0) : 0;
   const monthsToTidy = getMonthsToTidy(store.serviceCycles.filter(cycle => commercialClientKeys.has(getClientKey(cycle.clientName))), store.deliverables, getTodayInputDate(now));
   const plansAtRisk = activeCompanies.filter(item => item.pace === 'atRisk' || item.pace === 'missed');
-  const riskSnapshots = plansAtRisk.map(item => store.servicePricingSnapshots.find(snapshot => snapshot.parentType === 'client_plan' && snapshot.parentId === item.plan.id));
-  const riskValue = riskSnapshots.reduce((sum, snapshot) => sum + (snapshot?.totalMinor ?? 0), 0);
-  const riskValueKnown = riskSnapshots.every(Boolean);
+  const riskValues = plansAtRisk.map(item => monthlyValue.get(item.plan.id));
+  const riskValue = riskValues.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  const riskValueKnown = riskValues.every(value => value !== undefined);
   const todayKey = getTodayInputDate(now);
   const unlinkedWork = React.useMemo(() => scopeTasks.filter(task => task.clientId && task.dueDate && task.dueDate.slice(0, 7) === todayKey.slice(0, 7)
     && task.status !== 'Cancelled' && !task.generatedFromDeliverable && !isTaskLinkedToDeliverable(task, store.deliverables)
@@ -281,7 +284,7 @@ const ServiceRoleDashboard = () => {
   if (persona === 'account') return <section className="space-y-5" aria-labelledby="account-workbench-title">
     <WorkbenchHeader id="account-workbench-title" title={t('Accounts')} />
     <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]"><SpotlightMetric label={t('Monthly management value')} value={canSeePrices ? formatMoney(contractedMonthly, 'MYR', locale) : t('Restricted')} icon={WalletCards} detail={<>{activePlans.length} {t(activePlans.length === 1 ? 'active client package.' : 'active client packages.')}</>} /><StatGroup className="grid-cols-3"><CompactStat label={t('Active packages')} value={activePlans.length} icon={UsersRound} /><CompactStat label={t('Contract reminders')} value={renewalPlans.length} icon={CalendarDays} tone="warning" /><CompactStat label={t('Delivered outputs')} value={delivered.length} icon={CheckCircle2} tone="success" /></StatGroup></div>
-    <div className="grid gap-4 xl:grid-cols-2"><Surface className="overflow-hidden"><div className="border-b border-line/70 px-5 py-4"><h3 className="font-semibold text-ink">{t('Plans and renewals')}</h3></div><div className="divide-y divide-line/60">{activePlans.map(plan => { const contractEnd = parseOptionalDate(plan.contractEndDate); return <DataRow key={plan.id} titleI18nSkip={false} descriptionI18nSkip={false} title={<Link to={`/clients/${encodeURIComponent(plan.clientId)}`} className="hover:text-accent"><span data-i18n-skip>{plan.clientName}</span></Link>} description={<><span data-i18n-skip>{plan.name}</span> · {t('renewal')} {contractEnd ? formatLocalizedDate(contractEnd, locale) : t('not set')}</>} action={canSeePrices ? <span className="calm-number text-sm font-semibold text-ink">{formatMoney(store.servicePricingSnapshots.find(item => item.parentId === plan.id)?.totalMinor || 0, 'MYR', locale)}</span> : undefined} />; })}</div></Surface><Surface className="overflow-hidden"><div className="border-b border-line/70 px-5 py-4"><h3 className="font-semibold text-ink">{t('Delivery output by worker')}</h3></div><div className="divide-y divide-line/60">{workers.map(item => <DataRow key={item.user.id} titleI18nSkip={false} descriptionI18nSkip={false} title={<span data-i18n-skip>{item.user.name}</span>} description={<span data-i18n-skip>{item.user.workerType || t('employee')}</span>} action={<span className="calm-number text-xs text-muted">{item.completed} {t('tasks')} · {item.delivered} {t('delivered')}</span>} />)}</div></Surface></div>
+    <div className="grid gap-4 xl:grid-cols-2"><Surface className="overflow-hidden"><div className="border-b border-line/70 px-5 py-4"><h3 className="font-semibold text-ink">{t('Plans and renewals')}</h3></div><div className="divide-y divide-line/60">{activePlans.map(plan => { const contractEnd = parseOptionalDate(plan.contractEndDate); return <DataRow key={plan.id} titleI18nSkip={false} descriptionI18nSkip={false} title={<Link to={`/clients/${encodeURIComponent(plan.clientId)}`} className="hover:text-accent"><span data-i18n-skip>{plan.clientName}</span></Link>} description={<><span data-i18n-skip>{plan.name}</span> · {t('renewal')} {contractEnd ? formatLocalizedDate(contractEnd, locale) : t('not set')}</>} action={canSeePrices ? <span className="calm-number text-sm font-semibold text-ink">{formatMoney(monthlyValue.get(plan.id) || 0, 'MYR', locale)}</span> : undefined} />; })}</div></Surface><Surface className="overflow-hidden"><div className="border-b border-line/70 px-5 py-4"><h3 className="font-semibold text-ink">{t('Delivery output by worker')}</h3></div><div className="divide-y divide-line/60">{workers.map(item => <DataRow key={item.user.id} titleI18nSkip={false} descriptionI18nSkip={false} title={<span data-i18n-skip>{item.user.name}</span>} description={<span data-i18n-skip>{item.user.workerType || t('employee')}</span>} action={<span className="calm-number text-xs text-muted">{item.completed} {t('tasks')} · {item.delivered} {t('delivered')}</span>} />)}</div></Surface></div>
     <React.Suspense fallback={null}><DeliveryReviewPanel /></React.Suspense>
   </section>;
 

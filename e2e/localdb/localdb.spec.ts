@@ -470,3 +470,81 @@ test('a release notice already read is asked about once, not on every page', asy
   expect(asked).toBe(0);
   await later.context().close();
 });
+
+test('each month keeps its own services and price', async ({ page, browser }, testInfo) => {
+  const total = (parent: string) => sql(`select data->>'totalMinor' from aitask_entities where entity_type='service_pricing_snapshot' and data->>'parentId'='${parent}'`);
+  const services = (id: string) => sql(`select string_agg((i->>'name')||' x'||(i->>'quantity'), ', ') from aitask_entities e, jsonb_array_elements(e.data->'serviceItems') i where e.entity_id='${id}'`);
+  await signIn(page, 'pm');
+
+  // Last month: one more service and its own price.
+  await page.goto('/clients/CL-qa?tab=services&cycleId=SC-qa-oct');
+  await page.getByRole('button', { name: 'Edit services and price' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit services and price' });
+  await expect(dialog).toContainText('Only this month changes.');
+  await dialog.getByLabel('Unit price (MYR)').fill('864');
+  await dialog.getByRole('button', { name: 'Add service', exact: true }).click();
+  await dialog.getByLabel('Service name').last().fill('Reels');
+  await dialog.getByLabel('Unit', { exact: true }).last().fill('video');
+  await dialog.getByLabel('Unit price (MYR)').last().fill('1000');
+  await page.screenshot({ path: testInfo.outputPath('month-dialog.png') });
+  await dialog.getByRole('button', { name: 'Save this month' }).click();
+  await expect(page.getByText('This month was updated. Other months were not changed.')).toBeVisible();
+  await expectSettled(page);
+  expect(total('SC-qa-oct')).toBe('272800');
+  expect(services('SC-qa-oct')).toBe('Social Posts x2, Reels x1');
+  expect(services('SC-qa-nov')).toBe('Social Posts x2');
+  expect(services('PLN-qa')).toBe('Social Posts x2');
+  expect(total('SC-qa-nov')).toBe('');
+  // A plan edit would change the running month, so it is not offered here.
+  await page.getByText('Plan settings', { exact: true }).click();
+  await expect(page.getByText('You are viewing another month. Open the current month to edit the running plan.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit plan', exact: true })).toHaveCount(0);
+
+  // This month gets its own price; a later plan edit leaves both months alone.
+  await page.goto('/clients/CL-qa?tab=services&cycleId=SC-qa-nov');
+  await page.getByRole('button', { name: 'Edit services and price' }).click();
+  await dialog.getByLabel('Unit price (MYR)').fill('1500');
+  await dialog.getByRole('button', { name: 'Save this month' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expectSettled(page);
+  await page.getByText('Plan settings', { exact: true }).click();
+  await page.getByRole('button', { name: 'Edit plan', exact: true }).click();
+  const plan = page.getByRole('dialog', { name: 'Edit plan' });
+  await expect(plan).toContainText('This month has its own services and price, so it stays as it is.');
+  await plan.getByLabel('Unit price (MYR)').fill('5');
+  await plan.getByRole('button', { name: 'Save plan' }).click();
+  await expect(page.getByText('Plan updated. This month has its own services and price, so it was not changed.')).toBeVisible();
+  await expectSettled(page);
+  expect([total('SC-qa-oct'), total('SC-qa-nov'), total('PLN-qa')]).toEqual(['272800', '300000', '1000']);
+
+  // The right figures are still there after a reload.
+  await page.reload();
+  await expect(page.getByText('RM 3,000.00').first()).toBeVisible();
+  await page.goto('/clients/CL-qa?tab=services&cycleId=SC-qa-oct');
+  await expect(page.getByText('RM 2,728.00').first()).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('last-month.png'), fullPage: true });
+
+  // The boss sees what the month costs, not the plan's RM 10.
+  const context = await browser.newContext();
+  const boss = await context.newPage();
+  await signIn(boss, 'boss');
+  await boss.goto('/?tab=portfolio');
+  const operations = boss.getByRole('region', { name: /Company operations/ });
+  await expect(operations).toContainText('Contracted monthly value');
+  await expect(operations).toContainText('3,000.00');
+
+  // Both have last month open: the second save is refused, not written over the first.
+  await boss.goto('/clients/CL-qa?tab=services&cycleId=SC-qa-oct');
+  await boss.getByRole('button', { name: 'Edit services and price' }).click();
+  const bossDialog = boss.getByRole('dialog', { name: 'Edit services and price' });
+  await bossDialog.getByLabel('Unit price (MYR)').first().fill('1');
+  await page.getByRole('button', { name: 'Edit services and price' }).click();
+  await dialog.getByLabel('Unit price (MYR)').first().fill('900');
+  await dialog.getByRole('button', { name: 'Save this month' }).click();
+  await expect(dialog).toHaveCount(0);
+  await bossDialog.getByRole('button', { name: 'Save this month' }).click();
+  await expect(bossDialog).toContainText('This month was changed by someone else while you had it open.');
+  await boss.screenshot({ path: testInfo.outputPath('changed-elsewhere.png') });
+  expect(total('SC-qa-oct')).toBe('280000');
+  await context.close();
+});
