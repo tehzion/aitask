@@ -157,6 +157,7 @@ export const enMessages = {
   'ui.followRolePermissions': 'Follow {role} permissions and future role updates.',
   'ui.previewPermissions': 'Preview the permissions that will apply after this choice is saved. Baseline: {role}.',
   'ui.nameCorrected': 'Name corrected from "{from}" to "{to}". Reason: {reason}',
+  'ui.reasonNoteNotSaved': 'The new name is saved, but the reason note was not saved. Add it again as an internal note: {reason}',
   'delivery.revision': 'Revision {used}',
   'delivery.revisionOf': 'Revision {used} of {included}',
   'timeline.revisionRound': 'revision {count}',

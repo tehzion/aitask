@@ -583,11 +583,15 @@ const OperationsClientWorkspace = () => {
     const renamed = await saveAndCommit(result, "deliverable.manage");
     if (!renamed || !result.ok) return false;
     const note = t('ui.nameCorrected', { from: result.previousTitle || '', to: title, reason });
-    const noted = await saveAndCommit(useStore.getState().addCycleComment(cycleId, note, 'internal'), "cycle_comment.manage");
-    // The name is already saved. If the note is still queued (for example the
-    // connection dropped), it is retried automatically; say so instead of
-    // "Changes saved", and do not ask the user to submit it again.
-    if (!noted) setMessage(t('The new name is saved. The reason note is still saving and will finish when the connection is back.'));
+    const added = useStore.getState().addCycleComment(cycleId, note, 'internal');
+    const noted = added.ok ? await runServiceAction(() => store.commitPendingMutation("cycle_comment.manage")) : undefined;
+    // The name is already saved. A refused note will never save by itself: say so
+    // and keep the typed reason readable. If it is only still queued (for example
+    // the connection dropped), it is retried automatically; do not ask the user
+    // to submit it again.
+    if (noted?.ok) setMessage(msg('feedback.changesSaved'), 'success');
+    else if (!added.ok || ['FORBIDDEN', 'VALIDATION', 'NOT_FOUND'].includes(noted?.code || '')) setMessage(t('ui.reasonNoteNotSaved', { reason }));
+    else setMessage(t('The new name is saved. The reason note is still saving and will finish when the connection is back.'));
     return true;
   };
   const generateTaskChain = async (deliverableId: string) => {
