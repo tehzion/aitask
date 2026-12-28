@@ -113,7 +113,7 @@ import {
 import { parseWorkspaceSnapshot, safeAvatarSource, safeHttpsUrl } from '../lib/security';
 import { getTodayInputDate } from '../lib/utils';
 import { migrateLegacyPlanSchedules } from '../lib/monthlyRecords';
-import { type RunningPlanEdit, type RunningPlanEditOutcome } from '../lib/planEdits';
+import { type PlanPricing, type RunningPlanEdit, type RunningPlanEditOutcome } from '../lib/planEdits';
 import { createAccessRefreshCoordinator } from '../lib/accessRefresh';
 import {
   BACKEND_UPGRADE_REQUIRED_MESSAGE,
@@ -465,6 +465,8 @@ export interface StoreState {
   removeServiceMonth: (cycleId: string, moveToCycleId?: string) => Promise<{ ok: boolean; error?: string }>;
   /** Edits a running plan's services and price from this month (PM). */
   editRunningPlan: (planId: string, edit: RunningPlanEdit) => Promise<{ ok: boolean; error?: string; outcome?: RunningPlanEditOutcome }>;
+  /** Changes one month's services and price only; the plan and other months stay as they are (PM). */
+  editMonthServices: (cycleId: string, edit: PlanPricing & { serviceItems: ServiceItem[] }) => Promise<{ ok: boolean; error?: string }>;
   /** Deletes a plan with its revisions and months, unless a payment is recorded (PM). */
   deleteClientPlan: (planId: string) => Promise<{ ok: boolean; error?: string }>;
   /** Adds a one-off add-on to one month (PM). */

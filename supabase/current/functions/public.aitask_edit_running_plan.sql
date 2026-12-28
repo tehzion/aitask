@@ -10,11 +10,11 @@ CREATE OR REPLACE FUNCTION public.aitask_edit_running_plan(p_workspace_id text, 
 AS $function$
 declare
   v_plan public.aitask_entities%rowtype;
-  v_next public.aitask_entities%rowtype;
   v_items jsonb;
   v_pricing jsonb;
   v_month public.aitask_entities%rowtype;
   v_month_items jsonb;
+  v_month_terms jsonb;
   v_today date := (now() at time zone 'Asia/Kuala_Lumpur')::date;
   v_now text := to_char(clock_timestamp() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
   v_command text := current_setting('aitask.command_type', true);
@@ -45,26 +45,15 @@ begin
   perform set_config('aitask.command_type', 'client_plan.edit_running', true);
   perform set_config('aitask.month_edit', 'allowed', true);
 
-  -- A next-month plan copied from this one, and not changed since, follows the edit.
-  select * into v_next from public.aitask_entities
-  where workspace_id = p_workspace_id and entity_type = 'client_plan'
-    and data ->> 'status' = 'Draft' and data ->> 'supersedesPlanId' = p_plan_id
-    and not (data ? 'planDeletedAt')
-  for update;
-  if v_next.entity_id is not null then
-    -- Compared with their real prices: a next-month plan with only a new
-    -- price has been changed too, and keeps it.
-    v_plan_terms := private.aitask_service_price_terms(v_plan);
-    if private.aitask_service_price_terms(v_next) = v_plan_terms then
-      update public.aitask_entities
-      set data = data || jsonb_build_object('serviceItems', private.aitask_unpriced_service_items(v_items),
-        'discountType', v_pricing ->> 'discountType', 'discountValue', 0, 'taxRateBps', 0, 'updatedAt', v_now)
-      where workspace_id = p_workspace_id and entity_type = 'client_plan' and entity_id = v_next.entity_id;
-      perform private.aitask_write_pricing_snapshot(p_workspace_id, v_plan.client_id, 'client_plan', v_next.entity_id, null, v_pricing);
-      v_next_result := 'updated';
-    else
-      v_next_result := 'kept';
-    end if;
+  -- Next month's plan is its own plan: this edit never changes it.
+  v_plan_terms := private.aitask_service_price_terms(v_plan);
+  if exists (
+    select 1 from public.aitask_entities
+    where workspace_id = p_workspace_id and entity_type = 'client_plan'
+      and data ->> 'status' = 'Draft' and data ->> 'supersedesPlanId' = p_plan_id
+      and not (data ? 'planDeletedAt')
+  ) then
+    v_next_result := 'kept';
   end if;
 
   update public.aitask_entities
@@ -83,12 +72,16 @@ begin
   order by ((data ->> 'periodStart')::date > v_today), (data ->> 'periodStart')::date
   limit 1;
   if v_month.entity_id is not null then
+    v_month_terms := private.aitask_service_price_terms(v_month);
     if private.aitask_month_has_payment(p_workspace_id, v_month.entity_id) then
       v_month_result := 'paid';
+    elsif private.aitask_without_addons(v_month_terms) <> v_plan_terms then
+      -- The month was given its own services or price: it keeps them.
+      v_month_result := 'kept';
     else
       -- The month keeps its one-off add-ons, at their own price.
       select v_items || coalesce(jsonb_agg(item), '[]'::jsonb) into v_month_items
-      from jsonb_array_elements(private.aitask_service_price_terms(v_month) -> 'serviceItems') item
+      from jsonb_array_elements(v_month_terms -> 'serviceItems') item
       where coalesce((item ->> 'oneOff')::boolean, false);
       perform private.aitask_set_month_services(p_workspace_id, v_month.entity_id,
         private.aitask_clean_service_items(v_month_items), p_discount_type, coalesce(p_discount_value, 0), p_tax_rate_bps);

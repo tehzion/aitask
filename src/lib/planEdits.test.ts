@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientServicePlan, Deliverable, ServiceCycle, ServiceItem } from '../types';
-import { addMonthAddon, deleteClientPlan, editRunningPlan, planDeletionScope, removeMonthAddon, type PlanEditState } from './planEdits';
+import { addMonthAddon, deleteClientPlan, editMonthServices, editRunningPlan, planDeletionScope, removeMonthAddon, type PlanEditState } from './planEdits';
 
 const now = '2026-12-14T00:00:00.000Z';
 const reel: ServiceItem = { id: 'reel', name: 'Reel', unit: 'video', quantity: 2, unitPriceMinor: 50_000, platforms: ['IG'] };
@@ -68,6 +68,46 @@ describe('editing a running plan from this month', () => {
     const items = edited.value!.state.serviceCycles.find(item => item.id === 'dec')!.serviceItems;
     expect(items.map(item => [item.id, Boolean(item.oneOff)])).toEqual([['reel', false], ['extra', true]]);
     expect(edited.value!.state.clientPlans[0].serviceItems.some(item => item.id === 'extra')).toBe(false);
+  });
+});
+
+describe('each month keeps its own services and price', () => {
+  const none = { discountType: 'none' as const, discountValue: 0, taxRateBps: 0 };
+  const total = (value: PlanEditState, id: string) => value.servicePricingSnapshots.find(item => item.parentId === id)?.totalMinor;
+
+  it('changes one closed month without touching the plan or the running month', () => {
+    const before = state();
+    const result = editMonthServices(before, 'nov', [{ ...reel, unitPriceMinor: 86_400 }], none, now);
+    expect(total(result.value!, 'nov')).toBe(172_800);
+    expect(result.value!.serviceCycles.find(item => item.id === 'dec')).toBe(before.serviceCycles[1]);
+    expect(result.value!.clientPlans).toBe(before.clientPlans);
+    expect(total(result.value!, 'dec')).toBeUndefined();
+  });
+
+  it('opens a closed month again when it gains a delivery', () => {
+    const result = editMonthServices(state(), 'nov', [reel, { ...reel, id: 'post', name: 'Post', quantity: 1 }], none, now);
+    expect(titles(result.value!, 'nov')).toEqual(['Post 1']);
+    expect(result.value!.serviceCycles.find(item => item.id === 'nov')?.status).toBe('Published');
+  });
+
+  it('is refused for a month with a payment', () => {
+    const paid = state({ serviceCyclePayments: [{ id: 'pay', cycleId: 'nov', clientId: 'co', amountMinor: 100, paymentDate: '2026-12-02', createdBy: 'pm', createdAt: now }] });
+    expect(editMonthServices(paid, 'nov', [reel], none, now)).toMatchObject({ ok: false, error: expect.stringContaining('has a payment recorded') });
+  });
+
+  it('a later plan edit leaves a month with its own price alone', () => {
+    const own = editMonthServices(state(), 'dec', [{ ...reel, unitPriceMinor: 70_000 }], none, now).value!;
+    const edited = editRunningPlan(own, 'plan', { name: 'RM3000', serviceItems: [{ ...reel, unitPriceMinor: 10_000 }], ...none }, '2026-12-14', now);
+    expect(edited.value!.outcome.month).toBe('kept');
+    expect(total(edited.value!.state, 'dec')).toBe(140_000);
+    expect(total(edited.value!.state, 'plan')).toBe(20_000);
+  });
+
+  it('a plan edit never rewrites next month’s plan, even an unchanged copy', () => {
+    const next = plan({ id: 'next', status: 'Draft', supersedesPlanId: 'plan' });
+    const edited = editRunningPlan(state({ clientPlans: [plan(), next] }), 'plan', { name: 'RM3000', serviceItems: [{ ...reel, unitPriceMinor: 10_000 }], ...none }, '2026-12-14', now);
+    expect(edited.value!.outcome.nextPlan).toBe('kept');
+    expect(edited.value!.state.clientPlans.find(item => item.id === 'next')).toBe(next);
   });
 });
 

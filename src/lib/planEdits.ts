@@ -18,6 +18,8 @@ export type PlanEditState = {
 export type PlanPricing = Pick<ClientServicePlan, 'discountType' | 'discountValue' | 'taxRateBps'>;
 type Result<T> = { ok: true; value: T; error?: undefined } | { ok: false; error: string; value?: undefined };
 
+export const MONTH_PAID_MESSAGE = 'This month has a payment recorded. Void the payment before changing its services or price.';
+
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
 export const cleanServiceItems = (items: ServiceItem[]): Result<ServiceItem[]> => {
@@ -60,10 +62,10 @@ export const newServiceItem = (prefix = 'SI'): ServiceItem => ({
 });
 
 /** Gives a month a new list of services and price, as the server's aitask_set_month_services does. */
-export const setMonthServices = <S extends PlanEditState>(state: S, cycleId: string, items: ServiceItem[], pricing: PlanPricing, now: string): Result<S> => {
+export const setMonthServices = <S extends PlanEditState>(state: S, cycleId: string, items: ServiceItem[], pricing: PlanPricing, now: string, allowClosed = false): Result<S> => {
   const cycle = state.serviceCycles.find(item => item.id === cycleId);
   if (!cycle) return fail('Month not found.');
-  if (cycle.status !== 'Draft' && cycle.status !== 'Published') return fail('Only an open month can change its services. Reopen it first.');
+  if (cycle.status !== 'Draft' && cycle.status !== 'Published' && !(allowClosed && cycle.status === 'Completed')) return fail('Only an open month can change its services. Reopen it first.');
   // Only services that are removed or get a new quantity change their deliveries.
   const quantity = new Map(items.map(item => [item.id, item.quantity]));
   const oldQuantity = new Map(cycle.serviceItems.map(item => [item.id, item.quantity]));
@@ -138,8 +140,14 @@ const writePlanPricing = (snapshots: ServicePricingSnapshot[], plan: ClientServi
   return existing ? snapshots.map(item => item.id === existing.id ? snapshot : item) : [...snapshots, snapshot];
 };
 
+/** True once a month was given services or a price of its own; its one-off add-ons do not count. */
+export const monthHasOwnTerms = (month: ServiceCycle, plan: ClientServicePlan) => {
+  const terms = (value: ServiceCycle | ClientServicePlan) => JSON.stringify([value.serviceItems.filter(item => !item.oneOff), value.discountType, value.discountValue, value.taxRateBps]);
+  return terms(month) !== terms(plan);
+};
+
 export type RunningPlanEdit = PlanPricing & { name: string; serviceItems: ServiceItem[] };
-export type RunningPlanEditOutcome = { month: 'updated' | 'paid' | 'none'; monthId?: string; nextPlan: 'updated' | 'kept' | 'none' };
+export type RunningPlanEditOutcome = { month: 'updated' | 'paid' | 'kept' | 'none'; monthId?: string; nextPlan: 'kept' | 'none' };
 
 /** Edits a running plan from this month, as aitask_edit_running_plan does. */
 export const editRunningPlan = <S extends PlanEditState>(state: S, planId: string, edit: RunningPlanEdit, today: string, now: string): Result<{ state: S; outcome: RunningPlanEditOutcome }> => {
@@ -154,25 +162,12 @@ export const editRunningPlan = <S extends PlanEditState>(state: S, planId: strin
   const items = cleaned.value.map(item => { const copy = { ...item }; delete copy.oneOff; return copy; });
   const pricing: PlanPricing = { discountType: edit.discountType, discountValue: edit.discountType === 'none' ? 0 : edit.discountValue, taxRateBps: edit.taxRateBps };
 
-  let next: S = state;
-  let nextPlan: RunningPlanEditOutcome['nextPlan'] = 'none';
-  const follower = state.clientPlans.find(item => item.status === 'Draft' && item.supersedesPlanId === planId);
-  if (follower) {
-    const unchanged = JSON.stringify(follower.serviceItems) === JSON.stringify(plan.serviceItems)
-      && follower.discountType === plan.discountType && follower.discountValue === plan.discountValue && follower.taxRateBps === plan.taxRateBps;
-    nextPlan = unchanged ? 'updated' : 'kept';
-    if (unchanged) {
-      next = {
-        ...next,
-        clientPlans: next.clientPlans.map(item => item.id === follower.id ? { ...item, serviceItems: items, ...pricing, updatedAt: now } : item),
-        servicePricingSnapshots: writePlanPricing(next.servicePricingSnapshots, follower, items, pricing, now),
-      };
-    }
-  }
-  next = {
-    ...next,
-    clientPlans: next.clientPlans.map(item => item.id === planId ? { ...item, name: edit.name.trim(), serviceItems: items, ...pricing, updatedAt: now } : item),
-    servicePricingSnapshots: writePlanPricing(next.servicePricingSnapshots, plan, items, pricing, now),
+  // Next month's plan is its own plan: this edit never changes it.
+  const nextPlan: RunningPlanEditOutcome['nextPlan'] = state.clientPlans.some(item => item.status === 'Draft' && item.supersedesPlanId === planId) ? 'kept' : 'none';
+  const next: S = {
+    ...state,
+    clientPlans: state.clientPlans.map(item => item.id === planId ? { ...item, name: edit.name.trim(), serviceItems: items, ...pricing, updatedAt: now } : item),
+    servicePricingSnapshots: writePlanPricing(state.servicePricingSnapshots, plan, items, pricing, now),
   };
 
   const month = monthForPlanEdit(state.serviceCycles, planId, today);
@@ -180,11 +175,31 @@ export const editRunningPlan = <S extends PlanEditState>(state: S, planId: strin
   if (hasActivePayment(state.serviceCyclePayments, new Set([month.id]))) {
     return { ok: true, value: { state: next, outcome: { month: 'paid', monthId: month.id, nextPlan } } };
   }
+  if (monthHasOwnTerms(month, plan)) {
+    return { ok: true, value: { state: next, outcome: { month: 'kept', monthId: month.id, nextPlan } } };
+  }
   const monthItems = cleanServiceItems([...items, ...month.serviceItems.filter(item => item.oneOff)]);
   if (!monthItems.ok) return fail(monthItems.error ?? '');
   const updated = setMonthServices(next, month.id, monthItems.value, pricing, now);
   if (!updated.ok) return fail(updated.error ?? '');
   return { ok: true, value: { state: updated.value, outcome: { month: 'updated', monthId: month.id, nextPlan } } };
+};
+
+/** Changes one month's services and price, as aitask_edit_month_services does. The plan and the other months stay as they are. */
+export const editMonthServices = <S extends PlanEditState>(state: S, cycleId: string, items: ServiceItem[], pricing: PlanPricing, now: string): Result<S> => {
+  const cycle = state.serviceCycles.find(value => value.id === cycleId);
+  if (!cycle) return fail('Month not found.');
+  if (cycle.status === 'Cancelled') return fail('This month has been removed.');
+  if (hasActivePayment(state.serviceCyclePayments, new Set([cycleId]))) return fail(MONTH_PAID_MESSAGE);
+  const cleaned = cleanServiceItems(items);
+  if (!cleaned.ok) return fail(cleaned.error ?? '');
+  const pricingError = checkPlanPricing(pricing);
+  if (pricingError) return fail(pricingError);
+  const updated = setMonthServices(state, cycleId, cleaned.value, pricing, now, true);
+  if (!updated.ok || cycle.status !== 'Completed') return updated;
+  // A closed month that gains a delivery is open again, as the database does.
+  const open = updated.value.deliverables.some(item => item.cycleId === cycleId && item.status !== 'Delivered');
+  return open ? { ok: true, value: { ...updated.value, serviceCycles: updated.value.serviceCycles.map(item => item.id === cycleId ? { ...item, status: 'Published' } : item) } } : updated;
 };
 
 export const addMonthAddon = <S extends PlanEditState>(state: S, cycleId: string, item: ServiceItem, now: string): Result<S> => {

@@ -12,34 +12,40 @@ import { useToastStore } from '../store/useToastStore';
 import { useI18n } from './I18nProvider';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { calculatePlanTotalMinor, formatMoney } from '../lib/serviceManagement';
-import { checkPlanPricing, cleanServiceItems, monthForPlanEdit, newServiceItem } from '../lib/planEdits';
+import { checkPlanPricing, cleanServiceItems, monthForPlanEdit, monthHasOwnTerms, newServiceItem } from '../lib/planEdits';
 import { getBillingToday } from '../lib/monthlyRecords';
-import { formatLocalizedDate } from '../lib/i18n';
+import { formatLocalizedDate, formatLocalizedDateRange } from '../lib/i18n';
 import { parseOptionalDate } from '../lib/utils';
-import type { ClientServicePlan, ServiceItem } from '../types';
+import type { ClientServicePlan, ServiceCycle, ServiceItem } from '../types';
 
-/** Edits a running plan's services and price; the change applies from this month. */
-const EditRunningPlanModal: React.FC<{ plan: ClientServicePlan; onClose: () => void }> = ({ plan, onClose }) => {
+type Props = { onClose: () => void } & ({ plan: ClientServicePlan; onlyMonth?: undefined } | { onlyMonth: ServiceCycle; plan?: undefined });
+
+/** Edits the services and price of a running plan, from this month, or of one month only. */
+const EditRunningPlanModal: React.FC<Props> = ({ plan, onlyMonth, onClose }) => {
+  const source: ServiceCycle | ClientServicePlan = onlyMonth || plan!;
+  const planName = plan?.name || '';
   const { t, locale } = useI18n();
   const titleId = React.useId();
   const editRunningPlan = useStore(state => state.editRunningPlan);
-  const month = useStore(state => monthForPlanEdit(state.serviceCycles, plan.id, getBillingToday()));
+  const editMonthServices = useStore(state => state.editMonthServices);
+  const month = useStore(state => plan && monthForPlanEdit(state.serviceCycles, plan.id, getBillingToday()));
   const monthPaid = useStore(state => Boolean(month) && state.serviceCyclePayments.some(payment => payment.cycleId === month!.id && !payment.voidedAt));
-  const [name, setName] = React.useState(plan.name);
-  const [items, setItems] = React.useState<ServiceItem[]>(() => plan.serviceItems.map(item => ({ ...item, platforms: [...item.platforms] })));
-  const [discountType, setDiscountType] = React.useState(plan.discountType);
-  const [discountValue, setDiscountValue] = React.useState(plan.discountValue);
-  const [taxRateBps, setTaxRateBps] = React.useState(plan.taxRateBps);
+  const monthOwn = Boolean(plan && month && !monthPaid && monthHasOwnTerms(month, plan));
+  const [name, setName] = React.useState(planName);
+  const [items, setItems] = React.useState<ServiceItem[]>(() => source.serviceItems.map(item => ({ ...item, platforms: [...item.platforms] })));
+  const [discountType, setDiscountType] = React.useState(source.discountType);
+  const [discountValue, setDiscountValue] = React.useState(source.discountValue);
+  const [taxRateBps, setTaxRateBps] = React.useState(source.taxRateBps);
   const [error, setError] = React.useState('');
   const [saving, setSaving] = React.useState(false);
   const mounted = React.useRef(false);
   React.useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const dirty = name !== plan.name || JSON.stringify(items) !== JSON.stringify(plan.serviceItems)
-    || discountType !== plan.discountType || discountValue !== plan.discountValue || taxRateBps !== plan.taxRateBps;
+  const dirty = name !== planName || JSON.stringify(items) !== JSON.stringify(source.serviceItems)
+    || discountType !== source.discountType || discountValue !== source.discountValue || taxRateBps !== source.taxRateBps;
   useUnsavedChanges(saving || dirty);
   const requestClose = async () => { if (!saving && (!dirty || await confirmDiscard(t))) onClose(); };
   const dateLabel = (value: string) => { const date = parseOptionalDate(value); return date ? formatLocalizedDate(date, locale) : value; };
-  const before = calculatePlanTotalMinor(plan.serviceItems, plan.discountType, plan.discountValue, plan.taxRateBps).total;
+  const before = calculatePlanTotalMinor(source.serviceItems, source.discountType, source.discountValue, source.taxRateBps).total;
   const after = calculatePlanTotalMinor(items, discountType, discountType === 'none' ? 0 : discountValue, taxRateBps).total;
   const updateItem = (id: string, patch: Partial<ServiceItem>) => setItems(current => current.map(item => item.id === id ? { ...item, ...patch } : item));
 
@@ -47,20 +53,30 @@ const EditRunningPlanModal: React.FC<{ plan: ClientServicePlan; onClose: () => v
     event.preventDefault();
     if (saving) return;
     const checked = cleanServiceItems(items);
-    const problem = !name.trim() ? 'Give the plan a name.' : checked.error || checkPlanPricing({ discountType, discountValue, taxRateBps });
+    const problem = plan && !name.trim() ? 'Give the plan a name.' : checked.error || checkPlanPricing({ discountType, discountValue, taxRateBps });
     if (problem) { setError(t(problem)); return; }
     setError('');
     setSaving(true);
     try {
-      const result = await editRunningPlan(plan.id, { name, serviceItems: items, discountType, discountValue: discountType === 'none' ? 0 : discountValue, taxRateBps });
+      const terms = { serviceItems: items, discountType, discountValue: discountType === 'none' ? 0 : discountValue, taxRateBps };
+      if (onlyMonth) {
+        const saved = await editMonthServices(onlyMonth.id, terms);
+        if (!mounted.current) return;
+        if (!saved.ok) { setError(t(saved.error || 'Unable to save this change.')); return; }
+        useToastStore.getState().addToast(t('This month was updated. Other months were not changed.'), 'success');
+        onClose();
+        return;
+      }
+      const result = await editRunningPlan(plan.id, { name, ...terms });
       if (!mounted.current) return;
       if (!result.ok) { setError(t(result.error || 'Unable to save this change.')); return; }
       const outcome = result.outcome;
       const note = outcome?.month === 'paid'
         ? 'Plan updated. This month has a payment recorded, so it keeps its price; the change starts next month.'
+        : outcome?.month === 'kept' ? 'Plan updated. This month has its own services and price, so it was not changed.'
         : outcome?.month === 'updated' ? 'Plan updated, including this month.' : 'Plan updated.';
       useToastStore.getState().addToast(t(note), 'success');
-      if (outcome?.nextPlan === 'kept') useToastStore.getState().addToast(t('Next month’s plan was already changed, so it was left as it is. Check it before it starts.'), 'info');
+      if (outcome?.nextPlan === 'kept') useToastStore.getState().addToast(t('Next month’s plan was not changed. Check it before it starts.'), 'info');
       onClose();
     } finally {
       if (mounted.current) setSaving(false);
@@ -71,11 +87,15 @@ const EditRunningPlanModal: React.FC<{ plan: ClientServicePlan; onClose: () => v
     <ModalShell labelledBy={titleId} onClose={requestClose} panelClassName="max-w-3xl">
       <header className="flex items-start justify-between gap-4 border-b border-line px-5 pb-5 pt-6 sm:px-6">
         <div>
-          <p className="calm-eyebrow">{t('Running plan')}</p>
-          <h2 id={titleId} className="mt-1 text-xl font-semibold tracking-tight text-ink">{t('Edit plan')}</h2>
+          <p className="calm-eyebrow">{t(onlyMonth ? 'One month only' : 'Running plan')}</p>
+          <h2 id={titleId} className="mt-1 text-xl font-semibold tracking-tight text-ink">{t(onlyMonth ? 'Edit services and price' : 'Edit plan')}</h2>
           <p className="mt-1 max-w-prose text-sm leading-6 text-muted">
-            {month
-              ? monthPaid
+            {onlyMonth
+              ? <><span data-i18n-skip>{formatLocalizedDateRange(onlyMonth.periodStart, onlyMonth.periodEnd, locale)}</span> · {t('Only this month changes. The plan and other months stay as they are.')}</>
+              : month
+              ? monthOwn
+                ? <>{t('This month has its own services and price, so it stays as it is. Edit that month to change it.')}</>
+                : monthPaid
                 ? <>{t('This month has a payment recorded, so it keeps its price. The change starts next month.')}</>
                 : <>{t('The change applies from this month')} (<span data-i18n-skip>{dateLabel(month.periodStart)} – {dateLabel(month.periodEnd)}</span>). {t('Earlier months keep their price.')}</>
               : t('The change applies from the next month. Earlier months keep their price.')}
@@ -85,14 +105,14 @@ const EditRunningPlanModal: React.FC<{ plan: ClientServicePlan; onClose: () => v
       </header>
       <form onSubmit={event => void save(event)}>
         <div className="space-y-5 p-5 sm:p-6">
-          <label className="block text-sm font-medium text-ink">{t('Plan name')}
+          {plan && <label className="block text-sm font-medium text-ink">{t('Plan name')}
             <input required maxLength={160} data-i18n-skip disabled={saving} className={`${inputBase} mt-1.5`} value={name} onChange={event => setName(event.target.value)} />
-          </label>
+          </label>}
           <div className="divide-y divide-line rounded-control border border-line">
             {items.map((item, index) => (
               <fieldset key={item.id} className="space-y-3 p-4" aria-label={`${t('Service item')} ${index + 1}`}>
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-semibold text-ink">{t('Service item')} {index + 1}</p>
+                  <p className="text-sm font-semibold text-ink">{t('Service item')} {index + 1}{item.oneOff && <> · {t('Add-on')}</>}</p>
                   <Button variant="secondary" disabled={saving || items.length === 1} onClick={() => setItems(current => current.filter(value => value.id !== item.id))} aria-label={`${t('Remove service')}: ${item.name || index + 1}`}>{t('Remove')}</Button>
                 </div>
                 <ServiceItemFields item={item} disabled={saving} onChange={patch => updateItem(item.id, patch)} />
@@ -119,7 +139,7 @@ const EditRunningPlanModal: React.FC<{ plan: ClientServicePlan; onClose: () => v
         </div>
         <div className={`${modalFooter} px-5 pb-5 sm:px-6`}>
           <Button type="button" variant="secondary" disabled={saving} onClick={requestClose}>{t('Cancel')}</Button>
-          <Button type="submit" disabled={saving || !dirty}>{t(saving ? 'Saving…' : 'Save plan')}</Button>
+          <Button type="submit" disabled={saving || !dirty}>{t(saving ? 'Saving…' : onlyMonth ? 'Save this month' : 'Save plan')}</Button>
         </div>
       </form>
     </ModalShell>

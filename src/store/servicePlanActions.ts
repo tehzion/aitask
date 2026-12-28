@@ -35,6 +35,7 @@ import { shouldUseSecureSupabase } from '../lib/supabaseClient';
 import {
   addSecureMonthAddon,
   deleteSecureClientPlan,
+  editSecureMonthServices,
   editSecureRunningPlan,
   removeSecureMonthAddon,
   removeSecureServiceMonth,
@@ -44,6 +45,7 @@ import {
 import {
   addMonthAddon as addMonthAddonState,
   deleteClientPlan as deleteClientPlanState,
+  editMonthServices as editMonthServicesState,
   editRunningPlan as editRunningPlanState,
   removeMonthAddon as removeMonthAddonState,
 } from '../lib/planEdits';
@@ -69,6 +71,7 @@ export type ServicePlanActions = Pick<StoreState,
   | 'updateServiceMonthDates'
   | 'removeServiceMonth'
   | 'editRunningPlan'
+  | 'editMonthServices'
   | 'deleteClientPlan'
   | 'addMonthAddon'
   | 'removeMonthAddon'
@@ -516,13 +519,32 @@ export const createServicePlanActions = ({ set, get, isWorkspaceMutationLocked, 
       const month = result.data?.month;
       const nextPlan = result.data?.nextPlan;
       return { ok: true, outcome: {
-        month: month === 'updated' || month === 'paid' ? month : 'none',
+        month: month === 'updated' || month === 'paid' || month === 'kept' ? month : 'none',
         monthId: typeof result.data?.monthId === 'string' ? result.data.monthId : undefined,
-        nextPlan: nextPlan === 'updated' || nextPlan === 'kept' ? nextPlan : 'none',
+        nextPlan: nextPlan === 'kept' ? nextPlan : 'none',
       } };
     }
     set(checked.value.state);
     return { ok: true, outcome: checked.value.outcome };
+  },
+
+  editMonthServices: async (cycleId, edit) => {
+    const state = get();
+    if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
+    if (!canEditClientPlans(state.currentUser, state.rolePermissions)) return { ok: false, error: PLAN_EDIT_ROLE_MESSAGE };
+    const cycle = state.serviceCycles.find(value => value.id === cycleId);
+    if (!cycle) return { ok: false, error: 'Month not found.' };
+    if (!isServiceClientInScope(state, cycle.clientId)) return { ok: false, error: serviceClientScopeError };
+    const checked = editMonthServicesState(state, cycleId, edit.serviceItems, edit, new Date().toISOString());
+    if (!checked.ok) return checked;
+    if (shouldUseSecureSupabase()) {
+      const result = await editSecureMonthServices(cycleId, edit);
+      if (!result.ok) return result;
+      await get().pullBackendNow({ force: true, silent: true });
+      return { ok: true };
+    }
+    set(checked.value);
+    return { ok: true };
   },
 
   deleteClientPlan: async (planId) => {
