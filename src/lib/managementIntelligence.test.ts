@@ -182,6 +182,10 @@ describe('management intelligence', () => {
   });
 
   it('keeps shared workload aggregate and labels deadline pressure as estimated', () => {
+    const shared = getSharedEmployeeWorkload(
+      [task('shared', 'a', { assignedTo: 'staff-a', secondaryAssigneeId: 'staff-b', dueDate: '2026-10-01' })],
+      [user('staff-a', 'Staff', 'Staff A'), user('staff-b', 'Staff', 'Staff B')], now);
+    expect(shared.map(person => [person.open, person.overdue])).toEqual([[1, 1], [1, 1]]);
     const summaries = getSharedEmployeeWorkload(
       [task('one', 'a', { assignedTo: 'staff-a', dueDate: '2026-10-22' }), task('two', 'b', { assignedTo: 'staff-a', dueDate: '2026-10-23' })],
       [user('staff-a', 'Staff', 'Staff A')],

@@ -12,7 +12,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
 import type { Task } from '../types';
-import { getDashboardPersona, getVisibleTasks, isDepartmentScopedUser, isHodUser, canCreateTasksFromAnywhere } from '../lib/access';
+import { FinanceBriefing } from './FinanceBriefing';
+import { canViewAllTasks, canAccessPath, canViewServicePrices, getDashboardPersona, getVisibleTasks, isDepartmentScopedUser, isHodUser, canCreateTasksFromAnywhere } from '../lib/access';
 import { buildStaffWorkQueue, getHodScopeTasks, getLatestRevisionNote, getUnavailableTaskDependencyCount, type HodWorkScope, getStaffBucketLabel, getStaffFocusTask, isStaffGuidedActionEnabled, isTaskWaitingOnEarlierSteps, type StaffWorkBucketKey } from '../lib/staffWorkspace';
 import { getMemberDepartments, isMemberInDepartment } from '../lib/departments';
 import { getTeamWorkloadSummaries, isTaskOpen } from '../lib/taskReporting';
@@ -150,13 +151,15 @@ const StaffMyWork: React.FC = () => {
   const [chosenBucket, setChosenBucket] = usePageMemory<{ scope: string; bucket: StaffWorkBucketKey } | null>('work-bucket', null);
   const activeBucket = chosenBucket?.scope === scope ? chosenBucket.bucket : defaultBucket;
 
-  const { blockedCount, unavailableDependencyTaskCount, assignedClientCount, activePlanCount, renewals, renewalPlans, linkedOutputs, dueToday, waitingReview, revisions } = React.useMemo(
+  const { overdueTasks, todayTasks, blockedCount, unavailableDependencyTaskCount, assignedClientCount, activePlanCount, renewals, renewalPlans, linkedOutputs, dueToday, waitingReview, revisions } = React.useMemo(
     () => getStaffDashboardMetrics(tasks, accessibleTasks, clientPlans, todayDate, clients),
     [accessibleTasks, clientPlans, clients, tasks, todayDate],
   );
   const contextUnavailableDependencyTaskCount = isDepartmentLead
     ? departmentTasks.filter(task => getUnavailableTaskDependencyCount(task, accessibleTasks) > 0).length
     : unavailableDependencyTaskCount;
+  const [deadlinesOpen, setDeadlinesOpen] = React.useState(false);
+  const finance = currentUser?.role === 'Staff' && isMemberInDepartment(currentUser, 'Account & Finance');
   const persona = getDashboardPersona(currentUser);
   // Department leads get these counts from the queues and the people list.
   const roleInsight = isDepartmentLead
@@ -287,6 +290,15 @@ const StaffMyWork: React.FC = () => {
 
       </div>
 
+      {finance && canAccessPath(currentUser, '/reports', rolePermissions) && canViewServicePrices(currentUser, rolePermissions) && <FinanceBriefing />}
+      {(overdueTasks.length + todayTasks.length > 0) && <details onToggle={event => setDeadlinesOpen(event.currentTarget.open)} className="rounded-control border border-line p-4 text-sm">
+        <summary className="cursor-pointer font-semibold">{t('Deadline reminders')} · {t('Overdue')} ({overdueTasks.length}) · {t('Due today')} ({todayTasks.length})</summary>
+        {deadlinesOpen && [...overdueTasks, ...todayTasks].sort((a,b) => a.dueDate.localeCompare(b.dueDate)).map(task =>
+          <button key={task.id} type="button" onClick={() => openTask(task.id)} className="mt-1 flex w-full flex-wrap gap-2 border-t border-line py-3 text-left hover:underline">
+            <span className="tabular-nums">{task.dueDate.slice(0,10)}</span>
+            <span data-i18n-skip className="min-w-0 break-words">{task.clientName} · {task.title}</span>
+          </button>)}
+      </details>}
       {roleInsight && <Surface variant="inset" className="overflow-hidden" aria-labelledby="staff-role-context">
         <div className="px-5 py-4"><h2 id="staff-role-context" className="font-semibold text-ink">{roleInsight.title}</h2></div>
         <div className="grid grid-cols-3 divide-x divide-line border-t border-line bg-surface/60">
@@ -323,7 +335,7 @@ const StaffMyWork: React.FC = () => {
       </section>}
 
       <div className="flex flex-wrap items-center gap-4 text-sm">
-        <Link to="/calendar" className="inline-flex min-h-11 items-center gap-2 font-semibold text-ink hover:text-accent hover:underline"><CalendarDays className="h-4 w-4" aria-hidden="true" />{t('Open schedule')}</Link>
+        {canAccessPath(currentUser, '/calendar', rolePermissions) && <Link to="/calendar" className="inline-flex min-h-11 items-center gap-2 font-semibold text-ink hover:text-accent hover:underline"><CalendarDays className="h-4 w-4" aria-hidden="true" />{finance && canViewAllTasks(currentUser, rolePermissions) ? t('Team schedule') : t('Open schedule')}</Link>}
         {revisions > 0 && <span className="inline-flex items-center gap-2 text-amber-700"><RotateCcw className="h-4 w-4" />{t(`${revisions} active revision${revisions === 1 ? '' : 's'}`)}</span>}
       </div>
     </div>

@@ -4,7 +4,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { useBillingToday } from '../hooks/useBillingToday';
 import { PaymentFollowup } from './PaymentFollowup';
 import { usePaymentFollowups } from '../hooks/usePaymentFollowups';
-import { canManageServiceCycles, canOpenServiceClient } from '../lib/access';
+import { isMemberInDepartment } from '../lib/departments';
+import { canViewServicePrices, canManageServiceCycles, canOpenServiceClient } from '../lib/access';
 import { billingStatusLabels, getBillingGroups, getBillingReminders, getBillingRows, getBillingTotals, type BillingRow } from '../lib/billingReports';
 import { formatLocalizedDate } from '../lib/i18n';
 import { formatMoney } from '../lib/serviceManagement';
@@ -104,8 +105,16 @@ export default function MonthlyBillingReport() {
   });
   const summary = getBillingTotals(monthRows);
   const groups = getBillingGroups(monthRows);
-  const feed = usePaymentFollowups(view === 'reminders' && currentUser?.role === 'Project Manager');
-  const followupProps = currentUser?.role === 'Project Manager' ? { feed, today: billingToday, editable: canManageServiceCycles(currentUser, rolePermissions) } : {};
+  const showHistory = currentUser && currentUser.role !== 'Client' && canViewServicePrices(currentUser, rolePermissions)
+    && (currentUser.role === 'Project Manager' || isMemberInDepartment(currentUser, 'Account & Finance'));
+  const feed = usePaymentFollowups(view === 'reminders' && !!showHistory);
+  const { hash } = useLocation();
+  React.useEffect(() => {
+    if (view === 'reminders' && hash === '#older-reminders-title') {
+      document.getElementById('older-reminders-title')?.scrollIntoView({ block: 'center' });
+    }
+  }, [view, hash, feed.ready]);
+  const followupProps = showHistory ? { feed, today: billingToday, editable: canManageServiceCycles(currentUser, rolePermissions) } : {};
   const reminders = getBillingReminders(companyRows, month, billingToday);
   const money = (amount: number) => formatMoney(amount, 'MYR', locale);
   const focusInvoices = () => requestAnimationFrame(() => invoiceList.current?.focus());

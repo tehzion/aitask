@@ -2,7 +2,7 @@ import type { ClientProfile, Deliverable, Project, ServiceCyclePayment, Task, Us
 import { getBillingTotals, type BillingRow } from './billingReports';
 import { dayGap, paymentAttention, type Followup } from './paymentAttention';
 import { getBillingToday } from './monthlyRecords';
-import { getClientKey, isProjectAssignedToUser } from './access';
+import { managerPortfolios } from './managerPortfolio';
 import { completionDate } from './influencerMonth';
 import { isTaskOverdue } from './taskReporting';
 import { parseISO } from 'date-fns/parseISO';
@@ -40,24 +40,13 @@ export function cashTrend(rows: BillingRow[], payments: ServiceCyclePayment[], e
 
 export function managerPerformance(users: User[], clients: ClientProfile[], projects: Project[], tasks: Task[], rows: BillingRow[], month: string, today: string, deliverables: Deliverable[]) {
   const managers = users.filter(u => u.role === 'Project Manager' && !u.isSuperAdmin && !u.directoryOnly);
-  // Only use a legacy display name when it identifies exactly one company.
-  const byName = new Map<string, string | undefined>();
-  for (const client of clients) {
-    const name = getClientKey(client.clientName);
-    if (name) byName.set(name, byName.has(name) ? undefined : client.id);
-  }
-  const clientId = (project: Project) => project.clientId || byName.get(getClientKey(project.clientName));
-  const linked = new Set(projects.map(clientId));
+  const portfolio = managerPortfolios(clients, projects);
   const deliveries = deliverables.filter(d => d.status === 'Delivered' && d.deliveredAt && Number.isFinite(Date.parse(d.deliveredAt))
     && getBillingToday(new Date(d.deliveredAt)).startsWith(month + '-'));
   const now = parseISO(today);
   return managers.map(member => {
-    const owned = projects.filter(p => isProjectAssignedToUser(member,p));
-    const projectIds = new Set(owned.map(p => p.id));
-    const ids = new Set(owned.map(clientId));
-    const companies = clients.filter(c => ids.has(c.id) || (!linked.has(c.id) && c.createdBy === member.id));
-    const clientIds = new Set(companies.map(c => c.id));
-    const work = tasks.filter(task => task.projectId && projectIds.has(task.projectId));
+    const { owned, companies, clientIds, includesTask } = portfolio(member);
+    const work = tasks.filter(includesTask);
     return {
       member, companies, active: owned.filter(p => projectStatus(p) === 'Active').length,
       delivered: deliveries.filter(d => clientIds.has(d.clientId)).length,

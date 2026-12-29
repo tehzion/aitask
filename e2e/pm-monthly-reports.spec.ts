@@ -197,6 +197,11 @@ test('Boss reviews two portfolios, billing and influencer work', async ({ page }
   await expect(overview.getByText(/^Project Manager Demo · /)).toBeVisible();
   await overview.getByLabel('Follow-up status').selectOption('missing');
   await expect(overview.getByText(/Collection follow-up/)).toContainText('(1)');
+  await overview.getByRole('button', { name: 'All ages' }).click();
+  await overview.getByLabel('Collection owner').selectOption('unassigned');
+  await expect(overview.getByText(/Matching balance/)).toContainText('3,000.00');
+  await expect(overview.getByRole('link', { name: /Foreign Billing Co.*2026-12-01/ })).toBeVisible();
+  await expect(overview.getByRole('link', { name: /PM Billing Co.*2026-11-01/ })).toHaveCount(0);
   await overview.getByText(/Management alerts/).click();
   await expect(overview.getByRole('link', { name: /Renewal risk.*2026-12-26/ })).toBeVisible();
   await expect(overview.getByRole('link', { name: /31\+ days.*1,200/ })).toBeVisible();
@@ -216,4 +221,44 @@ test('Boss reviews two portfolios, billing and influencer work', async ({ page }
   const influencer = page.getByRole('region', { name: 'Influencer project task record' });
   await expect(influencer).toContainText('Foreign project task');
   await expect(influencer).toContainText('Approve creator draft');
+});
+
+test('Finance sees scoped balances only with price access and keeps read-only follow-ups', async ({page}) => {
+  await seedPortfolio(page);
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const { enablePasswordResetBypass } = await import('/src/lib/auth.ts');
+    const state = useStore.getState();
+    const staff = state.users.find(user => user.name === 'Staff Demo')!;
+    enablePasswordResetBypass(staff.id);
+    localStorage.setItem('aitask:release-notice:2026-11-start-wording:' + staff.id, 'acknowledged');
+    useStore.setState({currentUser:{...staff, mustResetPassword:false}});
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading',{name:'My work',exact:true})).toBeVisible();
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const state = useStore.getState();
+    const staff = state.currentUser!;
+    const actor = { ...staff, department:'Account & Finance', departments:['Account & Finance'], mustResetPassword:false,
+      permissions:{viewAllTasks:true, viewReports:true, viewAssignedServiceClients:true, viewServicePrices:false} };
+    useStore.setState({ currentUser:actor, users:state.users.map(u => u.id === actor.id ? actor : u),
+      tasks:state.tasks.filter(task => task.id === 'influencer-job') });
+  });
+  await expect(page.getByRole('link',{name:'Team schedule'})).toBeVisible();
+  await expect(page.getByText('Billed this month')).toHaveCount(0);
+  await page.getByText(/Deadline reminders/).click();
+  await expect(page.getByRole('button',{name:/2026-12-09.*Approve creator draft/})).toBeVisible();
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const state = useStore.getState();
+    const actor = { ...state.currentUser!,permissions:{...state.currentUser!.permissions,viewServicePrices:true} };
+    useStore.setState({currentUser:actor,users:state.users.map(u => u.id === actor.id ? actor : u)});
+  });
+  await expect(page.getByRole('link',{name:/Billed this month/})).toContainText('2,000.00');
+  await expect(page.getByRole('link',{name:/Outstanding this month/})).toContainText('1,500.00');
+  await page.getByRole('link',{name:/Earlier outstanding.*1,200/}).click();
+  await expect(page.getByText('Payment voided',{exact:true}).first()).toBeVisible();
+  await expect(page.getByRole('option',{name:'Foreign Billing Co'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Mark followed up',includeHidden:true})).toHaveCount(0);
 });

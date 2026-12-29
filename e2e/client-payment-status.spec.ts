@@ -30,6 +30,8 @@ for (const [status, label] of [['unpaid', 'Awaiting payment'], ['partial', 'Part
       const state = useStore.getState();
       useStore.setState({ serviceCycles: state.serviceCycles.map(cycle => ({ ...cycle, paymentStatus: value })) });
     }, status);
+    await expect(page.locator('main').getByText(label, { exact: true })).toBeVisible();
+    await expect(page.locator('main')).not.toContainText(/RM\s?\d|Internal follow-up note/);
     await openServices(page);
     await expect(page.locator('main').getByText(label, { exact: true }).first()).toBeVisible();
     await expect(page.locator('main')).not.toContainText(/RM\s?\d/);
@@ -38,6 +40,7 @@ for (const [status, label] of [['unpaid', 'Awaiting payment'], ['partial', 'Part
 
 test('without server status no payment chip is shown', async ({ page }) => {
   await openClient(page);
+  await expect(page.locator('main').getByText(/^(Paid|Partly paid|Awaiting payment)$/)).toHaveCount(0);
   await openServices(page);
   await expect(page.locator('main').getByText(/^(Paid|Partly paid|Awaiting payment)$/)).toHaveCount(0);
 });

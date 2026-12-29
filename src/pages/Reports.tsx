@@ -32,7 +32,7 @@ const AgencyReports: React.FC = () => {
     [allTasks, clients, currentUser, projects, rolePermissions]
   );
   const requestedView = searchParams.get('view');
-  const canViewBilling = canViewServicePrices(currentUser, rolePermissions);
+  const canViewBilling = currentUser?.role !== 'Client' && canViewServicePrices(currentUser, rolePermissions);
   const view: ReportView = requestedView === 'billing' && canViewBilling ? 'billing'
     : requestedView === 'monthly' || requestedView === 'quality' ? requestedView : 'weeks';
   const changeView = (next: ReportView) => setSearchParams(current => {

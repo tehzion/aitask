@@ -3,6 +3,13 @@ import { registerUiTranslations } from './i18n';
 // Chinese for the pages. chineseCopy.ts imports it, so only people using Chinese
 // download it. Add new page copy here.
 registerUiTranslations({
+  'Matching balance': '筛选后未收金额',
+  'Collection owner': '收款负责人',
+  'Billed this month': '本月账单金额',
+  'Outstanding this month': '本月未收金额',
+  'Earlier outstanding': '往月未收金额',
+  'Deadline reminders': '截止日期提醒',
+  'Team schedule': '团队日程',
   'Tasks completed': '已完成任务',
   'Receipt details': '收款明细',
   'Choose a company to compare changes to prices and packages.': '选择公司查看价格和套餐的变更前后对比。',

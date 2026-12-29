@@ -31,6 +31,8 @@ export default function BossFinance() {
   const month = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(requested) ? requested : today.slice(0,7);
   const [range, setRange] = React.useState<6 | 12>(6);
   const [receiptMonth,setReceiptMonth] = React.useState('');
+  const queuePanel = React.useRef<HTMLDetailsElement>(null);
+  const [manager, setManager] = React.useState('');
   const [age, setAge] = React.useState(-1);
   const [filter, setFilter] = React.useState('all');
   const [selected, setSelected] = React.useState('');
@@ -54,10 +56,14 @@ export default function BossFinance() {
   const owners = new Map<string,string[]>();
   for (const pm of team) for (const client of pm.companies) owners.set(client.id,[...(owners.get(client.id) || []),pm.member.name]);
   const queue = collections(rows,feed.rows,today);
-  const pending = queue.filter(item => (age === -1 || item.band === age) &&
-    (filter === 'all' || (filter === 'missing' ? !item.last : !!item.action)));
+  const assigned = team.find(pm => pm.member.id === manager);
+  const portfolioIds = new Set(assigned?.companies.map(c => c.id));
+  const scopedQueue = queue.filter(({row}) => !manager || (manager === 'unassigned'
+    ? !owners.has(row.clientId) : portfolioIds.has(row.clientId)));
+  const pending = scopedQueue.filter(item => (age === -1 || item.band === age) &&
+    (!feed.ready || filter === 'all' || (filter === 'missing' ? !item.last : !!item.action)));
   const buckets = ageBands.map((label,index) => {
-    const items = queue.filter(item => item.band === index);
+    const items = scopedQueue.filter(item => item.band === index);
     return { label, count: items.length, balance: getBillingTotals(items.map(item => item.row)).outstanding };
   });
   const alerts = [
@@ -153,27 +159,39 @@ export default function BossFinance() {
     <div className="py-4">
       <h3 className="font-semibold">{t('Outstanding aging')} · {money(buckets.reduce((sum,b) => sum + b.balance,0))}</h3>
       <p className={hint}>{t('All open bills through today, aged from billing date.')} {today}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <select className={inputBase + ' max-w-full sm:max-w-60'} aria-label={t('Collection owner')} value={manager} onChange={event => {
+          setManager(event.target.value); setCollectionCount(10);
+          if (queuePanel.current) queuePanel.current.open = true;
+        }}>
+          <option value="">{t('All Project Managers')}</option>
+          <option value="unassigned">{t('No Project Manager')}</option>
+          {team.map(({member}) => <option key={member.id} value={member.id} data-i18n-skip>{member.name}</option>)}
+        </select>
+        <span className="break-words tabular-nums">{t('Matching balance')} · {money(getBillingTotals(pending.map(item => item.row)).outstanding)}</span>
+      </div>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
         {buckets.map((item,index) => <button key={item.label} type="button" aria-pressed={age === index} onClick={() => {
+          if (queuePanel.current) queuePanel.current.open = true;
           setAge(age === index ? -1 : index); setFilter('all'); setCollectionCount(10);
         }} className="min-w-0 rounded-control border border-line p-2 text-left hover:bg-inset aria-pressed:border-accent aria-pressed:bg-inset">
           <span className={hint}>{t(item.label)} ({item.count})</span><strong className="block break-words tabular-nums">{money(item.balance)}</strong>
         </button>)}
       </div>
-      <details key={age} open={age >= 0} className="mt-2">
+      <details ref={queuePanel} className="mt-2">
         <summary className="cursor-pointer py-2 font-semibold">{t('Collection follow-up')} ({pending.length})</summary>
         {feed.failed && <p role="alert">{t('Follow-up history unavailable')}</p>}
         <select className={inputBase + ' max-w-60'} aria-label={t('Follow-up status')} value={filter} disabled={!feed.ready} onChange={e => {setFilter(e.target.value);setCollectionCount(10);}}>
           <option value="all">{t('All open bills')}</option><option value="missing">{t('No follow-up yet')}</option><option value="due">{t('Needs follow-up')}</option>
         </select>
-        {age >= 0 && <button className={link + ' p-3'} onClick={() => setAge(-1)}>{t('All ages')}</button>}
+        {age >= 0 && <button className={link + ' p-3'} onClick={() => {setAge(-1);setCollectionCount(10);}}>{t('All ages')}</button>}
         {!pending.length && <p className="py-2">{t('No matching items')}</p>}
         {pending.slice(0,collectionCount).map(({row,last,action}) => <div key={row.cycleId} className="mt-2 grid gap-1 border-t border-line py-2 md:grid-cols-[1fr_1fr_auto]">
           <div className="min-w-0 break-words"><Link className={link} to={invoice(row)} data-i18n-skip>{row.clientName} · {row.billingDate}</Link>
             <p className={hint}>{owners.get(row.clientId)?.join(', ') || t('No Project Manager')}</p></div>
           <div className="min-w-0 break-words">{feed.ready && <>
             <span>{last ? [members.get(last.actor_id) || t('Unavailable member'),new Date(last.created_at).toLocaleString()].join(' · ') : t('No follow-up yet')}</span>
-            {last?.next_date && <p className={hint}>{t('Next reminder')} {last.next_date}</p>}
+            {action !== 'Payment voided' && last?.next_date && <p className={hint}>{t('Next reminder')} {last.next_date}</p>}
             {action && <p className="font-medium">{t(action)}</p>}
           </>}</div>
           <Link className={link + ' break-words tabular-nums'} to={billing(row.billingDate.slice(0,7)) + '&billingView=reminders&billingCompany=' + encodeURIComponent(row.clientId) + '#follow-' + encodeURIComponent(row.cycleId)}>{money(row.outstanding)}</Link>

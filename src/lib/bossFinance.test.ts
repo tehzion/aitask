@@ -25,6 +25,18 @@ describe('Boss financial overview', () => {
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({days:32,band:4,last:note,action:null});
   });
+  it('keeps projects separate at a shared company and rejects ambiguous legacy names', () => {
+    const users = ['a','b'].map(id => ({id,name:id,role:'Project Manager'} as User));
+    const clients = [{id:'co',clientName:'Same'}, {id:'two',clientName:'Same'}] as ClientProfile[];
+    const projects = [
+      {id:'p1',clientId:'co',projectManagerIds:['a']},
+      {id:'p2',clientId:'co',createdBy:'a',projectManagerIds:['b']},
+      {id:'old',clientName:'Same',projectManagerIds:['b']},
+    ] as Project[];
+    const tasks = [{projectId:'p2',createdBy:'a',status:'Completed',completedAt:'2026-11-09T12:00:00'}] as Task[];
+    const team = managerPerformance(users,clients,projects,tasks,[bill],'2026-11','2027-01-01',[]);
+    expect(team.map(p => [p.member.id,p.companies.map(c => c.id),p.completed])).toEqual([['a',['co'],0],['b',['co'],1]]);
+  });
   it('counts a shared client once per manager and excludes Boss from PM performance', () => {
     const users = ['a','b','boss'].map(id => ({id,name:id,role:'Project Manager',isSuperAdmin:id==='boss'} as User));
     const clients = [{id:'co',clientName:'A'}] as ClientProfile[];

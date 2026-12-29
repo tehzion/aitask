@@ -1,3 +1,4 @@
+import { managerPortfolios } from '../lib/managerPortfolio';
 import { isTaskAssignee } from '../lib/taskAssignees';
 import { usePageMemory } from '../hooks/usePageMemory';
 import '../lib/pageCopy';
@@ -147,27 +148,22 @@ const Dashboard: React.FC = () => {
 
   const portfolioOwners = useMemo(() => {
     if (!showBossOperations) return [];
-    const ownerIds = new Set<string>();
-    projects.forEach(project => {
-      (project.projectManagerIds ?? (project.createdBy ? [project.createdBy] : [])).forEach(id => ownerIds.add(id));
-    });
-    clientProfiles.forEach(client => { if (client.createdBy) ownerIds.add(client.createdBy); });
-    return users
-      .filter(member => ownerIds.has(member.id))
+    const portfolio = managerPortfolios(clientProfiles, projects);
+    return users.filter(member => member.role === 'Project Manager' && !member.isSuperAdmin && !member.directoryOnly)
+      .map(member => ({ ...member, ...portfolio(member) }))
+      .filter(member => member.owned.length || member.companies.length)
       .sort((left, right) => left.name.localeCompare(right.name));
   }, [clientProfiles, projects, showBossOperations, users]);
 
   const portfolioAllRows = useMemo(() => {
     if (!showBossOperations) return [];
     const ownerName = (ownerId?: string) => users.find(member => member.id === ownerId)?.name || t('Unassigned');
+    const projectManagers = new Set(portfolioOwners.map(member => member.id));
+    const projectOwners = (project: typeof projects[number]) => (project.projectManagerIds ?? (project.createdBy ? [project.createdBy] : []))
+      .filter(id => projectManagers.has(id));
     return [
       ...clientProfiles.map(client => {
-        // A company is owned by the PMs of its projects (role audit); the
-        // creator only stands in when it has no project with a PM yet.
-        const projectOwners = Array.from(new Set(projects
-          .filter(project => project.clientId === client.id || (!project.clientId && project.clientName === client.clientName))
-          .flatMap(project => project.projectManagerIds ?? [])));
-        const ownerIds = projectOwners.length ? projectOwners : client.createdBy ? [client.createdBy] : [];
+        const ownerIds = portfolioOwners.filter(member => member.clientIds.has(client.id)).map(member => member.id);
         return {
           id: `company-${client.id}`,
           type: t('Company'),
@@ -183,13 +179,13 @@ const Dashboard: React.FC = () => {
         type: t('Project'),
         company: project.clientName,
         project: project.projectName,
-        ownerIds: project.projectManagerIds ?? (project.createdBy ? [project.createdBy] : []),
-        owner: (project.projectManagerIds ?? (project.createdBy ? [project.createdBy] : []))
+        ownerIds: projectOwners(project),
+        owner: projectOwners(project)
           .map(ownerName).join(', ') || t('Unassigned'),
         to: project.clientId ? `/clients/${encodeURIComponent(project.clientId)}` : '/projects',
       })),
     ];
-  }, [clientProfiles, projects, showBossOperations, t, users]);
+  }, [clientProfiles, portfolioOwners, projects, showBossOperations, t, users]);
 
   const portfolioRows = useMemo(() => (
     portfolioAllRows
