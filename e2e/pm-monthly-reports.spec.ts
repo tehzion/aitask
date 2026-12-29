@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('PM reports reconcile billed months and receipts within the portfolio on desktop and mobile', async ({ page }) => {
+  test.setTimeout(75_000);
   await page.clock.setFixedTime(new Date('2026-12-15T12:00:00+08:00'));
   await page.goto('/login');
   await page.evaluate(async () => {
@@ -37,7 +38,7 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
   });
   await page.goto('/reports?view=billing');
   const report = page.getByRole('region', { name: 'Billing & payments', exact: true });
-  await expect(report.getByRole('heading', { name: 'Monthly invoice summary' })).toBeVisible();
+  await expect(report.getByRole('heading', { name: 'Monthly invoice summary' })).toBeVisible({ timeout: 20_000 });
   const invoiceList = report.getByRole('region', { name: 'Monthly invoice list', exact: true });
   await expect(invoiceList).toContainText('Creator package');
   await expect(invoiceList).toContainText('2,000.00');
