@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(42);
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000b901','authenticated','authenticated','payment-test@aitask.local','',now(),'{}','{}',now(),now()),
 ('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000b902','authenticated','authenticated','payment-client@aitask.local','',now(),'{}','{}',now(),now()),
@@ -99,5 +99,29 @@ set local role authenticated;
 select is(pg_temp.pay(9540,cycle=>'legacy-cycle')->>'ok','true','legacy charge resolves own frozen item prices, tax and discount');
 select is(pg_temp.pay(1,cycle=>'legacy-cycle')->>'code','VALIDATION','legacy cycle balance cannot be exceeded');
 select throws_ok($$insert into public.aitask_entities(workspace_id,entity_type,entity_id,parent_id,data) values('payment-test','service_cycle_payment','direct-forgery','payment-cycle','{"id":"direct-forgery","clientId":"payment-co","cycleId":"payment-cycle","amountMinor":1,"paymentDate":"2026-01-01"}')$$,'42501','permission denied for table aitask_entities','direct authenticated inserts cannot bypass command validation');
+-- Reproduce the report's actual authenticated roles, without super-admin privileges.
+reset role;
+select set_config('request.jwt.claim.sub','',true);
+update public.aitask_members set department='Account & Finance', departments=array['Account & Finance'],
+  permissions='{"viewReports":true,"viewServicePrices":true,"viewAllServiceClients":true,"manageServiceCycles":false}'
+where workspace_id='payment-test' and id='payment-staff';
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000b903',true);
+set local role authenticated;
+select is((select count(*)::int from public.aitask_payment_followups where workspace_id='payment-test'),1,'Finance can read authorized follow-ups');
+select is(public.aitask_get_pm_changes('payment-test','payment-co'),'[]'::jsonb,'Finance cannot read PM-only history');
+select throws_ok($$insert into public.aitask_payment_followups(id,workspace_id,cycle_id,client_id,actor_id,note)
+values(gen_random_uuid(),'payment-test','payment-cycle','payment-co','payment-staff','read only')$$,'42501',null,'read-only Finance cannot add notes');
+reset role;
+select set_config('request.jwt.claim.sub','',true);
+update public.aitask_members set is_super_admin=false,
+  permissions='{"viewServicePrices":true,"manageServiceCycles":true}'
+where workspace_id='payment-test' and id='payment-pm';
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000b901',true);
+set local role authenticated;
+select lives_ok($$insert into public.aitask_payment_followups(id,workspace_id,cycle_id,client_id,actor_id,next_date,note)
+values(gen_random_uuid(),'payment-test','payment-cycle','payment-co','payment-pm',null,'confirmed')$$,'ordinary PM can save a follow-up without a date');
+select is((select count(*)::int from public.aitask_payment_followups where workspace_id='payment-test'),2,'ordinary PM can reload follow-ups');
+select throws_ok($$insert into public.aitask_payment_followups(id,workspace_id,cycle_id,client_id,actor_id,note)
+values(gen_random_uuid(),'payment-test','payment-cycle','hidden-co','payment-pm','mismatch')$$,'42501',null,'PM cannot mix another company with the billing cycle');
 select * from finish();
 rollback;

@@ -1568,6 +1568,10 @@ const executeCommand = async (
     for (let attempt = 0; ; attempt += 1) {
       try {
         rpcResult = await invoke();
+        // A busy workspace can block a version update until PostgreSQL rolls
+        // the statement back. Retry once, never for explicit user cancellation.
+        const timeout = rpcResult.error?.code === '57014' && /statement timeout/i.test(rpcResult.error.message);
+        if (timeout && attempt === 0 && transientRetryPolicy.attempts > 0) throw rpcResult.error;
         // supabase-js reports a dropped connection as a returned error rather
         // than a throw; treat it like any other network failure.
         if (isNetworkFailure(rpcResult.error) && attempt < transientRetryPolicy.attempts) throw rpcResult.error;

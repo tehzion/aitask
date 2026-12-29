@@ -638,6 +638,33 @@ describe('secure command retry identity', () => {
     expect(getRetainedSecureCommand()).not.toBeNull();
   });
 
+  it('recovers from a workspace statement timeout using the original command and expected version', async () => {
+    transientRetryPolicy.attempts = 2;
+    transientRetryPolicy.delayMs = 0;
+    rpc.mockResolvedValueOnce({ data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } })
+      .mockResolvedValueOnce({ data: { ok: true, workspaceVersion: 2, changed: [] }, error: null });
+    const result = await saveSecureWorkspace(stateWithUser('slow'));
+    expect(result.ok).toBe(true);
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc.mock.calls[1]).toEqual(rpc.mock.calls[0]);
+    expect(getRetainedSecureCommand()).toBeNull();
+  });
+
+  it.each([
+    ['57014','canceling statement due to statement timeout',2],
+    ['57014','canceling statement due to user request',1],
+    ['42501','permission denied',1],
+    ['23514','invalid input',1],
+  ] as const)('limits automatic resends for %s %s', async (code, message, attempts) => {
+    transientRetryPolicy.attempts = 2;
+    transientRetryPolicy.delayMs = 0;
+    rpc.mockResolvedValue({ data: null, error: { code, message } });
+    const result = await saveSecureWorkspace(stateWithUser('slow'));
+    expect(result.ok).toBe(false);
+    expect(rpc).toHaveBeenCalledTimes(attempts);
+    if (attempts === 2) expect(getRetainedSecureCommand()).not.toBeNull();
+  });
+
   it('asks the user to retry when the automatic resend also fails', async () => {
     transientRetryPolicy.attempts = 1;
     transientRetryPolicy.delayMs = 0;
