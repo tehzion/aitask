@@ -84,7 +84,7 @@ export const getBillingGroups = (rows: BillingRow[]) => {
     group.push(row);
     groups.set(key, group);
   }
-  return [...groups].map(([key, invoices]) => ({ key, first: invoices[0], ...getBillingTotals(invoices) }));
+  return [...groups].map(([key, invoices]) => ({ key, first: invoices[0], statuses: [...new Set(invoices.map(row => row.status))], ...getBillingTotals(invoices) }));
 };
 
 export const getBillingReminders = (rows: BillingRow[], month: string, today: string) => {

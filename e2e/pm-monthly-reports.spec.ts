@@ -54,6 +54,15 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
   await expect(invoiceList).toContainText('Partly paid');
   await expect(report.getByRole('option', { name: 'Foreign Billing Co' })).toHaveCount(0);
   await expect(invoiceList).not.toContainText('1,200.00');
+  await report.getByLabel('Billing month', { exact: true }).fill('2026-11');
+  await expect(invoiceList).toContainText('1,200.00');
+  await expect(invoiceList).not.toContainText('2,000.00');
+  await report.getByLabel('Billing month', { exact: true }).fill('2026-12');
+  await report.getByText('By company and package', { exact: true }).click();
+  await report.getByRole('button', { name: 'PM Billing Co · Creator package' }).click();
+  await expect(invoiceList.getByRole('combobox', { name: 'Package' })).toHaveValue('package:Creator package');
+  await report.getByRole('button', { name: /^Received/ }).click();
+  await expect(invoiceList.getByRole('combobox', { name: 'Payment status' })).toHaveValue('received');
   await report.getByRole('tab', { name: 'Payment reminders' }).click();
   await expect(report.getByRole('region', { name: 'Outstanding from earlier months' })).toContainText('1,200.00');
   await expect(report.getByRole('region', { name: 'Outstanding in selected month' })).toContainText('1,500.00');
@@ -67,6 +76,38 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
   await expect(history).toContainText('Voided');
   await expect(history.getByRole('combobox', { name: 'Billing month' })).toHaveValue('billing-dec');
 
+  await history.getByRole('link', { name: 'Manage month payments' }).click();
+  const paymentRow = page.locator('#payment-billing-dec');
+  await paymentRow.getByRole('button', { name: 'Full payment', exact: true }).click();
+  const paymentDialog = page.getByRole('dialog', { name: 'Payment records' });
+  await expect(paymentDialog.getByLabel('Amount (MYR)')).toHaveValue('1500.00');
+  await paymentDialog.getByRole('button', { name: 'Record payment', exact: true }).click();
+  await expect(paymentDialog.getByRole('listitem').filter({ hasText: '1,500.00' })).toBeVisible();
+  await paymentDialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('link', { name: 'Back to billing report' }).click();
+  await expect(report.getByLabel('Billing month', { exact: true })).toHaveValue('2026-12');
+  await expect(report.getByRole('combobox', { name: 'Company', exact: true })).toHaveValue('billing-co');
+  await expect(report.getByRole('region', { name: 'Outstanding in selected month' })).toContainText('No outstanding balance in this month.');
+
+  await report.getByRole('tab', { name: 'Monthly invoices' }).click();
+  await expect(invoiceList).toContainText('Paid in full');
+  await invoiceList.getByRole('link', { name: 'Payment records' }).click();
+  await history.getByRole('link', { name: 'Manage month payments' }).click();
+  await paymentRow.getByRole('button', { name: 'Payment records', exact: true }).click();
+  await paymentDialog.getByRole('listitem').filter({ hasText: '1,500.00' }).getByRole('button', { name: 'Void receipt' }).click();
+  await paymentDialog.getByLabel('Reason for voiding').fill('Receipt correction');
+  await paymentDialog.locator('form').getByRole('button', { name: 'Void receipt' }).click();
+  await expect(paymentDialog.getByRole('listitem').filter({ hasText: '1,500.00' })).toContainText('Voided');
+  await paymentDialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('link', { name: 'Back to billing report' }).click();
+  await expect(invoiceList).toContainText('Partly paid');
+  await expect(invoiceList).toContainText('1,500.00');
+
+  await report.getByRole('tab', { name: 'Payment reminders' }).click();
+  await page.reload();
+  await expect(report.getByRole('region', { name: 'Outstanding in selected month' })).toContainText('1,500.00');
+  await expect(report.getByRole('region', { name: 'Outstanding from earlier months' })).toContainText('1,200.00');
+
   await page.goto('/reports?view=monthly');
   const influencer = page.getByRole('region', { name: 'Influencer project task record' });
   await expect(influencer.getByRole('link', { name: 'Approve creator draft' })).toBeVisible();
@@ -74,5 +115,13 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
   await expect(influencer.getByRole('link', { name: 'Approve creator draft' })).toHaveAttribute('href', '/tasks?taskId=influencer-job');
   await expect(influencer).not.toContainText('Regular project task');
   await expect(influencer).not.toContainText('Foreign project task');
+  const operations = page.getByRole('region', { name: 'Monthly operational report' });
+  await operations.getByRole('combobox', { name: 'Project', exact: true }).selectOption({ label: 'Regular campaign' });
+  await expect(influencer).toContainText('Choose an Influencer project to see its task records.');
+  await operations.getByRole('combobox', { name: 'Project', exact: true }).selectOption({ label: 'Creator campaign' });
+  await page.reload();
+  await expect(operations.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('influencer-project');
+  await expect(influencer.getByRole('combobox', { name: 'Assignee' }).locator('option:checked')).toHaveText('Staff Demo');
+  await expect(influencer.getByRole('link', { name: 'Approve creator draft' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
 });

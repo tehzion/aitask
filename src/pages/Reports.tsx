@@ -35,7 +35,12 @@ const AgencyReports: React.FC = () => {
   const canViewBilling = canViewServicePrices(currentUser, rolePermissions);
   const view: ReportView = requestedView === 'billing' && canViewBilling ? 'billing'
     : requestedView === 'monthly' || requestedView === 'quality' ? requestedView : 'weeks';
-  const changeView = (next: ReportView) => setSearchParams(next === 'weeks' ? {} : { view: next }, { replace: true });
+  const changeView = (next: ReportView) => setSearchParams(current => {
+    const query = new URLSearchParams(current);
+    if (next === 'weeks') query.delete('view');
+    else query.set('view', next);
+    return query;
+  }, { replace: true });
   const performance = useMemo(() => getDueWorkPerformance(tasks, today, 4, locale), [locale, tasks, today]);
   const dueTasks = performance.flatMap(week => week.tasks);
 

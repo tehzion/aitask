@@ -3,8 +3,15 @@ import { registerUiTranslations } from './i18n';
 // Chinese for the pages. chineseCopy.ts imports it, so only people using Chinese
 // download it. Add new page copy here.
 registerUiTranslations({
+  'Package': '套餐',
+  'All packages': '所有套餐',
+  'Payment received': '已收到付款',
+  'Back to billing report': '返回账单报表',
+  'Balances as of': '余额截至',
+  'Company unavailable': '公司资料不可用',
+  'Manage month payments': '管理本月付款',
+  'Choose an Influencer project to see its task records.': '选择达人合作项目即可查看任务记录。',
   'All billing months': '所有账单月份',
-  'All influencer projects': '所有达人合作项目',
   'Billed': '应收',
   'Billing & payments': '账单与收款',
   'Billing date': '账单日期',
@@ -12,7 +19,6 @@ registerUiTranslations({
   'Billing month': '账单月份',
   'Billing report views': '账单报表视图',
   'By company and package': '按公司和套餐汇总',
-  'Clear package filter': '清除套餐筛选',
   'Completion date': '完成日期',
   'Influencer project': '达人合作项目',
   'Influencer project task record': '达人合作项目任务记录',

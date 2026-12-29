@@ -1,8 +1,7 @@
 import '../lib/pageCopy';
 import React from 'react';
 import { useStore } from '../store';
-import { canManageServiceCycles, canViewServicePrices } from '../lib/access';
-import { canOpenServiceClient } from '../lib/access';
+import { canManageServiceCycles, canOpenServiceClient, canViewServicePrices } from '../lib/access';
 import { isPendingMutationResolution, isWorkspaceMutationLocked } from '../store';
 import { captureWorkspaceSession, isWorkspaceSessionCurrent } from '../lib/workspaceSession';
 import BackendFreshness from './BackendFreshness';
@@ -31,7 +30,7 @@ export default function CyclePaymentControl({ cycle }: { cycle: ServiceCycle }) 
   const pending = React.useRef<{ type: 'service_cycle_payment.record' | 'service_cycle_payment.void'; id: string } | null>(null);
   const titleId = React.useId();
   const canSee = canViewServicePrices(store.currentUser, store.rolePermissions) && store.currentUser?.role !== 'Client';
-  const canManage = canSee && canManageServiceCycles(store.currentUser, store.rolePermissions) && canOpenServiceClient(store.currentUser, cycle.clientName, store.tasks, store.rolePermissions, store.clients, store.projects);
+  const canManage = canSee && canManageServiceCycles(store.currentUser, store.rolePermissions) && canOpenServiceClient(store.currentUser, cycle.clientName, store.tasks, store.rolePermissions, store.clients, store.projects, cycle.clientId);
   const summary = cyclePaymentSummary(cycle, store.servicePricingSnapshots, store.serviceCyclePayments);
   const needsResolution = isPendingMutationResolution(store.backend);
   const blocked = needsResolution || isWorkspaceMutationLocked(store) || store.backend.upgradeRequired === true || store.backend.status === 'upgrade_required';

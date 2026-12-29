@@ -36,7 +36,7 @@ test('a plan that starts this month is activated and published in one confirmed 
   const clientId = await seedDraftPlan(page, monthStart());
   await page.goto(`/clients/${clientId}?tab=plan`);
   await expect(page.getByRole('tab', { name: 'Plan & delivery', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tablist', { name: 'Client workspace' }).getByRole('tab')).toHaveCount(2);
+  await expect(page.getByRole('tablist', { name: 'Client workspace' }).getByRole('tab')).toHaveText(['Plan & delivery', /Activity/, 'Payment records']);
 
   await page.getByRole('button', { name: 'Start plan and this month' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start plan and this month' });

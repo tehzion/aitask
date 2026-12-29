@@ -507,11 +507,11 @@ const Calendar: React.FC = () => {
     }
   };
 
-  const openDateEditor = async (task: Task) => {
+  const openDateEditor = async (task: Task, segmentDate?: string) => {
     if (savingTaskIdRef.current) return;
     if (isTeamTask(task)) {
       // Another PM's task: show its day, nothing to open or edit.
-      const start = normalizeCalendarTaskRange(task)?.start;
+      const start = segmentDate ? parseISO(segmentDate) : normalizeCalendarTaskRange(task)?.start;
       if (start) setSelectedDate(isBefore(start, period.start) ? period.start : start);
       return;
     }
@@ -727,14 +727,13 @@ const Calendar: React.FC = () => {
       return;
     }
 
-    setSelectedDate(targetDay);
     const result = await saveTaskDateRange(
       task.id,
       { startDate: nextDates.startDate, dueDate: nextDates.dueDate },
       mode === 'move' ? 'date range moved' : `${mode === 'start' ? 'start' : 'due'} date adjusted`,
       'drag',
     );
-    if (result.ok && !result.stale) setCurrentDate(targetDay);
+    if (result.ok && !result.stale) selectCalendarDay(targetDay);
   };
 
   const handleWeekDrop = (event: React.DragEvent<HTMLDivElement>, weekDays: Date[]) => {
@@ -1241,7 +1240,7 @@ const Calendar: React.FC = () => {
                           draggable={editable}
                           onDragStart={editable ? event => startTaskBodyDrag(event, task, segment) : undefined}
                           onDragEnd={handleDragEnd}
-                          onClick={() => openDateEditor(task)}
+                          onClick={() => openDateEditor(task, segment.startDate)}
                           className={clsx(
                             'flex h-full min-h-6 min-w-0 flex-1 items-center gap-1 px-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
                             editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',

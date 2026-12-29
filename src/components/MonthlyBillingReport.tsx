@@ -1,11 +1,12 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { useBillingToday } from '../hooks/useBillingToday';
 import { canOpenServiceClient } from '../lib/access';
 import { billingStatusLabels, getBillingGroups, getBillingReminders, getBillingRows, getBillingTotals, type BillingRow } from '../lib/billingReports';
 import { formatLocalizedDate } from '../lib/i18n';
 import { formatMoney } from '../lib/serviceManagement';
+import { taskReturnState } from '../lib/taskReturn';
 import { getTodayInputDate, parseOptionalDate } from '../lib/utils';
 import { useStore } from '../store';
 import { useI18n } from './I18nProvider';
@@ -17,6 +18,8 @@ type BillingView = 'invoices' | 'reminders';
 
 const BillingRows = ({ rows, empty, reminder = false }: { rows: BillingRow[]; empty: string; reminder?: boolean }) => {
   const { t, locale } = useI18n();
+  const location = useLocation();
+  const returnState = taskReturnState(location.pathname, location.search);
   const money = (amount: number) => formatMoney(amount, 'MYR', locale);
   if (!rows.length) return <p className="py-5 text-sm text-muted">{empty}</p>;
   return <ul className="divide-y divide-line/70" aria-label={t(reminder ? 'Payment reminders' : 'Monthly invoice list')}>
@@ -27,7 +30,7 @@ const BillingRows = ({ rows, empty, reminder = false }: { rows: BillingRow[]; em
       const periodEnd = parseOptionalDate(row.periodEnd);
       return <li key={row.cycleId} className="grid gap-3 py-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_auto] lg:items-start">
         <div className="min-w-0">
-          <Link className="inline-block min-h-8 break-words font-semibold text-accent hover:underline focus-visible:outline-accent" to={`${companyUrl}?cycleId=${cycleId}`} data-i18n-skip>{row.clientName}</Link>
+          <Link className="inline-block min-h-8 break-words font-semibold text-accent hover:underline focus-visible:outline-accent" to={`${companyUrl}?cycleId=${cycleId}`} state={returnState} data-i18n-skip>{row.clientName}</Link>
           <p className="break-words text-sm text-muted">{row.packageName ? <span data-i18n-skip>{row.packageName}</span> : t('Package unavailable')}</p>
           <p className="mt-1 text-sm text-muted">{t('Billing date')} <span>{billingDate && formatLocalizedDate(billingDate, locale)}</span></p>
         </div>
@@ -39,8 +42,8 @@ const BillingRows = ({ rows, empty, reminder = false }: { rows: BillingRow[]; em
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 lg:flex-col lg:items-end">
           <StatusChip tone={statusTones[row.status]}>{t(billingStatusLabels[row.status])}</StatusChip>
           {reminder && periodEnd && <span className="text-xs text-muted">{t('Period ends')} {formatLocalizedDate(periodEnd, locale)}</span>}
-          {reminder && <Link to={`${companyUrl}?cycleId=${cycleId}#payment-${cycleId}`} className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline focus-visible:outline-accent">{t('Open billing record')}</Link>}
-          <Link to={`${companyUrl}?tab=payments&cycleId=${cycleId}`} className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline focus-visible:outline-accent">{t('Payment records')}</Link>
+          {reminder && <Link to={`${companyUrl}?cycleId=${cycleId}#payment-${cycleId}`} state={returnState} className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline focus-visible:outline-accent">{t('Open billing record')}</Link>}
+          <Link to={`${companyUrl}?tab=payments&cycleId=${cycleId}`} state={returnState} className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline focus-visible:outline-accent">{t('Payment records')}</Link>
         </div>
       </li>;
     })}
@@ -49,13 +52,27 @@ const BillingRows = ({ rows, empty, reminder = false }: { rows: BillingRow[]; em
 
 export default function MonthlyBillingReport() {
   const { t, locale } = useI18n();
-  const billingToday = getTodayInputDate(useBillingToday());
-  const [monthFilter, setMonthFilter] = React.useState(billingToday.slice(0, 7));
-  const month = monthFilter || billingToday.slice(0, 7);
-  const [companyId, setCompanyId] = React.useState('');
-  const [packageName, setPackageName] = React.useState<string | null>(null);
-  const [status, setStatus] = React.useState('');
-  const [view, setView] = React.useState<BillingView>('invoices');
+  const asOfDate = useBillingToday();
+  const billingToday = getTodayInputDate(asOfDate);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedMonth = searchParams.get('billingMonth') || '';
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth) ? requestedMonth : billingToday.slice(0, 7);
+  const companyId = searchParams.get('billingCompany') || '';
+  const packageName = searchParams.get('billingPackage');
+  const requestedStatus = searchParams.get('billingStatus') || '';
+  const status = requestedStatus === 'outstanding' || requestedStatus === 'received' || Object.keys(billingStatusLabels).includes(requestedStatus)
+    ? requestedStatus : '';
+  const view: BillingView = searchParams.get('billingView') === 'reminders' ? 'reminders' : 'invoices';
+  const changeFilters = (changes: Record<string, string | null>) => {
+    setSearchParams(current => {
+      const next = new URLSearchParams(current);
+      for (const [key, value] of Object.entries(changes)) {
+        if (value === null) next.delete(key);
+        else next.set(key, value);
+      }
+      return next;
+    }, { replace: true });
+  };
   const invoiceList = React.useRef<HTMLElement | null>(null);
   const { currentUser, rolePermissions, clients, tasks, projects, serviceCycles, clientPlans, servicePricingSnapshots, serviceCyclePayments } = useStore(useShallow(state => ({
     currentUser: state.currentUser,
@@ -75,10 +92,13 @@ export default function MonthlyBillingReport() {
     [allowedClients, clientPlans, serviceCyclePayments, serviceCycles, servicePricingSnapshots]);
   const companyRows = rows.filter(row => !companyId || row.clientId === companyId);
   const monthRows = companyRows.filter(row => row.billingDate.startsWith(`${month}-`));
-  const invoiceRows = monthRows.filter(row => (
-    (packageName === null || row.packageName === packageName)
-    && (!status || (status === 'outstanding' ? row.outstanding > 0 : row.status === status))
-  ));
+  const packages = [...new Set(monthRows.map(row => row.packageName))].sort((a, b) => a.localeCompare(b, locale));
+  const invoiceRows = monthRows.filter(row => {
+    if (packageName !== null && row.packageName !== packageName) return false;
+    if (status === 'outstanding') return row.outstanding > 0;
+    if (status === 'received') return row.received > 0;
+    return !status || row.status === status;
+  });
   const summary = getBillingTotals(monthRows);
   const groups = getBillingGroups(monthRows);
   const reminders = getBillingReminders(companyRows, month, billingToday);
@@ -93,39 +113,37 @@ export default function MonthlyBillingReport() {
       </div>
       <div className="flex min-w-0 flex-wrap items-end gap-3">
         <label className={fieldLabel}>{t('Billing month')}
-          <input type="month" className={`${inputBase} mt-1 block`} value={monthFilter} onChange={event => {
-            setMonthFilter(event.target.value);
-            setPackageName(null);
-          }} />
+          <input type="month" className={`${inputBase} mt-1 block`} value={month} onChange={event => changeFilters({ billingMonth: event.target.value || null, billingPackage: null })} />
         </label>
         <label className={`${fieldLabel} min-w-0 max-w-full`}>{t('Company')}
-          <select className={`${inputBase} mt-1 block max-w-full`} value={companyId} onChange={event => {
-            setCompanyId(event.target.value);
-            setPackageName(null);
-          }}>
+          <select className={`${inputBase} mt-1 block max-w-full`} value={companyId} onChange={event => changeFilters({ billingCompany: event.target.value || null, billingPackage: null })}>
             <option value="">{t('All companies')}</option>
+            {companyId && !allowedClients.some(client => client.id === companyId) && <option value={companyId} disabled>{t('Company unavailable')}</option>}
             {allowedClients.map(client => <option key={client.id} value={client.id} data-i18n-skip>{client.clientName}</option>)}
           </select>
         </label>
       </div>
     </div>
 
-    <SegmentedTabs<BillingView> variant="underline" idPrefix="billing-views" label={t('Billing report views')} panelId={item => `billing-views-panel-${item}`} value={view} onChange={setView} items={[
+    <SegmentedTabs<BillingView> variant="underline" idPrefix="billing-views" label={t('Billing report views')} panelId={item => `billing-views-panel-${item}`} value={view} onChange={next => changeFilters({ billingView: next === 'reminders' ? next : null })} items={[
       { id: 'invoices', label: t('Monthly invoices') },
       { id: 'reminders', label: t('Payment reminders') },
     ]} />
 
     {view === 'invoices' && <div id="billing-views-panel-invoices" role="tabpanel" aria-labelledby="billing-views-tab-invoices" className="space-y-5">
       <section aria-labelledby="invoice-summary-title" className="space-y-3">
-        <h3 id="invoice-summary-title" className="font-semibold text-ink">{t('Monthly invoice summary')}</h3>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 id="invoice-summary-title" className="font-semibold text-ink">{t('Monthly invoice summary')}</h3>
+          <p className="text-sm text-muted">{t('Balances as of')} {formatLocalizedDate(asOfDate, locale)}</p>
+        </div>
         <div className="grid gap-2 sm:grid-cols-3">
-          <Button variant="secondary" className="justify-between gap-2 py-3" onClick={() => { setStatus(''); setPackageName(null); focusInvoices(); }}>
+          <Button variant="secondary" className="justify-between gap-2 py-3" onClick={() => { changeFilters({ billingStatus: null, billingPackage: null }); focusInvoices(); }}>
             <span>{t('Billed')}</span><strong className="tabular-nums">{money(summary.total)}</strong>
           </Button>
-          <div className="flex items-center justify-between gap-2 rounded-control bg-inset px-3 py-3 text-sm text-ink">
+          <Button variant="secondary" className="justify-between gap-2 py-3" onClick={() => { changeFilters({ billingStatus: 'received', billingPackage: null }); focusInvoices(); }}>
             <span>{t('Received')}</span><strong className="tabular-nums">{money(summary.received)}</strong>
-          </div>
-          <Button variant="secondary" className="justify-between gap-2 py-3" onClick={() => { setStatus('outstanding'); setPackageName(null); focusInvoices(); }}>
+          </Button>
+          <Button variant="secondary" className="justify-between gap-2 py-3" onClick={() => { changeFilters({ billingStatus: 'outstanding', billingPackage: null }); focusInvoices(); }}>
             <span>{t('Outstanding')}</span><strong className="tabular-nums">{money(summary.outstanding)}</strong>
           </Button>
         </div>
@@ -134,9 +152,7 @@ export default function MonthlyBillingReport() {
           <ul className="divide-y divide-line/70">
             {groups.map(group => <li key={group.key} className="grid gap-1 py-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
               <button type="button" className="min-h-10 break-words text-left text-sm font-medium text-accent hover:underline" onClick={() => {
-                setCompanyId(group.first.clientId);
-                setPackageName(group.first.packageName);
-                setStatus('');
+                changeFilters({ billingCompany: group.first.clientId, billingPackage: group.first.packageName, billingStatus: null });
                 focusInvoices();
               }}>
                 <span data-i18n-skip>{group.first.clientName}</span> · {group.first.packageName ? <span data-i18n-skip>{group.first.packageName}</span> : t('Package unavailable')}
@@ -145,6 +161,7 @@ export default function MonthlyBillingReport() {
                 <span>{t('Billed')} {money(group.total)}</span>
                 <span>{t('Received')} {money(group.received)}</span>
                 <span>{t('Outstanding')} {money(group.outstanding)}</span>
+                {group.statuses.map(item => <StatusChip key={item} tone={statusTones[item]}>{t(billingStatusLabels[item])}</StatusChip>)}
               </div>
             </li>)}
           </ul>
@@ -154,15 +171,27 @@ export default function MonthlyBillingReport() {
       <section ref={invoiceList} tabIndex={-1} aria-labelledby="invoice-list-title" className="scroll-mt-24 rounded-control border-t border-line pt-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <h3 id="invoice-list-title" className="font-semibold text-ink">{t('Monthly invoice list')}</h3>
-          <label className={fieldLabel}>{t('Payment status')}
-            <select value={status} onChange={event => setStatus(event.target.value)} className={`${inputBase} mt-1 block`}>
-              <option value="">{t('All statuses')}</option>
-              <option value="outstanding">{t('Outstanding')}</option>
-              {Object.entries(billingStatusLabels).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
-            </select>
-          </label>
+          <div className="flex min-w-0 flex-wrap gap-3">
+            <label className={`${fieldLabel} min-w-0 max-w-full`}>{t('Package')}
+              <select value={packageName === null ? 'all' : `package:${packageName}`} onChange={event => {
+                const value = event.target.value;
+                changeFilters({ billingPackage: value === 'all' ? null : value.slice('package:'.length) });
+              }} className={`${inputBase} mt-1 block max-w-full`}>
+                <option value="all">{t('All packages')}</option>
+                {packageName !== null && !packages.includes(packageName) && <option value={`package:${packageName}`} disabled>{t('Package unavailable')}</option>}
+                {packages.map(name => <option key={name} value={`package:${name}`} data-i18n-skip={name ? true : undefined}>{name || t('Package unavailable')}</option>)}
+              </select>
+            </label>
+            <label className={fieldLabel}>{t('Payment status')}
+              <select value={status} onChange={event => changeFilters({ billingStatus: event.target.value || null })} className={`${inputBase} mt-1 block`}>
+                <option value="">{t('All statuses')}</option>
+                <option value="outstanding">{t('Outstanding')}</option>
+                <option value="received">{t('Payment received')}</option>
+                {Object.entries(billingStatusLabels).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+              </select>
+            </label>
+          </div>
         </div>
-        {packageName !== null && <Button variant="secondary" className="mt-2" onClick={() => setPackageName(null)}>{t('Clear package filter')}</Button>}
         <BillingRows rows={invoiceRows} empty={t('No invoices match this month and filters.')} />
       </section>
     </div>}

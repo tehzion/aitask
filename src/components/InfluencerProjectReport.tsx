@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { endOfMonth } from 'date-fns/endOfMonth';
 import { parseISO } from 'date-fns/parseISO';
@@ -7,42 +7,39 @@ import { getCalendarTasksInPeriod } from '../lib/calendarRanges';
 import { reportAssigneeName } from '../lib/csv';
 import { formatLocalizedDate } from '../lib/i18n';
 import { getLocalizedTaskStatus } from '../lib/localeLabels';
-import { getBillingToday } from '../lib/monthlyRecords';
 import { getTaskAssigneeIds, isTaskAssignee } from '../lib/taskAssignees';
 import { isTaskCompleted } from '../lib/taskCompletion';
 import { taskReturnState } from '../lib/taskReturn';
-import { parseOptionalDate } from '../lib/utils';
+import { getTodayInputDate, parseOptionalDate } from '../lib/utils';
 import { useI18n } from './I18nProvider';
 import { cardBase, fieldLabel, inputBase } from './uiTokens';
 
-export default function InfluencerProjectReport({ month, projects, tasks, users }: {
+export default function InfluencerProjectReport({ month, projects, projectId, tasks, users, assigneeId, onAssigneeChange }: {
   month: string;
   projects: Project[];
+  projectId: string | null;
   tasks: Task[];
   users: User[];
+  assigneeId: string;
+  onAssigneeChange: (id: string) => void;
 }) {
   const titleId = useId();
   const { t, locale } = useI18n();
   const location = useLocation();
-  const [projectId, setProjectId] = useState('');
-  const [assigneeId, setAssigneeId] = useState('');
   const influencerProjects = projects.filter(project => project.isInfluencerProject === true);
   const projectsById = new Map(influencerProjects.map(project => [project.id, project]));
-  const candidates = tasks.filter(task => task.projectId && projectsById.has(task.projectId));
+  const candidates = tasks.filter(task => task.projectId && projectsById.has(task.projectId) && (!projectId || task.projectId === projectId));
   const start = parseISO(`${month}-01`);
   const scheduled = new Set(getCalendarTasksInPeriod(candidates, { start, end: endOfMonth(start) }).map(task => task.id));
   const completionDate = (task: Task) => {
     const completedAt = isTaskCompleted(task) && parseOptionalDate(task.completedAt);
-    return completedAt ? getBillingToday(completedAt) : undefined;
+    return completedAt ? getTodayInputDate(completedAt) : undefined;
   };
   const monthTasks = candidates.filter(task => scheduled.has(task.id) || completionDate(task)?.startsWith(`${month}-`));
   const assignedIds = new Set(monthTasks.flatMap(getTaskAssigneeIds));
   const assignees = users.filter(user => assignedIds.has(user.id) || user.id === assigneeId);
-  const selectedProjectId = projectsById.has(projectId) ? projectId : '';
-  const rows = monthTasks.filter(task => (
-    (!selectedProjectId || task.projectId === selectedProjectId)
-    && (!assigneeId || isTaskAssignee(task, assigneeId))
-  )).sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title, locale));
+  const rows = monthTasks.filter(task => !assigneeId || isTaskAssignee(task, assigneeId))
+    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title, locale));
   const dateLabel = (value?: string) => {
     const date = parseOptionalDate(value);
     return date ? formatLocalizedDate(date, locale) : '—';
@@ -55,24 +52,18 @@ export default function InfluencerProjectReport({ month, projects, tasks, users 
         <h2 id={titleId} className="font-semibold text-ink">{t('Influencer project task record')}</h2>
         <p className="text-sm text-muted">{t('Tasks scheduled or completed in the reporting month.')}</p>
       </div>
-      {influencerProjects.length > 0 && <div className="flex min-w-0 flex-wrap gap-3">
-        <label className={`${fieldLabel} min-w-0 max-w-full`}>{t('Influencer project')}
-          <select className={`${inputBase} mt-1 block max-w-full`} value={selectedProjectId} onChange={event => setProjectId(event.target.value)}>
-            <option value="">{t('All influencer projects')}</option>
-            {influencerProjects.map(project => <option key={project.id} value={project.id} data-i18n-skip>{project.projectName} · {project.clientName}</option>)}
-          </select>
-        </label>
-        <label className={`${fieldLabel} min-w-0 max-w-full`}>{t('Assignee')}
-          <select className={`${inputBase} mt-1 block max-w-full`} value={assigneeId} onChange={event => setAssigneeId(event.target.value)}>
-            <option value="">{t('All assignees')}</option>
-            {assignees.map(user => <option key={user.id} value={user.id} data-i18n-skip>{user.name}</option>)}
-          </select>
-        </label>
-      </div>}
+      {influencerProjects.length > 0 && <label className={`${fieldLabel} min-w-0 max-w-full`}>{t('Assignee')}
+        <select className={`${inputBase} mt-1 block max-w-full`} value={assigneeId} onChange={event => onAssigneeChange(event.target.value)}>
+          <option value="">{t('All assignees')}</option>
+          {assigneeId && !assignees.some(user => user.id === assigneeId) && <option value={assigneeId} disabled>{t('Unavailable member')}</option>}
+          {assignees.map(user => <option key={user.id} value={user.id} data-i18n-skip>{user.name}</option>)}
+        </select>
+      </label>}
     </div>
-    {rows.length === 0 ? <p className="text-sm text-muted">{t(influencerProjects.length
-      ? 'No influencer tasks match this month and filters.'
-      : 'Mark an existing or new project as an Influencer project to see its tasks here.')}</p> : <ul className="divide-y divide-line/70">
+    {rows.length === 0 ? <p className="text-sm text-muted">{t(!influencerProjects.length
+      ? 'Mark an existing or new project as an Influencer project to see its tasks here.'
+      : projectId && !projectsById.has(projectId) ? 'Choose an Influencer project to see its task records.'
+      : 'No influencer tasks match this month and filters.')}</p> : <ul className="divide-y divide-line/70">
       {rows.map(task => {
         const project = projectsById.get(task.projectId!);
         const names = [...new Set(getTaskAssigneeIds(task))].map(assigneeName);

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { reportAssigneeName } from '../lib/csv';
 import { getClientPaymentRecords } from '../lib/billingReports';
@@ -11,13 +11,15 @@ import { useI18n } from './I18nProvider';
 import { StatusChip } from './ui';
 import { cardBase, fieldLabel, inputBase } from './uiTokens';
 
-export default function ClientPaymentHistory({ clientId, cycles, selectedCycleId, onSelectCycle }: {
+export default function ClientPaymentHistory({ clientId, cycles, selectedCycleId, onSelectCycle, canManagePayments }: {
   clientId: string;
   cycles: ServiceCycle[];
   selectedCycleId: string | null;
   onSelectCycle: (id: string | null) => void;
+  canManagePayments: boolean;
 }) {
   const { t, locale } = useI18n();
+  const location = useLocation();
   const { payments, users } = useStore(useShallow(state => ({ payments: state.serviceCyclePayments, users: state.users })));
   const records = getClientPaymentRecords(clientId, cycles, payments);
   const shown = selectedCycleId ? records.filter(record => record.cycle.id === selectedCycleId) : records;
@@ -28,6 +30,8 @@ export default function ClientPaymentHistory({ clientId, cycles, selectedCycleId
   };
   const memberName = (id: string | undefined) => reportAssigneeName(id, users, { unassigned: t('Not recorded'), unavailable: t('Unavailable member') });
   const companyUrl = `/clients/${encodeURIComponent(clientId)}`;
+  const selectedCycle = cycles.find(cycle => cycle.id === selectedCycleId);
+  const canOpenPayments = selectedCycle && (selectedCycle.status === 'Published' || selectedCycle.status === 'Completed');
 
   return <section className={`${cardBase} min-w-0 space-y-4 p-4 sm:p-5`} aria-labelledby="client-payment-history-title">
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -44,6 +48,11 @@ export default function ClientPaymentHistory({ clientId, cycles, selectedCycleId
           })}
         </select>
       </label>
+      {canManagePayments && canOpenPayments && selectedCycle && <Link
+        to={`${companyUrl}?cycleId=${encodeURIComponent(selectedCycle.id)}#payment-${encodeURIComponent(selectedCycle.id)}`}
+        state={location.state}
+        className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline"
+      >{t('Manage month payments')}</Link>}
     </div>
     {shown.length === 0 ? <p className="text-sm text-muted">{t('No payment records for this selection.')}</p> : <ul className="divide-y divide-line/70">
       {shown.map(({ payment, cycle }) => <li key={payment.id} className="grid gap-2 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
@@ -52,7 +61,7 @@ export default function ClientPaymentHistory({ clientId, cycles, selectedCycleId
           <p className="text-sm text-muted">{t('Payment date')} {dateLabel(payment.paymentDate)}</p>
         </div>
         <div className="min-w-0">
-          <Link to={`${companyUrl}?cycleId=${encodeURIComponent(cycle.id)}`} className="inline-block min-h-8 text-sm font-medium text-accent hover:underline">{t('Billing date')} {dateLabel(cycle.periodStart)}</Link>
+          <Link to={`${companyUrl}?cycleId=${encodeURIComponent(cycle.id)}`} state={location.state} className="inline-block min-h-8 text-sm font-medium text-accent hover:underline">{t('Billing date')} {dateLabel(cycle.periodStart)}</Link>
           <p className="break-words text-sm text-muted">{t('Recorded by')} <span data-i18n-skip>{memberName(payment.createdBy)}</span></p>
           {payment.voidedAt && <p className="mt-1 break-words text-sm text-muted">{t('Voided by')} <span data-i18n-skip>{memberName(payment.voidedBy)}</span> · {dateLabel(payment.voidedAt)}{payment.voidReason && <> · <span data-i18n-skip>{payment.voidReason}</span></>}</p>}
         </div>

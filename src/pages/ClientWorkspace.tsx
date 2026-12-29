@@ -118,6 +118,7 @@ import RevisionRecoveryNotice from "../components/RevisionRecoveryNotice";
 import ConfirmDialog from "../components/ConfirmDialog";
 import MonthlyPlanSchedule from "../components/MonthlyPlanSchedule";
 import ClientPaymentHistory from "../components/ClientPaymentHistory";
+import { safeWorkspaceReturnPath } from "../lib/taskReturn";
 import Fold from "../components/Fold";
 import CorrectDeliverableName from "../components/CorrectDeliverableName";
 import ContextualTutorialLink from "../components/ContextualTutorialLink";
@@ -149,13 +150,16 @@ const OperationsClientWorkspace = () => {
   const store = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
+  const returnPath = safeWorkspaceReturnPath((location.state as { returnTo?: unknown } | null)?.returnTo);
+  const billingReportPath = returnPath?.startsWith('/reports?') && new URLSearchParams(returnPath.slice('/reports?'.length)).get('view') === 'billing'
+    ? returnPath : null;
   const client = store.clients.find((item) => item.id === clientId);
   const tabParam = searchParams.get('tab');
   // Old deep links (?tab=overview|plan|cycles|addons) land on the merged tab.
   const canSeePrices = canViewServicePrices(store.currentUser, store.rolePermissions);
   const canSeePayments = store.currentUser?.role !== 'Client' && canSeePrices;
   const tab: Tab = tabParam === 'payments' && canSeePayments ? 'payments' : tabParam === 'activity' ? 'activity' : 'delivery';
-  const setTab = (next: Tab) => setSearchParams(current => { const query = new URLSearchParams(current); query.set('tab', next); return query; });
+  const setTab = (next: Tab) => setSearchParams(current => { const query = new URLSearchParams(current); query.set('tab', next); return query; }, { state: location.state });
   const [activityCycleId, setActivityCycleId] = React.useState<string | null>(null);
   const [planModalOpen, setPlanModalOpen] = React.useState(false);
   const [planDatesId, setPlanDatesId] = React.useState<string | null>(null);
@@ -357,7 +361,7 @@ const OperationsClientWorkspace = () => {
     revision: selectedCycle.planRevision, serviceItems: selectedCycle.serviceItems,
     discountType: selectedCycle.discountType, discountValue: selectedCycle.discountValue, taxRateBps: selectedCycle.taxRateBps,
   } : !monthly.unavailable && activePlan?.status === 'Draft' ? activePlan : undefined;
-  const selectMonth = (id: string | null) => setSearchParams(current => { const query = new URLSearchParams(current); if (id) query.set('cycleId', id); else query.delete('cycleId'); return query; });
+  const selectMonth = (id: string | null) => setSearchParams(current => { const query = new URLSearchParams(current); if (id) query.set('cycleId', id); else query.delete('cycleId'); return query; }, { state: location.state });
   const deliverables = store.deliverables.filter(
     (item) => item.clientId === client.id,
   );
@@ -663,24 +667,24 @@ const OperationsClientWorkspace = () => {
   return (
     <div className={pageShell}>
       <Link
-        to="/projects"
+        to={billingReportPath || "/projects"}
         className="inline-flex min-h-11 items-center gap-1 rounded-control text-sm font-semibold text-muted hover:text-accent focus:outline-none focus:ring-2 focus:ring-accent/35"
       >
         <ArrowLeft className="h-4 w-4" />
-        {t("Back to companies")}
+        {t(billingReportPath ? "Back to billing report" : "Back to companies")}
       </Link>
       <PageHeader
         compact
         title={<span data-i18n-skip>{client.clientName}</span>}
         onboardingTarget="service-plan"
-        meta={
+        meta={tab !== 'payments' && (
           <>
             <StatusChip tone={activePlan?.status === "Active" ? "emerald" : activePlan?.status === "Paused" ? "amber" : "slate"}>{activePlan ? t(planStatusLabel(activePlan.status)) : t("No plan")}</StatusChip>
             {currentCycle && <span>{formatLocalizedDate(parseOptionalDate(currentCycle.periodStart)!, locale)} – {formatLocalizedDate(parseOptionalDate(currentCycle.periodEnd)!, locale)}</span>}
             {activePlan?.contractEndDate && <span>{t("Renewal date")} {formatLocalizedDate(parseOptionalDate(activePlan.contractEndDate)!, locale)}</span>}
           </>
-        }
-        action={
+        )}
+        action={tab !== 'payments' && (
           <div className="flex flex-wrap items-center gap-2">
             {(isClient ? getClosedReportMonths(client, cycles, today).length > 0 : isBossKoo(store.currentUser) || store.currentUser?.role === "Project Manager") && (
               <Link to={`/clients/${encodeURIComponent(client.id)}/report`} className="inline-flex min-h-10 items-center rounded-control border border-line bg-surface px-3 text-sm font-semibold text-ink hover:bg-inset focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
@@ -693,7 +697,7 @@ const OperationsClientWorkspace = () => {
               </Button>
             ) : null}
           </div>
-        }
+        )}
       />
       {activationConfirmOpen && planToActivate && <ModalShell labelledBy={activationTitleId} onClose={() => { if (!serviceSaving) setActivationConfirmOpen(false); }} panelClassName="max-w-lg"><div className="p-5">
         <h2 id={activationTitleId} className="font-semibold text-ink">{t(activationPublishesNow ? "Start plan and this month" : "Start plan")}</h2>
@@ -732,8 +736,8 @@ const OperationsClientWorkspace = () => {
           </div>
         )}
       </div>
-      <MonthlyRecordPicker records={monthly.available} selected={selectedCycle} current={monthly.current} unavailable={monthly.unavailable} onChange={selectMonth} />
-      {canManagePlans && <RevisionRecoveryNotice plans={plans} activePlan={activePlan} />}
+      {tab !== 'payments' && <MonthlyRecordPicker records={monthly.available} selected={selectedCycle} current={monthly.current} unavailable={monthly.unavailable} onChange={selectMonth} />}
+      {tab !== 'payments' && canManagePlans && <RevisionRecoveryNotice plans={plans} activePlan={activePlan} />}
 
       {(
         <div hidden={tab !== 'delivery'} style={tab !== 'delivery' ? { display: 'none' } : undefined} id={`${CLIENT_WORKSPACE_TABS_ID}-panel-delivery`} role="tabpanel" aria-labelledby={`${CLIENT_WORKSPACE_TABS_ID}-tab-delivery`} tabIndex={0} className="scroll-mt-36 space-y-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
@@ -1226,7 +1230,7 @@ const OperationsClientWorkspace = () => {
       )}
 
       {tab === 'payments' && <div id={`${CLIENT_WORKSPACE_TABS_ID}-panel-payments`} role="tabpanel" aria-labelledby={`${CLIENT_WORKSPACE_TABS_ID}-tab-payments`} tabIndex={0}>
-        <ClientPaymentHistory clientId={client.id} cycles={cycles} selectedCycleId={cycles.some(cycle => cycle.id === requestedCycle) ? requestedCycle : null} onSelectCycle={selectMonth} />
+        <ClientPaymentHistory clientId={client.id} cycles={cycles} selectedCycleId={cycles.some(cycle => cycle.id === requestedCycle) ? requestedCycle : null} onSelectCycle={selectMonth} canManagePayments={canManageCycles} />
       </div>}
 
       {tab === "activity" && (

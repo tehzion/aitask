@@ -508,16 +508,6 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
               <input id={projectNameId} type="text" required maxLength={160} value={projectName} onChange={e => { setProjectName(e.target.value); setFormError(''); }} placeholder={t('e.g., Q4 Social Campaign')} className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 block p-2.5 outline-none shadow-sm" />
             </div>
 
-            <label className="flex min-h-11 items-center gap-2 rounded-control border border-line bg-surface px-3 text-sm font-medium text-ink">
-              <input
-                type="checkbox"
-                checked={isInfluencerProject}
-                onChange={event => { setIsInfluencerProject(event.target.checked); setFormEdited(true); }}
-                className="h-4 w-4 accent-accent"
-              />
-              {t('Influencer project')}
-            </label>
-
             <div className="grid gap-4 sm:grid-cols-2">
               <label className={fieldLabel}>{t('Start date')} <span className="text-red-500">*</span><input type="date" required value={startDate} onChange={e => { setStartDate(e.target.value); setFormError(''); }} className="mt-1.5 w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 outline-none shadow-sm" /></label>
               <label className={fieldLabel}>{t('Deadline')}<input type="date" min={startDate || undefined} value={deadline} onChange={e => { setDeadline(e.target.value); setFormError(''); }} className="mt-1.5 w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 outline-none shadow-sm" /></label>
@@ -617,6 +607,15 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
                 />
                 <p id={`${includedRevisionsId}-hint`} className="mt-1 text-xs text-slate-500">{t('Tasks show how many revision rounds were used out of this number. Leave blank to not track it.')}</p>
               </div>
+              <label className="flex min-h-11 items-center gap-2 rounded-control border border-line bg-surface px-3 text-sm font-medium text-ink">
+                <input
+                  type="checkbox"
+                  checked={isInfluencerProject}
+                  onChange={event => { setIsInfluencerProject(event.target.checked); setFormEdited(true); }}
+                  className="h-4 w-4 accent-accent"
+                />
+                {t('Influencer project')}
+              </label>
             </fieldset>}
 
             <fieldset className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
