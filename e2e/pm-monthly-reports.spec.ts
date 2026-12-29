@@ -4,6 +4,7 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
   test.setTimeout(75_000);
   await page.clock.setFixedTime(new Date('2026-12-15T12:00:00+08:00'));
   await page.goto('/login');
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible({ timeout: 20_000 });
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
     const { enablePasswordResetBypass } = await import('/src/lib/auth.ts');
@@ -21,7 +22,13 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
     const cycle = { id: 'billing-dec', clientId: client.id, clientName: client.clientName, planId: plan.id, planRevision: 1, periodStart: '2026-12-01', periodEnd: '2026-12-31', status: 'Published', currency: 'MYR', discountType: 'none', discountValue: 0, taxRateBps: 0, serviceItems: [] };
     const old = { ...cycle, id: 'billing-nov', periodStart: '2026-11-01', periodEnd: '2026-11-30', status: 'Completed' };
     const receipt = { id: 'paid', cycleId: cycle.id, clientId: client.id, createdBy: pm.id, createdAt: '2026-12-13T10:00:00Z', paymentDate: '2026-12-13', amountMinor: 50000 };
-    const projectTask = { ...state.tasks[0], id: 'influencer-job', title: 'Approve creator draft', clientId: client.id, clientName: client.clientName, projectId: project.id, projectName: project.projectName, assignedTo: pm.id, secondaryAssigneeId: staff.id, createdBy: pm.id, status: 'In Progress', isCompleted: false, startDate: '2026-12-04', dueDate: '2026-12-09' };
+    const projectTask = {
+      id: 'influencer-job', title: 'Approve creator draft', clientId: client.id, clientName: client.clientName,
+      projectId: project.id, projectName: project.projectName, assignedTo: pm.id, secondaryAssigneeId: staff.id,
+      createdBy: pm.id, department: 'Designer', serviceType: 'Design', description: '', priority: 'Medium',
+      status: 'In Progress', isCompleted: false, clientApprovalStatus: 'Pending', completionPercentage: 20,
+      revisionCount: 0, isRecurring: false, visibility: 'internal', startDate: '2026-12-04', dueDate: '2026-12-09',
+    };
     useStore.setState({
       currentUser: { ...pm, mustResetPassword: false }, clients: [client, other],
       projects: [project, regular, foreign], clientPlans: [plan],
