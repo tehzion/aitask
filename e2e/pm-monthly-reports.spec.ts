@@ -1,18 +1,18 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-test('PM reports reconcile billed months and receipts within the portfolio on desktop and mobile', async ({ page }) => {
-  test.setTimeout(75_000);
+async function seedPortfolio(page: Page, boss = false) {
   await page.clock.setFixedTime(new Date('2026-12-15T12:00:00+08:00'));
   await page.goto('/login');
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible({ timeout: 20_000 });
-  await page.evaluate(async () => {
+  await page.evaluate(async management => {
     const { useStore } = await import('/src/store/index.ts');
     const { enablePasswordResetBypass } = await import('/src/lib/auth.ts');
     const state = useStore.getState();
     const pm = state.users.find(user => user.role === 'Project Manager' && !user.isSuperAdmin)!;
     const staff = state.users.find(user => user.name === 'Staff Demo')!;
-    enablePasswordResetBypass(pm.id);
-    localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${pm.id}`, 'acknowledged');
+    const actor = management ? state.users.find(user => user.isSuperAdmin)! : pm;
+    enablePasswordResetBypass(actor.id);
+    localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${actor.id}`, 'acknowledged');
     const client = { id: 'billing-co', clientName: 'PM Billing Co', createdBy: pm.id };
     const other = { id: 'billing-other', clientName: 'Foreign Billing Co', createdBy: 'other-pm' };
     const project = { id: 'influencer-project', clientId: client.id, clientName: client.clientName, projectName: 'Creator campaign', services: ['Design'], startDate: '2026-11-01', deadline: '', isInfluencerProject: true, createdBy: pm.id, projectManagerIds: [pm.id] };
@@ -30,10 +30,11 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
       revisionCount: 0, isRecurring: false, visibility: 'internal', startDate: '2026-12-04', dueDate: '2026-12-09',
     };
     useStore.setState({
-      currentUser: { ...pm, mustResetPassword: false }, clients: [client, other],
+      currentUser: { ...actor, mustResetPassword: false }, clients: [client, other],
       projects: [project, regular, foreign], clientPlans: [plan],
       serviceCycles: [cycle, old, { ...cycle, id: 'foreign-dec', clientId: other.id, clientName: other.clientName }],
       servicePricingSnapshots: [
+        { id: 'second-price', parentType: 'service_cycle', parentId: 'foreign-dec', clientId: other.id, totalMinor: 300000, itemPrices: [] },
         { id: 'dec-price', parentType: 'service_cycle', parentId: cycle.id, clientId: client.id, totalMinor: 200000, itemPrices: [] },
         { id: 'nov-price', parentType: 'service_cycle', parentId: old.id, clientId: client.id, totalMinor: 120000, itemPrices: [] },
       ],
@@ -42,7 +43,12 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
       deliverables: [], cycleComments: [],
       backend: { ...state.backend, mode: 'local', status: 'local', hasLocalChanges: false, pendingMutations: 0 },
     });
-  });
+  }, boss);
+}
+
+test('PM reports reconcile billed months and receipts within the portfolio on desktop and mobile', async ({ page }) => {
+  test.setTimeout(75_000);
+  await seedPortfolio(page);
   await page.goto('/manage');
   const summary = page.getByRole('region', { name: 'Portfolio briefing' });
   await expect(summary.getByRole('link', { name: /^Outstanding/ })).toContainText('1,500.00');
@@ -151,4 +157,22 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
   await expect(influencer.getByRole('combobox', { name: 'Assignee' }).locator('option:checked')).toHaveText('Staff Demo');
   await expect(influencer.getByRole('link', { name: 'Approve creator draft' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+});
+
+test('Boss reviews two portfolios, billing and influencer work', async ({ page }) => {
+  test.setTimeout(75_000);
+  await seedPortfolio(page, true);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Company at a glance' })).toBeVisible();
+  await page.goto('/reports?view=billing&billingMonth=2026-12');
+  const report = page.getByRole('region', { name: 'Billing & payments', exact: true });
+  await expect(report.getByRole('button', { name: /^Billed/ })).toContainText('5,000.00');
+  await expect(report.getByRole('button', { name: /^Outstanding/ })).toContainText('4,500.00');
+  await report.getByRole('tab', { name: 'Payment reminders' }).click();
+  await expect(report.getByRole('region', { name: 'Outstanding from earlier months' })).toContainText('1,200.00');
+  await expect(report.getByRole('region', { name: 'Outstanding in selected month' })).toContainText('Foreign Billing Co');
+  await page.goto('/reports?view=monthly&reportMonth=2026-12');
+  const influencer = page.getByRole('region', { name: 'Influencer project task record' });
+  await expect(influencer).toContainText('Foreign project task');
+  await expect(influencer).toContainText('Approve creator draft');
 });

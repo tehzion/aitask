@@ -296,7 +296,7 @@ const StaffMyWork: React.FC = () => {
       {contextUnavailableDependencyTaskCount > 0 && <p className="flex items-start gap-2 text-sm text-muted"><AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /><span>{t(contextUnavailableDependencyTaskCount === 1 ? '{count} task waits on an earlier step you cannot see. Ask your PM if it is urgent.' : '{count} tasks wait on earlier steps you cannot see. Ask your PM if one is urgent.', { count: contextUnavailableDependencyTaskCount })}</span></p>}
 
       {isHod && isDepartmentLead && <DepartmentDeliveryGlance tasks={departmentTasks} />}
-      {!isDepartmentLead && currentUser && <MyDeliveryRecord tasks={visibleTasks} />}
+      {!isDepartmentLead && currentUser && <MyDeliveryRecord personId={currentUser.id} tasks={visibleTasks} />}
 
       {persona === 'account' && !isDepartmentLead && renewalPlans.length > 0 && <section aria-labelledby="account-renewals-title">
         <h2 id="account-renewals-title" className="text-xl font-semibold tracking-tight text-ink">{t('Upcoming renewals')}</h2>

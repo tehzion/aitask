@@ -1,3 +1,4 @@
+import { isTaskAssignee } from '../lib/taskAssignees';
 import { usePageMemory } from '../hooks/usePageMemory';
 import '../lib/pageCopy';
 import ChartLegend from '../components/ChartLegend';
@@ -139,7 +140,7 @@ const Dashboard: React.FC = () => {
   const showBossOperations = isBossKoo(currentUser);
   // Boss Koo manages the team rather than being part of it, so they only appear when they hold open work.
   const teamMembers = useMemo(
-    () => users.filter(member => !member.isSuperAdmin || activeWorkloadTasks.some(task => task.assignedTo === member.id)),
+    () => users.filter(member => !member.isSuperAdmin || activeWorkloadTasks.some(task => isTaskAssignee(task, member.id))),
     [activeWorkloadTasks, users],
   );
 

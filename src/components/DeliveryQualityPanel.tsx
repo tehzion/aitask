@@ -1,3 +1,4 @@
+import { isTaskAssignee } from '../lib/taskAssignees';
 import React from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
@@ -43,9 +44,9 @@ const DeliveryQualityPanel: React.FC = () => {
     [allTasks, clients, currentUser, projects, rolePermissions, users],
   );
   const isStaff = currentUser?.role === 'Staff';
-  const scoped = React.useMemo(() => (isStaff ? visible.filter(task => task.assignedTo === currentUser?.id) : visible), [currentUser?.id, isStaff, visible]);
+  const scoped = React.useMemo(() => (isStaff ? visible.filter(task => isTaskAssignee(task, currentUser?.id)) : visible), [currentUser?.id, isStaff, visible]);
   // Today's midnight only triggers a refresh at day change; the period itself ends right now.
-  const overall: DeliveryMetrics = React.useMemo(() => computeDeliveryMetrics(scoped, new Date(Math.max(Date.now(), today.getTime())), days), [days, scoped, today]);
+  const overall: DeliveryMetrics = React.useMemo(() => computeDeliveryMetrics(scoped, new Date(Math.max(Date.now(), today.getTime())), days, isStaff ? currentUser?.id : undefined), [currentUser?.id, isStaff, days, scoped, today]);
   const people = React.useMemo(() => (isStaff ? [] : computePersonDeliveryMetrics(scoped, new Date(Math.max(Date.now(), today.getTime())), days)), [days, isStaff, scoped, today]);
   const trend = React.useMemo(() => computeWeeklyTrend(scoped, new Date(Math.max(Date.now(), today.getTime())), 8), [scoped, today]);
   const peak = Math.max(1, ...trend.map(point => point.completed));
