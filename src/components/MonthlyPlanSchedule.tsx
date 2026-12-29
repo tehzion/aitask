@@ -40,15 +40,19 @@ const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManage
 }) => {
   const { t, locale } = useI18n();
   const { hash } = useLocation();
+  let paymentTargetId = '';
+  if (hash.startsWith('#payment-')) {
+    try { paymentTargetId = decodeURIComponent(hash.slice(9)); } catch { paymentTargetId = hash.slice(9); }
+  }
+  const paymentTarget = cycles.find(item => item.id === paymentTargetId && item.status !== 'Cancelled');
+  const paymentTargetAvailable = Boolean(paymentTarget);
   // "Record payment" links (Companies → Unpaid months) point at one month's
   // payment row; bring it into view once the history has rendered.
   React.useEffect(() => {
-    if (!hash.startsWith('#payment-')) return;
-    let id = hash.slice(1);
-    try { id = decodeURIComponent(id); } catch { /* keep the raw id */ }
-    const frame = requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    if (!paymentTargetAvailable) return;
+    const frame = requestAnimationFrame(() => document.getElementById(`payment-${paymentTargetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
     return () => cancelAnimationFrame(frame);
-  }, [hash]);
+  }, [paymentTargetAvailable, paymentTargetId]);
   const todayKey = getTodayInputDate(today);
   const cycle = getCurrentPlanCycle(plan, cycles, today, { includeDraft: true });
   const nextDate = plan.status === 'Active' ? plan.nextCycleStart || plan.startDate : plan.startDate;
@@ -59,8 +63,9 @@ const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManage
   const otherMonths = cycles
     .filter(item => item.clientId === plan.clientId && item.id !== cycle?.id && item.status !== 'Cancelled')
     .sort((left, right) => right.periodStart.localeCompare(left.periodStart));
-  const history = (cycle ? [cycle, ...otherMonths.slice(0, 5)] : otherMonths.slice(0, 6))
-    .sort((left, right) => right.periodStart.localeCompare(left.periodStart));
+  const history = cycle ? [cycle, ...otherMonths.slice(0, 5)] : otherMonths.slice(0, 6);
+  if (paymentTarget && !history.some(item => item.id === paymentTarget.id)) history.push(paymentTarget);
+  history.sort((left, right) => right.periodStart.localeCompare(left.periodStart));
   const currentUser = useStore(state => state.currentUser);
   const rolePermissions = useStore(state => state.rolePermissions);
   const snapshots = useStore(state => state.servicePricingSnapshots);

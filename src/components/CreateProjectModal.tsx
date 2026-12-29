@@ -76,6 +76,7 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
 
   const [clientId, setClientId] = useState('');
   const [projectName, setProjectName] = useState('');
+  const [isInfluencerProject, setIsInfluencerProject] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [deadline, setDeadline] = useState('');
   const [selectedServices, setSelectedServices] = useState<ServiceType[]>([]);
@@ -157,6 +158,7 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
     if (project) {
       setClientId(project.clientId || clientOptions.find(option => option.name.toLowerCase() === project.clientName.trim().toLowerCase())?.id || '');
       setProjectName(project.projectName);
+      setIsInfluencerProject(project.isInfluencerProject === true);
       setStartDate(project.startDate || getTodayInputDate());
       setDeadline(project.deadline || '');
       setSelectedServices(project.services || []);
@@ -173,6 +175,7 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
     } else {
       setClientId(initialClientId || '');
       setProjectName('');
+      setIsInfluencerProject(false);
       setStartDate(getTodayInputDate());
       setDeadline('');
       setSelectedServices([]);
@@ -187,10 +190,11 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
     }
   }, [clientOptions, currentUser, initialClientId, isOpen, project, users]);
 
-  const recovery = useRecoverableForm(`create-project:${initialClientId || 'all'}`, { clientId, projectName, startDate, deadline, selectedServices, customServices, customInput, projectManagerIds, hodMemberIds, staffMemberIds, memberResponsibilities, defaultApprovalMode, requireClearClosureChecklist }, formEdited, isOpen && !project && !pendingProjectId);
+  const recovery = useRecoverableForm(`create-project:${initialClientId || 'all'}`, { clientId, projectName, isInfluencerProject, startDate, deadline, selectedServices, customServices, customInput, projectManagerIds, hodMemberIds, staffMemberIds, memberResponsibilities, defaultApprovalMode, requireClearClosureChecklist }, formEdited, isOpen && !project && !pendingProjectId);
   const restoreDraft = () => {
     const value = recovery.restore(); if (!value || typeof value.projectName !== 'string') return;
     setClientId(value.clientId); setProjectName(value.projectName); setStartDate(value.startDate); setDeadline(value.deadline); setSelectedServices(value.selectedServices); setCustomServices(value.customServices); setCustomInput(value.customInput); setFormEdited(true);
+    setIsInfluencerProject(value.isInfluencerProject === true);
     setProjectManagerIds(Array.isArray(value.projectManagerIds) ? value.projectManagerIds : []);
     setHodMemberIds(Array.isArray(value.hodMemberIds) ? value.hodMemberIds : []);
     setStaffMemberIds(Array.isArray(value.staffMemberIds) ? value.staffMemberIds : []);
@@ -244,6 +248,7 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
     pendingProjectSnapshot.current = null;
     setClientId('');
     setProjectName('');
+    setIsInfluencerProject(false);
     setStartDate('');
     setDeadline('');
     setSelectedServices([]);
@@ -323,7 +328,7 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
       if (!result.ok) { setFormError(result.error || 'The project is still waiting to be saved.'); return false; }
       const canonical = useStore.getState().projects.find(item => item.id === id);
       const submitted = pendingProjectSnapshot.current;
-      const fields = ['clientId', 'clientName', 'projectName', 'startDate', 'deadline', 'services', 'projectManagerIds', 'hodMemberIds', 'staffMemberIds', 'memberResponsibilities', 'defaultApprovalMode', 'requireClearClosureChecklist'] as const;
+      const fields = ['clientId', 'clientName', 'projectName', 'isInfluencerProject', 'startDate', 'deadline', 'services', 'projectManagerIds', 'hodMemberIds', 'staffMemberIds', 'memberResponsibilities', 'defaultApprovalMode', 'requireClearClosureChecklist'] as const;
       if (!canonical || !submitted || !fields.every(key => JSON.stringify(canonical[key]) === JSON.stringify(submitted[key]))) {
         setPendingProjectId(''); pendingProjectSnapshot.current = null;
         setFormError('The pending project change is no longer available. Review your draft before saving again.');
@@ -393,6 +398,7 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
         clientId: selectedClient.id || undefined,
         clientName: selectedClient.name,
         projectName: trimmedProjectName,
+        ...(isInfluencerProject !== (project.isInfluencerProject === true) ? { isInfluencerProject } : {}),
         startDate: finalStartDate,
         deadline: finalDeadline,
         services: allServices,
@@ -422,6 +428,7 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
       clientId: selectedClient.id,
       clientName: selectedClient.name,
       projectName: trimmedProjectName,
+      ...(isInfluencerProject ? { isInfluencerProject } : {}),
       startDate: finalStartDate,
       deadline: finalDeadline,
       services: allServices,
@@ -500,6 +507,16 @@ const CreateProjectModal: React.FC<Props> = ({ isOpen, onClose, project, initial
               <label htmlFor={projectNameId} className={fieldLabel}>{t('Project name')} <span className="text-red-500">*</span></label>
               <input id={projectNameId} type="text" required maxLength={160} value={projectName} onChange={e => { setProjectName(e.target.value); setFormError(''); }} placeholder={t('e.g., Q4 Social Campaign')} className="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 block p-2.5 outline-none shadow-sm" />
             </div>
+
+            <label className="flex min-h-11 items-center gap-2 rounded-control border border-line bg-surface px-3 text-sm font-medium text-ink">
+              <input
+                type="checkbox"
+                checked={isInfluencerProject}
+                onChange={event => { setIsInfluencerProject(event.target.checked); setFormEdited(true); }}
+                className="h-4 w-4 accent-accent"
+              />
+              {t('Influencer project')}
+            </label>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className={fieldLabel}>{t('Start date')} <span className="text-red-500">*</span><input type="date" required value={startDate} onChange={e => { setStartDate(e.target.value); setFormError(''); }} className="mt-1.5 w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 outline-none shadow-sm" /></label>

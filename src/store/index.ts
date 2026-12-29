@@ -293,7 +293,7 @@ const sanitizeNewTaskBrief = (brief: Task['brief'], actorId: string, now: string
 };
 
 type ProjectUpdateInput = Partial<Pick<Project,
-  'clientId' | 'clientName' | 'projectName' | 'services' | 'startDate' | 'deadline'
+  'clientId' | 'clientName' | 'projectName' | 'isInfluencerProject' | 'services' | 'startDate' | 'deadline'
   | 'projectManagerIds' | 'hodMemberIds' | 'staffMemberIds' | 'memberResponsibilities'
   | 'defaultApprovalMode' | 'requireClearClosureChecklist' | 'includedRevisions'
 >>;
@@ -4562,6 +4562,7 @@ export const useStore = create<StoreState>()(
               .filter(([id, responsibility]) => state.users.some(user => user.id === id) && typeof responsibility === 'string' && responsibility.trim())
               .map(([id, responsibility]) => [id, responsibility.trim().slice(0, 160)])),
           }),
+          ...(data.isInfluencerProject === undefined ? {} : { isInfluencerProject: data.isInfluencerProject }),
           ...(data.defaultApprovalMode === undefined ? {} : { defaultApprovalMode: data.defaultApprovalMode }),
           ...(!('includedRevisions' in data) ? {} : { includedRevisions: normalizeIncludedRevisions(data.includedRevisions) }),
           ...(data.requireClearClosureChecklist === undefined ? {} : { requireClearClosureChecklist: Boolean(data.requireClearClosureChecklist) }),

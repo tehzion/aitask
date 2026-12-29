@@ -1,0 +1,70 @@
+import { expect, test } from '@playwright/test';
+
+test('PM reports reconcile billed months and receipts within the portfolio on desktop and mobile', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-15T12:00:00+08:00'));
+  await page.goto('/login');
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const { enablePasswordResetBypass } = await import('/src/lib/auth.ts');
+    const state = useStore.getState();
+    const pm = state.users.find(user => user.role === 'Project Manager' && !user.isSuperAdmin)!;
+    const staff = state.users.find(user => user.name === 'Staff Demo')!;
+    enablePasswordResetBypass(pm.id);
+    localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${pm.id}`, 'acknowledged');
+    const client = { id: 'billing-co', clientName: 'PM Billing Co', createdBy: pm.id };
+    const other = { id: 'billing-other', clientName: 'Foreign Billing Co', createdBy: 'other-pm' };
+    const project = { id: 'influencer-project', clientId: client.id, clientName: client.clientName, projectName: 'Creator campaign', services: ['Design'], startDate: '2026-11-01', deadline: '', isInfluencerProject: true, createdBy: pm.id, projectManagerIds: [pm.id] };
+    const regular = { ...project, id: 'regular-project', projectName: 'Regular campaign', isInfluencerProject: false };
+    const foreign = { ...project, id: 'foreign-project', clientId: other.id, clientName: other.clientName, projectName: 'Foreign creator campaign', createdBy: 'other-pm', projectManagerIds: ['other-pm'] };
+    const plan = { id: 'billing-plan', clientId: client.id, clientName: client.clientName, name: 'Creator package', status: 'Active', revision: 1, origin: 'custom', startDate: '2026-11-01', billingDay: 1, currency: 'MYR', discountType: 'none', discountValue: 0, taxRateBps: 0, serviceItems: [] };
+    const cycle = { id: 'billing-dec', clientId: client.id, clientName: client.clientName, planId: plan.id, planRevision: 1, periodStart: '2026-12-01', periodEnd: '2026-12-31', status: 'Published', currency: 'MYR', discountType: 'none', discountValue: 0, taxRateBps: 0, serviceItems: [] };
+    const old = { ...cycle, id: 'billing-nov', periodStart: '2026-11-01', periodEnd: '2026-11-30', status: 'Completed' };
+    const receipt = { id: 'paid', cycleId: cycle.id, clientId: client.id, createdBy: pm.id, createdAt: '2026-12-13T10:00:00Z', paymentDate: '2026-12-13', amountMinor: 50000 };
+    const projectTask = { ...state.tasks[0], id: 'influencer-job', title: 'Approve creator draft', clientId: client.id, clientName: client.clientName, projectId: project.id, projectName: project.projectName, assignedTo: pm.id, secondaryAssigneeId: staff.id, createdBy: pm.id, status: 'In Progress', isCompleted: false, startDate: '2026-12-04', dueDate: '2026-12-09' };
+    useStore.setState({
+      currentUser: { ...pm, mustResetPassword: false }, clients: [client, other],
+      projects: [project, regular, foreign], clientPlans: [plan],
+      serviceCycles: [cycle, old, { ...cycle, id: 'foreign-dec', clientId: other.id, clientName: other.clientName }],
+      servicePricingSnapshots: [
+        { id: 'dec-price', parentType: 'service_cycle', parentId: cycle.id, clientId: client.id, totalMinor: 200000, itemPrices: [] },
+        { id: 'nov-price', parentType: 'service_cycle', parentId: old.id, clientId: client.id, totalMinor: 120000, itemPrices: [] },
+      ],
+      serviceCyclePayments: [receipt, { ...receipt, id: 'voided', amountMinor: 25000, voidedAt: '2026-12-14T10:00:00Z', voidedBy: pm.id }],
+      tasks: [projectTask, { ...projectTask, id: 'regular-task', projectId: regular.id, title: 'Regular project task' }, { ...projectTask, id: 'foreign-task', projectId: foreign.id, clientId: other.id, clientName: other.clientName, createdBy: foreign.createdBy, assignedTo: foreign.createdBy, title: 'Foreign project task' }],
+      deliverables: [], cycleComments: [],
+      backend: { ...state.backend, mode: 'local', status: 'local', hasLocalChanges: false, pendingMutations: 0 },
+    });
+  });
+  await page.goto('/reports?view=billing');
+  const report = page.getByRole('region', { name: 'Billing & payments', exact: true });
+  await expect(report.getByRole('heading', { name: 'Monthly invoice summary' })).toBeVisible();
+  const invoiceList = report.getByRole('region', { name: 'Monthly invoice list', exact: true });
+  await expect(invoiceList).toContainText('Creator package');
+  await expect(invoiceList).toContainText('2,000.00');
+  await expect(invoiceList).toContainText('500.00');
+  await expect(invoiceList).toContainText('1,500.00');
+  await expect(invoiceList).toContainText('Partly paid');
+  await expect(report.getByRole('option', { name: 'Foreign Billing Co' })).toHaveCount(0);
+  await expect(invoiceList).not.toContainText('1,200.00');
+  await report.getByRole('tab', { name: 'Payment reminders' }).click();
+  await expect(report.getByRole('region', { name: 'Outstanding from earlier months' })).toContainText('1,200.00');
+  await expect(report.getByRole('region', { name: 'Outstanding in selected month' })).toContainText('1,500.00');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+  await report.getByRole('region', { name: 'Outstanding in selected month' }).getByRole('link', { name: 'Payment records' }).click();
+  const history = page.getByRole('region', { name: 'Payment records', exact: true });
+  await expect(history).toContainText('500.00');
+  await expect(history).toContainText('250.00');
+  await expect(history).toContainText('Voided');
+  await expect(history.getByRole('combobox', { name: 'Billing month' })).toHaveValue('billing-dec');
+
+  await page.goto('/reports?view=monthly');
+  const influencer = page.getByRole('region', { name: 'Influencer project task record' });
+  await expect(influencer.getByRole('link', { name: 'Approve creator draft' })).toBeVisible();
+  await influencer.getByRole('combobox', { name: 'Assignee' }).selectOption({ label: 'Staff Demo' });
+  await expect(influencer.getByRole('link', { name: 'Approve creator draft' })).toHaveAttribute('href', '/tasks?taskId=influencer-job');
+  await expect(influencer).not.toContainText('Regular project task');
+  await expect(influencer).not.toContainText('Foreign project task');
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+});

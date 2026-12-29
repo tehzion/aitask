@@ -409,6 +409,7 @@ const parseProject = (value: unknown): Project | null => {
     memberResponsibilities: responsibilities,
     clientName,
     projectName,
+    isInfluencerProject: typeof value.isInfluencerProject === 'boolean' ? value.isInfluencerProject : undefined,
     services: safeStringArray(value.services, 50, 120),
     startDate: safeIsoDate(value.startDate, today),
     deadline: cleanText(value.deadline, 10) ? safeIsoDate(value.deadline, today) : '',

@@ -46,6 +46,7 @@ import { Badge, Button } from '../components/ui';
 import { cardBase, fieldLabel, inputBase, modalFooter, pageShell, panelHeader } from '../components/uiTokens';
 import {
   buildCalendarWeekLayout,
+  getCalendarTasksInPeriod,
   normalizeCalendarTaskRange,
   resizeCalendarTaskRange,
   shiftCalendarTaskRange,
@@ -202,7 +203,10 @@ const Calendar: React.FC = () => {
   // Opening a task or another page and coming back keeps the person, company and month.
   const [savedView] = useState(() => readCalendarView(currentUser?.id, format(today, 'yyyy-MM-dd')));
   const [currentDate, setCurrentDate] = useState(() => savedView?.date ? parseISO(savedView.date) : new Date());
-  const [selectedDate, setSelectedDate] = useState(() => savedView?.selectedDate ? parseISO(savedView.selectedDate) : new Date());
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const day = savedView?.selectedDate ? parseISO(savedView.selectedDate) : currentDate;
+    return savedView?.mode === 'week' || isSameMonth(day, currentDate) ? day : currentDate;
+  });
   const [viewMode, setViewMode] = useState<'month' | 'week'>(savedView?.mode || 'month');
   const [showHolidays, setShowHolidays] = useState(savedView?.showHolidays ?? true);
   const [calendarFilter, setCalendarFilter] = useState<CalendarFilter>(savedView?.filter || 'all');
@@ -321,24 +325,27 @@ const Calendar: React.FC = () => {
       && (!activeAssignee || isTaskAssignee(task, activeAssignee))) : visibleTasks,
     [hasScopeFilter, activeCompany, activeAssignee, companyKeyByTaskId, visibleTasks],
   );
-  // The counters and their filters cover the viewer's own work. Other PMs'
-  // tasks are loaded only for the weeks on screen, so counting them would make
-  // the numbers change from month to month; they show in the "Overall" view.
-  const ownScopedTasks = useMemo(
-    () => teamOwnerByTaskId.size ? scopedTasks.filter(task => !teamOwnerByTaskId.has(task.id)) : scopedTasks,
-    [scopedTasks, teamOwnerByTaskId],
-  );
-  const overview = getCalendarOverview(ownScopedTasks, today);
+  const { monthStart, firstWeekStart, lastWeekEnd, period } = useMemo(() => {
+    const monthStart = startOfMonth(currentDate);
+    const monthEnd = endOfMonth(monthStart);
+    const isMonthView = viewMode === 'month';
+    const firstWeekStart = getWorkWeekRange(isMonthView ? monthStart : currentDate).start;
+    const lastWeekEnd = addDays(getWorkWeekRange(isMonthView ? monthEnd : currentDate).start, 6);
+    const period = isMonthView ? { start: monthStart, end: monthEnd } : { start: firstWeekStart, end: lastWeekEnd };
+    return { monthStart, firstWeekStart, lastWeekEnd, period };
+  }, [currentDate, viewMode]);
+  const periodTasks = useMemo(() => getCalendarTasksInPeriod(scopedTasks, period), [scopedTasks, period]);
+  const overview = getCalendarOverview(periodTasks, today);
   const tasks = useMemo(
-    () => filterCalendarTasks(calendarFilter === 'all' ? scopedTasks : ownScopedTasks, calendarFilter, today),
-    [calendarFilter, ownScopedTasks, scopedTasks, today],
+    () => filterCalendarTasks(periodTasks, calendarFilter, today),
+    [calendarFilter, periodTasks, today],
   );
   const taskById = useMemo(() => new Map(tasks.map(task => [task.id, task])), [tasks]);
   const rangeByTaskId = useMemo(
     () => new Map(tasks.map(task => [task.id, normalizeCalendarTaskRange(task)])),
     [tasks],
   );
-  const editingTask = editingTaskId ? taskById.get(editingTaskId) : undefined;
+  const editingTask = editingTaskId ? scopedTasks.find(task => task.id === editingTaskId) : undefined;
   const editingPendingAttempt = pendingDateAttempt?.taskId === editingTaskId
     ? pendingDateAttempt
     : null;
@@ -367,17 +374,13 @@ const Calendar: React.FC = () => {
     setCreateTaskModalOpen(true);
   };
 
-  const monthStart = startOfMonth(currentDate);
-  const monthEnd = endOfMonth(monthStart);
-  const firstWeekStart = getWorkWeekRange(viewMode === 'month' ? monthStart : currentDate).start;
-  const lastWeekEnd = addDays(getWorkWeekRange(viewMode === 'month' ? monthEnd : currentDate).start, 6);
   const maxVisibleLanes = viewMode === 'month' ? 3 : 6;
   const weeks = [];
   for (let weekStart = firstWeekStart; !isAfter(weekStart, lastWeekEnd); weekStart = addDays(weekStart, 7)) {
     const weekDays = Array.from({ length: WEEKDAYS.length }, (_, index) => addDays(weekStart, index));
     weeks.push({
       days: weekDays,
-      layout: buildCalendarWeekLayout(tasks, weekStart, maxVisibleLanes),
+      layout: buildCalendarWeekLayout(tasks, weekStart, maxVisibleLanes, viewMode === 'month' ? period : undefined),
     });
   }
 
@@ -393,6 +396,10 @@ const Calendar: React.FC = () => {
     const nextDateKey = format(day, 'yyyy-MM-dd');
     window.requestAnimationFrame(() => dateButtonRefs.current[nextDateKey]?.focus());
   };
+  const selectCalendarDay = (day: Date) => {
+    setSelectedDate(day);
+    if (day < period.start || day > period.end) setCurrentDate(day);
+  };
   const handleDateKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, day: Date) => {
     let nextDate: Date | null = null;
     if (event.key === 'ArrowLeft') nextDate = addDays(day, -1);
@@ -403,15 +410,14 @@ const Calendar: React.FC = () => {
     if (event.key === 'End') nextDate = addDays(getWorkWeekRange(day).start, 6);
     if (!nextDate) return;
     event.preventDefault();
-    setSelectedDate(nextDate);
-    if (viewMode === 'month' && !isSameMonth(nextDate, monthStart)) setCurrentDate(nextDate);
-    if (viewMode === 'week' && (isBefore(nextDate, firstWeekStart) || isAfter(nextDate, lastWeekEnd))) setCurrentDate(nextDate);
+    selectCalendarDay(nextDate);
     focusDateButton(nextDate);
   };
 
   const getUserName = (id: string, fallback = 'Unassigned') => users.find(user => user.id === id)?.name || fallback;
   const getTasksForDay = (day: Date) => {
     const calendarDay = parseISO(format(day, 'yyyy-MM-dd'));
+    if (calendarDay < period.start || calendarDay > period.end) return [];
     return tasks.filter(task => {
       const range = rangeByTaskId.get(task.id);
       return Boolean(range && !isBefore(calendarDay, range.start) && !isAfter(calendarDay, range.end));
@@ -506,7 +512,7 @@ const Calendar: React.FC = () => {
     if (isTeamTask(task)) {
       // Another PM's task: show its day, nothing to open or edit.
       const start = normalizeCalendarTaskRange(task)?.start;
-      if (start) setSelectedDate(start);
+      if (start) setSelectedDate(isBefore(start, period.start) ? period.start : start);
       return;
     }
     if (dateDirty && !await confirmDiscard(t)) return;
@@ -816,10 +822,7 @@ const Calendar: React.FC = () => {
   };
   const activeFilterLabel = filterLabels[calendarFilter];
   const scopeNames = [activeAssignee && getUserName(activeAssignee), activeCompany && companyOptions.get(activeCompany)].filter(Boolean) as string[];
-  const nothingInPeriod = hasTaskFilter && !tasks.some(task => {
-    const range = rangeByTaskId.get(task.id);
-    return Boolean(range && !isAfter(range.start, lastWeekEnd) && !isBefore(range.end, firstWeekStart));
-  });
+  const nothingInPeriod = hasTaskFilter && tasks.length === 0;
 
   return (
     <div className={pageShell}>
@@ -868,7 +871,7 @@ const Calendar: React.FC = () => {
             <button
               type="button"
               aria-pressed={viewMode === 'month'}
-              onClick={() => setViewMode('month')}
+              onClick={() => { setViewMode('month'); setCurrentDate(selectedDate); }}
               className={clsx(
                 'min-h-9 rounded-tag px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                 viewMode === 'month' ? 'bg-accent text-white' : 'text-muted hover:bg-inset hover:text-ink',
@@ -879,7 +882,7 @@ const Calendar: React.FC = () => {
             <button
               type="button"
               aria-pressed={viewMode === 'week'}
-              onClick={() => setViewMode('week')}
+              onClick={() => { setViewMode('week'); setCurrentDate(selectedDate); }}
               className={clsx(
                 'min-h-9 rounded-tag px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                 viewMode === 'week' ? 'bg-accent text-white' : 'text-muted hover:bg-inset hover:text-ink',
@@ -1080,7 +1083,7 @@ const Calendar: React.FC = () => {
                       <div
                         key={dateStr}
                         data-calendar-date={dateStr}
-                        onClick={() => setSelectedDate(day)}
+                        onClick={() => selectCalendarDay(day)}
                         className={clsx(
                           'group relative min-w-0 cursor-pointer select-none transition-colors',
                           !inMonth && 'bg-inset',
@@ -1101,7 +1104,7 @@ const Calendar: React.FC = () => {
                             aria-current={selected ? 'date' : undefined}
                             onClick={event => {
                               event.stopPropagation();
-                              setSelectedDate(day);
+                              selectCalendarDay(day);
                             }}
                             onKeyDown={event => handleDateKeyDown(event, day)}
                             className={clsx(
@@ -1175,7 +1178,7 @@ const Calendar: React.FC = () => {
                             type="button"
                             onClick={event => {
                               event.stopPropagation();
-                              setSelectedDate(day);
+                              selectCalendarDay(day);
                             }}
                             className="absolute bottom-1 left-1 hidden min-h-11 rounded-control px-1.5 py-0.5 text-xs font-semibold text-muted transition-colors hover:bg-inset hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 md:block"
                             aria-label={t('calendar.showMoreTasks', { count: hiddenCount, tasksLabel: t(hiddenCount === 1 ? 'more task' : 'more tasks'), date: formatLocalizedDate(day, locale) })}

@@ -9,17 +9,18 @@ import { Button, MetricStrip, PageHeader, SegmentedTabs } from '../components/ui
 import { useI18n } from '../components/I18nProvider';
 import { pageShell } from '../components/uiTokens';
 import { useSearchParams } from 'react-router-dom';
-import { getVisibleTasks } from '../lib/access';
+import { canViewServicePrices, getVisibleTasks } from '../lib/access';
 import { getDueWorkPerformance, OUTCOME_LABELS } from '../lib/taskReporting';
 import { formatLocalizedDate } from '../lib/i18n';
 import { useLocalToday } from '../hooks/useLocalToday';
 import ContextualTutorialLink from '../components/ContextualTutorialLink';
 import MonthlyOperationalReport from '../components/MonthlyOperationalReport';
+import MonthlyBillingReport from '../components/MonthlyBillingReport';
 import DueWorkTable, { type DueWorkRow } from '../components/DueWorkTable';
 import DeliveryQualityPanel from '../components/DeliveryQualityPanel';
 import ClientMonthReport from './ClientMonthReport';
 
-type ReportView = 'weeks' | 'monthly' | 'quality';
+type ReportView = 'weeks' | 'monthly' | 'quality' | 'billing';
 
 const AgencyReports: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -31,7 +32,9 @@ const AgencyReports: React.FC = () => {
     [allTasks, clients, currentUser, projects, rolePermissions]
   );
   const requestedView = searchParams.get('view');
-  const view: ReportView = requestedView === 'monthly' || requestedView === 'quality' ? requestedView : 'weeks';
+  const canViewBilling = canViewServicePrices(currentUser, rolePermissions);
+  const view: ReportView = requestedView === 'billing' && canViewBilling ? 'billing'
+    : requestedView === 'monthly' || requestedView === 'quality' ? requestedView : 'weeks';
   const changeView = (next: ReportView) => setSearchParams(next === 'weeks' ? {} : { view: next }, { replace: true });
   const performance = useMemo(() => getDueWorkPerformance(tasks, today, 4, locale), [locale, tasks, today]);
   const dueTasks = performance.flatMap(week => week.tasks);
@@ -113,9 +116,12 @@ const AgencyReports: React.FC = () => {
         { id: 'weeks', label: t('Last 4 weeks') },
         { id: 'monthly', label: t('Monthly') },
         { id: 'quality', label: t('Quality') },
+        ...(canViewBilling ? [{ id: 'billing' as const, label: t('Billing & payments') }] : []),
       ]} />
       <div id="reports-panel-monthly" role="tabpanel" aria-labelledby="reports-tab-monthly" hidden={view !== 'monthly'}><MonthlyOperationalReport /></div>
       <div id="reports-panel-quality" role="tabpanel" aria-labelledby="reports-tab-quality" hidden={view !== 'quality'}><DeliveryQualityPanel /></div>
+
+      {view === 'billing' && <div id="reports-panel-billing" role="tabpanel" aria-labelledby="reports-tab-billing"><MonthlyBillingReport /></div>}
 
       {view === 'weeks' && <div className="space-y-6" id="reports-panel-weeks" role="tabpanel" aria-labelledby="reports-tab-weeks">
       {dueTasks.length === 0 && reviewWait.waiting === 0 ? <p className="rounded-panel bg-surface px-5 py-10 text-center text-sm text-muted ring-1 ring-line/70">{t('No work was due in these four weeks.')}</p> : <>

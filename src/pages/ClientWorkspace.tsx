@@ -117,13 +117,14 @@ import { isMonthEditLocked, monthlyRecordLabel } from "../lib/monthlyRecords";
 import RevisionRecoveryNotice from "../components/RevisionRecoveryNotice";
 import ConfirmDialog from "../components/ConfirmDialog";
 import MonthlyPlanSchedule from "../components/MonthlyPlanSchedule";
+import ClientPaymentHistory from "../components/ClientPaymentHistory";
 import Fold from "../components/Fold";
 import CorrectDeliverableName from "../components/CorrectDeliverableName";
 import ContextualTutorialLink from "../components/ContextualTutorialLink";
 import UploadProgress from '../components/UploadProgress';
 
 // Team feedback B (9 Nov 2026): Plan, Cycles and Overview are one tab.
-type Tab = "delivery" | "activity";
+type Tab = "delivery" | "activity" | "payments";
 const DeliveryReviewPanel = React.lazy(() => import('../components/DeliveryReviewPanel'));
 
 const CLIENT_WORKSPACE_TABS_ID = "client-workspace";
@@ -151,7 +152,9 @@ const OperationsClientWorkspace = () => {
   const client = store.clients.find((item) => item.id === clientId);
   const tabParam = searchParams.get('tab');
   // Old deep links (?tab=overview|plan|cycles|addons) land on the merged tab.
-  const tab: Tab = tabParam === 'activity' ? 'activity' : 'delivery';
+  const canSeePrices = canViewServicePrices(store.currentUser, store.rolePermissions);
+  const canSeePayments = store.currentUser?.role !== 'Client' && canSeePrices;
+  const tab: Tab = tabParam === 'payments' && canSeePayments ? 'payments' : tabParam === 'activity' ? 'activity' : 'delivery';
   const setTab = (next: Tab) => setSearchParams(current => { const query = new URLSearchParams(current); query.set('tab', next); return query; });
   const [activityCycleId, setActivityCycleId] = React.useState<string | null>(null);
   const [planModalOpen, setPlanModalOpen] = React.useState(false);
@@ -254,10 +257,6 @@ const OperationsClientWorkspace = () => {
       store.rolePermissions,
       { clients: store.clients, projects: store.projects },
     ));
-  const canSeePrices = canViewServicePrices(
-    store.currentUser,
-    store.rolePermissions,
-  );
   const isClient = store.currentUser?.role === "Client";
   // Team feedback F2: open tasks of this client that are not counted toward
   // any month yet, offered on each deliverable so progress can move.
@@ -658,6 +657,7 @@ const OperationsClientWorkspace = () => {
   const tabs: { id: Tab; label: string; compactLabel?: string }[] = [
     { id: "delivery", label: t("Plan & delivery") },
     { id: "activity", label: t("Activity / Files"), compactLabel: t("Activity") },
+    ...(canSeePayments ? [{ id: "payments" as const, label: t("Payment records") }] : []),
   ];
 
   return (
@@ -1224,6 +1224,10 @@ const OperationsClientWorkspace = () => {
           )}
         </div>
       )}
+
+      {tab === 'payments' && <div id={`${CLIENT_WORKSPACE_TABS_ID}-panel-payments`} role="tabpanel" aria-labelledby={`${CLIENT_WORKSPACE_TABS_ID}-tab-payments`} tabIndex={0}>
+        <ClientPaymentHistory clientId={client.id} cycles={cycles} selectedCycleId={cycles.some(cycle => cycle.id === requestedCycle) ? requestedCycle : null} onSelectCycle={selectMonth} />
+      </div>}
 
       {tab === "activity" && (
         <div id={`${CLIENT_WORKSPACE_TABS_ID}-panel-activity`} role="tabpanel" aria-labelledby={`${CLIENT_WORKSPACE_TABS_ID}-tab-activity`} tabIndex={0} className="scroll-mt-36 space-y-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
