@@ -1,16 +1,13 @@
-import { useId } from 'react';
+import { completionDate, influencerMonthTasks } from '../lib/influencerMonth';
+import { parseOptionalDate } from '../lib/utils';
+import { useId, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { endOfMonth } from 'date-fns/endOfMonth';
-import { parseISO } from 'date-fns/parseISO';
 import type { Project, Task, User } from '../types';
-import { getCalendarTasksInPeriod } from '../lib/calendarRanges';
 import { reportAssigneeName } from '../lib/csv';
 import { formatLocalizedDate } from '../lib/i18n';
 import { getLocalizedTaskStatus } from '../lib/localeLabels';
 import { getTaskAssigneeIds, isTaskAssignee } from '../lib/taskAssignees';
-import { isTaskCompleted } from '../lib/taskCompletion';
 import { taskReturnState } from '../lib/taskReturn';
-import { getTodayInputDate, parseOptionalDate } from '../lib/utils';
 import { useI18n } from './I18nProvider';
 import { cardBase, fieldLabel, inputBase } from './uiTokens';
 
@@ -26,16 +23,12 @@ export default function InfluencerProjectReport({ month, projects, projectId, ta
   const titleId = useId();
   const { t, locale } = useI18n();
   const location = useLocation();
+  useEffect(() => {
+    if (location.hash === '#influencer-records') document.getElementById('influencer-records')?.scrollIntoView();
+  }, [location.hash]);
   const influencerProjects = projects.filter(project => project.isInfluencerProject === true);
   const projectsById = new Map(influencerProjects.map(project => [project.id, project]));
-  const candidates = tasks.filter(task => task.projectId && projectsById.has(task.projectId) && (!projectId || task.projectId === projectId));
-  const start = parseISO(`${month}-01`);
-  const scheduled = new Set(getCalendarTasksInPeriod(candidates, { start, end: endOfMonth(start) }).map(task => task.id));
-  const completionDate = (task: Task) => {
-    const completedAt = isTaskCompleted(task) && parseOptionalDate(task.completedAt);
-    return completedAt ? getTodayInputDate(completedAt) : undefined;
-  };
-  const monthTasks = candidates.filter(task => scheduled.has(task.id) || completionDate(task)?.startsWith(`${month}-`));
+  const monthTasks = influencerMonthTasks(month, projects, tasks, projectId);
   const assignedIds = new Set(monthTasks.flatMap(getTaskAssigneeIds));
   const assignees = users.filter(user => assignedIds.has(user.id) || user.id === assigneeId);
   const rows = monthTasks.filter(task => !assigneeId || isTaskAssignee(task, assigneeId))
@@ -46,7 +39,7 @@ export default function InfluencerProjectReport({ month, projects, projectId, ta
   };
   const assigneeName = (id: string) => reportAssigneeName(id, users, { unassigned: t('Unassigned'), unavailable: t('Unavailable member') });
 
-  return <section className={`${cardBase} space-y-4 p-4 sm:p-5`} aria-labelledby={titleId}>
+  return <section id="influencer-records" className={`${cardBase} space-y-4 p-4 sm:p-5`} aria-labelledby={titleId}>
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="space-y-1">
         <h2 id={titleId} className="font-semibold text-ink">{t('Influencer project task record')}</h2>

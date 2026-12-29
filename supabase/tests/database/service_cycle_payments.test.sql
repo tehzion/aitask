@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(36);
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000b901','authenticated','authenticated','payment-test@aitask.local','',now(),'{}','{}',now(),now()),
 ('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000b902','authenticated','authenticated','payment-client@aitask.local','',now(),'{}','{}',now(),now()),
@@ -21,6 +21,18 @@ $$;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000b901',true);
 set local role authenticated;
+insert into public.aitask_payment_followups(id,workspace_id,cycle_id,client_id,actor_id,next_date,note)
+values(gen_random_uuid(),'payment-test','payment-cycle','payment-co','payment-pm','2027-01-10','Call back');
+select is(public.aitask_get_pm_changes('payment-test','payment-co'),'[]'::jsonb,'no invented changes');
+reset role;
+insert into public.aitask_entity_history(workspace_id,entity_type,entity_id,action,before_data,after_data)
+values('payment-test','client_plan','payment-plan','update','{"clientId":"payment-co","name":"Original","secret":"hidden"}','{"clientId":"payment-co","name":"Revised"}');
+set local role authenticated;
+select is(public.aitask_get_pm_changes('payment-test','payment-co')->0->'changes',
+  '[{"field":"name","before":"Original","after":"Revised"}]'::jsonb,'only whitelisted company changes returned');
+select throws_ok($$insert into public.aitask_payment_followups(id,workspace_id,cycle_id,client_id,actor_id,note)
+values(gen_random_uuid(),'payment-test','payment-cycle','payment-co','payment-staff','forged')$$,'42501',null,'cannot forge actor');
+select is((select count(*)::int from public.aitask_payment_followups),1,'payment manager can read saved follow-up');
 select is((select count(*)::integer from public.aitask_entities where workspace_id='payment-test' and entity_type='service_cycle_payment'),0,'old cycles have no invented receipts');
 select is(pg_temp.pay(0)->>'code','VALIDATION','reject zero');
 select is(pg_temp.pay(-1)->>'code','VALIDATION','reject negative');
@@ -42,11 +54,14 @@ reset role;
 select is((select count(*)::integer from public.aitask_entity_history where workspace_id='payment-test' and entity_type='service_cycle_payment'),4,'append-only insert and void history retained');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000b902',true);
 set local role authenticated;
+select is((select count(*)::int from public.aitask_payment_followups),0,'follow-up hidden from 902');
+select is(public.aitask_get_pm_changes('payment-test','payment-co'),'[]'::jsonb,'clients cannot read internal history');
 select is(pg_temp.pay(1)->>'code','FORBIDDEN','client cannot record payments');
 select is((select count(*)::integer from public.aitask_entities where workspace_id='payment-test' and entity_type='service_cycle_payment'),0,'client cannot read payment amounts');
 reset role;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000b903',true);
 set local role authenticated;
+select is((select count(*)::int from public.aitask_payment_followups),0,'follow-up hidden from 903');
 select is(pg_temp.pay(1)->>'code','FORBIDDEN','staff without capabilities cannot record');
 
 reset role;

@@ -43,6 +43,28 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
       backend: { ...state.backend, mode: 'local', status: 'local', hasLocalChanges: false, pendingMutations: 0 },
     });
   });
+  await page.goto('/manage');
+  const summary = page.getByRole('region', { name: 'Portfolio briefing' });
+  await expect(summary.getByRole('link', { name: /^Outstanding/ })).toContainText('1,500.00');
+  await expect(summary.getByRole('link', { name: /^Earlier balances/ })).toContainText('1,200.00');
+  await expect(summary.getByRole('link', { name: /^Influencer tasks/ })).toContainText('Influencer tasks · 1');
+  await summary.getByText('Needs follow-up', { exact: false }).click();
+  await expect(summary).not.toContainText('Foreign');
+  await summary.getByRole('link', { name: /Payment voided.*1,500/ }).click();
+  const follow = page.getByRole('region', { name: 'Outstanding in selected month' });
+  await follow.getByLabel('Internal follow-up note').fill('Client requested Friday');
+  await follow.getByLabel('Next reminder').fill('2026-12-18');
+  await follow.getByRole('button', { name: 'Mark followed up' }).click();
+  await expect(follow).toContainText('Follow-up saved');
+  await page.goto('/notifications');
+  await summary.getByLabel('Update category').selectOption('Payments');
+  await summary.getByText('Needs follow-up', { exact: false }).click();
+  await expect(summary.getByRole('link', { name: /Urgent follow-up/ })).toHaveCount(1);
+  await summary.getByText('Recent updates', { exact: false }).click();
+  await summary.getByRole('link', { name: /Client requested Friday/ }).click();
+  await page.getByText(/Payment activity \(/).click();
+  await expect(page.getByText(/Client requested Friday/)).toBeVisible();
+
   await page.goto('/reports?view=billing');
   const report = page.getByRole('region', { name: 'Billing & payments', exact: true });
   await expect(report.getByRole('heading', { name: 'Monthly invoice summary' })).toBeVisible({ timeout: 20_000 });
@@ -95,6 +117,7 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
   await history.getByRole('link', { name: 'Manage month payments' }).click();
   await paymentRow.getByRole('button', { name: 'Payment records', exact: true }).click();
   await paymentDialog.getByRole('listitem').filter({ hasText: '1,500.00' }).getByRole('button', { name: 'Void receipt' }).click();
+  await page.clock.setFixedTime(new Date('2026-12-15T12:05:00+08:00'));
   await paymentDialog.getByLabel('Reason for voiding').fill('Receipt correction');
   await paymentDialog.locator('form').getByRole('button', { name: 'Void receipt' }).click();
   await expect(paymentDialog.getByRole('listitem').filter({ hasText: '1,500.00' })).toContainText('Voided');
@@ -107,6 +130,10 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
   await page.reload();
   await expect(report.getByRole('region', { name: 'Outstanding in selected month' })).toContainText('1,500.00');
   await expect(report.getByRole('region', { name: 'Outstanding from earlier months' })).toContainText('1,200.00');
+
+  await page.goto('/manage');
+  await summary.getByText('Needs follow-up', { exact: false }).click();
+  await expect(summary.getByRole('link', { name: /Payment voided.*1,500/ })).toBeVisible();
 
   await page.goto('/reports?view=monthly');
   const influencer = page.getByRole('region', { name: 'Influencer project task record' });

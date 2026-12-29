@@ -21,6 +21,7 @@ export interface BillingRow {
   total: number;
   received: number;
   outstanding: number;
+  lastVoid?: string;
   status: BillingStatus;
 }
 
@@ -51,7 +52,7 @@ export const getBillingRows = (
     const client = clientsById.get(cycle.clientId);
     if (!client || (cycle.status !== 'Published' && cycle.status !== 'Completed') || !parseDateOnlyLocal(cycle.periodStart)) return [];
     const plan = plansById.get(cycle.planId);
-    const { total, received, remaining } = cyclePaymentSummary(
+    const { total, received, remaining, receipts } = cyclePaymentSummary(
       cycle, snapshotsByCycle.get(cycle.id) || [], paymentsByCycle.get(cycle.id) || [],
     );
     const status = total === 0 ? 'no-charge' : remaining === 0 ? 'paid' : received > 0 ? 'partial' : 'unpaid';
@@ -65,6 +66,7 @@ export const getBillingRows = (
       total,
       received,
       outstanding: remaining,
+      lastVoid: receipts.map(r => r.voidedAt).filter((at): at is string => !!at).sort().at(-1),
       status,
     }];
   }).sort((a, b) => a.billingDate.localeCompare(b.billingDate) || a.clientName.localeCompare(b.clientName) || a.cycleId.localeCompare(b.cycleId));

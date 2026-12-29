@@ -1,3 +1,4 @@
+import { isTaskAssignee } from '../lib/taskAssignees';
 import { usePageMemory } from '../hooks/usePageMemory';
 import '../lib/pageCopy';
 import { getAssignmentStateLabel, isAwaitingHodAssignment } from '../lib/taskWorkflowAccess';
@@ -164,7 +165,7 @@ const ServiceRoleDashboard = () => {
     [persona, store.currentUser, store.clients, store.projects, visibleClientKeys],
   );
   const serviceTasks = React.useMemo(() => visibleTasks.filter(task => Boolean(task.clientId)), [visibleTasks]);
-  const myTasks = React.useMemo(() => serviceTasks.filter(task => task.assignedTo === store.currentUser?.id), [serviceTasks, store.currentUser?.id]);
+  const myTasks = React.useMemo(() => serviceTasks.filter(task => isTaskAssignee(task, store.currentUser?.id)), [serviceTasks, store.currentUser?.id]);
   // Project Manager visibility already applies their portfolio boundary and
   // also includes directly created/assigned legacy or independent tasks that
   // may not have a clientId. Keep those tasks in the PM's delivery queues.
@@ -207,9 +208,9 @@ const ServiceRoleDashboard = () => {
   const renewalPlans = activePlans.filter(plan => plan.contractEndDate).sort((a, b) => (a.contractEndDate || '').localeCompare(b.contractEndDate || ''));
   const workers = store.users.filter(user => user.role === 'Staff' || user.role === 'HOD').map(user => ({
     user,
-    open: serviceTasks.filter(task => task.assignedTo === user.id && isTaskOpen(task)).length,
-    completed: serviceTasks.filter(task => task.assignedTo === user.id && isTaskCompleted(task)).length,
-    delivered: delivered.filter(item => serviceTasks.some(task => task.assignedTo === user.id && task.deliverableId === item.id)).length,
+    open: serviceTasks.filter(task => isTaskAssignee(task, user.id) && isTaskOpen(task)).length,
+    completed: serviceTasks.filter(task => isTaskAssignee(task, user.id) && isTaskCompleted(task)).length,
+    delivered: delivered.filter(item => serviceTasks.some(task => isTaskAssignee(task, user.id) && task.deliverableId === item.id)).length,
   }));
   const activeCompanies = React.useMemo(() => activePlans.map(plan => {
     return {
@@ -245,7 +246,7 @@ const ServiceRoleDashboard = () => {
       const [best, second] = candidates;
       return { task, suggestion: best && best.score >= 3 && (!second || best.score > second.score) ? best : undefined };
     }), [scopeTasks, store.deliverables, store.serviceCycles, store.currentUser, store.rolePermissions, store.clients, store.projects, todayKey]);
-  const monthsToPublish = store.serviceCycles.filter(cycle => cycle.status === 'Draft' && cycle.periodStart <= todayKey && cycle.periodEnd >= todayKey && commercialClientKeys.has(getClientKey(cycle.clientName)));
+  const monthsToPublish = store.serviceCycles.filter(cycle => cycle.status === 'Draft' && cycle.periodStart <= todayKey && cycle.periodEnd >= todayKey && inCommercialScope(cycle));
   const renewingSoon = renewalPlans
     .map(plan => ({ plan, days: getContractDaysRemaining(plan.contractEndDate, now) }))
     .filter((item): item is { plan: typeof item.plan; days: number } => item.days !== null && item.days >= 0 && item.days <= 30);

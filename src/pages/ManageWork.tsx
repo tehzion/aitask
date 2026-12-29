@@ -1,3 +1,4 @@
+import PmBriefing from '../components/PmBriefing';
 import '../lib/pageCopy';
 import '../lib/staffWorkflowCopy';
 import '../lib/taskStageCopy';
@@ -186,6 +187,7 @@ const ManageWork: React.FC = () => {
         )}
       />
 
+      {currentUser.role === 'Project Manager' && !currentUser.isSuperAdmin && <PmBriefing />}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <section aria-labelledby="manage-work-list" className="min-w-0 space-y-4">
           <h2 id="manage-work-list" className="sr-only">{t('Work list')}</h2>

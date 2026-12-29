@@ -1,3 +1,5 @@
+import CompanyChangeLog from '../components/CompanyChangeLog';
+import PaymentActivity from '../components/PaymentActivity';
 import { usePageMemory } from '../hooks/usePageMemory';
 import { askConfirm } from '../lib/askConfirm';
 import { planStatusLabel, cycleStatusLabel } from '../lib/serviceStatusLabels';
@@ -1236,6 +1238,8 @@ const OperationsClientWorkspace = () => {
       {tab === "activity" && (
         <div id={`${CLIENT_WORKSPACE_TABS_ID}-panel-activity`} role="tabpanel" aria-labelledby={`${CLIENT_WORKSPACE_TABS_ID}-tab-activity`} tabIndex={0} className="scroll-mt-36 space-y-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
           {canEditPlanDates && !isClient && <PlanDateActivityLog key={`${client.id}:${store.currentUser?.id}`} clientId={client.id} plans={plans} mode={store.backend.mode} workspaceVersion={store.backend.workspaceVersion} />}
+          {canSeePayments && store.currentUser?.role === 'Project Manager' && store.backend.mode === 'supabase' && <CompanyChangeLog key={client.id + ':' + store.currentUser.id} clientId={client.id} />}
+          {canSeePayments && activityCycle && <PaymentActivity clientId={client.id} cycleId={activityCycle.id} />}
           {!isClient && <div className="flex justify-end"><Button disabled={!activityCycle || !canAddActivityForCycle} onClick={() => { if (!pendingActivity.current) setActivityFeedback(null); if (!activityCycleId || (!comment.trim() && !file && !pendingActivity.current)) setActivityCycleId(selectedCycle?.id || null); setActivitySheetOpen(true); }}><MessageSquareText className="h-4 w-4" />{t("Add activity")}</Button></div>}
           <section className={cn(cardBase, "divide-y divide-line/70")}>
             {comments.map((item) => (
