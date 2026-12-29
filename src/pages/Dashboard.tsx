@@ -41,6 +41,7 @@ import AgencyDeliveryHealth from '../components/AgencyDeliveryHealth';
 import ManagementOverview from '../components/ManagementOverview';
 
 const DeliveryReviewPanel = React.lazy(() => import('../components/DeliveryReviewPanel'));
+import BossFinance from '../components/BossFinance';
 import BossOverview from '../components/BossOverview';
 import RenewalSignals from '../components/RenewalSignals';
 import { useI18n } from '../components/I18nProvider';
@@ -612,6 +613,7 @@ const Dashboard: React.FC = () => {
             {bossTab === 'overview' && (
               <div id="boss-panel-overview" role="tabpanel" aria-labelledby="boss-tab-overview" tabIndex={0} className="space-y-6">
                 <BossOverview />
+                {canViewServicePrices(currentUser, rolePermissions) && <BossFinance />}
                 <details open={showBossMore} className="group" data-testid="boss-more" onToggle={event => setShowBossMore(event.currentTarget.open)}>
                   <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control text-sm font-semibold text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 [&::-webkit-details-marker]:hidden">{t('Delivery health, records and activity')}<ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" /></summary>
                   {showBossMore && <div className="mt-3 space-y-6">

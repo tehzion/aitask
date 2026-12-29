@@ -51,6 +51,7 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
   await seedPortfolio(page);
   await page.goto('/manage');
   const summary = page.getByRole('region', { name: 'Portfolio briefing' });
+  await expect(page.getByRole('region', { name: 'Financial overview' })).toHaveCount(0);
   await expect(summary.getByRole('link', { name: /^Outstanding/ })).toContainText('1,500.00');
   await expect(summary.getByRole('link', { name: /^Earlier balances/ })).toContainText('1,200.00');
   await expect(summary.getByRole('link', { name: /^Influencer tasks/ })).toContainText('Influencer tasks · 1');
@@ -162,9 +163,49 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
 test('Boss reviews two portfolios, billing and influencer work', async ({ page }) => {
   test.setTimeout(75_000);
   await seedPortfolio(page, true);
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const state = useStore.getState();
+    const pm = state.users.find(user => user.role === 'Project Manager' && !user.isSuperAdmin)!;
+    localStorage.setItem(JSON.stringify(['aitask_payment_followups',false,state.currentUser!.id]), JSON.stringify([{
+      id: 'boss-note', client_id: 'billing-co', cycle_id: 'billing-dec', actor_id: pm.id, created_at: '2026-12-15T02:00:00Z', next_date: '2026-12-18', note: 'Spoke with client',
+    }]));
+    useStore.setState({clientPlans: state.clientPlans.map(plan => ({ ...plan, contractEndDate: '2026-12-26' }))});
+  });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Company at a glance' })).toBeVisible();
-  await page.goto('/reports?view=billing&billingMonth=2026-12');
+  const overview = page.getByRole('region', { name: 'Financial overview' });
+  await expect(overview.getByRole('link', { name: /^Billed/ })).toContainText('5,000.00');
+  await expect(overview.getByRole('link', { name: /^Collection rate/ })).toContainText('10.0%');
+  await expect(overview.getByRole('heading', { name: /Outstanding aging/ })).toContainText('5,700.00');
+  await overview.getByLabel('Billing month').fill('2026-11');
+  await expect(overview.getByRole('link', { name: /^Outstanding/ })).toContainText('1,200.00');
+  await overview.getByLabel('Billing month').fill('2026-12');
+  await overview.getByText(/Revenue trend/).click();
+  await overview.getByLabel('Trend period').selectOption('12');
+  await expect(overview.getByRole('link', { name: '2026-01' })).toBeVisible();
+  await overview.getByRole('button', { name: /Receipt details 2026-12/ }).click();
+  await expect(overview.getByRole('link', { name: /PM Billing Co.*2026-12-13/ })).toContainText('500.00');
+  await overview.getByText(/PM performance/).click();
+  await expect(overview.getByRole('link', { name: 'Project Manager Demo', exact: true })).toHaveAttribute('href', /manage\?owner=/);
+  await overview.getByRole('button', { name: /31\+ days/ }).click();
+  await expect(overview.getByRole('link', { name: /PM Billing Co.*2026-11-01/ })).toBeVisible();
+  await overview.getByLabel('Follow-up status').selectOption('missing');
+  await expect(overview.getByText(/Collection follow-up/)).toContainText('(1)');
+  await overview.getByRole('button',{ name: /8–14 days/ }).click();
+  await expect(overview.getByText(/Next reminder.*2026-12-18/)).toBeVisible();
+  await expect(overview.getByText(/^Project Manager Demo · /)).toBeVisible();
+  await overview.getByLabel('Follow-up status').selectOption('missing');
+  await expect(overview.getByText(/Collection follow-up/)).toContainText('(1)');
+  await overview.getByText(/Management alerts/).click();
+  await expect(overview.getByRole('link', { name: /Renewal risk.*2026-12-26/ })).toBeVisible();
+  await expect(overview.getByRole('link', { name: /31\+ days.*1,200/ })).toBeVisible();
+  await overview.getByText('Management activity').click();
+  await overview.getByLabel('Filter activity by company').selectOption('billing-co');
+  await expect(overview.getByRole('link', { name: /Payment voided.*250/ })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+  await overview.getByRole('link', { name: /^Billed/ }).click();
   const report = page.getByRole('region', { name: 'Billing & payments', exact: true });
   await expect(report.getByRole('button', { name: /^Billed/ })).toContainText('5,000.00');
   await expect(report.getByRole('button', { name: /^Outstanding/ })).toContainText('4,500.00');
