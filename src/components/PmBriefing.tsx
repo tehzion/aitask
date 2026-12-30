@@ -7,10 +7,9 @@ import { useBillingToday } from '../hooks/useBillingToday';
 import { usePaymentFollowups } from '../hooks/usePaymentFollowups';
 import { canAccessPath, canOpenServiceClient, canViewServicePrices, getVisibleProjects, getVisibleTasks } from '../lib/access';
 import { getBillingRows, getBillingTotals, getBillingReminders } from '../lib/billingReports';
-import { dayGap, collectionAlert, paymentEvents } from '../lib/paymentAttention';
+import { dayGap, alertDate, collectionAlert, paymentEvents } from '../lib/paymentAttention';
 import { influencerMonthTasks } from '../lib/influencerMonth';
 import { formatMoney } from '../lib/serviceManagement';
-import { getBillingToday } from '../lib/monthlyRecords';
 import { getTodayInputDate } from '../lib/utils';
 import { getPlanDeliverySummary } from '../lib/dashboardData';
 import { getCyclePace } from '../lib/opsSignals';
@@ -68,8 +67,7 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
         const latest = last.get(row.cycleId);
         const note = latest?.client_id === row.clientId ? latest : undefined;
         const label = collectionAlert(row, today, note, 'pm', s.user?.id || '');
-        const date = label === 'Payment voided' && row.lastVoid && Number.isFinite(Date.parse(row.lastVoid))
-          ? getBillingToday(new Date(row.lastVoid)) : ([note?.promised_on,note?.next_date].filter(Boolean).sort()[0]) || row.dueDate || row.billingDate;
+        const date = alertDate(row, label, note);
         if (label && feed.ready) actions.push({ group: 'Payments', label, date,
           text: [row.clientName, row.packageName, money(row.outstanding)].filter(Boolean).join(' · '),
           link: '/reports?view=billing&billingView=reminders&billingMonth=' + row.billingDate.slice(0,7) + '&billingCompany=' + encodeURIComponent(row.clientId) + '#follow-' + encodeURIComponent(row.cycleId) });

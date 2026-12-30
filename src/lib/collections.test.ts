@@ -1,13 +1,31 @@
 import { describe,it,expect } from 'vitest';
 import type { BillingRow } from './billingReports';
 import { clientStatement, statementTable } from './clientStatement';
-import { billingQueues,collectionAlert,type Followup } from './paymentAttention';
+import { alertDate,billingQueues,collectionAlert,type Followup } from './paymentAttention';
 
 const bill = {clientId:'c',cycleId:'j',dueDate:'2027-01-01',billingDate:'2026-12-26',verified:true,review:{invoice_no:'INV',issued_on:'2026-12-26'},
   periodStart:'2026-12-01',periodEnd:'2026-12-31',gross:20000,credit:2000,received:5000,total:18000,outstanding:13000,unverified:0,disputed:0,status:'partial',receipts:[]} as unknown as BillingRow;
 const note = {client_id:'c',cycle_id:'j',created_at:'2026-12-20T05:00:00Z',pic_id:'fin',promised_on:'2027-01-03'} as Followup;
 
 describe('collection priorities',()=>{
+  it('uses the date of the displayed alert, including local midnight for voids',()=>{
+    const both={...note,next_date:'2027-01-02'};
+    expect(alertDate(bill,'Payment promise due',both)).toBe('2027-01-03');
+    expect(alertDate(bill,'Follow-up due',both)).toBe('2027-01-02');
+    expect(alertDate(bill,'Critical collection',both)).toBe(bill.dueDate);
+    expect(alertDate({...bill,lastVoid:'2027-01-03T16:00:00Z'},'Payment voided',both)).toBe('2027-01-04');
+  });
+  it('separates active assignments from unassigned balances using the latest note',()=>{
+    const other={...bill,cycleId:'other'};
+    const rows=[bill,other,{...bill,outstanding:0},{...bill,verified:false}];
+    const queues=billingQueues(rows,'2027-01-02',[note,{...note,client_id:'another',cycle_id:'other'}],'fin');
+    expect(queues.mine).toEqual([bill]);
+    expect(queues.unassigned).toEqual([other]);
+    expect(billingQueues(rows,'2027-01-02',[note],'pm').mine).toEqual([]);
+    const released={...note,created_at:'2027-01-01',pic_id:null};
+    expect(billingQueues(rows,'2027-01-02',[released,note],'fin').unassigned).toEqual([bill,other]);
+    expect(billingQueues([bill],'2027-01-02',[{...released,contact_status:'disputed'}]).unassigned).toEqual([]);
+  });
   it('routes each milestone once per open bill and keeps escalation separate',()=>{
     const alert=(day:string,role:'boss'|'finance'|'pm')=>collectionAlert(bill,day,undefined,role,'me');
     expect(alert('2026-12-29','finance')).toBe('Due soon');

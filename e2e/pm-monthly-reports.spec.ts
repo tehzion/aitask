@@ -356,4 +356,7 @@ test('PM keeps the promise and collection owner when adding an internal note', a
   await expect(page.locator('summary').filter({hasText:'Promised payment date'})).toContainText('2026-12-17');
   await page.getByLabel('Filter by collection PIC').selectOption('-');
   await expect(page.getByText('No matching records.')).toBeVisible();
+  await page.locator('select').filter({has:page.locator('option[value="mine"]')}).selectOption('mine');
+  await expect(page.getByLabel('Filter by collection PIC')).toHaveCount(0);
+  await expect(page.getByText(/Matching records/)).toContainText('1,500.00');
 });

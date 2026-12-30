@@ -1,6 +1,6 @@
 import { useInvoiceReviews } from '../hooks/useInvoiceReviews';
 import { InvoiceReviewPanel } from './InvoiceReviewPanel';
-import { billingQueues, queueLabels } from '../lib/paymentAttention';
+import { billingQueues, queuesNeedingFollowups, queueLabels } from '../lib/paymentAttention';
 import { ageBands, bandFor } from '../lib/bossFinance';
 import { dayGap } from '../lib/paymentAttention';
 import { billingExport } from '../lib/billingExport';
@@ -126,7 +126,8 @@ export default function MonthlyBillingReport() {
   }, [view, hash, feed.ready]);
   const followupProps = showHistory ? { feed, editable: canRecordPayments(currentUser, rolePermissions) || canVerifyPayments(currentUser,rolePermissions) } : {};
   const users = useStore(state=>state.users);
-  const owner = searchParams.get('billingPic') || '';
+  const fixedOwner = ['mine','unassigned'].includes(searchParams.get('billingQueue') || '');
+  const owner = fixedOwner ? '' : searchParams.get('billingPic') || '';
   const visibleCycles = new Map(rows.map(row=>[row.cycleId,row.clientId]));
   const owners = new Map<string,string>();
   for (const item of feed.rows) {
@@ -142,7 +143,7 @@ export default function MonthlyBillingReport() {
   const age = Number(searchParams.get('billingAge'));
   const band = queue === 'overdue' && Number.isInteger(age) && age > 0 && age < ageBands.length ? age : 0;
   const queueRows = band ? queues.overdue.filter(row => bandFor(dayGap(row.dueDate!, billingToday)) === band) : queues[queue];
-  const waitingForNotes = (!!owner || ['promise','promisedToday','missed','actions','forecast','missing'].includes(queue)) && !feed.ready;
+  const waitingForNotes = (!!owner || queuesNeedingFollowups.has(queue)) && !feed.ready;
   const filtered = view === 'invoices' ? invoiceRows : queueRows;
   const download = () => {
     const href = URL.createObjectURL(createCsvBlob(billingExport(filtered, billingToday, t)));
@@ -165,13 +166,13 @@ export default function MonthlyBillingReport() {
       </div>
       <div className="flex min-w-0 flex-wrap items-end gap-3">
         {view === 'reconciliation' ? <label className={fieldLabel}>{t('All periods')}
-          <select className={inputBase} value={queue} onChange={e=>changeFilters({billingQueue:e.target.value,billingAge:null})}>
+          <select className={inputBase} value={queue} onChange={e=>changeFilters({billingQueue:e.target.value,billingAge:null,billingPic:['mine','unassigned'].includes(e.target.value) ? null : owner || null})}>
             {Object.entries(queueLabels).map(([key,label])=><option key={key} value={key}>{t(label)}</option>)}
           </select>
         </label> : <label className={fieldLabel}>{t('Billing month')}
           <input type="month" className={`${inputBase} mt-1 block`} value={month} onChange={event => changeFilters({ billingMonth: event.target.value || null, billingPackage: null })} />
         </label>}
-        {view === 'reconciliation' && showHistory && <label className={fieldLabel}>{t('Filter by collection PIC')}
+        {view === 'reconciliation' && showHistory && !fixedOwner && <label className={fieldLabel}>{t('Filter by collection PIC')}
           <select className={inputBase} value={owner} onChange={e=>changeFilters({billingPic:e.target.value || null})}>
             <option value="">{t('All collectors')}</option>
             <option value="-">{t('Unassigned')}</option>
