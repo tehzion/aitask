@@ -17,7 +17,27 @@ export async function statementPdf(title:string, company:string, period:string, 
     ctx.textAlign=right?'right':'left';
     ctx.fillText(value,right?x+width:x,y,width);
   }
-  const widths=[93,125,160,88,102,80,70,80,76,83,77,76];
+  const widths=table[0].length===3 ? [250,250,610] : [93,125,160,88,102,80,70,80,76,83,77,76];
+  // Keep wide management records readable without squeezing them into a single line.
+  if(table[0].length===3){
+    const split=(value:string,width:number)=>{
+      ctx.font='12px sans-serif';
+      const lines:string[]=[];
+      let current='';
+      for(const ch of value){
+        if(ctx.measureText(current+ch).width>width-12){
+          lines.push(current);
+          current='';
+        }
+        current+=ch;
+      }
+      return [...lines,current];
+    };
+    table=[table[0],...table.slice(1).flatMap(row=>{
+      const cells=row.map((v,j)=>split(v,widths[j]));
+      return Array.from({length:Math.max(...cells.map(c=>c.length))},(_,i)=>cells.map(c=>c[i]||''));
+    })];
+  }
   const perPage=15;
   const pages=Math.ceil((table.length-1)/perPage);
   for(let i=0;i<pages;i++) {

@@ -1,3 +1,5 @@
+import { pipeline } from '../lib/operations';
+import { useRenewals } from '../hooks/useRenewals';
 import { CollectionReview } from './CollectionReview';
 import { useInvoiceReviews } from '../hooks/useInvoiceReviews';
 import { billingQueues, queuesNeedingFollowups, queueLabels, alertDate, collectionAlert, reminderLink } from '../lib/paymentAttention';
@@ -13,6 +15,14 @@ import { useStore } from '../store';
 import { useI18n } from './I18nProvider';
 import { Surface } from './ui';
 
+export function ActionQueues({queues}:{queues:ReturnType<typeof billingQueues>}){
+  const {t}=useI18n();
+  return <div className="flex flex-wrap gap-2">
+    {(['unmatched','pending','disputed','missed'] as const).filter(k=>queues[k].length).map(k=>
+      <Link key={k} className="rounded-control border border-line p-2 text-sm hover:underline" to={'/reports?view=billing&billingView=reconciliation&billingQueue='+k}>{t(queueLabels[k])} · {queues[k].length}</Link>)}
+  </div>;
+}
+
 export function FinanceBriefing({inbox = false}: {inbox?:boolean}) {
   const { t, locale } = useI18n();
   const today = getTodayInputDate(useBillingToday());
@@ -23,6 +33,7 @@ export function FinanceBriefing({inbox = false}: {inbox?:boolean}) {
     prices: state.servicePricingSnapshots, payments: state.serviceCyclePayments,
   })));
   const clients = s.clients.filter(c => canOpenServiceClient(s.user, c.clientName, s.tasks, s.roles, s.clients, s.projects, c.id));
+  const renewals=useRenewals(inbox && !!s.user?.isSuperAdmin);
   const invoices = useInvoiceReviews(true);
   const rows = getBillingRows(clients, s.cycles, s.plans, s.prices, s.payments, invoices.rows);
   const notes = usePaymentFollowups(true);
@@ -37,14 +48,19 @@ export function FinanceBriefing({inbox = false}: {inbox?:boolean}) {
   }).sort((a,b)=>a.date.localeCompare(b.date));
   if (inbox) {
     if (!notes.ready) return <p role="status">{t(notes.failed?'Follow-up history unavailable':'Loading...')}</p>;
-    if (!reminders.length) return null;
-    return <details className="mb-4 rounded-control border border-line p-4">
+    const allowed=new Set(clients.map(c=>c.id));
+    const due=pipeline(s.plans.filter(p=>allowed.has(p.clientId)),renewals.rows,today).upcoming.filter(p=>p.pending && p.days<=30);
+    return <>
+      <ActionQueues queues={queues}/>
+      <CollectionReview exceptionsOnly rows={rows} notes={notes.rows} today={today}/>
+      {s.user?.isSuperAdmin && (renewals.ready?<Link className="block underline" to="/reports?view=operations">{t('Ending within 30 days')} · {due.length}</Link>:<p>{t(renewals.failed?'Report data unavailable. Reload to retry.':'Loading...')}</p>)}
+      {!!reminders.length && <details className="mb-4 rounded-control border border-line p-4">
       <summary className="cursor-pointer font-semibold">{t('Payment reminders')} · {reminders.length}</summary>
       {reminders.map(({row,label,date})=><Link className="flex flex-wrap justify-between gap-2 border-t border-line py-3 text-sm hover:underline" to={reminderLink(row)} key={row.cycleId}>
         <span>{t(label)} · <span data-i18n-skip>{row.clientName} · {row.review?.invoice_no}</span></span>
         <span>{date} · {money(row.outstanding)}</span>
       </Link>)}
-    </details>;
+    </details>}</>;
   }
   const current = getBillingTotals(rows.filter(row => row.billingDate.startsWith(month + '-')));
   const older = getBillingTotals(getBillingReminders(rows, month, today).older);

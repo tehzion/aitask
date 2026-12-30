@@ -1,5 +1,7 @@
 import { CollectionReview } from './CollectionReview';
 import { RenewalTracker } from './RenewalTracker';
+import { ActionQueues } from './FinanceBriefing';
+import { billingQueues } from '../lib/paymentAttention';
 import { useRenewals, decided } from '../hooks/useRenewals';
 import { useInvoiceReviews } from '../hooks/useInvoiceReviews';
 import React from 'react';
@@ -157,6 +159,7 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
   const actions = data.actions.filter(matches);
   const updates = data.updates.filter(matches);
   return <section aria-label={t('Portfolio briefing')} className={cardBase + ' mb-4 min-w-0 space-y-3 p-4 text-sm'}>
+    {inbox && finance && invoices.ready && feed.ready && <ActionQueues queues={billingQueues(data.rows,today,notes,s.user?.id)}/>}
     {!inbox && reports && <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="flex flex-wrap items-center gap-2 font-semibold">{t('Reporting month')}
@@ -177,7 +180,7 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
         </Link>)}
       </div>}
     </>}
-    {!inbox && finance && invoices.ready && feed.ready && <CollectionReview rows={data.rows} notes={notes} today={today}/>}
+    {finance && invoices.ready && feed.ready && <CollectionReview exceptionsOnly={inbox} rows={data.rows} notes={notes} today={today}/>}
     {!inbox && finance && <RenewalTracker feed={renewals} plans={data.plans} today={today}/>}
     {finance && invoices.failed && <p role="alert">{t('Invoice reviews unavailable. Collections paused.')}</p>}
     {finance && feed.failed && <p role="alert">{t('Follow-up history unavailable')}</p>}

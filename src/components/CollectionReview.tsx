@@ -33,7 +33,7 @@ export function MonthlyComparison({rows,month,previous}:{rows:BillingRow[];month
   </details>;
 }
 
-export function CollectionReview({rows,notes,today,boss=false}:{rows:BillingRow[];notes:Followup[];today:string;boss?:boolean}) {
+export function CollectionReview({rows,notes,today,boss=false,exceptionsOnly=false}:{rows:BillingRow[];notes:Followup[];today:string;boss?:boolean;exceptionsOnly?:boolean}) {
   const {t,locale}=useI18n();
   const cycles=useStore(s=>s.serviceCycles);
   const plans=useStore(s=>s.clientPlans);
@@ -42,6 +42,15 @@ export function CollectionReview({rows,notes,today,boss=false}:{rows:BillingRow[
   const totals=getBillingTotals(rows);
   const verified=rows.filter(r=>r.verified).length;
   const review=useMemo(()=>collectionReview(rows,notes,cycles,plans,today,actor,audience),[rows,notes,cycles,plans,today,actor,audience]);
+  const exceptions=<details>
+      <summary className={headingClass}>{t('Billing exceptions')} · {review.exceptions.length}</summary>
+      {review.exceptions.map(({row,flags})=><Link key={row.cycleId} className={line} to={record(row)}>
+        <span data-i18n-skip>{row.clientName} · {row.review?.invoice_no || row.billingDate}</span>
+        <span>{flags.map(f=>t(f)).join(' · ')}</span>
+      </Link>)}
+      {!review.exceptions.length && <p>{t('No matching items')}</p>}
+    </details>;
+  if(exceptionsOnly) return exceptions;
   const money=(value:number)=>formatMoney(value,'MYR',locale);
   return <section aria-label={t('Collection review')} className="min-w-0 divide-y divide-line break-words py-2 text-sm">
     <div className="flex flex-wrap justify-between gap-2 py-2">
@@ -74,14 +83,7 @@ export function CollectionReview({rows,notes,today,boss=false}:{rows:BillingRow[
       </Link>)}
       {!review.daily.length && <p>{t('No matching items')}</p>}
     </details>}
-    <details>
-      <summary className={headingClass}>{t('Billing exceptions')} · {review.exceptions.length}</summary>
-      {review.exceptions.map(({row,flags})=><Link key={row.cycleId} className={line} to={record(row)}>
-        <span data-i18n-skip>{row.clientName} · {row.review?.invoice_no || row.billingDate}</span>
-        <span>{flags.map(f=>t(f)).join(' · ')}</span>
-      </Link>)}
-      {!review.exceptions.length && <p>{t('No matching items')}</p>}
-    </details>
+    {exceptions}
     <details>
       <summary className={headingClass}>{t('Client payment risk')} · {review.risks.length}</summary>
       <p className="pb-2 text-xs text-muted">{t('Critical above 30 days overdue. High above 14 days or two missed promises. Low requires at least three settled invoices and a majority on time.')}</p>
