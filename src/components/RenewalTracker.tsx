@@ -9,11 +9,11 @@ import { inputBase } from './uiTokens';
 
 type Feed=ReturnType<typeof useRenewals>;
 
-export function RenewalTracker({feed,plans,today}:{feed:Feed;plans:ClientServicePlan[];today:string}) {
+export function RenewalTracker({feed,plans,today,horizon=30}:{feed:Feed;plans:ClientServicePlan[];today:string;horizon?:30|90}) {
   const {t}=useI18n();
-  const listed=plans.filter(p=>p.status==='Active' && p.contractEndDate && dayGap(today,p.contractEndDate)<=30)
+  const listed=plans.filter(p=>p.status==='Active' && p.contractEndDate && dayGap(today,p.contractEndDate)<=horizon)
     .sort((a,b)=>a.contractEndDate!.localeCompare(b.contractEndDate!));
-  if (!listed.length && !feed.rows.length) return null;
+  if (!listed.length && !feed.rows.length && !feed.failed) return null;
   if (!feed.ready && !feed.failed) return <p role="status">{t('Loading...')}</p>;
   const visible=[...listed,...plans.filter(p=>!listed.includes(p) && feed.rows.some(r=>r.plan_id===p.id && r.client_id===p.clientId))];
   return <details className="min-w-0 break-words text-sm">

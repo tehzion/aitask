@@ -30,7 +30,7 @@ export function FinanceCentre({rows,coverage,selection,today}:{rows:BillingRow[]
       if(file){
         const cells=await excel.readTemplate(file);
         preview(cells,rows,today);
-        if(isWorkspaceSessionCurrent(session)) setData(cells);
+        if(isWorkspaceSessionCurrent(session)){setIssuesOnly(false);setData(cells);}
       } else if(isWorkspaceSessionCurrent(session)) excel.download(excel.workbook(template(selected)),'AiTask-reconciliation-'+today+'.xlsx');
     }catch{setData(undefined);setError(true);}
     finally{setBusy(false);}
@@ -62,7 +62,7 @@ export function FinanceCentre({rows,coverage,selection,today}:{rows:BillingRow[]
         </div>
         <ul className="max-h-96 divide-y divide-line overflow-auto">
           {(issuesOnly?problems:results).map(item=><li key={item.index} className="flex flex-wrap justify-between gap-2 break-words py-3">
-            <div className="min-w-0"><span data-i18n-skip>#{item.index} · {item.row?.clientName} · {item.row?.periodStart} · {item.no} · {item.date} → {item.end}</span>
+            <div className="min-w-0"><span data-i18n-skip>#{item.index} · {item.company} · {item.start} · {item.no} · {item.date} → {item.end}</span>
               <p>{t('Gross charge')} {item.gross} · {t('Received')} {item.paid}</p>
               <strong>{item.issues.length?item.issues.map(v=>t(v)).join(' · '):t('Ready for manual review')}</strong>
             </div>

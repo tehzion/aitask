@@ -1,7 +1,7 @@
 import { expect,it } from 'vitest';
-import type { ClientServicePlan, Deliverable, ServiceCycle, Task, User } from '../types';
+import type { ClientProfile,ClientServicePlan, Deliverable, ServiceCycle, Task, User } from '../types';
 import type { Entry } from './renewalTypes';
-import { health,packageProgress,pipeline,workloads } from './operations';
+import { resolveTaskClient,health,packageProgress,pipeline,workloads } from './operations';
 
 const today='2026-12-15';
 it('shares effort once and includes seven days, with completed work counted by KL month',()=>{
@@ -41,4 +41,19 @@ it('withholds scores without reliable payment data and caps penalties',()=>{
   expect(health(input)).toBe(0);
   expect(health({...input,incomplete:true})).toBeNull();
   expect(health({...input,paymentRisk:3})).toBeNull();
+});
+
+it('attributes legacy tasks only to unique names and prefers client IDs',()=>{
+  const resolve=resolveTaskClient([{id:'1',clientName:'North'},{id:'2',clientName:'north'},{id:'3',clientName:'South'}] as ClientProfile[],[],[]);
+  expect(resolve({clientName:' North '} as Task)).toBeUndefined();
+  expect(resolve({clientName:' south '} as Task)).toBe('3');
+  expect(resolve({clientName:'South',clientId:'1'} as Task)).toBe('1');
+});
+
+it('counts pending client reviews and reverse task links once, excluding delivered outputs',()=>{
+  const c={id:'c',clientId:'co',periodStart:'2026-12-01',status:'Published',serviceItems:[{id:'s',quantity:3}]} as ServiceCycle;
+  const d={id:'d',clientId:'co',cycleId:'c',serviceItemId:'s',status:'Planned',taskIds:[]} as Deliverable;
+  const tasks=[{id:'a',deliverableId:'d',status:'Waiting Approval'},{id:'b',status:'Approved',clientApprovalStatus:'Pending'}] as Task[];
+  const result=packageProgress([c],[d,{...d,id:'e',primaryTaskId:'b'},{...d,id:'f',taskIds:['b'],status:'Delivered'}],tasks,'2026-12');
+  expect(result[0]).toMatchObject({reviewing:2,planned:0,delivered:1,remaining:2});
 });

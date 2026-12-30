@@ -17,7 +17,8 @@ import { getOverdueDeliverables } from '../lib/managementIntelligence';
 import { getTaskAssigneeIds } from '../lib/taskAssignees';
 import { isTaskOverdue } from '../lib/taskReporting';
 import { managerPortfolios } from '../lib/managerPortfolio';
-import { health,packageProgress,pipeline,workloads } from '../lib/operations';
+import { RenewalTracker } from './RenewalTracker';
+import { resolveTaskClient,health,packageProgress,pipeline,workloads } from '../lib/operations';
 import { captureWorkspaceSession,isWorkspaceSessionCurrent } from '../lib/workspaceSession';
 import { useI18n } from './I18nProvider';
 import { Button } from './ui';
@@ -78,9 +79,9 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
   const closed=decisions.filter(d=>d.term_end.startsWith(month+'-'));
   const pending=upcoming.filter(p=>p.pending);
   const overdue=getOverdueDeliverables(s.deliverables,cycles,now,tasks);
-  const projects=new Map(s.projects.map(p=>[p.id,p.clientId]));
+  const clientForTask=resolveTaskClient(s.clients,s.projects,s.serviceCycles);
   const scores=ready?clients.map(c=>{
-    const work=tasks.filter(task=>(task.clientId || projects.get(task.projectId||''))===c.id);
+    const work=tasks.filter(task=>task.status!=='Cancelled' && clientForTask(task)===c.id);
     const late=work.filter(task=>isTaskOverdue(task,now)).length;
     const revisions=work.reduce((n,task)=>n+(task.revisionCount||0),0);
     const behind=overdue.filter(d=>d.clientId===c.id).length;
@@ -110,7 +111,7 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
   },{
     title:t('PM renewal rate'),labels:['Project Manager','Renewed','Not renewing','Success rate'].map(v=>t(v)),
     hint:t('By contract end month and current portfolio. Shared clients appear under each PM. Undecided terms are excluded.'),
-    data:s.users.filter(u=>u.role==='Project Manager' && (boss || u.id===user?.id)).map(u=>{
+    data:s.users.filter(u=>u.role==='Project Manager' && !isBossKoo(u) && (boss || u.id===user?.id)).map(u=>{
       const owned=managers(u).clientIds;
       const terms=closed.filter(d=>owned.has(d.client_id));
       const won=terms.filter(d=>d.stage==='renewed').length;
@@ -149,9 +150,12 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
     const day=c.clientSince || (Number.isFinite(Date.parse(c.createdAt))?getBillingToday(new Date(c.createdAt)):'');
     return day.startsWith(month+'-');
   });
-  const lost=clients.filter(c=>closed.some(d=>d.client_id===c.id && d.stage==='declined' && d.term_end<today)
-    && !plans.some(p=>p.clientId===c.id && p.status==='Active' && (!p.contractEndDate || p.contractEndDate>=today))
-    && !decisions.some(d=>d.client_id===c.id && d.stage==='renewed' && d.term_end>=month+'-01'));
+  const lost=clients.filter(c=>{
+    const latest=decisions.filter(d=>d.client_id===c.id).map(d=>d.term_end).sort().at(-1);
+    return latest && latest.startsWith(month+'-') && latest<today
+      && !decisions.some(d=>d.client_id===c.id && d.term_end===latest && d.stage==='renewed')
+      && !plans.some(p=>p.clientId===c.id && (p.status==='Paused' || (p.status==='Active' && (!p.contractEndDate || p.contractEndDate>=today))));
+  });
   if(ready) monthly.push({
     title:t('Client changes'),labels:[t('Company'),t('Status')],
     data:[...started.map(c=>[c.clientName,t('New clients')]),...lost.map(c=>[c.clientName,t('Possible exits')])],
@@ -205,5 +209,6 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
       <label>{t('Weekly hours per person')}<select className={inputBase} value={capacity} onChange={e=>setCapacity(Number(e.target.value))}>{[20,24,32,35,40,44,48].map(h=><option key={h}>{h}</option>)}</select></label>
     </div>
     {live.map(g=><Breakdown key={g.title} {...g}/>)}
+    {ready && <RenewalTracker feed={renewals} plans={plans} today={today} horizon={90}/>}
   </div>;
 }

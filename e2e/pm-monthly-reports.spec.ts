@@ -541,3 +541,79 @@ test('HOD operations exposes team capacity without portfolio or financial detail
   await expect(panel.getByText(/Staff capacity ·/)).toBeVisible();
   await expect(panel).not.toContainText(/Net invoiced|Package delivery|Client health|Renewal forecast/);
 });
+
+test('PM records a 61–90 day estimate and sees it move out of forecast on renewal',async({page})=>{
+  await seedPortfolio(page);
+  await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    const state=useStore.getState();
+    useStore.setState({clientPlans:state.clientPlans.map(p=>({...p,contractEndDate:'2027-02-28'}))});
+  });
+  await page.goto('/reports?view=operations');
+  const report=page.locator('#reports-panel-operations');
+  await report.getByText(/Renewal forecast ·/).click();
+  const bucket=report.getByRole('row').filter({hasText:'61–90'});
+  await expect(bucket.getByRole('cell').last()).toHaveText('1');
+  await report.getByText(/Renewal tracker ·/).click();
+  await report.locator('summary').filter({hasText:'Creator package'}).click();
+  await report.getByText('Update renewal').click();
+  await report.getByLabel('Expected renewal value (MYR)').fill('4123.45');
+  await report.getByText('Save renewal').click();
+  await expect(bucket).toContainText('4,123.45');
+  await report.getByText('Update renewal').click();
+  await report.getByLabel('Renewal status').selectOption('renewed');
+  await report.getByText('Save renewal').click();
+  await expect(bucket.getByRole('cell').nth(1)).toHaveText('0');
+  await page.reload();
+  await report.getByLabel('Report month').fill('2027-02');
+  await report.getByText(/PM renewal rate ·/).click();
+  await expect(report.getByRole('cell',{name:'100%'})).toBeVisible();
+});
+
+test('Inbox opens secondary staff overdue work and keeps PM-only reports hidden',async({page})=>{
+  await seedPortfolio(page);
+  await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    const {enablePasswordResetBypass}=await import('/src/lib/auth.ts');
+    const staff=useStore.getState().users.find(u=>u.name==='Staff Demo')!;
+    enablePasswordResetBypass(staff.id);
+    localStorage.setItem('aitask:release-notice:2026-11-start-wording:'+staff.id,'acknowledged');
+    useStore.setState({currentUser:{...staff,mustResetPassword:false}});
+  });
+  await page.goto('/notifications');
+  const centre=page.getByRole('region',{name:'Action centre'});
+  await centre.getByText(/My overdue assignments ·/).click();
+  await centre.getByRole('link',{name:/Approve creator draft/}).click();
+  await expect(page).toHaveURL(/tasks\?taskId=influencer-job/);
+  await expect(page.getByText('Approve creator draft',{exact:true}).first()).toBeVisible();
+  await page.goto('/reports?view=operations');
+  await expect(page.getByRole('heading',{name:'Reports',exact:true})).toBeVisible();
+  await expect(page.locator('#reports-panel-operations')).toHaveCount(0);
+});
+
+test('Excel preview keeps source row numbers, rejects formulas and links back to the exact invoice',async({page})=>{
+  await seedPortfolio(page,true);
+  await page.goto('/reports?view=billing&billingView=reconciliation&billingQueue=all');
+  await page.getByText(/Finance reconciliation centre/).click();
+  const download=page.waitForEvent('download');
+  await page.getByRole('button',{name:/Download Excel template/}).click();
+  const {readFile}=await import('node:fs/promises');
+  const {zipSync,unzipSync,strFromU8,strToU8}=await import('fflate');
+  const book=unzipSync(await readFile(await (await download).path()));
+  const path='xl/worksheets/sheet1.xml';
+  const sheet=strFromU8(book[path]);
+  const upload=async(xml:string)=>{
+    book[path]=strToU8(xml);
+    await page.getByLabel('Preview Excel file').setInputFiles({name:'test.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(zipSync(book))});
+  };
+  await upload(sheet.replace('<is>','<f>1+1</f><is>'));
+  await expect(page.getByText('Check the Excel template, format and size.')).toBeVisible();
+  await upload(sheet.replace(/r="([A-H]?)4"/g,(_,col)=>'r="'+col+'7"').replace('Foreign Billing Co','Wrong company'));
+  await expect(page.getByText('Rows needing review · 1/3')).toBeVisible();
+  const preview=page.locator('details').filter({hasText:'Finance reconciliation centre'});
+  await expect(preview.getByText(/^#7 ·/)).toBeVisible();
+  await expect(preview.locator('li').filter({hasText:'Wrong company'}).getByRole('link')).toHaveCount(0);
+  await preview.locator('li').filter({hasText:'billing-dec'}).getByRole('link').click();
+  await expect(page).toHaveURL(/billingCompany=billing-co#invoice-billing-dec/);
+  await expect(page.locator('#invoice-billing-dec')).toBeInViewport();
+});

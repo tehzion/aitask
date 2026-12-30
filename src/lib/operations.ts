@@ -1,4 +1,6 @@
-import type { ClientServicePlan, Deliverable, ServiceCycle, Task, User } from '../types';
+import { isAwaitingClientReview } from './clientPortal';
+import { getClientKey } from './access';
+import type { ClientProfile, Project, ClientServicePlan, Deliverable, ServiceCycle, Task, User } from '../types';
 import { getTaskAssigneeIds, isTaskAssignee } from './taskAssignees';
 import { isTaskOpen, isTaskCompleted } from './taskCompletion';
 import { TASK_EFFORT_HOURS } from './taskEffort';
@@ -6,6 +8,19 @@ import { dayGap } from './paymentAttention';
 import { isTaskOverdue } from './taskReporting';
 import { getBillingToday } from './monthlyRecords';
 import type { Entry } from './renewalTypes';
+
+// Legacy tasks can lack both IDs. Never guess between names shared by companies.
+export function resolveTaskClient(clients:ClientProfile[],projects:Project[],cycles:ServiceCycle[]){
+  const names=new Map<string,string | undefined>();
+  for(const c of clients){
+    const key=getClientKey(c.clientName);
+    if(key) names.set(key,names.has(key)?undefined:c.id);
+  }
+  const byProject=new Map(projects.map(p=>[p.id,p.clientId || names.get(getClientKey(p.clientName))]));
+  const byCycle=new Map(cycles.map(c=>[c.id,c.clientId]));
+  return (task:Task)=>task.clientId || byCycle.get(task.serviceCycleId||'') ||
+    byProject.get(task.projectId||'') || names.get(getClientKey(task.clientName));
+}
 
 export function workloads(users:User[],tasks:Task[],today:string,month:string,capacity:number){
   const date=new Date(today+'T12:00:00');
@@ -28,15 +43,19 @@ export function workloads(users:User[],tasks:Task[],today:string,month:string,ca
 }
 
 export function packageProgress(cycles:ServiceCycle[],deliverables:Deliverable[],tasks:Task[],month:string){
-  const waiting=new Set(tasks.filter(t=>isTaskOpen(t) && t.status==='Waiting Approval').map(t=>t.id));
+  const awaiting=tasks.filter(t=>(isTaskOpen(t) && t.status==='Waiting Approval') || isAwaitingClientReview(t));
+  const waiting=new Set(awaiting.map(t=>t.id));
+  const byOutput=new Set(awaiting.flatMap(t=>t.deliverableId?[t.deliverableId]:[]));
+  const inReview=(d:Deliverable)=>byOutput.has(d.id) || (d.primaryTaskId && waiting.has(d.primaryTaskId)) ||
+    d.taskIds?.some(id=>waiting.has(id));
   return cycles.filter(c=>['Published','Completed'].includes(c.status) && c.periodStart.startsWith(month+'-')).flatMap(c=>{
     const actual=deliverables.filter(d=>d.cycleId===c.id && d.clientId===c.clientId);
     return (c.serviceItems || []).map(service=>{
       const items=actual.filter(d=>d.serviceItemId===service.id);
       const total=service.quantity;
       const delivered=items.filter(d=>d.status==='Delivered').length;
-      const reviewing=items.filter(d=>d.status!=='Delivered' && d.taskIds?.some(id=>waiting.has(id))).length;
-      const planned=items.filter(d=>d.status==='Planned' && !d.taskIds?.some(id=>waiting.has(id))).length;
+      const reviewing=items.filter(d=>d.status!=='Delivered' && inReview(d)).length;
+      const planned=items.filter(d=>d.status==='Planned' && !inReview(d)).length;
       return {cycle:c,service,total,delivered,reviewing,planned,remaining:Math.max(0,total-delivered),gap:total-items.length};
     });
   });

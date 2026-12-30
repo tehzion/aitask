@@ -21,3 +21,13 @@ it('checks duplicate invoice numbers outside the export and handles missing cell
   expect(preview([header,['unknown']],[row],today)[0].row).toBeUndefined();
   expect(()=>preview([['bad'],[]],[],today)).toThrow();
 });
+
+it('keeps spreadsheet row numbers after blank rows and hides a mismatched company link',()=>{
+  const data=template([row]);
+  data[4]=[...data[1]];
+  data[4][1]='Wrong company';
+  const check=preview(data,[row],today);
+  expect(check).toHaveLength(2);
+  expect(check[1]).toMatchObject({index:5,company:'Wrong company',row:undefined});
+  expect(check[1].issues).toContain('Check company and service month');
+});

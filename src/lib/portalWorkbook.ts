@@ -24,7 +24,7 @@ export async function readTemplate(file:File) {
   if (file.size>2_000_000) throw Error();
   let size=0;
   const files=unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:entry=>{
-    if (/^xl\/worksheets\/sheet\d+\.xml$/.test(entry.name) && !entry.name.endsWith('/sheet1.xml')) throw Error();
+    if (/^xl\/worksheets\/[^/]+\.xml$/.test(entry.name) && entry.name!=='xl/worksheets/sheet1.xml') throw Error();
     if (!['xl/worksheets/sheet1.xml','xl/sharedStrings.xml'].includes(entry.name)) return false;
     size+=entry.originalSize;
     if (size>6_000_000) throw Error();
@@ -40,7 +40,12 @@ export async function readTemplate(file:File) {
   const shared='xl/sharedStrings.xml' in files ? Array.from(parse('xl/sharedStrings.xml').querySelectorAll('si'),n=>n.textContent||'') : [];
   const rows=parse('xl/worksheets/sheet1.xml').querySelectorAll('sheetData > row');
   if (!rows.length || rows.length>5001) throw Error();
-  return Array.from(rows,row=>{
+  const result:string[][]=[];
+  let last=0;
+  for (const row of Array.from(rows)){
+    const number=Number(row.getAttribute('r') || last+1);
+    if (!Number.isInteger(number) || number<=last || number>5001) throw Error();
+    last=number;
     const data:string[]=[];
     for (const cell of Array.from(row.querySelectorAll('c'))) {
       const raw=cell.querySelector('v')?.textContent || '';
@@ -50,10 +55,14 @@ export async function readTemplate(file:File) {
       if (!value.trim()) continue;
       const ref=cell.getAttribute('r')||'';
       if (!/^[A-Z]\d+$/.test(ref)) throw Error();
-      data[ref.charCodeAt(0)-65]=value.trim();
+      const column=ref.charCodeAt(0)-65;
+      if(Number(ref.slice(1))!==number || data[column]!==undefined) throw Error();
+      data[column]=value.trim();
     }
-    return data;
-  }).filter(r=>r.length);
+    if(data.length) result[number-1]=data;
+  }
+  if(!result[0]) throw Error();
+  return result;
 }
 
 export function download(blob:Blob,name:string) {
