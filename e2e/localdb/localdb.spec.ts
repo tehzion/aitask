@@ -641,9 +641,12 @@ test('each month keeps its own services and price', async ({ page, browser }, te
   await context.close();
 });
 
-test('PM follow-up, full payment and void survive reload on Supabase', async ({ page }) => {
+test('PM follow-up, full payment and void survive reload on Supabase', async ({ page, browser }) => {
   test.setTimeout(120_000);
   await signIn(page, 'pm');
+  await page.addLocatorHandler(page.getByRole('dialog',{name:'Welcome to AiTask'}), async dialog=>{
+    await dialog.getByRole('button',{name:'Explore on my own'}).click();
+  });
   await page.goto('/clients/CL-qa?tab=services&cycleId=SC-qa-nov');
   await page.getByRole('button', { name: 'Edit services and price' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit services and price' });
@@ -652,9 +655,34 @@ test('PM follow-up, full payment and void survive reload on Supabase', async ({ 
   await expect(edit).toHaveCount(0);
   await expectSettled(page);
 
+  const context = await browser.newContext();
+  const boss = await context.newPage();
+  await signIn(boss,'boss');
+  await boss.addLocatorHandler(boss.getByRole('dialog',{name:'Welcome to AiTask'}), async dialog=>{
+    await dialog.getByRole('button',{name:'Explore on my own'}).click();
+  });
+  const today = sql("select (now() at time zone 'Asia/Kuala_Lumpur')::date");
+  const proof = {name:'receipt.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n%%EOF')};
+  async function verify(first: boolean) {
+    await boss.goto('/reports?view=billing&billingView=reconciliation&billingCompany=CL-qa');
+    const item = boss.locator('li').filter({has:boss.locator('a[href*="cycleId=SC-qa-nov"]')}).last();
+    await item.locator('summary').filter({hasText:'Invoice and reconciliation'}).click();
+    if (first) {
+      await item.getByLabel('Invoice number').fill('QA-INV-1');
+      await item.getByLabel('Invoice date').fill(today);
+      await item.getByLabel('Payment due date').fill(today);
+      await item.getByLabel('Invoice file').setInputFiles(proof);
+    } else await expect(item.getByLabel('Invoice number')).toHaveValue('QA-INV-1');
+    await item.getByLabel('Verification status').selectOption('verified');
+    await item.getByRole('button',{name:'Save review'}).click();
+    await expect(item).toHaveCount(0);
+    expect(sql("select max(revision) from aitask_invoice_reviews where cycle_id='SC-qa-nov' and decision='verified'")).toBe(first ? '1' : '2');
+  }
+  await verify(true);
   const reminders = '/reports?view=billing&billingView=reminders&billingCompany=CL-qa#follow-SC-qa-nov';
   await page.goto(reminders);
   const follow = page.getByRole('region', { name: 'Outstanding in selected month' });
+  await follow.getByLabel('Promised payment date').fill(today);
   await follow.getByLabel('Internal follow-up note').fill('QA receipt confirmation');
   await follow.getByRole('button', { name: 'Mark followed up' }).click();
   await expect(follow).toContainText('Follow-up saved');
@@ -666,17 +694,28 @@ test('PM follow-up, full payment and void survive reload on Supabase', async ({ 
   await row.getByRole('button', { name: 'Full payment', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Payment records' });
   await expect(dialog.getByLabel('Amount (MYR)')).toHaveValue('3000.00');
+  await dialog.getByLabel('Payment method').selectOption('Bank transfer');
+  await dialog.getByLabel('Payment reference').fill('TXN-1234');
+  await dialog.getByLabel('Proof of payment').setInputFiles(proof);
   await dialog.getByRole('button', { name: 'Record payment', exact: true }).click();
   await expect(dialog.getByRole('listitem')).toContainText('3,000.00');
   await expectSettled(page);
   await page.reload();
   await row.getByRole('button', { name: 'Payment records', exact: true }).click();
+  await expect(dialog).toContainText('TXN-1234');
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button',{name:'Download evidence'}).click();
+  expect(await (await download).failure()).toBeNull();
   await dialog.getByRole('button', { name: 'Void receipt' }).click();
   await dialog.getByLabel('Reason for voiding').fill('QA correction');
   await dialog.locator('form').getByRole('button', { name: 'Void receipt' }).click();
   await expect(dialog.getByRole('listitem')).toContainText('Voided');
   await expectSettled(page);
   await page.goto(reminders);
+  await expect(follow).toContainText('No outstanding balance in this month.');
+  await verify(false);
+  await context.close();
+  await page.reload();
   await expect(follow).toContainText('3,000.00');
   await expect(follow).toContainText('Payment voided');
   await expect(follow).toContainText('QA receipt confirmation');

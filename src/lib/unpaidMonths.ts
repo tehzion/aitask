@@ -1,4 +1,5 @@
 import type { ServiceCycle, ServiceCyclePayment, ServicePricingSnapshot } from '../types';
+import { reconciliation, type InvoiceReview } from './reconciliation';
 import { cyclePaymentSummary } from './cyclePayments';
 
 export interface UnpaidMonth {
@@ -26,14 +27,16 @@ export const getUnpaidMonths = (
   snapshots: ServicePricingSnapshot[],
   payments: ServiceCyclePayment[],
   today: string,
+  reviews: InvoiceReview[],
 ): UnpaidMonth[] => cycles
   .filter(cycle => (cycle.status === 'Published' || cycle.status === 'Completed') && cycle.periodStart <= today)
   .map(cycle => {
     const summary = cyclePaymentSummary(cycle, snapshots, payments);
+    const {verified, credit} = reconciliation(cycle.clientId, cycle.id, summary.total,summary.receipts,reviews);
     return {
       cycleId: cycle.id, clientId: cycle.clientId, clientName: cycle.clientName,
       periodStart: cycle.periodStart, periodEnd: cycle.periodEnd,
-      totalMinor: summary.total, receivedMinor: summary.received, remainingMinor: summary.remaining,
+      totalMinor: summary.total, receivedMinor: summary.received, remainingMinor: verified ? summary.remaining-credit : 0,
       daysPastEnd: Math.max(0, dayNumber(today) - dayNumber(cycle.periodEnd)),
     };
   })

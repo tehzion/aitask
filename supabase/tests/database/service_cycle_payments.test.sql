@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(56);
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000b901','authenticated','authenticated','payment-test@aitask.local','',now(),'{}','{}',now(),now()),
 ('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000b902','authenticated','authenticated','payment-client@aitask.local','',now(),'{}','{}',now(),now()),
@@ -24,6 +24,19 @@ set local role authenticated;
 insert into public.aitask_payment_followups(id,workspace_id,cycle_id,client_id,actor_id,next_date,note)
 values(gen_random_uuid(),'payment-test','payment-cycle','payment-co','payment-pm','2027-01-10','Call back');
 select is(public.aitask_get_pm_changes('payment-test','payment-co'),'[]'::jsonb,'no invented changes');
+reset role;
+create function pg_temp.review(input jsonb default '{}', key_id uuid default '33333333-3333-3333-3333-333333333333')
+returns jsonb language sql as $$
+  select public.aitask_review_invoice('payment-test',key_id,
+    '{"client_id":"payment-co","cycle_id":"payment-cycle","revision":1,"gross_minor":9540,"credit_minor":0,"receipts":{},"invoice_no":"INV-001","terms":"14 days","issued_on":"2026-01-01","due_on":"2026-01-15","decision":"verified","document_path":"","reason":""}'::jsonb || input)
+$$;
+set local role authenticated;
+select is(pg_temp.review()->>'actor_id','payment-pm','server stamps the reviewer');
+select is(pg_temp.review()->>'revision','1','lost reply replays once');
+select is(pg_temp.review('{}',gen_random_uuid())->>'code','CONFLICT','concurrent review cannot overwrite');
+select is(pg_temp.review('{"revision":2,"due_on":"2025-12-29"}',gen_random_uuid())->>'code','VALIDATION','date range validated');
+select is(pg_temp.review('{"revision":2,"gross_minor":1}',gen_random_uuid())->>'code','CONFLICT','stale charge cannot be verified');
+select is(pg_temp.review('{"revision":2,"credit_minor":500}',gen_random_uuid())->>'code','VALIDATION','credit needs a reason');
 reset role;
 insert into public.aitask_entity_history(workspace_id,entity_type,entity_id,action,before_data,after_data)
 values('payment-test','client_plan','payment-plan','update','{"clientId":"payment-co","name":"Original","secret":"hidden"}','{"clientId":"payment-co","name":"Revised"}');
@@ -96,6 +109,7 @@ insert into public.aitask_entities(workspace_id,entity_type,entity_id,data) valu
 ('payment-test','service_pricing_snapshot','legacy-price','{"id":"legacy-price","clientId":"payment-co","parentType":"service_cycle","parentId":"legacy-cycle","itemPrices":[{"serviceItemId":"legacy-item","unitPriceMinor":10000}],"discountType":"percent","discountValue":1000,"taxRateBps":600}');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000b901',true);
 set local role authenticated;
+select is(pg_temp.review('{"cycle_id":"legacy-cycle","invoice_no":"INV-LEGACY"}',gen_random_uuid())->>'gross_minor','9540','legacy review uses the same frozen amounts as payments');
 select is(pg_temp.pay(9540,cycle=>'legacy-cycle')->>'ok','true','legacy charge resolves own frozen item prices, tax and discount');
 select is(pg_temp.pay(1,cycle=>'legacy-cycle')->>'code','VALIDATION','legacy cycle balance cannot be exceeded');
 select throws_ok($$insert into public.aitask_entities(workspace_id,entity_type,entity_id,parent_id,data) values('payment-test','service_cycle_payment','direct-forgery','payment-cycle','{"id":"direct-forgery","clientId":"payment-co","cycleId":"payment-cycle","amountMinor":1,"paymentDate":"2026-01-01"}')$$,'42501','permission denied for table aitask_entities','direct authenticated inserts cannot bypass command validation');
@@ -123,5 +137,22 @@ values(gen_random_uuid(),'payment-test','payment-cycle','payment-co','payment-pm
 select is((select count(*)::int from public.aitask_payment_followups where workspace_id='payment-test'),2,'ordinary PM can reload follow-ups');
 select throws_ok($$insert into public.aitask_payment_followups(id,workspace_id,cycle_id,client_id,actor_id,note)
 values(gen_random_uuid(),'payment-test','payment-cycle','hidden-co','payment-pm','mismatch')$$,'42501',null,'PM cannot mix another company with the billing cycle');
+select is(pg_temp.review()->>'code','FORBIDDEN','PM receipt access alone cannot verify');
+reset role;
+select set_config('request.jwt.claim.sub','',true);
+update public.aitask_members set permissions='{"viewAllServiceClients":true,"viewServicePrices":true,"recordPayments":true,"verifyPayments":true,"manageServiceCycles":false}'
+where workspace_id='payment-test' and id='payment-staff';
+insert into public.aitask_entities(workspace_id,entity_type,entity_id,data) values
+('payment-test','service_cycle','finance-cycle','{"id":"finance-cycle","clientId":"payment-co","planId":"payment-plan","clientName":"Payment Co","status":"Published","serviceItems":[]}'),
+('payment-test','service_pricing_snapshot','finance-price','{"id":"finance-price","clientId":"payment-co","parentType":"service_cycle","parentId":"finance-cycle","currency":"MYR","itemPrices":[],"totalMinor":9540}');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000b903',true);
+set local role authenticated;
+select is(pg_temp.review('{"cycle_id":"finance-cycle"}',gen_random_uuid())->>'code','DUPLICATE','unique invoice number by workspace');
+select is(pg_temp.review('{"cycle_id":"finance-cycle","invoice_no":"INV-002","credit_minor":540,"reason":"credit note"}',gen_random_uuid())->>'actor_id','payment-staff','finance can reconcile without plan rights');
+select is(pg_temp.pay(9001,cycle=>'finance-cycle')->>'code','VALIDATION','payment respects credits');
+select is(pg_temp.pay(9000,cycle=>'finance-cycle')->>'ok','true','finance can collect without plan management');
+select is(pg_temp.review('{"cycle_id":"finance-cycle","invoice_no":"INV-002","revision":2}',gen_random_uuid())->>'code','CONFLICT','stale receipt set is refused');
+reset role;
+select is(private.aitask_cycle_payment_status('payment-test','finance-cycle'),'settled','credits settle a balance without claiming full cash payment');
 select * from finish();
 rollback;

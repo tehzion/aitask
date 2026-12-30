@@ -250,7 +250,7 @@ describe('retryPendingSave', () => {
       manageServiceCatalog: false,
       manageTaskTemplates: false,
       manageClientPlans: false,
-      manageServiceCycles: false,
+      manageServiceCycles: false, recordPayments:false, verifyPayments:false,
       viewAllServiceClients: false,
       viewAssignedServiceClients: true,
       viewServicePrices: false,

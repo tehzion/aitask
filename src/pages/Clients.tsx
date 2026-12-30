@@ -1,3 +1,4 @@
+import { useInvoiceReviews } from '../hooks/useInvoiceReviews';
 import { usePageMemory } from '../hooks/usePageMemory';
 import '../lib/pageCopy';
 import SystemMessage from '../components/SystemMessage';
@@ -795,11 +796,12 @@ const Clients: React.FC = () => {
   const pricingSnapshots = useStore(state => state.servicePricingSnapshots);
   const cyclePayments = useStore(state => state.serviceCyclePayments);
   // Only people who may see prices see what is owed, and only for companies they can open.
+  const invoices = useInvoiceReviews(!isClientUser && canViewServicePrices(currentUser,rolePermissions));
   const unpaidMonths = React.useMemo(() => {
     if (isClientUser || !canViewServicePrices(currentUser, rolePermissions)) return [];
     const visibleIds = new Set(clients.map(client => client.profile?.id).filter((id): id is string => Boolean(id)));
-    return getUnpaidMonths(serviceCycles.filter(cycle => visibleIds.has(cycle.clientId)), pricingSnapshots, cyclePayments || [], getBillingToday());
-  }, [clients, currentUser, cyclePayments, isClientUser, pricingSnapshots, rolePermissions, serviceCycles]);
+    return getUnpaidMonths(serviceCycles.filter(cycle => visibleIds.has(cycle.clientId)), pricingSnapshots, cyclePayments || [], getBillingToday(), invoices.rows);
+  }, [invoices.rows, clients, currentUser, cyclePayments, isClientUser, pricingSnapshots, rolePermissions, serviceCycles]);
 
   const today = useLocalToday();
   const companyHealth = React.useMemo(
@@ -834,6 +836,7 @@ const Clients: React.FC = () => {
         </div>}
       />
 
+      {invoices.failed && <p role="alert">{t('Invoice reviews unavailable. Collections paused.')}</p>}
       <UnpaidMonthsPanel rows={unpaidMonths} />
 
       <div className={tableShell}>

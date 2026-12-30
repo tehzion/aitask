@@ -1,3 +1,4 @@
+import { useInvoiceReviews } from '../hooks/useInvoiceReviews';
 import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
@@ -40,6 +41,7 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
   })));
   const reports = canAccessPath(s.user, '/reports', s.roles);
   const finance = reports && canViewServicePrices(s.user, s.roles);
+  const invoices = useInvoiceReviews(finance);
   const feed = usePaymentFollowups(finance);
   const notes = feed.rows;
   const data = React.useMemo(() => {
@@ -50,8 +52,10 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
     const clients = s.clients.filter(c => canOpenServiceClient(s.user, c.clientName, s.tasks, s.roles, s.clients, s.projects, c.id));
     const names = new Map(clients.map(c => [c.id, c.clientName]));
     const members = new Map(s.users.map(u => [u.id, u.name]));
-    const rows = finance ? getBillingRows(clients, s.cycles, s.plans, s.prices, s.payments) : [];
-    const totals = getBillingTotals(rows.filter(row => row.billingDate.startsWith(month + '-')));
+    const rows = finance ? getBillingRows(clients, s.cycles, s.plans, s.prices, s.payments, invoices.rows) : [];
+    const selected = rows.filter(row => row.billingDate.startsWith(month + '-'));
+    const totals = getBillingTotals(selected);
+    const needsReview = selected.some(row=>row.status==='pending');
     const older = getBillingTotals(getBillingReminders(rows, month, today).older);
     const money = (value: number) => formatMoney(value, 'MYR', locale);
     const actions: Entry[] = [];
@@ -65,7 +69,7 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
         const note = latest?.client_id === row.clientId ? latest : undefined;
         const label = paymentAttention(row, today, note);
         const date = label === 'Payment voided' && row.lastVoid && Number.isFinite(Date.parse(row.lastVoid))
-          ? getBillingToday(new Date(row.lastVoid)) : note?.next_date || row.billingDate;
+          ? getBillingToday(new Date(row.lastVoid)) : ([note?.promised_on,note?.next_date].filter(Boolean).sort()[0]) || row.dueDate || row.billingDate;
         if (label && (feed.ready || feed.failed)) actions.push({ group: 'Payments', label, date,
           text: [row.clientName, row.packageName, money(row.outstanding)].filter(Boolean).join(' · '),
           link: '/reports?view=billing&billingView=reminders&billingMonth=' + row.billingDate.slice(0,7) + '&billingCompany=' + encodeURIComponent(row.clientId) + '#follow-' + encodeURIComponent(row.cycleId) });
@@ -123,14 +127,15 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
     }
     actions.sort((a,b) => (a.date || '9999').localeCompare(b.date || '9999'));
     updates.sort((a,b) => Date.parse(b.date) - Date.parse(a.date));
-    return { totals, older, money, actions, updates, creators };
-  }, [s, now, month, today, finance, notes, feed.ready, feed.failed, locale]);
+    return { totals, needsReview, older, money, actions, updates, creators };
+  }, [s, now, month, today, finance, invoices.rows, notes, feed.ready, feed.failed, locale]);
 
   const billing = '/reports?view=billing&billingMonth=' + month;
   const metrics = [
     ['Billed', data.money(data.totals.total), billing],
     ['Received', data.money(data.totals.received), billing + '&billingStatus=received'],
     ['Outstanding', data.money(data.totals.outstanding), billing + '&billingStatus=outstanding'],
+    ...(data.needsReview ? [['Unverified', data.money(data.totals.unverified), billing + '&billingStatus=pending']] : []),
     ['Earlier balances', data.money(data.older.outstanding), billing + '&billingView=reminders'],
   ];
   const list = (items: Entry[]) => <ul className="divide-y divide-line">
@@ -161,13 +166,14 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
           {t('Influencer tasks')} · {data.creators.length} · {t('Completed')} {data.creators.filter(isTaskCompleted).length} · {t('Overdue')} {data.creators.filter(task => isTaskOverdue(task, now)).length}
         </Link>
       </div>
-      {finance && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {finance && invoices.ready && <div className={'grid grid-cols-2 gap-2 ' + (metrics.length===5?'sm:grid-cols-5':'sm:grid-cols-4')}>
         {metrics.map(([name,value,url]) => <Link key={name} to={url} className="rounded-control bg-inset p-2 hover:underline">
           <span className="text-xs text-muted">{t(name)}</span>
           <strong className="block break-words tabular-nums">{value}</strong>
         </Link>)}
       </div>}
     </>}
+    {finance && invoices.failed && <p role="alert">{t('Invoice reviews unavailable. Collections paused.')}</p>}
     {finance && feed.failed && <p role="alert">{t('Follow-up history unavailable')}</p>}
     <div className="flex flex-wrap items-center gap-3 border-t border-line pt-2">
       <strong>{t('Today’s follow-ups')} · {today}</strong>

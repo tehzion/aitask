@@ -1,3 +1,4 @@
+import { BillingEvidence } from './BillingEvidence';
 import { Link, useLocation } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { reportAssigneeName } from '../lib/csv';
@@ -63,6 +64,8 @@ export default function ClientPaymentHistory({ clientId, cycles, selectedCycleId
         <div className="min-w-0">
           <Link to={`${companyUrl}?cycleId=${encodeURIComponent(cycle.id)}`} state={location.state} className="inline-block min-h-8 text-sm font-medium text-accent hover:underline">{t('Billing date')} {dateLabel(cycle.periodStart)}</Link>
           <p className="break-words text-sm text-muted">{t('Recorded by')} <span data-i18n-skip>{memberName(payment.createdBy)}</span></p>
+          <p className="break-words text-sm">{payment.method && t(payment.method)} <span data-i18n-skip>{payment.reference}</span></p>
+          {payment.proofPath && <BillingEvidence path={payment.proofPath}/>}
           {payment.voidedAt && <p className="mt-1 break-words text-sm text-muted">{t('Voided by')} <span data-i18n-skip>{memberName(payment.voidedBy)}</span> · {dateLabel(payment.voidedAt)}{payment.voidReason && <> · <span data-i18n-skip>{payment.voidReason}</span></>}</p>}
         </div>
         <div><StatusChip tone={payment.voidedAt ? 'slate' : 'emerald'}>{t(payment.voidedAt ? 'Voided' : 'Recorded')}</StatusChip></div>

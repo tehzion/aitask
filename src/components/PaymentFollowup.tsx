@@ -36,7 +36,7 @@ export function PaymentFollowup({ row, today, feed, editable }: {
       const data = new FormData(form);
       setSaving(true);
       request.current ||= crypto.randomUUID();
-      const ok = await feed.save(request.current, row.clientId, row.cycleId, String(data.get('note')), String(data.get('date')));
+      const ok = await feed.save(request.current, row.clientId, row.cycleId, String(data.get('note')), String(data.get('date')), String(data.get('promise')));
       setSaving(false);
       setStatus(ok ? 'Follow-up saved' : 'Could not save follow-up');
       if (ok) { form.reset(); request.current = ''; }
@@ -45,11 +45,13 @@ export function PaymentFollowup({ row, today, feed, editable }: {
         <input name="note" disabled={saving} maxLength={1000} className={inputBase} />
       </label>
       <label>{t('Next reminder')}<input name="date" disabled={saving} type="date" min={today} className={inputBase} /></label>
+      <label>{t('Promised payment date')}<input name="promise" disabled={saving} type="date" min={today} className={inputBase} /></label>
       <Button type="submit" disabled={saving}>{t('Mark followed up')}</Button>
       <span role="status">{status && t(status)}</span>
     </form>}
     <ol>{history.map(item => <li key={item.id} className="break-words border-t border-line py-2">
       <span data-i18n-skip>{users.find(u => u.id === item.actor_id)?.name || item.actor_id} · {new Date(item.created_at).toLocaleString()} · {item.note}</span>
+      {item.promised_on && <> · {t('Promised payment date')} {item.promised_on}</>}
       {item.next_date && <> · {t('Next reminder')} {item.next_date}</>}
     </li>)}</ol>
   </details>;

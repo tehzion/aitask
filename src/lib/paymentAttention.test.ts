@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { paymentAttention } from './paymentAttention';
+import { paymentAttention, billingQueues } from './paymentAttention';
 import type { BillingRow } from './billingReports';
 import type { Followup } from './paymentAttention';
 
 describe('internal billing reminders', () => {
-  const row = { billingDate: '2026-12-05', outstanding: 500 } as BillingRow;
+  const row = { verified:true, dueDate:'2026-12-05', billingDate: '2026-11-01', outstanding: 500 } as BillingRow;
+  it('keeps earlier reminders and payment promises independent, excluding stale reviews',()=>{
+    const bill = {...row,cycleId:'c',clientId:'company',receipts:[]};
+    const last = {client_id:'company',cycle_id:'c',promised_on:'2026-12-08',next_date:'2026-12-05'} as Followup;
+    expect(paymentAttention(bill,'2026-12-05',last)).toBe('Follow-up due');
+    expect(paymentAttention(bill,'2026-12-08',last)).toBe('Payment promise due');
+    const queues = billingQueues([bill,{...bill,verified:false,status:'pending'}],'2026-12-08',[last]);
+    expect(queues.promise).toEqual([bill]);
+    expect(queues.overdue).toEqual([bill]);
+    expect(queues.pending).toHaveLength(1);
+    expect(queues.today).toEqual([]);
+  });
   it.each([
-    ['01', null], ['02','Upcoming billing'], ['05','Billing today'], ['06',null],
+    ['01', null], ['02','Due soon'], ['05','Due today'], ['06',null],
     ['08','Payment follow-up'], ['12','Priority follow-up'], ['19','Urgent follow-up'],
-  ])('uses billing date thresholds on December %s', (day, expected) => {
+  ])('uses due date thresholds on December %s', (day, expected) => {
     expect(paymentAttention(row,'2026-12-' + day)).toBe(expected);
   });
   it('snoozes without removing the balance, and excludes fully paid bills', () => {

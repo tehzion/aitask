@@ -22,9 +22,24 @@ const foreign = cycle('foreign', '2026-12-01', 'Published', 'other');
 const prices = [snapshot('nov', 8_000), snapshot('dec', 12_000), snapshot('paid', 5_000), snapshot('draft', 999_999), { ...snapshot('dec', 999_999), clientId: 'other' }];
 const payments = [receipt('partial', 'dec', 4_000), receipt('voided', 'dec', 7_000, company.id, '2026-12-23'), receipt('foreign-receipt', 'dec', 999_999, 'other'), receipt('paid', 'paid', 5_000)];
 
-const rows = () => getBillingRows([company], [current, old, paid, cancelled, draft, foreign], [plan], prices, payments);
+import {receiptSet,type InvoiceReview} from './reconciliation';
+const reviews = [current,old,paid].map(c=>({
+  cycle_id:c.id,client_id:company.id,issued_on:c.periodStart,due_on:c.periodEnd,decision:'verified',
+  gross_minor: prices.find(p=>p.parentId===c.id)!.totalMinor,credit_minor:0,
+  receipts:receiptSet(payments.filter(p=>p.cycleId===c.id && p.clientId===company.id)),
+} as InvoiceReview));
+const rows = () => getBillingRows([company], [current, old, paid, cancelled, draft, foreign], [plan], prices, payments,reviews);
 
 describe('monthly billing reports', () => {
+  it('separates stale, disputed and credited balances from cash and verified collections',()=>{
+    const review = {...reviews[0],credit_minor:2000,issued_on:'2027-01-02'};
+    const read=(changes: Partial<InvoiceReview>)=>getBillingRows([company],[current],[plan],prices,payments,[{...review,...changes}])[0];
+    expect(read({})).toMatchObject({billingDate:'2027-01-02',total:10000,received:4000,outstanding:6000});
+    expect(read({decision:'disputed'})).toMatchObject({disputed:6000,outstanding:0});
+    expect(read({receipts:{partial:false,voided:false}})).toMatchObject({status:'pending',unverified:6000,outstanding:0});
+    expect(read({gross_minor:15000})).toMatchObject({credit:0,unverified:8000,outstanding:0});
+    expect(read({decision:'waived',credit_minor:8000})).toMatchObject({status:'waived',received:4000,outstanding:0});
+  });
   it('retains each month’s saved price and counts only valid receipts from that company and cycle', () => {
     expect(rows()).toMatchObject([
       { cycleId: 'nov', packageName: 'Original package', total: 8_000, received: 0, outstanding: 8_000, status: 'unpaid' },
@@ -32,7 +47,7 @@ describe('monthly billing reports', () => {
       { cycleId: 'paid', total: 5_000, received: 5_000, outstanding: 0, status: 'paid' },
     ]);
     const december = rows().filter(row => row.billingDate.startsWith('2026-12-'));
-    expect(getBillingTotals(december)).toEqual({ total: 17_000, received: 9_000, outstanding: 8_000 });
+    expect(getBillingTotals(december)).toMatchObject({ total: 17_000, received: 9_000, outstanding: 8_000 });
     expect(getBillingGroups(december)).toMatchObject([{ outstanding: 8_000 }]);
   });
 

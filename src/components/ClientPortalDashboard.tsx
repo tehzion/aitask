@@ -133,7 +133,7 @@ const ClientPortalDashboard = () => {
           {month.currentCycle?.paymentStatus && <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
             {month.currentCycle.periodStart} – {month.currentCycle.periodEnd}
             <StatusChip tone={month.currentCycle.paymentStatus === 'paid' ? 'emerald' : month.currentCycle.paymentStatus === 'partial' ? 'amber' : 'slate'}>
-              {t(month.currentCycle.paymentStatus === 'paid' ? 'Paid' : month.currentCycle.paymentStatus === 'partial' ? 'Partly paid' : 'Awaiting payment')}
+              {t(month.currentCycle.paymentStatus === 'settled' ? 'Settled' : month.currentCycle.paymentStatus === 'paid' ? 'Paid' : month.currentCycle.paymentStatus === 'partial' ? 'Partly paid' : 'Awaiting payment')}
             </StatusChip>
           </div>}
           {month.byService.length > 1 && <div className="mt-5 border-t border-line pt-4">
