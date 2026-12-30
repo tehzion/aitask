@@ -22,7 +22,7 @@ const openServices = async (page: Page) => {
   await expect(page.locator('main')).toContainText('UrbanEats');
 };
 
-for (const [status, label] of [['unpaid', 'Awaiting payment'], ['partial', 'Partly paid'], ['paid', 'Paid']] as const) {
+for (const [status, label] of [['unpaid', 'Awaiting payment'], ['partial', 'Partly paid'], ['paid', 'Paid'], ['settled','Settled']] as const) {
   test(`a client sees "${label}" for a ${status} month, with no amounts`, async ({ page }) => {
     await openClient(page);
     await page.evaluate(async value => {

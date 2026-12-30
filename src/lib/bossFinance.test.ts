@@ -4,7 +4,7 @@ import type { BillingRow } from './billingReports';
 import type { Followup } from './paymentAttention';
 import type { User, Project, Deliverable, ClientProfile, ServiceCyclePayment, Task } from '../types';
 
-const bill = {cycleId:'nov',clientId:'co',billingDate:'2026-11-30',total:20000,outstanding:10000,received:10000} as BillingRow;
+const bill = {cycleId:'nov',clientId:'co',review:{},verified:true,dueDate:'2026-11-30',billingDate:'2026-11-30',total:20000,outstanding:10000,received:10000} as BillingRow;
 const receipt = {cycleId:'nov',clientId:'co',paymentDate:'2027-01-01',amountMinor:10000} as ServiceCyclePayment;
 
 describe('Boss financial overview', () => {
@@ -20,7 +20,7 @@ describe('Boss financial overview', () => {
   });
   it('uses the latest scoped note and excludes paid and future bills', () => {
     const note = {client_id:'co',cycle_id:'nov',actor_id:'pm',created_at:'2026-12-11T10:00:00Z',next_date:'2027-02-01'} as Followup;
-    const list = collections([bill,{...bill,outstanding:0},{...bill,billingDate:'2027-01-02'}],
+    const list = collections([bill,{...bill,outstanding:0},{...bill,dueDate:'2027-01-02',billingDate:'2027-01-02'}],
       [note,{...note,created_at:'2026-12-09T10:00:00Z'},{...note,client_id:'other',created_at:'2026-12-31T10:00:00Z'}],'2027-01-01');
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({days:32,band:4,last:note,action:null});

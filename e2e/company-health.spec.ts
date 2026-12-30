@@ -7,6 +7,13 @@ const signInAs = async (page: Page, change: { canSeePrices: boolean }) => {
     const { useStore } = await import('/src/store/index.ts');
     const { defaultRolePermissions } = await import('/src/lib/access.ts');
     const state = useStore.getState();
+    const {cyclePaymentSummary}=await import('/src/lib/cyclePayments.ts');
+    const reviews = state.serviceCycles.map(c=>{
+      const summary = cyclePaymentSummary(c,state.servicePricingSnapshots,state.serviceCyclePayments);
+      return {cycle_id:c.id,client_id:c.clientId,gross_minor:summary.total,credit_minor:0,decision:'verified',
+        issued_on:c.periodStart,due_on:c.periodEnd,receipts:Object.fromEntries(summary.receipts.map(r=>[r.id,!!r.voidedAt]))};
+    });
+    localStorage.setItem(JSON.stringify(['aitask_invoice_reviews',false,'u-boss']),JSON.stringify(reviews));
     const boss = state.users.find(user => user.id === 'u-boss')!;
     const pm = state.users.find(user => user.role === 'Project Manager')!;
     const user = canSeePrices ? boss : { ...pm, isSuperAdmin: false, permissions: { ...defaultRolePermissions['Project Manager'], viewServicePrices: false } };

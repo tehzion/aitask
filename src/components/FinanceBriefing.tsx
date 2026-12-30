@@ -1,3 +1,6 @@
+import { useInvoiceReviews } from '../hooks/useInvoiceReviews';
+import { billingQueues, queueLabels } from '../lib/paymentAttention';
+import { usePaymentFollowups } from '../hooks/usePaymentFollowups';
 import { getTodayInputDate } from '../lib/utils';
 import { Link } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
@@ -19,7 +22,11 @@ export function FinanceBriefing() {
     prices: state.servicePricingSnapshots, payments: state.serviceCyclePayments,
   })));
   const clients = s.clients.filter(c => canOpenServiceClient(s.user, c.clientName, s.tasks, s.roles, s.clients, s.projects, c.id));
-  const rows = getBillingRows(clients, s.cycles, s.plans, s.prices, s.payments);
+  const invoices = useInvoiceReviews(true);
+  const rows = getBillingRows(clients, s.cycles, s.plans, s.prices, s.payments, invoices.rows);
+  const notes = usePaymentFollowups(true);
+  const queues = billingQueues(rows,today,notes.rows);
+  if (!invoices.ready) return <p role="status">{t(invoices.failed?'Invoice reviews unavailable':'Loading...')}</p>;
   const current = getBillingTotals(rows.filter(row => row.billingDate.startsWith(month + '-')));
   const older = getBillingTotals(getBillingReminders(rows, month, today).older);
   const report = '/reports?view=billing&billingMonth=' + month;
@@ -34,5 +41,12 @@ export function FinanceBriefing() {
         {item.label}<strong className="block break-words tabular-nums">{formatMoney(item.amount, 'MYR', locale)}</strong>
       </Link>)}
     </div>
+    <div className="mt-3 grid gap-2 sm:grid-cols-3">
+      {(['pending','disputed','today','overdue','promise','activity'] as const).map(key=>
+        <Link className="rounded-control border border-line p-3 text-sm hover:underline" key={key} to={report+'&billingView=reconciliation&billingQueue='+key}>
+          {t(queueLabels[key])} · {key==='promise' && !notes.ready ? '—' : queues[key].length}
+        </Link>)}
+    </div>
+    {notes.failed && <p role="alert">{t('Follow-up history unavailable')}</p>}
   </Surface>;
 }

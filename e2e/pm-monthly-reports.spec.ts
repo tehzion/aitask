@@ -29,6 +29,14 @@ async function seedPortfolio(page: Page, boss = false) {
       status: 'In Progress', isCompleted: false, clientApprovalStatus: 'Pending', completionPercentage: 20,
       revisionCount: 0, isRecurring: false, visibility: 'internal', startDate: '2026-12-04', dueDate: '2026-12-09',
     };
+    for (const member of [actor,staff]) {
+      const reviews = [cycle,old,{...cycle,id:'foreign-dec',clientId:other.id}].map((c,i)=>({
+        id:c.id,client_id:c.clientId,cycle_id:c.id,actor_id:pm.id,created_at:c.periodStart,revision:1,
+        invoice_no:c.id,issued_on:c.periodStart,due_on:c.periodStart,decision:'verified',
+        gross_minor:[200000,120000,300000][i],credit_minor:0,receipts:i===0?{paid:false,voided:true}:{},
+      }));
+      localStorage.setItem(JSON.stringify(['aitask_invoice_reviews',false,member.id]),JSON.stringify(reviews));
+    }
     useStore.setState({
       currentUser: { ...actor, mustResetPassword: false }, clients: [client, other],
       projects: [project, regular, foreign], clientPlans: [plan],
@@ -119,7 +127,7 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
   await expect(report.getByRole('region', { name: 'Outstanding in selected month' })).toContainText('No outstanding balance in this month.');
 
   await report.getByRole('tab', { name: 'Monthly invoices' }).click();
-  await expect(invoiceList).toContainText('Paid in full');
+  await expect(invoiceList).toContainText('Unverified');
   await invoiceList.getByRole('link', { name: 'Payment records' }).click();
   await history.getByRole('link', { name: 'Manage month payments' }).click();
   await paymentRow.getByRole('button', { name: 'Payment records', exact: true }).click();
@@ -130,9 +138,18 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
   await expect(paymentDialog.getByRole('listitem').filter({ hasText: '1,500.00' })).toContainText('Voided');
   await paymentDialog.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('link', { name: 'Back to billing report' }).click();
-  await expect(invoiceList).toContainText('Partly paid');
+  await expect(invoiceList).toContainText('Unverified');
   await expect(invoiceList).toContainText('1,500.00');
-
+  await invoiceList.locator('summary').first().click();
+  await expect(invoiceList.getByLabel('Verification status')).toHaveCount(0);
+  await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    const user=useStore.getState().currentUser!;
+    useStore.setState({currentUser:{...user,permissions:{...user.permissions,verifyPayments:true}}});
+  });
+  await invoiceList.getByLabel('Verification status').selectOption('verified');
+  await invoiceList.getByRole('button',{name:'Save review'}).click();
+  await expect(invoiceList).toContainText('Partly paid');
   await report.getByRole('tab', { name: 'Payment reminders' }).click();
   await page.reload();
   await expect(report.getByRole('region', { name: 'Outstanding in selected month' })).toContainText('1,500.00');

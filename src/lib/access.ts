@@ -158,6 +158,8 @@ export const permissionLabels: Record<RolePermissionKey, string> = {
   viewAllServiceClients: 'View all service clients',
   viewAssignedServiceClients: 'View assigned service clients',
   viewServicePrices: 'View internal service prices',
+  recordPayments: 'Record and void payments',
+  verifyPayments: 'Verify invoices and approve credits',
   viewProductionReports: 'View production reports',
 };
 
@@ -165,7 +167,7 @@ export const permissionGroups: { title: string; keys: RolePermissionKey[] }[] = 
   { title: 'Page Access', keys: ['viewDashboard', 'viewTasks', 'viewCalendar', 'viewProjects', 'viewDeliveryTracker', 'viewReports', 'viewSettings'] },
   { title: 'Task Access', keys: ['viewAllTasks', 'createTasks', 'manageCreatedTasks'] },
   { title: 'Client Access', keys: ['viewAllClients', 'manageAssignedClients', 'createClients', 'deleteClients', 'viewAllServiceClients', 'viewAssignedServiceClients', 'viewServicePrices'] },
-  { title: 'Service Management', keys: ['manageServiceCatalog', 'manageTaskTemplates', 'manageClientPlans', 'manageServiceCycles'] },
+  { title: 'Service Management', keys: ['manageServiceCatalog', 'manageTaskTemplates', 'manageClientPlans', 'manageServiceCycles', 'recordPayments', 'verifyPayments'] },
   { title: 'Workflow Actions', keys: ['createProjects', 'clientReview'] },
 ];
 
@@ -201,6 +203,8 @@ export const hodRestrictedPermissionKeys: RolePermissionKey[] = [
   'manageServiceCycles',
   'viewAllServiceClients',
   'viewServicePrices',
+  'recordPayments',
+  'verifyPayments',
 ];
 
 // Project Managers are always portfolio-scoped: the scoped visibility helpers
@@ -506,6 +510,11 @@ export const canEditCycleComment = (user: User | null | undefined, comment: Pick
   && (canManageServiceCycles(user, customRoles) || (user.role !== 'Staff' && comment.userId === user.id)),
 );
 export const canViewServicePrices = (user: User | null | undefined, customRoles: CustomRole[] = []) => hasPermission(user, 'viewServicePrices', customRoles);
+export const canRecordPayments = (user: User | null | undefined, roles: CustomRole[] = []) =>
+  !!user && user.role !== 'Client' && canViewServicePrices(user, roles)
+  && (canManageServiceCycles(user, roles) || hasPermission(user, 'recordPayments', roles));
+export const canVerifyPayments = (user: User | null | undefined, roles: CustomRole[] = []) =>
+  !!user && user.role !== 'Client' && canViewServicePrices(user, roles) && hasPermission(user, 'verifyPayments', roles);
 export const canViewProductionReports = (user: User | null | undefined, customRoles: CustomRole[] = []) => hasPermission(user, 'viewProductionReports', customRoles);
 export const canOpenServiceClient = (
   user: User | null | undefined,

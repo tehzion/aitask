@@ -1,3 +1,4 @@
+import { useInvoiceReviews } from '../hooks/useInvoiceReviews';
 import '../lib/pageCopy';
 import React from 'react';
 import { useLocation } from 'react-router-dom';
@@ -71,7 +72,8 @@ const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManage
   const snapshots = useStore(state => state.servicePricingSnapshots);
   const payments = useStore(state => state.serviceCyclePayments);
   const seesPayments = currentUser?.role !== 'Client' && canViewServicePrices(currentUser, rolePermissions);
-  const unpaidCount = seesPayments ? getUnpaidMonths(history, snapshots, payments || [], todayKey).length : undefined;
+  const invoices = useInvoiceReviews(seesPayments);
+  const unpaidCount = seesPayments ? getUnpaidMonths(history, snapshots, payments || [], todayKey, invoices.rows).length : undefined;
   // Closed until needed, but open for a payment link, a month that is waiting
   // for a decision, and a client, who has no other view of past months.
   const historyNeedsAttention = currentUser?.role === 'Client' || hash.startsWith('#payment-')
@@ -134,7 +136,7 @@ const MonthlyPlanSchedule = ({ plan, cycles, deliverables = [], today, canManage
     {history.length > 0 && <Fold className="mt-4 border-t border-line pt-2" open={historyNeedsAttention} title={t(unpaidCount === undefined ? 'Plan History' : 'Plan history and payments')} note={unpaidCount ? t(unpaidCount === 1 ? 'company.unpaidOne' : 'company.unpaid', { count: unpaidCount }) : undefined}>
       <div className="overflow-x-auto"><table className="mt-3 w-full min-w-[520px] text-left text-sm">
         <thead className="text-xs text-muted"><tr><th className="pb-2 font-medium">{t('Month')}</th><th className="pb-2 font-medium">{t('Period')}</th><th className="pb-2 font-medium">{t('Status')}</th><th className="pb-2 font-medium">{t('Payment')}</th><th className="pb-2 text-right font-medium">{t('Action')}</th></tr></thead>
-        <tbody className="divide-y divide-line/70">{history.map(item => <tr key={item.id} id={`payment-${item.id}`} className="scroll-mt-24"><td className="py-3 font-medium text-ink">{dateLabel(item.periodStart)}</td><td className="py-3 text-muted">{dateLabel(item.periodStart)} – {dateLabel(item.periodEnd)}</td><td className="py-3">{monthStatus(item)}</td><td className="py-3"><CyclePaymentControl cycle={item} /></td><td className="py-3 text-right"><div className="flex justify-end gap-2">{onEditMonth && (isMonthLocked?.(item)
+        <tbody className="divide-y divide-line/70">{history.map(item => <tr key={item.id} id={`payment-${item.id}`} className="scroll-mt-24"><td className="py-3 font-medium text-ink">{dateLabel(item.periodStart)}</td><td className="py-3 text-muted">{dateLabel(item.periodStart)} – {dateLabel(item.periodEnd)}</td><td className="py-3">{monthStatus(item)}</td><td className="py-3"><CyclePaymentControl cycle={item} invoices={invoices} /></td><td className="py-3 text-right"><div className="flex justify-end gap-2">{onEditMonth && (isMonthLocked?.(item)
             ? <span className="self-center text-xs text-muted" title={t('Ended more than 7 days ago. Only a Project Manager can change it.')}>{t('Locked')}</span>
             : <Button variant="secondary" className="min-h-9 px-3 py-1.5" aria-label={`${t('Edit month')}: ${dateLabel(item.periodStart)}`} onClick={() => onEditMonth(item.id)}>{t('Edit')}</Button>)}<Button variant="secondary" className="min-h-9 px-3 py-1.5" onClick={() => onViewCycle?.(item.id)}>{t('View')}</Button></div></td></tr>)}</tbody>
       </table></div>

@@ -10,6 +10,7 @@ import {
   canManageClientPlans,
   canManageServiceCycles,
   canOpenServiceClient,
+  canRecordPayments,
   canViewServicePrices,
   isBossKoo,
 } from '../lib/access';
@@ -233,18 +234,18 @@ export const createServicePlanActions = ({ set, get, isWorkspaceMutationLocked, 
     return { ok: true, planId };
   },
 
-  recordServiceCyclePayment: (cycleId, amountMinor, paymentDate) => {
+  recordServiceCyclePayment: (cycleId, amountMinor, paymentDate, details) => {
     const state = get();
     if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
     const actor = state.currentUser;
     const cycle = state.serviceCycles.find(item => item.id === cycleId);
-    if (!actor || actor.role === 'Client' || !cycle || !canManageServiceCycles(actor, state.rolePermissions) || !canViewServicePrices(actor, state.rolePermissions) || !isServiceClientInScope(state, cycle.clientId)) return { ok: false, error: 'You cannot record payments for this client.' };
+    if (!actor || actor.role === 'Client' || !cycle || !canRecordPayments(actor, state.rolePermissions) || !canOpenServiceClient(actor, cycle.clientName, state.tasks, state.rolePermissions, state.clients, state.projects, cycle.clientId) || !['Published','Completed'].includes(cycle.status)) return { ok: false, error: 'You cannot record payments for this client.' };
     if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) return { ok: false, error: 'Enter a positive amount in MYR.' };
     if (!isValidIsoDate(paymentDate) || paymentDate > getBillingToday()) return { ok: false, error: 'Choose a payment date that is not in the future.' };
     const summary = cyclePaymentSummary(cycle, state.servicePricingSnapshots, state.serviceCyclePayments);
     if (amountMinor > summary.remaining) return { ok: false, error: 'The amount exceeds the remaining balance.' };
     const id = nowId('PAY');
-    set({ serviceCyclePayments: [...state.serviceCyclePayments, { id, cycleId, clientId: cycle.clientId, amountMinor, paymentDate, createdBy: actor.id, createdAt: new Date().toISOString() }] });
+    set({ serviceCyclePayments: [...state.serviceCyclePayments, { method: details?.method, reference: details?.reference, proofPath: details?.proofPath, id, cycleId, clientId: cycle.clientId, amountMinor, paymentDate, createdBy: actor.id, createdAt: new Date().toISOString() }] });
     return { ok: true, id };
   },
   voidServiceCyclePayment: (paymentId, reason) => {
@@ -252,7 +253,7 @@ export const createServicePlanActions = ({ set, get, isWorkspaceMutationLocked, 
     if (isWorkspaceMutationLocked(state)) return { ok: false, error: pendingMutationMessage };
     const actor = state.currentUser;
     const receipt = state.serviceCyclePayments.find(item => item.id === paymentId);
-    if (!actor || actor.role === 'Client' || !receipt || !canManageServiceCycles(actor, state.rolePermissions) || !canViewServicePrices(actor, state.rolePermissions) || !isServiceClientInScope(state, receipt.clientId)) return { ok: false, error: 'You cannot record payments for this client.' };
+    if (!actor || actor.role === 'Client' || !receipt || !canRecordPayments(actor, state.rolePermissions) || !canOpenServiceClient(actor, state.clients.find(c => c.id === receipt.clientId)?.clientName || '', state.tasks, state.rolePermissions, state.clients, state.projects, receipt.clientId)) return { ok: false, error: 'You cannot record payments for this client.' };
     if (receipt.voidedAt) return { ok: false, error: 'This receipt has already been voided.' };
     if (!reason.trim()) return { ok: false, error: 'Enter a reason for voiding this receipt.' };
     set({ serviceCyclePayments: state.serviceCyclePayments.map(item => item.id === paymentId ? { ...item, voidedAt: new Date().toISOString(), voidedBy: actor.id, voidReason: reason.trim().slice(0, 1000) } : item) });

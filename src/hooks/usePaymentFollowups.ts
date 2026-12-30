@@ -45,12 +45,12 @@ export function usePaymentFollowups(enabled: boolean) {
     };
   }, [key, secure]);
 
-  async function save(id: string, clientId: string, cycleId: string, note: string, nextDate: string) {
+  async function save(id: string, clientId: string, cycleId: string, note: string, nextDate: string, promise: string) {
     if (!actor || !key) return false;
-    const entry = { id, client_id: clientId, cycle_id: cycleId, note: note.trim(), next_date: nextDate || null, actor_id: actor };
+    const entry = { id, client_id: clientId, cycle_id: cycleId, note: note.trim(), promised_on: promise || null, next_date: nextDate || null, actor_id: actor };
     try {
       if (secure) {
-        const { error } = await supabase.from(table).insert({ ...entry, workspace_id: SECURE_WORKSPACE_ID });
+        const { error } = await supabase.from(table).insert({ ...entry, workspace_id: SECURE_WORKSPACE_ID }).select('id').single();
         if (error) {
           if (error.code !== '23505') throw error;
           const { data } = await supabase.from(table).select('*').eq('workspace_id', SECURE_WORKSPACE_ID).eq('id', id).maybeSingle();

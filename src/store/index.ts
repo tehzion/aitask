@@ -475,7 +475,7 @@ export interface StoreState {
   activateClientPlan: (planId: string) => { ok: boolean; cycleId?: string; error?: string };
   generateDueLocalServiceCycles: () => void;
   setClientPlanStatus: (planId: string, status: ClientServicePlan['status']) => { ok: boolean; error?: string };
-  recordServiceCyclePayment: (cycleId: string, amountMinor: number, paymentDate: string) => { ok: boolean; id?: string; error?: string };
+  recordServiceCyclePayment: (cycleId: string, amountMinor: number, paymentDate: string, details?: Pick<ServiceCyclePayment,'method'|'reference'|'proofPath'>) => { ok: boolean; id?: string; error?: string };
   voidServiceCyclePayment: (paymentId: string, reason: string) => { ok: boolean; error?: string };
   setServiceCycleStatus: (cycleId: string, status: ServiceCycleStatus) => { ok: boolean; error?: string };
   updateDeliverableStatus: (deliverableId: string, status: DeliverableStatus) => { ok: boolean; error?: string };

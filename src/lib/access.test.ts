@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientProfile, CustomRole, Project, RolePermissions, Task, User } from '../types';
 import {
+  canRecordPayments, canVerifyPayments,
   canAssignTasksToOthers,
   canAccessPath,
   canApproveRegistrations,
@@ -884,4 +885,19 @@ describe('project manager ownership follow-ups', () => {
 it('disables Staff task creation even with a direct override, while retaining HOD creation', () => {
   expect(getEffectivePermissions({ ...staff, permissions: { ...defaultRolePermissions.Staff, createTasks: true } }).createTasks).toBe(false);
   expect(getEffectivePermissions({ ...staff, customRoleId: BUILTIN_HOD_ROLE_ID }).createTasks).toBe(true);
+});
+
+describe('billing permissions',()=>{
+  it('separates payment and verification authority and requires prices',()=>{
+    const member = {...staff,permissions:{...defaultRolePermissions.Staff,viewServicePrices:true,recordPayments:true,verifyPayments:false}};
+    expect(canRecordPayments(member)).toBe(true);
+    expect(canVerifyPayments(member)).toBe(false);
+    const verifier = {...staff,permissions:{...defaultRolePermissions.Staff,viewServicePrices:true,recordPayments:false,verifyPayments:true}};
+    expect(canRecordPayments(verifier)).toBe(false);
+    expect(canVerifyPayments(verifier)).toBe(true);
+    expect(canVerifyPayments({...verifier,permissions:{...verifier.permissions,viewServicePrices:false}})).toBe(false);
+    expect(canRecordPayments({...acmeClient,permissions:member.permissions})).toBe(false);
+    expect(canVerifyPayments({...acmeClient,permissions:verifier.permissions})).toBe(false);
+    expect(canVerifyPayments(admin)).toBe(false);
+  });
 });

@@ -14,11 +14,10 @@ declare
   payment_id text; v_cycle_id text; v_client_id text; amount bigint; charge bigint;
   received bigint; actual bigint; workspace_version bigint; row_version bigint;
   row_updated timestamptz; response jsonb; replay jsonb;
-  subtotal numeric; discount numeric; rate numeric;
 begin
   if (select auth.uid()) is null or actor is null
     or private.aitask_member_role(p_workspace_id)='Client'
-    or not private.aitask_has_permission(p_workspace_id,'manageServiceCycles')
+    or not (private.aitask_has_permission(p_workspace_id,'manageServiceCycles') or private.aitask_has_permission(p_workspace_id,'recordPayments'))
     or not private.aitask_has_permission(p_workspace_id,'viewServicePrices') then
     return jsonb_build_object('ok',false,'code','FORBIDDEN','error','Payment management and price access are required.');
   end if;
@@ -33,7 +32,7 @@ begin
     where r.workspace_id=p_workspace_id and r.actor_member_id=actor and r.command_id=p_command_id;
   if replay is not null then return replay || jsonb_build_object('replayed',true); end if;
   if p_expected_workspace_version is not null and p_expected_workspace_version<>workspace_version then
-    return jsonb_build_object('ok',false,'code','CONFLICT','error','The workspace changed. Refresh before recording payment.');
+    return jsonb_build_object('ok',false,'code','CONFLICT','conflict',jsonb_build_object('entityType','workspace','actualVersion',workspace_version),'error','The workspace changed. Refresh before recording payment.');
   end if;
   op:=p_operations->0; receipt:=op->'data'; payment_id:=op->>'entityId';
   if op->>'kind' is distinct from 'entity' or op->>'entityType' is distinct from 'service_cycle_payment'
@@ -69,23 +68,24 @@ begin
     select data into pricing from public.aitask_entities where workspace_id=p_workspace_id
       and entity_type='service_pricing_snapshot' and data->>'parentType'='service_cycle'
       and data->>'parentId'=v_cycle_id and data->>'clientId'=v_client_id limit 1;
-    if pricing->>'totalMinor' is not null then charge:=(pricing->>'totalMinor')::bigint;
-    else
-      -- Legacy fallback uses only the cycle's own frozen items and terms.
-      select coalesce(sum((item->>'quantity')::numeric*coalesce((select (price->>'unitPriceMinor')::numeric from jsonb_array_elements(coalesce(pricing->'itemPrices','[]')) price where price->>'serviceItemId'=item->>'id' limit 1),(item->>'unitPriceMinor')::numeric,0)),0) into subtotal
-        from jsonb_array_elements(coalesce(cycle->'serviceItems','[]')) item;
-      discount:=case coalesce(pricing->>'discountType',cycle->>'discountType')
-        when 'percent' then round(subtotal*least(10000,greatest(0,coalesce((pricing->>'discountValue')::numeric,(cycle->>'discountValue')::numeric,0)))/10000)
-        when 'fixed' then least(subtotal,greatest(0,coalesce((pricing->>'discountValue')::numeric,(cycle->>'discountValue')::numeric,0))) else 0 end;
-      rate:=least(10000,greatest(0,coalesce((pricing->>'taxRateBps')::numeric,(cycle->>'taxRateBps')::numeric,0)));
-      charge:=greatest(0,subtotal-discount)+round(greatest(0,subtotal-discount)*rate/10000);
-    end if;
+    charge:=private.aitask_invoice_gross(cycle,pricing);
     select coalesce(sum((data->>'amountMinor')::bigint),0) into received from public.aitask_entities
       where workspace_id=p_workspace_id and entity_type='service_cycle_payment'
       and data->>'cycleId'=v_cycle_id and data->>'voidedAt' is null;
+    charge:=charge-coalesce((select case when gross_minor=charge then credit_minor else 0 end from public.aitask_invoice_reviews
+      where workspace_id=p_workspace_id and cycle_id=v_cycle_id and client_id=v_client_id
+      order by revision desc limit 1),0);
+    if cycle->>'status' not in ('Published','Completed') then raise check_violation using message='Month is not published.'; end if;
     if amount>charge-received then raise check_violation using message='The amount exceeds the remaining balance.'; end if;
     receipt:=jsonb_build_object('id',payment_id,'cycleId',v_cycle_id,'clientId',v_client_id,
       'amountMinor',amount,'paymentDate',receipt->>'paymentDate','createdBy',actor,'createdAt',now());
+    if length(op->'data'->>'reference')>120 or length(op->'data'->>'method')>40 then raise check_violation using message='Receipt details too long.'; end if;
+    if nullif(op->'data'->>'proofPath','') is not null and not exists(select 1 from storage.objects
+      where bucket_id='billing-evidence' and name=op->'data'->>'proofPath'
+        and starts_with(name,p_workspace_id||'/'||v_client_id||'/'||v_cycle_id||'/'))
+      then raise check_violation using message='Receipt evidence not found.'; end if;
+    receipt:=receipt||jsonb_strip_nulls(jsonb_build_object('reference',nullif(btrim(op->'data'->>'reference'),''),
+      'method',nullif(op->'data'->>'method',''),'proofPath',nullif(op->'data'->>'proofPath','')));
     insert into public.aitask_entities(workspace_id,entity_type,entity_id,parent_id,data)
       values(p_workspace_id,'service_cycle_payment',payment_id,v_cycle_id,receipt) returning version,updated_at into row_version,row_updated;
   else

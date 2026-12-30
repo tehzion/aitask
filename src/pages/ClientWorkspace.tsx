@@ -80,6 +80,7 @@ import {
   canEditClientPlans,
   canEditPastMonths,
   canManageServiceCycles,
+  canRecordPayments,
   canOpenServiceClient,
   canViewServicePrices,
   getVisibleTasks,
@@ -1232,7 +1233,7 @@ const OperationsClientWorkspace = () => {
       )}
 
       {tab === 'payments' && <div id={`${CLIENT_WORKSPACE_TABS_ID}-panel-payments`} role="tabpanel" aria-labelledby={`${CLIENT_WORKSPACE_TABS_ID}-tab-payments`} tabIndex={0}>
-        <ClientPaymentHistory clientId={client.id} cycles={cycles} selectedCycleId={cycles.some(cycle => cycle.id === requestedCycle) ? requestedCycle : null} onSelectCycle={selectMonth} canManagePayments={canManageCycles} />
+        <ClientPaymentHistory clientId={client.id} cycles={cycles} selectedCycleId={cycles.some(cycle => cycle.id === requestedCycle) ? requestedCycle : null} onSelectCycle={selectMonth} canManagePayments={canRecordPayments(store.currentUser,store.rolePermissions)} />
       </div>}
 
       {tab === "activity" && (

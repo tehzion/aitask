@@ -74,6 +74,13 @@ public.aitask_entity_history: mfa super admins can read entity history
   using: (private.aitask_is_super_admin(workspace_id) AND (COALESCE((( SELECT auth.jwt() AS jwt) ->> 'aal'::text), ''::text) = 'aal2'::text))
   with check: -
 
+public.aitask_invoice_reviews: invoice_review_read
+  permissive SELECT to authenticated
+  using: ((private.aitask_member_role(workspace_id) <> 'Client'::text) AND private.aitask_has_permission(workspace_id, 'viewServicePrices'::text) AND private.aitask_can_access_service_client(workspace_id, client_id) AND (EXISTS ( SELECT 1
+   FROM aitask_entities e
+  WHERE ((e.workspace_id = aitask_invoice_reviews.workspace_id) AND (e.entity_type = 'service_cycle'::text) AND (e.entity_id = aitask_invoice_reviews.cycle_id) AND ((e.data ->> 'clientId'::text) = aitask_invoice_reviews.client_id) AND ((e.data ->> 'status'::text) = ANY (ARRAY['Published'::text, 'Completed'::text]))))))
+  with check: -
+
 public.aitask_members: super admins can delete members
   permissive DELETE to authenticated
   using: (private.aitask_is_super_admin(workspace_id) AND (auth_user_id IS DISTINCT FROM ( SELECT auth.uid() AS uid)))
@@ -97,7 +104,7 @@ public.aitask_members: workspace members can read directory
 public.aitask_payment_followups: followup_add
   permissive INSERT to authenticated
   using: -
-  with check: ((actor_id = private.aitask_member_id(workspace_id)) AND private.aitask_has_permission(workspace_id, 'manageServiceCycles'::text))
+  with check: ((actor_id = private.aitask_member_id(workspace_id)) AND (private.aitask_has_permission(workspace_id, 'manageServiceCycles'::text) OR private.aitask_has_permission(workspace_id, 'recordPayments'::text) OR private.aitask_has_permission(workspace_id, 'verifyPayments'::text)))
 
 public.aitask_payment_followups: followup_read
   permissive SELECT to authenticated
@@ -137,6 +144,16 @@ public.aitask_tutorial_feedback: members can update own tutorial feedback
 public.aitask_workspaces: workspace members can read workspace
   permissive SELECT to authenticated
   using: (private.aitask_member_id(id) IS NOT NULL)
+  with check: -
+
+storage.objects: billing_evidence_insert
+  permissive INSERT to authenticated
+  using: -
+  with check: ((bucket_id = 'billing-evidence'::text) AND private.aitask_billing_file_allowed(name, true))
+
+storage.objects: billing_evidence_read
+  permissive SELECT to authenticated
+  using: ((bucket_id = 'billing-evidence'::text) AND private.aitask_billing_file_allowed(name, false))
   with check: -
 
 storage.objects: service files delete

@@ -1,3 +1,4 @@
+import { useInvoiceReviews } from '../hooks/useInvoiceReviews';
 import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
@@ -43,11 +44,12 @@ export default function BossFinance() {
     prices: state.servicePricingSnapshots, users: state.users, tasks: state.tasks, projects: state.projects,
     deliverables: state.deliverables, secure: state.backend.mode === 'supabase',
   })));
+  const invoices = useInvoiceReviews(true);
   const feed = usePaymentFollowups(true);
   const money = (value: number) => formatMoney(value,'MYR',locale);
   const members = new Map(s.users.map(u => [u.id,u.name]));
   const clients = new Map(s.clients.map(c => [c.id,c.clientName]));
-  const rows = React.useMemo(() => getBillingRows(s.clients,s.cycles,s.plans,s.prices,s.payments), [s.clients,s.cycles,s.plans,s.prices,s.payments]);
+  const rows = React.useMemo(() => getBillingRows(s.clients,s.cycles,s.plans,s.prices,s.payments,invoices.rows), [invoices.rows,s.clients,s.cycles,s.plans,s.prices,s.payments]);
   const summary = getBillingTotals(rows.filter(r => r.billingDate.startsWith(month + '-')));
   const trend = React.useMemo(() => cashTrend(rows,s.payments,month,range), [rows,s.payments,month,range]);
   const selectedReceipts = trend.find(p => p.key === receiptMonth)?.receipts;
@@ -67,7 +69,7 @@ export default function BossFinance() {
     return { label, count: items.length, balance: getBillingTotals(items.map(item => item.row)).outstanding };
   });
   const alerts = [
-    ...queue.filter(item => item.days > 30).map(({row}) => ({ label: '31+ days', name: row.clientName, date: row.billingDate, value: money(row.outstanding), to: invoice(row) })),
+    ...queue.filter(item => item.days > 30).map(({row}) => ({ label: '31+ days', name: row.clientName, date: row.dueDate!, value: money(row.outstanding), to: invoice(row) })),
     ...s.plans.filter(plan => clients.has(plan.clientId) && plan.status === 'Active' && plan.contractEndDate && dayGap(today,plan.contractEndDate) <= 30)
       .map(plan => ({ label: plan.contractEndDate! < today ? 'Contract expired' : 'Renewal risk', name: plan.clientName, date: plan.contractEndDate!, value: plan.name, to: company(plan.clientId) })),
     ...s.tasks.filter(task => isTaskOverdue(task,now) && dayGap(task.dueDate.slice(0,10),today) >= 7)
@@ -96,6 +98,7 @@ export default function BossFinance() {
     }),
   ].filter(item => !selected || item.client === selected).sort((a,b) => Date.parse(b.at) - Date.parse(a.at));
 
+  if (!invoices.ready) return <p role="status">{t(invoices.failed?'Invoice reviews unavailable. Collections paused.':'Loading...')}</p>;
   return <section aria-labelledby="boss-finance" className={cardBase + ' min-w-0 divide-y divide-line px-4 text-sm sm:px-5'}>
     <div className="space-y-3 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -112,6 +115,8 @@ export default function BossFinance() {
           ['Billed',money(summary.total),''],
           ['Received',money(summary.received),'&billingStatus=received'],
           ['Outstanding',money(summary.outstanding),'&billingStatus=outstanding'],
+          ['Unverified',money(summary.unverified),'&billingStatus=pending'],
+          ['Disputed',money(summary.disputed),'&billingStatus=disputed'],
           ['Collection rate',summary.total ? (100 * summary.received / summary.total).toFixed(1) + '%' : '—',''],
         ].map(([label,value,query]) => <Link key={label} to={billing(month) + query} className="min-w-0 rounded-control bg-inset p-3 hover:underline">
           <span className={hint}>{t(label)}</span><strong className="block break-words text-base tabular-nums">{value}</strong>
@@ -158,7 +163,7 @@ export default function BossFinance() {
     </details>
     <div className="py-4">
       <h3 className="font-semibold">{t('Outstanding aging')} · {money(buckets.reduce((sum,b) => sum + b.balance,0))}</h3>
-      <p className={hint}>{t('All open bills through today, aged from billing date.')} {today}</p>
+      <p className={hint}>{t('Verified balances due through today, aged from due date.')} {today}</p>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <select className={inputBase + ' max-w-full sm:max-w-60'} aria-label={t('Collection owner')} value={manager} onChange={event => {
           setManager(event.target.value); setCollectionCount(10);
@@ -187,11 +192,13 @@ export default function BossFinance() {
         {age >= 0 && <button className={link + ' p-3'} onClick={() => {setAge(-1);setCollectionCount(10);}}>{t('All ages')}</button>}
         {!pending.length && <p className="py-2">{t('No matching items')}</p>}
         {pending.slice(0,collectionCount).map(({row,last,action}) => <div key={row.cycleId} className="mt-2 grid gap-1 border-t border-line py-2 md:grid-cols-[1fr_1fr_auto]">
-          <div className="min-w-0 break-words"><Link className={link} to={invoice(row)} data-i18n-skip>{row.clientName} · {row.billingDate}</Link>
+          <div className="min-w-0 break-words"><Link className={link} to={invoice(row)} data-i18n-skip>{row.clientName} · {row.review?.invoice_no || row.billingDate}</Link>
+            <p className={hint}>{t('Payment due date')} {row.dueDate}</p>
             <p className={hint}>{owners.get(row.clientId)?.join(', ') || t('No Project Manager')}</p></div>
           <div className="min-w-0 break-words">{feed.ready && <>
             <span>{last ? [members.get(last.actor_id) || t('Unavailable member'),new Date(last.created_at).toLocaleString()].join(' · ') : t('No follow-up yet')}</span>
             {action !== 'Payment voided' && last?.next_date && <p className={hint}>{t('Next reminder')} {last.next_date}</p>}
+            {last?.promised_on && <p className={hint}>{t('Promised payment date')} {last.promised_on}</p>}
             {action && <p className="font-medium">{t(action)}</p>}
           </>}</div>
           <Link className={link + ' break-words tabular-nums'} to={billing(row.billingDate.slice(0,7)) + '&billingView=reminders&billingCompany=' + encodeURIComponent(row.clientId) + '#follow-' + encodeURIComponent(row.cycleId)}>{money(row.outstanding)}</Link>

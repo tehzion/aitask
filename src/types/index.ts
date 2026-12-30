@@ -55,6 +55,8 @@ export type RolePermissionKey =
   | 'viewAllServiceClients'
   | 'viewAssignedServiceClients'
   | 'viewServicePrices'
+  | 'recordPayments'
+  | 'verifyPayments'
   | 'viewProductionReports';
 
 export type RolePermissions = Record<RolePermissionKey, boolean>;
@@ -335,6 +337,9 @@ export interface AttachmentRef {
 }
 
 export interface ServiceCyclePayment {
+  method?: string;
+  reference?: string;
+  proofPath?: string;
   id: string;
   version?: number;
   cycleId: string;
@@ -359,7 +364,7 @@ export interface ServiceCycle {
   periodEnd: string;
   status: ServiceCycleStatus;
   /** Added by the server for Client accounts only: whether the month is paid, never the amounts. */
-  paymentStatus?: 'unpaid' | 'partial' | 'paid';
+  paymentStatus?: 'unpaid' | 'partial' | 'paid' | 'settled';
   currency: 'MYR';
   serviceItems: ServiceItem[];
   discountType: 'none' | 'percent' | 'fixed';

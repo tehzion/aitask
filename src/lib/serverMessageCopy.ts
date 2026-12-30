@@ -108,6 +108,9 @@ const shared: Array<[Copy, string[]]> = [
 
 // One rule, one message: [server text, English shown, Chinese shown].
 const single: Array<[string, string, string]> = [
+  ['Month is not published.', 'Month is not published.', '月份尚未发布。'],
+  ['Receipt details too long.', 'Receipt details too long.', '收款资料过长。'],
+  ['Receipt evidence not found.', 'Receipt evidence not found.', '未找到收款凭证。'],
   ['Upload reconciliation is not permitted.', 'The upload could not be confirmed. The file has been kept for another check.', '无法确认上传结果，文件已保留，等待再次核对。'],
   ['Use a valid https:// output link without a username or password.', 'The output link must start with https:// and must not contain a username or password.', '成果链接必须以 https:// 开头，且不能包含用户名或密码。'],
   ['A Project Manager cannot assign a project to another Project Manager.', 'Only the Super Admin can give a project to another Project Manager.', '只有超级管理员可以将项目交给其他项目经理。'],
