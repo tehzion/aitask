@@ -27,7 +27,11 @@ import { Badge, Button, PageHeader } from '../../../components/ui';
 import type { LayoutOutletContext } from '../../../components/Layout';
 import { cardBase, inputBase, pageShell } from '../../../components/uiTokens';
 import { canAccessPath, canViewServicePrices, getVisibleTasks, isNotificationReadByUser } from '../../../lib/access';
-import { isTaskOpen } from '../../../lib/taskReporting';
+import { Link } from 'react-router-dom';
+import { isAwaitingMyInternalReview } from '../../../lib/taskWorkflowAccess';
+import { isTaskAssignee } from '../../../lib/taskAssignees';
+import { useLocalToday } from '../../../hooks/useLocalToday';
+import { isTaskOverdue, isTaskOpen } from '../../../lib/taskReporting';
 import { getClientDeliveryStage, isAwaitingClientReview } from '../../../lib/clientPortal';
 import { findClientDelivery } from '../../../lib/clientDeliveries';
 import { useClientDeliveries } from '../../../hooks/useClientDeliveries';
@@ -114,6 +118,8 @@ const Notifications: React.FC = () => {
   const forClient = useClientNotificationText();
   const permissions = useStore(state => state.rolePermissions);
   const [openWorkOnly, setOpenWorkOnly] = React.useState(false);
+  const users=useStore(state=>state.users);
+  const today=useLocalToday();
   const visibleTasks = React.useMemo(() => getVisibleTasks(currentUser, tasks, permissions, { clients, projects }), [currentUser, tasks, permissions, clients, projects]);
   const taskMap = React.useMemo(() => new Map(visibleTasks.map(task => [task.id, task])), [visibleTasks]);
   const [tab, setTab] = React.useState<NotificationTab>('all');
@@ -174,6 +180,8 @@ const Notifications: React.FC = () => {
 
   if (!currentUser) return null;
   // For a client, a delivery waiting on their decision is still open work.
+  const reviewTasks=visibleTasks.filter(task=>isAwaitingMyInternalReview(currentUser,task,users,permissions,{clients,projects}));
+  const lateTasks=visibleTasks.filter(task=>isTaskAssignee(task,currentUser.id) && isTaskOverdue(task,today));
   const awaitsViewer = (task: Task) => currentUser.role === 'Client' && isAwaitingClientReview(task);
   const isOpenForViewer = (task: Task) => {
     const item = currentUser.role === 'Client' ? findClientDelivery(clientDeliveries, task.id) : undefined;
@@ -268,9 +276,21 @@ const Notifications: React.FC = () => {
         ) : undefined}
       />
 
+      {currentUser.role!=='Client' && <section aria-label={t('Action centre')} className="mb-4 space-y-3">
+        <h2 className="font-semibold">{t('Action centre')}</h2>
+        {canAccessPath(currentUser,'/tasks',permissions) && <div className="grid items-start gap-3 sm:grid-cols-2">
+          {([[t('Needs your review'),reviewTasks],[t('My overdue assignments'),lateTasks]] as [string,Task[]][]).map(([label,list])=>
+            <details className={cn(cardBase,'p-4')} key={label}>
+              <summary className="cursor-pointer font-semibold">{label} · {list.length}</summary>
+              <div className="max-h-72 overflow-auto">
+                {list.length?list.map(task=><Link key={task.id} className="block break-words border-t border-line py-3 text-sm hover:underline" data-i18n-skip to={'/tasks?taskId='+encodeURIComponent(task.id)}>{task.title} · {task.clientName} · {task.dueDate || '—'}</Link>):<p>{t('No matching records.')}</p>}
+              </div>
+            </details>)}
+        </div>}
       {currentUser.role === 'Project Manager' && !currentUser.isSuperAdmin && <PmBriefing inbox />}
       {(currentUser.isSuperAdmin || (currentUser.role==='Staff' && isMemberInDepartment(currentUser,'Account & Finance'))) &&
         canAccessPath(currentUser,'/reports',permissions) && canViewServicePrices(currentUser,permissions) && <FinanceBriefing inbox />}
+      </section>}
       <section className={cn(cardBase, 'overflow-hidden')} aria-label={t('Notification center')}>
         <div className="border-b border-slate-200 p-4 sm:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">

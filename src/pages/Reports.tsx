@@ -9,7 +9,8 @@ import { Button, MetricStrip, PageHeader, SegmentedTabs } from '../components/ui
 import { useI18n } from '../components/I18nProvider';
 import { pageShell } from '../components/uiTokens';
 import { useSearchParams } from 'react-router-dom';
-import { canViewServicePrices, getVisibleTasks } from '../lib/access';
+import { OperationsReport } from '../components/OperationsReport';
+import { isBossKoo, isHodUser, canViewServicePrices, getVisibleTasks } from '../lib/access';
 import { getDueWorkPerformance, OUTCOME_LABELS } from '../lib/taskReporting';
 import { formatLocalizedDate } from '../lib/i18n';
 import { useLocalToday } from '../hooks/useLocalToday';
@@ -20,7 +21,7 @@ import DueWorkTable, { type DueWorkRow } from '../components/DueWorkTable';
 import DeliveryQualityPanel from '../components/DeliveryQualityPanel';
 import ClientMonthReport from './ClientMonthReport';
 
-type ReportView = 'weeks' | 'monthly' | 'quality' | 'billing';
+type ReportView = 'weeks' | 'monthly' | 'quality' | 'billing' | 'operations';
 
 const AgencyReports: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -33,7 +34,8 @@ const AgencyReports: React.FC = () => {
   );
   const requestedView = searchParams.get('view');
   const canViewBilling = currentUser?.role !== 'Client' && canViewServicePrices(currentUser, rolePermissions);
-  const view: ReportView = requestedView === 'billing' && canViewBilling ? 'billing'
+  const operations = isBossKoo(currentUser) || currentUser?.role==='Project Manager' || isHodUser(currentUser,rolePermissions);
+  const view: ReportView = requestedView==='operations' && operations ? 'operations' : requestedView === 'billing' && canViewBilling ? 'billing'
     : requestedView === 'monthly' || requestedView === 'quality' ? requestedView : 'weeks';
   const changeView = (next: ReportView) => setSearchParams(current => {
     const query = new URLSearchParams(current);
@@ -121,11 +123,13 @@ const AgencyReports: React.FC = () => {
         { id: 'weeks', label: t('Last 4 weeks') },
         { id: 'monthly', label: t('Monthly') },
         { id: 'quality', label: t('Quality') },
+        ...(operations ? [{id:'operations' as const,label:t('Operations')}] : []),
         ...(canViewBilling ? [{ id: 'billing' as const, label: t('Billing & payments') }] : []),
       ]} />
       <div id="reports-panel-monthly" role="tabpanel" aria-labelledby="reports-tab-monthly" hidden={view !== 'monthly'}><MonthlyOperationalReport /></div>
       <div id="reports-panel-quality" role="tabpanel" aria-labelledby="reports-tab-quality" hidden={view !== 'quality'}><DeliveryQualityPanel /></div>
 
+      {view==='operations' && <div id="reports-panel-operations" role="tabpanel" aria-labelledby="reports-tab-operations"><OperationsReport key={currentUser?.id} tasks={tasks}/></div>}
       {view === 'billing' && <div id="reports-panel-billing" role="tabpanel" aria-labelledby="reports-tab-billing"><MonthlyBillingReport /></div>}
 
       {view === 'weeks' && <div className="space-y-6" id="reports-panel-weeks" role="tabpanel" aria-labelledby="reports-tab-weeks">

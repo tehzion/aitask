@@ -4,10 +4,10 @@ import { supabase } from '../lib/supabaseClient';
 import { SECURE_WORKSPACE_ID } from '../lib/secureWorkspaceIds';
 import type { ClientServicePlan } from '../types';
 
+import type { Entry } from '../lib/renewalTypes';
+export { stages, type Entry } from '../lib/renewalTypes';
+
 const table='aitask_plan_renewals';
-export const stages={review:'Under review',negotiating:'Negotiating',renewed:'Renewed',declined:'Not renewing'};
-export type Entry={term_end:string;id:string; plan_id:string; client_id:string; actor_id:string; revision:number; created_at:string;
-  stage:keyof typeof stages; expected_minor:number|null; reason:string};
 
 export function useRenewals(enabled:boolean) {
   const actor=useStore(s=>s.currentUser?.id);
@@ -52,6 +52,10 @@ export function useRenewals(enabled:boolean) {
   const rows=current?.rows || [];
   async function save(plan:ClientServicePlan,revision:number,stage:Entry['stage'],amount:number|null,reason:string){
     if (!actor || !current || current.failed || actor!==useStore.getState().currentUser?.id) return false;
+    const latest=useStore.getState().clientPlans.find(p=>p.id===plan.id && p.clientId===plan.clientId);
+    if (!latest || latest.status!=='Active' || !latest.contractEndDate || latest.contractEndDate!==plan.contractEndDate ||
+        (amount!==null && (!Number.isSafeInteger(amount) || amount<0 || amount>99999999999)) ||
+        reason.length>500 || (stage==='declined' ? !reason.trim() || amount!==null : !!reason)) return false;
     const entry={id:crypto.randomUUID(),workspace_id:SECURE_WORKSPACE_ID,actor_id:actor,client_id:plan.clientId,
       plan_id:plan.id,term_end:plan.contractEndDate,revision,stage,expected_minor:amount,reason};
     try {
