@@ -7,7 +7,7 @@ import { useBillingToday } from '../hooks/useBillingToday';
 import { usePaymentFollowups } from '../hooks/usePaymentFollowups';
 import { canAccessPath, canOpenServiceClient, canViewServicePrices, getVisibleProjects, getVisibleTasks } from '../lib/access';
 import { getBillingRows, getBillingTotals, getBillingReminders } from '../lib/billingReports';
-import { dayGap, paymentAttention, paymentEvents } from '../lib/paymentAttention';
+import { dayGap, collectionAlert, paymentEvents } from '../lib/paymentAttention';
 import { influencerMonthTasks } from '../lib/influencerMonth';
 import { formatMoney } from '../lib/serviceManagement';
 import { getBillingToday } from '../lib/monthlyRecords';
@@ -67,10 +67,10 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
       for (const row of rows) {
         const latest = last.get(row.cycleId);
         const note = latest?.client_id === row.clientId ? latest : undefined;
-        const label = paymentAttention(row, today, note);
+        const label = collectionAlert(row, today, note, 'pm', s.user?.id || '');
         const date = label === 'Payment voided' && row.lastVoid && Number.isFinite(Date.parse(row.lastVoid))
           ? getBillingToday(new Date(row.lastVoid)) : ([note?.promised_on,note?.next_date].filter(Boolean).sort()[0]) || row.dueDate || row.billingDate;
-        if (label && (feed.ready || feed.failed)) actions.push({ group: 'Payments', label, date,
+        if (label && feed.ready) actions.push({ group: 'Payments', label, date,
           text: [row.clientName, row.packageName, money(row.outstanding)].filter(Boolean).join(' · '),
           link: '/reports?view=billing&billingView=reminders&billingMonth=' + row.billingDate.slice(0,7) + '&billingCompany=' + encodeURIComponent(row.clientId) + '#follow-' + encodeURIComponent(row.cycleId) });
       }
@@ -128,7 +128,7 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
     actions.sort((a,b) => (a.date || '9999').localeCompare(b.date || '9999'));
     updates.sort((a,b) => Date.parse(b.date) - Date.parse(a.date));
     return { totals, needsReview, older, money, actions, updates, creators };
-  }, [s, now, month, today, finance, invoices.rows, notes, feed.ready, feed.failed, locale]);
+  }, [s, now, month, today, finance, invoices.rows, notes, feed.ready, locale]);
 
   const billing = '/reports?view=billing&billingMonth=' + month;
   const metrics = [

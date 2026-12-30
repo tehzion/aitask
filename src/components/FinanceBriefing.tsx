@@ -1,5 +1,5 @@
 import { useInvoiceReviews } from '../hooks/useInvoiceReviews';
-import { billingQueues, queueLabels } from '../lib/paymentAttention';
+import { billingQueues, queueLabels, collectionAlert, reminderLink } from '../lib/paymentAttention';
 import { usePaymentFollowups } from '../hooks/usePaymentFollowups';
 import { getTodayInputDate } from '../lib/utils';
 import { Link } from 'react-router-dom';
@@ -12,7 +12,7 @@ import { useStore } from '../store';
 import { useI18n } from './I18nProvider';
 import { Surface } from './ui';
 
-export function FinanceBriefing() {
+export function FinanceBriefing({inbox = false}: {inbox?:boolean}) {
   const { t, locale } = useI18n();
   const today = getTodayInputDate(useBillingToday());
   const month = today.slice(0, 7);
@@ -25,8 +25,26 @@ export function FinanceBriefing() {
   const invoices = useInvoiceReviews(true);
   const rows = getBillingRows(clients, s.cycles, s.plans, s.prices, s.payments, invoices.rows);
   const notes = usePaymentFollowups(true);
-  const queues = billingQueues(rows,today,notes.rows);
+  const queues = billingQueues(rows,today,notes.rows,s.user?.id);
   if (!invoices.ready) return <p role="status">{t(invoices.failed?'Invoice reviews unavailable':'Loading...')}</p>;
+  const money = (amount:number) => formatMoney(amount,'MYR',locale);
+  const audience = s.user?.isSuperAdmin ? 'boss' : 'finance';
+  const reminders = rows.flatMap(row=>{
+    const last = notes.rows.find(n=>n.cycle_id===row.cycleId && n.client_id===row.clientId);
+    const label = collectionAlert(row,today,last,audience,s.user?.id || '');
+    return label ? [{row,label}] : [];
+  }).sort((a,b)=>a.row.dueDate!.localeCompare(b.row.dueDate!));
+  if (inbox) {
+    if (!notes.ready) return <p role="status">{t(notes.failed?'Follow-up history unavailable':'Loading...')}</p>;
+    if (!reminders.length) return null;
+    return <details className="mb-4 rounded-control border border-line p-4">
+      <summary className="cursor-pointer font-semibold">{t('Payment reminders')} · {reminders.length}</summary>
+      {reminders.map(({row,label})=><Link className="flex flex-wrap justify-between gap-2 border-t border-line py-3 text-sm hover:underline" to={reminderLink(row)} key={row.cycleId}>
+        <span>{t(label)} · <span data-i18n-skip>{row.clientName} · {row.review?.invoice_no}</span></span>
+        <span>{row.dueDate} · {money(row.outstanding)}</span>
+      </Link>)}
+    </details>;
+  }
   const current = getBillingTotals(rows.filter(row => row.billingDate.startsWith(month + '-')));
   const older = getBillingTotals(getBillingReminders(rows, month, today).older);
   const report = '/reports?view=billing&billingMonth=' + month;
@@ -42,11 +60,13 @@ export function FinanceBriefing() {
       </Link>)}
     </div>
     <div className="mt-3 grid gap-2 sm:grid-cols-3">
-      {(['pending','disputed','today','overdue','promisedToday','missed','activity'] as const).map(key=>
+      {(['actions','forecast','today','promisedToday','missed','longOverdue','unissued','unmatched','pending','disputed','overdue','activity'] as const).map(key=>
         <Link className="rounded-control border border-line p-3 text-sm hover:underline" key={key} to={report+'&billingView=reconciliation&billingQueue='+key}>
-          {t(queueLabels[key])} · {(key==='promisedToday' || key==='missed') && !notes.ready ? '—' : queues[key].length}
+          {t(queueLabels[key])} · {['actions','forecast','promisedToday','missed','disputed'].includes(key) && !notes.ready ? '—' : queues[key].length}
+          {key==='forecast' && notes.ready && <strong className="block">{money(getBillingTotals(queues.forecast).outstanding)}</strong>}
         </Link>)}
     </div>
+    <p className="mt-2 text-xs text-muted">{t('Forecast uses the latest promise or invoice due date, including today.')}</p>
     {notes.failed && <p role="alert">{t('Follow-up history unavailable')}</p>}
   </Surface>;
 }

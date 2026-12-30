@@ -1,3 +1,5 @@
+import { FinanceBriefing } from '../../../components/FinanceBriefing';
+import { isMemberInDepartment } from '../../../lib/departments';
 import PmBriefing from '../../../components/PmBriefing';
 import '../../../lib/pageCopy';
 import { notificationCategoryLabel, presentNotification } from '../services/notificationPresentation';
@@ -24,7 +26,7 @@ import {
 import { Badge, Button, PageHeader } from '../../../components/ui';
 import type { LayoutOutletContext } from '../../../components/Layout';
 import { cardBase, inputBase, pageShell } from '../../../components/uiTokens';
-import { getVisibleTasks, isNotificationReadByUser } from '../../../lib/access';
+import { canAccessPath, canViewServicePrices, getVisibleTasks, isNotificationReadByUser } from '../../../lib/access';
 import { isTaskOpen } from '../../../lib/taskReporting';
 import { getClientDeliveryStage, isAwaitingClientReview } from '../../../lib/clientPortal';
 import { findClientDelivery } from '../../../lib/clientDeliveries';
@@ -267,6 +269,8 @@ const Notifications: React.FC = () => {
       />
 
       {currentUser.role === 'Project Manager' && !currentUser.isSuperAdmin && <PmBriefing inbox />}
+      {(currentUser.isSuperAdmin || (currentUser.role==='Staff' && isMemberInDepartment(currentUser,'Account & Finance'))) &&
+        canAccessPath(currentUser,'/reports',permissions) && canViewServicePrices(currentUser,permissions) && <FinanceBriefing inbox />}
       <section className={cn(cardBase, 'overflow-hidden')} aria-label={t('Notification center')}>
         <div className="border-b border-slate-200 p-4 sm:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
