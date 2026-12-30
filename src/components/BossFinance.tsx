@@ -192,7 +192,7 @@ export default function BossFinance() {
         {age >= 0 && <button className={link + ' p-3'} onClick={() => {setAge(-1);setCollectionCount(10);}}>{t('All ages')}</button>}
         {!pending.length && <p className="py-2">{t('No matching items')}</p>}
         {pending.slice(0,collectionCount).map(({row,last,action}) => <div key={row.cycleId} className="mt-2 grid gap-1 border-t border-line py-2 md:grid-cols-[1fr_1fr_auto]">
-          <div className="min-w-0 break-words"><Link className={link} to={invoice(row)} data-i18n-skip>{row.clientName} · {row.review?.invoice_no || row.billingDate}</Link>
+          <div className="min-w-0 break-words"><Link className={link} to={invoice(row)} data-i18n-skip>{row.clientName} · {row.billingDate} · {row.review?.invoice_no}</Link>
             <p className={hint}>{t('Payment due date')} {row.dueDate}</p>
             <p className={hint}>{owners.get(row.clientId)?.join(', ') || t('No Project Manager')}</p></div>
           <div className="min-w-0 break-words">{feed.ready && <>

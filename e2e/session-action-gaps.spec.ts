@@ -32,6 +32,10 @@ test('an old role response cannot clear another account’s in-flight role draft
     const { useStore } = await import('/src/store/index.ts');
     const { enablePasswordResetBypass } = await import('/src/lib/auth.ts');
     enablePasswordResetBypass('another-role-account');
+    localStorage.setItem('aitask:onboarding:v1', JSON.stringify({
+      ...JSON.parse(localStorage.getItem('aitask:onboarding:v1') || '{}'),
+      'another-role-account':{status:'skipped',updatedAt:new Date().toISOString()},
+    }));
     localStorage.setItem('aitask:release-notice:2026-11-start-wording:another-role-account', 'acknowledged');
     useStore.setState(state => ({ currentUser: { ...state.currentUser!, id: 'another-role-account', mustResetPassword: false } }));
   });

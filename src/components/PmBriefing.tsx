@@ -53,7 +53,9 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
     const names = new Map(clients.map(c => [c.id, c.clientName]));
     const members = new Map(s.users.map(u => [u.id, u.name]));
     const rows = finance ? getBillingRows(clients, s.cycles, s.plans, s.prices, s.payments, invoices.rows) : [];
-    const totals = getBillingTotals(rows.filter(row => row.billingDate.startsWith(month + '-')));
+    const selected = rows.filter(row => row.billingDate.startsWith(month + '-'));
+    const totals = getBillingTotals(selected);
+    const needsReview = selected.some(row=>row.status==='pending');
     const older = getBillingTotals(getBillingReminders(rows, month, today).older);
     const money = (value: number) => formatMoney(value, 'MYR', locale);
     const actions: Entry[] = [];
@@ -125,7 +127,7 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
     }
     actions.sort((a,b) => (a.date || '9999').localeCompare(b.date || '9999'));
     updates.sort((a,b) => Date.parse(b.date) - Date.parse(a.date));
-    return { totals, older, money, actions, updates, creators };
+    return { totals, needsReview, older, money, actions, updates, creators };
   }, [s, now, month, today, finance, invoices.rows, notes, feed.ready, feed.failed, locale]);
 
   const billing = '/reports?view=billing&billingMonth=' + month;
@@ -133,7 +135,7 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
     ['Billed', data.money(data.totals.total), billing],
     ['Received', data.money(data.totals.received), billing + '&billingStatus=received'],
     ['Outstanding', data.money(data.totals.outstanding), billing + '&billingStatus=outstanding'],
-    ['Unverified', data.money(data.totals.unverified), billing + '&billingStatus=pending'],
+    ...(data.needsReview ? [['Unverified', data.money(data.totals.unverified), billing + '&billingStatus=pending']] : []),
     ['Earlier balances', data.money(data.older.outstanding), billing + '&billingView=reminders'],
   ];
   const list = (items: Entry[]) => <ul className="divide-y divide-line">
@@ -164,7 +166,7 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
           {t('Influencer tasks')} · {data.creators.length} · {t('Completed')} {data.creators.filter(isTaskCompleted).length} · {t('Overdue')} {data.creators.filter(task => isTaskOverdue(task, now)).length}
         </Link>
       </div>
-      {finance && invoices.ready && <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      {finance && invoices.ready && <div className={'grid grid-cols-2 gap-2 ' + (metrics.length===5?'sm:grid-cols-5':'sm:grid-cols-4')}>
         {metrics.map(([name,value,url]) => <Link key={name} to={url} className="rounded-control bg-inset p-2 hover:underline">
           <span className="text-xs text-muted">{t(name)}</span>
           <strong className="block break-words tabular-nums">{value}</strong>

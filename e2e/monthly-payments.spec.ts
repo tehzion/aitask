@@ -14,6 +14,11 @@ for (const locale of ['en', 'zh']) test(`monthly payment records and revision de
     const created = useStore.getState().createClientWithPlan({ clientName: 'Receipt Co', planName: 'Monthly Design', origin: 'custom', serviceItems: [{ id: 'fee', name: 'Design', platforms: [], unit: 'month', quantity: 1, unitPriceMinor: 10000 }], startDate: '2026-09-01', billingDay: 1, discountType: 'percent', discountValue: 1000, taxRateBps: 600 });
     useStore.getState().activateClientPlan(created.planId!);
     useStore.getState().generateDueLocalServiceCycles();
+    for (const month of useStore.getState().serviceCycles) {
+      if (month.status !== 'Draft') continue;
+      const published = useStore.getState().setServiceCycleStatus(month.id, 'Published');
+      if (!published.ok) throw new Error(published.error);
+    }
     return { clientId: created.clientId!, planId: created.planId!, bossId: boss.id, bossName: boss.name };
   });
   await page.goto(`/clients/${seed.clientId}`);

@@ -52,6 +52,7 @@ export default function CyclePaymentControl({ cycle, invoices }: { cycle: Servic
   const stamp = (value?: string) => (value ? formatLocalizedDateTime(new Date(value), locale) || value : '');
   const memberName = (id?: string) => store.users.find(user => user.id === id)?.name || t('Team member');
   if (!canSee) return null;
+  if (cycle.status==='Draft' && !base.receipts.length) return <span className="text-xs text-muted">{t('Publish this month before recording a payment.')}</span>;
   const choose = (half: boolean) => {
     setAmount(((half ? halfPaymentMinor(summary) : summary.remaining) / 100).toFixed(2));
     setDate(getBillingToday()); setVoidId(''); setReason(''); setError(''); setOpen(true);

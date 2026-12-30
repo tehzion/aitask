@@ -30,6 +30,18 @@ const openDemoWorkspace = async (page: import('@playwright/test').Page) => {
   await expect(releaseNotice).toBeVisible();
   await releaseNotice.getByRole('button', { name: 'Happy working' }).click();
   await expect(page.getByRole('heading', { name: 'Manage work', level: 1 })).toBeVisible();
+  // Keep the visual fixture's two known UrbanEats invoices in the collections panel.
+  await page.evaluate(async()=>{
+    const {useStore} = await import('/src/store/index.ts');
+    const {cyclePaymentSummary} = await import('/src/lib/cyclePayments.ts');
+    const state = useStore.getState();
+    const reviews = state.serviceCycles.filter(c=>c.clientId==='demo-service-client-urban').map(c=>{
+      const summary = cyclePaymentSummary(c,state.servicePricingSnapshots,state.serviceCyclePayments);
+      return {cycle_id:c.id, client_id:c.clientId, revision:1, gross_minor:summary.total, credit_minor:0,
+        decision:'verified',invoice_no:c.id,issued_on:c.periodStart,due_on:c.periodEnd,receipts:{}};
+    });
+    localStorage.setItem(JSON.stringify(['aitask_invoice_reviews',false,state.currentUser!.id]),JSON.stringify(reviews));
+  });
 };
 
 const setTheme = async (page: import('@playwright/test').Page, theme: 'Light' | 'Dark') => {

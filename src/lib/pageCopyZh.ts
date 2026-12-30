@@ -4,6 +4,7 @@ import { registerUiTranslations } from './i18n';
 // download it. Add new page copy here.
 registerUiTranslations({
   'Receipts before invoicing': '未开票收款',
+  'Publish this month before recording a payment.': '请先发布此月份，再登记收款。',
   'Settled': '已结清',
   'All periods': '全部账期',
   'Attachment upload failed. Try again.': '附件上传失败，请重试。',

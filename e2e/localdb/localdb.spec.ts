@@ -644,6 +644,9 @@ test('each month keeps its own services and price', async ({ page, browser }, te
 test('PM follow-up, full payment and void survive reload on Supabase', async ({ page, browser }) => {
   test.setTimeout(120_000);
   await signIn(page, 'pm');
+  await page.addLocatorHandler(page.getByRole('dialog',{name:'Welcome to AiTask'}), async dialog=>{
+    await dialog.getByRole('button',{name:'Explore on my own'}).click();
+  });
   await page.goto('/clients/CL-qa?tab=services&cycleId=SC-qa-nov');
   await page.getByRole('button', { name: 'Edit services and price' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit services and price' });
@@ -655,6 +658,9 @@ test('PM follow-up, full payment and void survive reload on Supabase', async ({ 
   const context = await browser.newContext();
   const boss = await context.newPage();
   await signIn(boss,'boss');
+  await boss.addLocatorHandler(boss.getByRole('dialog',{name:'Welcome to AiTask'}), async dialog=>{
+    await dialog.getByRole('button',{name:'Explore on my own'}).click();
+  });
   const today = sql("select (now() at time zone 'Asia/Kuala_Lumpur')::date");
   const proof = {name:'receipt.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n%%EOF')};
   async function verify(first: boolean) {
@@ -670,6 +676,7 @@ test('PM follow-up, full payment and void survive reload on Supabase', async ({ 
     await item.getByLabel('Verification status').selectOption('verified');
     await item.getByRole('button',{name:'Save review'}).click();
     await expect(item).toHaveCount(0);
+    expect(sql("select max(revision) from aitask_invoice_reviews where cycle_id='SC-qa-nov' and decision='verified'")).toBe(first ? '1' : '2');
   }
   await verify(true);
   const reminders = '/reports?view=billing&billingView=reminders&billingCompany=CL-qa#follow-SC-qa-nov';
@@ -708,7 +715,7 @@ test('PM follow-up, full payment and void survive reload on Supabase', async ({ 
   await expect(follow).toContainText('No outstanding balance in this month.');
   await verify(false);
   await context.close();
-  await page.goto(reminders);
+  await page.reload();
   await expect(follow).toContainText('3,000.00');
   await expect(follow).toContainText('Payment voided');
   await expect(follow).toContainText('QA receipt confirmation');

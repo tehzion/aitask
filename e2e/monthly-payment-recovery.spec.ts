@@ -25,6 +25,11 @@ const seedPlan = async (page: Page) => {
     const activated = useStore.getState().activateClientPlan(created.planId!);
     if (!activated.ok) throw new Error(activated.error);
     useStore.getState().generateDueLocalServiceCycles();
+    for (const month of useStore.getState().serviceCycles) {
+      if (month.status !== 'Draft') continue;
+      const published = useStore.getState().setServiceCycleStatus(month.id, 'Published');
+      if (!published.ok) throw new Error(published.error);
+    }
     return { clientId: created.clientId! };
   });
   await page.goto(`/clients/${fixture.clientId}`);
