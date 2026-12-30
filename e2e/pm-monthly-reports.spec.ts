@@ -192,6 +192,12 @@ test('Boss reviews two portfolios, billing and influencer work', async ({ page }
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Company at a glance' })).toBeVisible();
   const overview = page.getByRole('region', { name: 'Financial overview' });
+  await overview.getByText('Monthly collection comparison').click();
+  const comparison=overview.locator('dl').filter({hasText:'2026-12'});
+  await expect(comparison).toContainText(/Cash received.*500.00/);
+  await expect(comparison).toContainText(/Billed.*5,000.00/);
+  await expect(overview.getByText(/Expected in 30 days/)).toContainText('0.00');
+  await overview.getByText('Monthly collection comparison').click();
   await expect(overview.getByRole('link', { name: /^Billed/ })).toContainText('5,000.00');
   await expect(overview.getByRole('link', { name: /^Collection rate/ })).toContainText('10.0%');
   await expect(overview.getByRole('heading', { name: /Outstanding aging/ })).toContainText('5,700.00');
@@ -264,6 +270,7 @@ test('Finance sees scoped balances only with price access and keeps read-only fo
   });
   await expect(page.getByRole('link',{name:'Team schedule'})).toBeVisible();
   await expect(page.getByText('Billed this month')).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'Collection review'})).toHaveCount(0);
   await page.getByText(/Deadline reminders/).click();
   await expect(page.getByRole('button',{name:/2026-12-09.*Approve creator draft/})).toBeVisible();
   await page.evaluate(async () => {
@@ -274,6 +281,11 @@ test('Finance sees scoped balances only with price access and keeps read-only fo
   });
   await expect(page.getByRole('link',{name:/Billed this month/})).toContainText('2,000.00');
   await expect(page.getByRole('link',{name:/Outstanding this month/})).toContainText('1,500.00');
+  const review=page.getByRole('region',{name:'Collection review'});
+  await review.getByText(/Billing exceptions/).click();
+  await expect(review.getByRole('link',{name:/Due without collector/})).toHaveCount(2);
+  await expect(review).not.toContainText('Foreign');
+  await expect(page.getByText(/Renewal tracker/)).toHaveCount(0);
   await page.getByRole('link',{name:/Earlier outstanding.*1,200/}).click();
   await expect(page.getByText('Payment voided',{exact:true}).first()).toBeVisible();
   await expect(page.getByRole('option',{name:'Foreign Billing Co'})).toHaveCount(0);
@@ -359,4 +371,44 @@ test('PM keeps the promise and collection owner when adding an internal note', a
   await page.locator('select').filter({has:page.locator('option[value="mine"]')}).selectOption('mine');
   await expect(page.getByLabel('Filter by collection PIC')).toHaveCount(0);
   await expect(page.getByText(/Matching records/)).toContainText('1,500.00');
+});
+
+test('PM tracks a renewal across reload and closes the reminder only for that term',async({page})=>{
+  await seedPortfolio(page);
+  await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    useStore.setState({clientPlans:useStore.getState().clientPlans.map(p=>({...p,contractEndDate:'2026-12-22'}))});
+  });
+  await page.goto('/manage');
+  const briefing=page.getByRole('region',{name:'Portfolio briefing'});
+  await briefing.getByText(/Daily collection list/).click();
+  await expect(briefing.getByRole('link',{name:/billing-dec.*Payment voided/})).toBeVisible();
+  await briefing.getByText(/Client payment risk/).click();
+  await expect(briefing.getByRole('link',{name:/Critical risk.*Days overdue 44/})).toBeVisible();
+  await expect(briefing).not.toContainText('Foreign');
+  const open=async()=>{
+    await briefing.getByText(/Renewal tracker/).click();
+    await briefing.locator('summary').filter({hasText:'Creator package'}).click();
+  };
+  await open();
+  await briefing.getByText('Update renewal').click();
+  await briefing.getByLabel('Renewal status').selectOption('negotiating');
+  await briefing.getByLabel('Expected renewal value (MYR)').fill('3456.78');
+  await briefing.getByText('Save renewal').click();
+  await expect(briefing.getByText(/3,456.78/)).toBeVisible();
+  await page.reload();
+  await open();
+  await expect(briefing.getByText(/3,456.78/)).toBeVisible();
+  await briefing.getByText('Update renewal').click();
+  await briefing.getByLabel('Renewal status').selectOption('declined');
+  await expect(briefing.getByText('Save renewal')).toBeDisabled();
+  await briefing.getByLabel('Reason for non-renewal').fill('New budget');
+  await briefing.getByText('Save renewal').click();
+  await expect(briefing.getByText(/New budget/)).toBeVisible();
+  await expect(briefing).not.toContainText('Ends within 7 days');
+  await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    useStore.setState({clientPlans:useStore.getState().clientPlans.map(p=>({...p,contractEndDate:'2026-12-29'}))});
+  });
+  await expect(briefing).toContainText('Ends within 14 days');
 });

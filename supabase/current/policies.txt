@@ -118,6 +118,25 @@ public.aitask_payment_followups: followup_scope
   WHERE ((e.workspace_id = aitask_payment_followups.workspace_id) AND (e.entity_type = 'service_cycle'::text) AND (e.entity_id = aitask_payment_followups.cycle_id) AND ((e.data ->> 'clientId'::text) = aitask_payment_followups.client_id) AND ((e.data ->> 'status'::text) = ANY (ARRAY['Published'::text, 'Completed'::text]))))))
   with check: -
 
+public.aitask_plan_renewals: renewal_add
+  permissive INSERT to authenticated
+  using: -
+  with check: ((actor_id = private.aitask_member_id(workspace_id)) AND (EXISTS ( SELECT 1
+   FROM aitask_entities e
+  WHERE ((e.workspace_id = aitask_plan_renewals.workspace_id) AND (e.entity_type = 'client_plan'::text) AND (e.entity_id = aitask_plan_renewals.plan_id) AND ((e.data ->> 'status'::text) = 'Active'::text) AND ((e.data ->> 'contractEndDate'::text) = (aitask_plan_renewals.term_end)::text)))))
+
+public.aitask_plan_renewals: renewal_read
+  permissive SELECT to authenticated
+  using: true
+  with check: -
+
+public.aitask_plan_renewals: renewal_scope
+  restrictive ALL to authenticated
+  using: ((private.aitask_is_super_admin(workspace_id) OR (private.aitask_member_role(workspace_id) = 'Project Manager'::text)) AND private.aitask_has_permission(workspace_id, 'viewServicePrices'::text) AND private.aitask_can_access_service_client(workspace_id, client_id) AND (EXISTS ( SELECT 1
+   FROM aitask_entities e
+  WHERE ((e.workspace_id = aitask_plan_renewals.workspace_id) AND (e.entity_type = 'client_plan'::text) AND (e.entity_id = aitask_plan_renewals.plan_id) AND ((e.data ->> 'clientId'::text) = aitask_plan_renewals.client_id)))))
+  with check: -
+
 public.aitask_tutorial_feedback: members can read own tutorial feedback
   permissive SELECT to authenticated
   using: ((auth_user_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1

@@ -1,3 +1,4 @@
+import { CollectionReview } from './CollectionReview';
 import { useInvoiceReviews } from '../hooks/useInvoiceReviews';
 import { billingQueues, queuesNeedingFollowups, queueLabels, alertDate, collectionAlert, reminderLink } from '../lib/paymentAttention';
 import { usePaymentFollowups } from '../hooks/usePaymentFollowups';
@@ -59,6 +60,7 @@ export function FinanceBriefing({inbox = false}: {inbox?:boolean}) {
         {item.label}<strong className="block break-words tabular-nums">{formatMoney(item.amount, 'MYR', locale)}</strong>
       </Link>)}
     </div>
+    {notes.ready && <CollectionReview rows={rows} notes={notes.rows} today={today}/>}
     <div className="mt-3 grid gap-2 sm:grid-cols-3">
       {(['mine','unassigned','missing','actions','forecast','today','promisedToday','missed','longOverdue','unissued','unmatched','pending','disputed','overdue','activity'] as const).map(key=>
         <Link className="rounded-control border border-line p-3 text-sm hover:underline" key={key} to={report+'&billingView=reconciliation&billingQueue='+key}>
