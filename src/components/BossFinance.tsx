@@ -1,3 +1,6 @@
+import { CollectionReview, MonthlyComparison } from './CollectionReview';
+import { RenewalTracker } from './RenewalTracker';
+import { useRenewals, decided } from '../hooks/useRenewals';
 import { useInvoiceReviews } from '../hooks/useInvoiceReviews';
 import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -23,7 +26,7 @@ const link = 'font-medium text-accent hover:underline';
 const heading = 'cursor-pointer py-4 font-semibold text-ink';
 const hint = 'text-xs leading-5 text-muted';
 
-export default function BossFinance() {
+export default function BossFinance({renewals}:{renewals:ReturnType<typeof useRenewals>}) {
   const { t, locale } = useI18n();
   const now = useBillingToday();
   const today = getTodayInputDate(now);
@@ -61,7 +64,7 @@ export default function BossFinance() {
   const queues = billingQueues(rows,today,feed.rows);
   const balances = new Map<string, number>();
   for (const row of rows) if (row.outstanding > 0) balances.set(row.clientId,(balances.get(row.clientId)||0)+row.outstanding);
-  const top = [...balances.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const top = [...balances.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10);
   const assigned = team.find(pm => pm.member.id === manager);
   const portfolioIds = new Set(assigned?.companies.map(c => c.id));
   const scopedQueue = queue.filter(({row}) => !manager || (manager === 'unassigned'
@@ -74,7 +77,7 @@ export default function BossFinance() {
   });
   const alerts = [
     ...queue.filter(item => feed.ready && item.days >= 14 && item.last?.contact_status !== 'disputed').map(({row,days}) => ({ label: days>30?'31+ days':days===30?'Critical collection':'Urgent follow-up', name: row.clientName, date: row.dueDate!, value: money(row.outstanding), to: invoice(row) })),
-    ...s.plans.filter(plan => clients.has(plan.clientId) && plan.status === 'Active' && plan.contractEndDate && dayGap(today,plan.contractEndDate) <= 30)
+    ...s.plans.filter(plan => clients.has(plan.clientId) && plan.status === 'Active' && plan.contractEndDate && dayGap(today,plan.contractEndDate) <= 30 && !decided(renewals.rows,plan))
       .map(plan => ({ label: plan.contractEndDate! < today ? 'Contract expired' : 'Renewal risk', name: plan.clientName, date: plan.contractEndDate!, value: plan.name, to: company(plan.clientId) })),
     ...s.tasks.filter(task => isTaskOverdue(task,now) && dayGap(task.dueDate.slice(0,10),today) >= 7)
       .map(task => ({ label: 'Task late by 7+ days', name: task.clientName, date: task.dueDate.slice(0,10), value: task.title, to: '/tasks?taskId=' + encodeURIComponent(task.id) })),
@@ -128,6 +131,9 @@ export default function BossFinance() {
       </div>
       <p className={hint}>{t('Payments against bills issued in the selected month, including later receipts.')}</p>
     </div>
+    <MonthlyComparison rows={rows} month={month} previous={trend[trend.length-2].key}/>
+    {feed.ready && <CollectionReview rows={rows} notes={feed.rows} today={today} boss/>}
+    <RenewalTracker feed={renewals} plans={s.plans} today={today}/>
     <details>
       <summary className={heading}>{t('Collection priorities')} · {t('All periods')}</summary>
       {feed.ready && <div className="grid gap-2 sm:grid-cols-3">

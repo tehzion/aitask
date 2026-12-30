@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(62);
+select plan(69);
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000b901','authenticated','authenticated','payment-test@aitask.local','',now(),'{}','{}',now(),now()),
 ('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000b902','authenticated','authenticated','payment-client@aitask.local','',now(),'{}','{}',now(),now()),
@@ -12,7 +12,7 @@ values('payment-pm','payment-test','00000000-0000-0000-0000-00000000b901','Payme
 ('payment-staff','payment-test','00000000-0000-0000-0000-00000000b903','Staff','payment-staff@aitask.local','Staff','Designer',array['Designer'],false);
 insert into public.aitask_entities(workspace_id,entity_type,entity_id,data) values
 ('payment-test','client','payment-co','{"id":"payment-co","clientName":"Payment Co","createdBy":"payment-pm"}'),
-('payment-test','client_plan','payment-plan','{"id":"payment-plan","clientId":"payment-co","clientName":"Payment Co","status":"Active","name":"Changed live terms"}'),
+('payment-test','client_plan','payment-plan','{"id":"payment-plan","clientId":"payment-co","clientName":"Payment Co","status":"Active","contractEndDate":"2027-01-31","name":"Changed live terms"}'),
 ('payment-test','service_cycle','payment-cycle','{"id":"payment-cycle","clientId":"payment-co","clientName":"Payment Co","planId":"payment-plan","status":"Completed","serviceItems":[],"discountType":"none","discountValue":0,"taxRateBps":0}'),
 ('payment-test','service_pricing_snapshot','payment-price','{"id":"payment-price","clientId":"payment-co","parentType":"service_cycle","parentId":"payment-cycle","currency":"MYR","itemPrices":[],"totalMinor":9540}');
 create function pg_temp.pay(amount bigint, identity text default gen_random_uuid()::text, payment_date text default '2026-01-01', command_id uuid default gen_random_uuid(), client text default 'payment-co', cycle text default 'payment-cycle') returns jsonb language sql as $$
@@ -132,6 +132,12 @@ update public.aitask_members set is_super_admin=false,
 where workspace_id='payment-test' and id='payment-pm';
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000b901',true);
 set local role authenticated;
+select lives_ok($$insert into public.aitask_plan_renewals(id,workspace_id,plan_id,client_id,actor_id,revision,stage,expected_minor,term_end) values(gen_random_uuid(),'payment-test','payment-plan','payment-co','payment-pm',1,'review',12345,'2027-01-31')$$,'PM records a renewal');
+select is((select expected_minor from public.aitask_plan_renewals),12345::bigint,'PM reads renewal amount');
+select throws_ok($$insert into public.aitask_plan_renewals(id,workspace_id,plan_id,client_id,actor_id,revision,stage,expected_minor,term_end) values(gen_random_uuid(),'payment-test','payment-plan','payment-co','payment-pm',1,'review',12345,'2027-01-31')$$,'23505',null,'stale revision cannot overwrite');
+select throws_ok($$insert into public.aitask_plan_renewals(id,workspace_id,plan_id,client_id,actor_id,revision,stage,expected_minor,term_end) values(gen_random_uuid(),'payment-test','payment-plan','payment-co','payment-staff',1,'review',12345,'2027-01-31')$$,'42501',null,'cannot impersonate another member');
+select throws_ok($$insert into public.aitask_plan_renewals(id,workspace_id,plan_id,client_id,actor_id,revision,stage,expected_minor,term_end) values(gen_random_uuid(),'payment-test','payment-plan','hidden-co','payment-pm',1,'review',12345,'2027-01-31')$$,'42501',null,'cannot mix companies');
+select throws_ok($$insert into public.aitask_plan_renewals(id,workspace_id,plan_id,client_id,actor_id,revision,stage,expected_minor,term_end) values(gen_random_uuid(),'payment-test','payment-plan','payment-co','payment-pm',2,'declined',12345,'2027-01-31')$$,'23514',null,'decline requires a reason and no forecast');
 select lives_ok($$insert into public.aitask_payment_followups(id,workspace_id,cycle_id,client_id,actor_id,next_date,note)
 values(gen_random_uuid(),'payment-test','payment-cycle','payment-co','payment-pm',null,'confirmed')$$,'ordinary PM can save a follow-up without a date');
 select is((select count(*)::int from public.aitask_payment_followups where workspace_id='payment-test'),2,'ordinary PM can reload follow-ups');
@@ -158,6 +164,8 @@ insert into public.aitask_entities(workspace_id,entity_type,entity_id,data) valu
 ('payment-test','service_cycle','finance-cycle','{"id":"finance-cycle","clientId":"payment-co","planId":"payment-plan","clientName":"Payment Co","status":"Published","serviceItems":[]}'),
 ('payment-test','service_pricing_snapshot','finance-price','{"id":"finance-price","clientId":"payment-co","parentType":"service_cycle","parentId":"finance-cycle","currency":"MYR","itemPrices":[],"totalMinor":9540}');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000b903',true);
+set local role authenticated;
+select is((select count(*)::int from public.aitask_plan_renewals),0,'Finance cannot see renewal details');
 set local role authenticated;
 select is(pg_temp.review('{"cycle_id":"finance-cycle"}',gen_random_uuid())->>'code','DUPLICATE','unique invoice number by workspace');
 select is(pg_temp.review('{"cycle_id":"finance-cycle","invoice_no":"INV-002","credit_minor":540,"reason":"credit note"}',gen_random_uuid())->>'actor_id','payment-staff','finance can reconcile without plan rights');

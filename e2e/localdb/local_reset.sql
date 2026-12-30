@@ -1,5 +1,13 @@
 \set ON_ERROR_STOP on
 begin;
+-- Only in the disposable loopback fixture. A voided QA receipt still exists
+-- after the payment scenario. Reset it before reusing the same cycle ID.
+-- The transaction restores the trigger even if fixture setup fails.
+alter table public.aitask_entities disable trigger aitask_guard_cycle_payment;
+delete from public.aitask_entities
+where workspace_id='aitask-main' and entity_type='service_cycle_payment'
+  and data->>'clientId'='CL-qa' and data->>'cycleId'='SC-qa-nov';
+alter table public.aitask_entities enable trigger aitask_guard_cycle_payment;
 -- Months first: the price record of a started month cannot be deleted while the month exists.
 delete from public.aitask_entities where workspace_id='aitask-main' and entity_type='service_cycle';
 delete from public.aitask_entities where workspace_id='aitask-main' and entity_type not in ('custom_role','task_status');

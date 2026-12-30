@@ -728,3 +728,31 @@ test('PM follow-up, full payment and void survive reload on Supabase', async ({ 
   await expect(follow).toContainText('QA receipt confirmation');
   expect(sql("select count(*) from aitask_entities where entity_type='service_cycle_payment' and data->>'cycleId'='SC-qa-nov' and data->>'voidReason'='QA correction'")).toBe('1');
 });
+
+test('PM renewal is visible to Boss after a Supabase reload',async({page,browser})=>{
+  test.setTimeout(120_000);
+  sql("update aitask_entities set data=data||jsonb_build_object('contractEndDate', (now() at time zone 'Asia/Kuala_Lumpur')::date+7) where workspace_id='aitask-main' and entity_type='client_plan' and entity_id='PLN-qa'");
+  const context=await browser.newContext();
+  const boss=await context.newPage();
+  const rejected:number[]=[];
+  for (const viewer of [page,boss]) {
+    viewer.on('response',r=>{if(r.url().includes('/aitask_plan_renewals') && r.status()>=400) rejected.push(r.status());});
+    await signIn(viewer,viewer===page?'pm':'boss');
+    await viewer.addLocatorHandler(viewer.getByRole('dialog',{name:'Welcome to AiTask'}),async dialog=>{
+      await dialog.getByRole('button',{name:'Explore on my own'}).click();
+    });
+    await viewer.goto(viewer===page?'/manage':'/');
+    const region=viewer.getByRole('region',{name:viewer===page?'Portfolio briefing':'Financial overview'});
+    await region.getByText(/Renewal tracker/).click();
+    await region.locator('summary').filter({hasText:'QA Plan'}).click();
+    if(viewer===page){
+      await region.getByText('Update renewal').click();
+      await region.getByLabel('Renewal status').selectOption('negotiating');
+      await region.getByLabel('Expected renewal value (MYR)').fill('1234.56');
+      await region.getByText('Save renewal').click();
+    }
+    await expect(region.getByText(/1,234.56/)).toBeVisible();
+  }
+  expect(rejected).toEqual([]);
+  await context.close();
+});

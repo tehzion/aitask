@@ -1,3 +1,6 @@
+import { CollectionReview } from './CollectionReview';
+import { RenewalTracker } from './RenewalTracker';
+import { useRenewals, decided } from '../hooks/useRenewals';
 import { useInvoiceReviews } from '../hooks/useInvoiceReviews';
 import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -42,6 +45,8 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
   const finance = reports && canViewServicePrices(s.user, s.roles);
   const invoices = useInvoiceReviews(finance);
   const feed = usePaymentFollowups(finance);
+  const renewals = useRenewals(finance);
+  const renewalRows = renewals.rows;
   const notes = feed.rows;
   const data = React.useMemo(() => {
     const scope = { clients: s.clients, projects: s.projects };
@@ -91,6 +96,7 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
         actions.push({ ...base, label: 'Delivery behind schedule', date: cycle.periodEnd, link: base.link + '?cycleId=' + encodeURIComponent(cycle.id) });
       }
       if (!plan.contractEndDate) continue;
+      if (decided(renewalRows,plan)) continue;
       const days = dayGap(today, plan.contractEndDate);
       if (days <= 30) actions.push({ ...base, label: days < 0 ? 'Contract expired' : days <= 7 ? 'Ends within 7 days' : days <= 14 ? 'Ends within 14 days' : 'Ends within 30 days', date: plan.contractEndDate });
     }
@@ -125,8 +131,8 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
     }
     actions.sort((a,b) => (a.date || '9999').localeCompare(b.date || '9999'));
     updates.sort((a,b) => Date.parse(b.date) - Date.parse(a.date));
-    return { totals, needsReview, older, money, actions, updates, creators };
-  }, [s, now, month, today, finance, invoices.rows, notes, feed.ready, locale]);
+    return { rows, plans:s.plans.filter(p=>names.has(p.clientId)), totals, needsReview, older, money, actions, updates, creators };
+  }, [s, now, month, today, finance, invoices.rows, notes, feed.ready, locale, renewalRows]);
 
   const billing = '/reports?view=billing&billingMonth=' + month;
   const metrics = [
@@ -171,6 +177,8 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
         </Link>)}
       </div>}
     </>}
+    {!inbox && finance && invoices.ready && feed.ready && <CollectionReview rows={data.rows} notes={notes} today={today}/>}
+    {!inbox && finance && <RenewalTracker feed={renewals} plans={data.plans} today={today}/>}
     {finance && invoices.failed && <p role="alert">{t('Invoice reviews unavailable. Collections paused.')}</p>}
     {finance && feed.failed && <p role="alert">{t('Follow-up history unavailable')}</p>}
     <div className="flex flex-wrap items-center gap-3 border-t border-line pt-2">

@@ -42,6 +42,7 @@ import AgencyDeliveryHealth from '../components/AgencyDeliveryHealth';
 import ManagementOverview from '../components/ManagementOverview';
 
 const DeliveryReviewPanel = React.lazy(() => import('../components/DeliveryReviewPanel'));
+import { useRenewals, decided } from '../hooks/useRenewals';
 import BossFinance from '../components/BossFinance';
 import BossOverview from '../components/BossOverview';
 import RenewalSignals from '../components/RenewalSignals';
@@ -233,17 +234,18 @@ const Dashboard: React.FC = () => {
   const showClientPortal = currentUser?.role === 'Client';
 
   const [showBossMore, setShowBossMore] = usePageMemory('boss-more', false);
+  const renewals = useRenewals(showBossOperations && canViewServicePrices(currentUser, rolePermissions));
   const bossBriefing = useMemo(() => {
     if (!showBossOperations) return null;
     const renewing = (clientPlans || []).filter(plan => {
-      if (plan.status !== 'Active' || !plan.contractEndDate) return false;
+      if (plan.status !== 'Active' || !plan.contractEndDate || decided(renewals.rows,plan)) return false;
       const days = getContractDaysRemaining(plan.contractEndDate, today);
       return days !== null && days >= 0 && days <= 30;
     });
     return {
       renewals: renewing.sort((a, b) => (a.contractEndDate || '').localeCompare(b.contractEndDate || '')),
     };
-  }, [clientPlans, showBossOperations, today]);
+  }, [clientPlans, showBossOperations, today, renewals.rows]);
 
   const onboardingSteps = useMemo(() => {
     if (!showBossOperations) return [];
@@ -609,7 +611,7 @@ const Dashboard: React.FC = () => {
             {bossTab === 'overview' && (
               <div id="boss-panel-overview" role="tabpanel" aria-labelledby="boss-tab-overview" tabIndex={0} className="space-y-6">
                 <BossOverview />
-                {canViewServicePrices(currentUser, rolePermissions) && <BossFinance />}
+                {canViewServicePrices(currentUser, rolePermissions) && <BossFinance renewals={renewals} />}
                 <details open={showBossMore} className="group" data-testid="boss-more" onToggle={event => setShowBossMore(event.currentTarget.open)}>
                   <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control text-sm font-semibold text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 [&::-webkit-details-marker]:hidden">{t('Delivery health, records and activity')}<ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" /></summary>
                   {showBossMore && <div className="mt-3 space-y-6">
