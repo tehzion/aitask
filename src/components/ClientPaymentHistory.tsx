@@ -1,3 +1,4 @@
+import { ClientStatement } from "./ClientStatement";
 import { BillingEvidence } from './BillingEvidence';
 import { Link, useLocation } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
@@ -55,6 +56,7 @@ export default function ClientPaymentHistory({ clientId, cycles, selectedCycleId
         className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline"
       >{t('Manage month payments')}</Link>}
     </div>
+    <ClientStatement key={clientId} clientId={clientId} />
     {shown.length === 0 ? <p className="text-sm text-muted">{t('No payment records for this selection.')}</p> : <ul className="divide-y divide-line/70">
       {shown.map(({ payment, cycle }) => <li key={payment.id} className="grid gap-2 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
         <div>

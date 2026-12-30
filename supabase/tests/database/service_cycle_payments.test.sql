@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(56);
+select plan(62);
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000b901','authenticated','authenticated','payment-test@aitask.local','',now(),'{}','{}',now(),now()),
 ('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000b902','authenticated','authenticated','payment-client@aitask.local','',now(),'{}','{}',now(),now()),
@@ -137,6 +137,18 @@ values(gen_random_uuid(),'payment-test','payment-cycle','payment-co','payment-pm
 select is((select count(*)::int from public.aitask_payment_followups where workspace_id='payment-test'),2,'ordinary PM can reload follow-ups');
 select throws_ok($$insert into public.aitask_payment_followups(id,workspace_id,cycle_id,client_id,actor_id,note)
 values(gen_random_uuid(),'payment-test','payment-cycle','hidden-co','payment-pm','mismatch')$$,'42501',null,'PM cannot mix another company with the billing cycle');
+select lives_ok($$insert into public.aitask_payment_followups(id,workspace_id,cycle_id,client_id,actor_id,pic_id,promised_on,next_date,note)
+values(gen_random_uuid(),'payment-test','payment-cycle','payment-co','payment-pm','payment-pm',current_date+2,current_date+1,'promised')$$,'PM can assign a collection and record dates');
+insert into public.aitask_payment_followups(id,workspace_id,cycle_id,client_id,actor_id,note)
+values(gen_random_uuid(),'payment-test','payment-cycle','payment-co','payment-pm','additional information');
+select is((select count(*)::int from public.aitask_payment_followups where note in ('promised','additional information') and contact_made),1,'a note does not change the actual contact time');
+select ok((select pic_id='payment-pm' and contact_status='promised' and promised_on=current_date+2 and next_date=current_date+1 from public.aitask_payment_followups where note='additional information'),'a note preserves the collection state');
+select throws_ok($$insert into public.aitask_payment_followups(id,workspace_id,cycle_id,client_id,actor_id,pic_id,note)
+values(gen_random_uuid(),'payment-test','payment-cycle','payment-co','payment-pm','payment-client','invalid')$$,'42501',null,'cannot assign a client');
+insert into public.aitask_payment_followups(id,workspace_id,cycle_id,client_id,actor_id,clear_promise,clear_reminder,clear_pic,note)
+values(gen_random_uuid(),'payment-test','payment-cycle','payment-co','payment-pm',true,true,true,'cleared');
+select ok((select pic_id is null and promised_on is null and next_date is null and contact_status='contacted' from public.aitask_payment_followups where note='cleared'),'explicit clear works');
+select ok((select promised_on=current_date+2 from public.aitask_payment_followups where note='promised'),'previous promise remains auditable');
 select is(pg_temp.review()->>'code','FORBIDDEN','PM receipt access alone cannot verify');
 reset role;
 select set_config('request.jwt.claim.sub','',true);

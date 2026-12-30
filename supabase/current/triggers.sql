@@ -26,6 +26,7 @@ CREATE TRIGGER aitask_capture_entity_history AFTER INSERT OR DELETE OR UPDATE ON
 CREATE TRIGGER aitask_capture_member_history AFTER INSERT OR DELETE OR UPDATE ON public.aitask_members FOR EACH ROW EXECUTE FUNCTION private.aitask_capture_member_history();
 CREATE TRIGGER aitask_cleanup_deleted_task_notifications AFTER DELETE ON public.aitask_entities FOR EACH ROW WHEN ((old.entity_type = 'task'::text)) EXECUTE FUNCTION private.aitask_cleanup_deleted_task_notifications();
 CREATE TRIGGER aitask_client_link_access_removed AFTER DELETE ON private.aitask_client_link_access FOR EACH ROW EXECUTE FUNCTION private.aitask_client_link_access_removed();
+CREATE TRIGGER aitask_collection_contact BEFORE INSERT ON public.aitask_payment_followups FOR EACH ROW EXECUTE FUNCTION private.aitask_collection_contact();
 CREATE TRIGGER aitask_copy_hidden_revision_pricing AFTER INSERT ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_copy_hidden_revision_pricing();
 CREATE TRIGGER aitask_create_staff_registration AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION private.aitask_create_staff_registration();
 CREATE TRIGGER aitask_enforce_task_completed_at BEFORE INSERT OR UPDATE OF data ON public.aitask_entities FOR EACH ROW EXECUTE FUNCTION private.aitask_enforce_task_completed_at();

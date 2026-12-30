@@ -309,3 +309,51 @@ test('PM exports only visible invoices and filtered overdue balances', async ({p
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
+
+test('statement exports scoped monthly balances and multi-language PDF',async({page})=>{
+  await seedPortfolio(page);
+  await page.goto('/clients/billing-co?tab=payments');
+  await page.locator('summary').filter({hasText:'Client statement'}).click();
+  await page.getByLabel('Statement start').fill('2026-12-01');
+  await page.getByLabel('Statement end').fill('2026-12-31');
+  const {readFile}=await import('node:fs/promises');
+  for (const type of ['CSV','PDF']) {
+    const event = page.waitForEvent('download');
+    await page.getByRole('button',{name:'Download '+type}).click();
+    const data = await readFile(await (await event).path());
+    if (type==='CSV') {
+      const text=data.toString();
+      expect(text).toContain('PM Billing Co');
+      expect(text).toContain('"500.00","1500.00"');
+      expect(text).not.toContain('2026-11-01');
+      expect(text).not.toContain('Foreign Billing Co');
+    } else {
+      const {PDFDocument} = await import('pdf-lib');
+      const pdf=await PDFDocument.load(data);
+      expect(pdf.getPageCount()).toBe(1);
+      expect(pdf.getTitle()).toContain('PM Billing Co');
+    }
+  }
+  await page.getByLabel('Statement start').fill('2027-01-01');
+  await expect(page.getByRole('button',{name:'Download PDF'})).toBeDisabled();
+});
+
+test('PM keeps the promise and collection owner when adding an internal note', async ({page})=>{
+  await seedPortfolio(page);
+  await page.goto('/reports?view=billing&billingView=reminders&billingCompany=billing-co#follow-billing-dec');
+  const region=page.getByRole('region',{name:'Outstanding in selected month'});
+  await region.getByLabel('Collection PIC').selectOption({label:'Project Manager Demo'});
+  await region.getByLabel('Promised payment date').fill('2026-12-17');
+  await region.getByLabel('Internal follow-up note').fill('Payment confirmed by phone');
+  await region.getByRole('button',{name:'Mark followed up'}).click();
+  await expect(region).toContainText('Last client contact');
+  await region.getByLabel('Internal follow-up note').fill('Check bank statement');
+  await region.getByRole('button',{name:'Mark followed up'}).click();
+  await expect(region).toContainText('Check bank statement');
+  await page.goto('/reports?view=billing&billingView=reconciliation&billingQueue=forecast');
+  await page.getByLabel('Filter by collection PIC').selectOption({label:'Project Manager Demo'});
+  await expect(page.getByText(/Matching records/)).toContainText('1,500.00');
+  await expect(page.locator('summary').filter({hasText:'Promised payment date'})).toContainText('2026-12-17');
+  await page.getByLabel('Filter by collection PIC').selectOption('-');
+  await expect(page.getByText('No matching records.')).toBeVisible();
+});

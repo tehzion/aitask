@@ -8,7 +8,7 @@ import { useBillingToday } from '../hooks/useBillingToday';
 import { usePaymentFollowups } from '../hooks/usePaymentFollowups';
 import { getBillingRows, getBillingTotals, type BillingRow } from '../lib/billingReports';
 import { ageBands, cashTrend, collections, managerPerformance } from '../lib/bossFinance';
-import { dayGap, paymentEvents } from '../lib/paymentAttention';
+import { dayGap, paymentEvents, billingQueues } from '../lib/paymentAttention';
 import { getTodayInputDate } from '../lib/utils';
 import { formatMoney } from '../lib/serviceManagement';
 import { isTaskOverdue } from '../lib/taskReporting';
@@ -58,18 +58,22 @@ export default function BossFinance() {
   const owners = new Map<string,string[]>();
   for (const pm of team) for (const client of pm.companies) owners.set(client.id,[...(owners.get(client.id) || []),pm.member.name]);
   const queue = collections(rows,feed.rows,today);
+  const queues = billingQueues(rows,today,feed.rows);
+  const balances = new Map<string, number>();
+  for (const row of rows) if (row.outstanding > 0) balances.set(row.clientId,(balances.get(row.clientId)||0)+row.outstanding);
+  const top = [...balances.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5);
   const assigned = team.find(pm => pm.member.id === manager);
   const portfolioIds = new Set(assigned?.companies.map(c => c.id));
   const scopedQueue = queue.filter(({row}) => !manager || (manager === 'unassigned'
     ? !owners.has(row.clientId) : portfolioIds.has(row.clientId)));
   const pending = scopedQueue.filter(item => (age === -1 || item.band === age) &&
-    (!feed.ready || filter === 'all' || (filter === 'missing' ? !item.last : !!item.action)));
+    (!feed.ready || filter === 'all' || (filter === 'missing' ? !item.last || item.last.contact_status==='uncontacted' : !!item.action)));
   const buckets = ageBands.map((label,index) => {
     const items = scopedQueue.filter(item => item.band === index);
     return { label, count: items.length, balance: getBillingTotals(items.map(item => item.row)).outstanding };
   });
   const alerts = [
-    ...queue.filter(item => item.days > 30).map(({row}) => ({ label: '31+ days', name: row.clientName, date: row.dueDate!, value: money(row.outstanding), to: invoice(row) })),
+    ...queue.filter(item => feed.ready && item.days >= 14 && item.last?.contact_status !== 'disputed').map(({row,days}) => ({ label: days>30?'31+ days':days===30?'Critical collection':'Urgent follow-up', name: row.clientName, date: row.dueDate!, value: money(row.outstanding), to: invoice(row) })),
     ...s.plans.filter(plan => clients.has(plan.clientId) && plan.status === 'Active' && plan.contractEndDate && dayGap(today,plan.contractEndDate) <= 30)
       .map(plan => ({ label: plan.contractEndDate! < today ? 'Contract expired' : 'Renewal risk', name: plan.clientName, date: plan.contractEndDate!, value: plan.name, to: company(plan.clientId) })),
     ...s.tasks.filter(task => isTaskOverdue(task,now) && dayGap(task.dueDate.slice(0,10),today) >= 7)
@@ -125,6 +129,21 @@ export default function BossFinance() {
       <p className={hint}>{t('Payments against bills issued in the selected month, including later receipts.')}</p>
     </div>
     <details>
+      <summary className={heading}>{t('Collection priorities')} · {t('All periods')}</summary>
+      {feed.ready && <div className="grid gap-2 sm:grid-cols-3">
+        {([['forecast','Expected in 7 days'],['missed','Past promise date'],['missing','No follow-up yet']] as const).map(([key,label])=>
+          <Link key={key} className="rounded-control bg-inset p-3 hover:underline" to={billing(month)+'&billingView=reconciliation&billingQueue='+key}>
+            {t(label)} · {queues[key].length}<strong className="block">{money(getBillingTotals(queues[key]).outstanding)}</strong>
+          </Link>)}
+      </div>}
+      <p className={hint}>{t('Forecast uses the latest promise or invoice due date, including today.')}</p>
+      <h3 className="mt-4 font-semibold">{t('Top outstanding clients')}</h3>
+      {top.map(([id,value])=><Link key={id} className="flex justify-between gap-3 py-2 hover:underline" to={billing(month)+'&billingView=reconciliation&billingQueue=open&billingCompany='+encodeURIComponent(id)}>
+        <span className="break-words" data-i18n-skip>{clients.get(id)}</span><strong>{money(value)}</strong>
+      </Link>)}
+      {!top.length && <p>{t('No matching items')}</p>}
+    </details>
+    <details>
       <summary className={heading}>{t('Revenue trend')} · {range} {t('months')}</summary>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <span className={hint}>{t('Cash uses the payment date. Voided receipts are excluded.')}</span>
@@ -155,7 +174,7 @@ export default function BossFinance() {
       {team.map(pm => <div key={pm.member.id} className="my-3 grid items-center gap-2 border-t border-line pt-3 md:grid-cols-[1fr_3fr]">
         <Link className={link + ' break-words'} to={'/manage?owner=' + encodeURIComponent(pm.member.id)} data-i18n-skip>{pm.member.name}</Link>
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-          {[['Companies',pm.companies.length],['Active projects',pm.active],['Tasks completed',pm.completed],['Delivered',pm.delivered],['Overdue now',pm.late],['Outstanding',money(pm.outstanding)]].map(([label,value]) =>
+          {[['Companies',pm.companies.length],['Active projects',pm.active],['Tasks completed',pm.completed],['Delivered',pm.delivered],['Overdue now',pm.late],['Outstanding',money(pm.outstanding)],['Received',money(pm.received)],['Collection rate',pm.total?(100*pm.received/pm.total).toFixed(1)+'%':'—']].map(([label,value]) =>
             <div key={label}><dt className={hint}>{t(String(label))}</dt><dd className="break-words font-semibold">{value}</dd></div>)}
         </dl>
         <div className="flex flex-wrap gap-x-4 md:col-span-2">{pm.companies.map(c => <Link key={c.id} className={link + ' break-words py-1'} to={billing(month) + '&billingCompany=' + encodeURIComponent(c.id)} data-i18n-skip>{c.clientName}</Link>)}</div>
@@ -198,6 +217,7 @@ export default function BossFinance() {
           <div className="min-w-0 break-words">{feed.ready && <>
             <span>{last ? [members.get(last.actor_id) || t('Unavailable member'),new Date(last.created_at).toLocaleString()].join(' · ') : t('No follow-up yet')}</span>
             {action !== 'Payment voided' && last?.next_date && <p className={hint}>{t('Next reminder')} {last.next_date}</p>}
+            {last?.pic_id && <p>{t('Collection PIC')} · {members.get(last.pic_id) || t('Unavailable member')}</p>}
             {last?.promised_on && <p className={hint}>{t('Promised payment date')} {last.promised_on}</p>}
             {action && <p className="font-medium">{t(action)}</p>}
           </>}</div>

@@ -2,7 +2,16 @@ import type { ServiceCyclePayment } from '../types';
 
 import type { BillingRow } from './billingReports';
 
+export const contactLabels = {
+  uncontacted: 'Not contacted', contacted: 'Contacted', promised: 'Payment promised', disputed: 'Disputed',
+};
 export interface Followup {
+  pic_id?: string | null;
+  contact_made?: boolean;
+  contact_status?: keyof typeof contactLabels | null;
+  clear_pic?: boolean;
+  clear_promise?: boolean;
+  clear_reminder?: boolean;
   id: string;
   client_id: string;
   cycle_id: string;
@@ -17,6 +26,7 @@ export const dayGap = (from: string, to: string) => (Date.parse(to) - Date.parse
 
 export function paymentAttention(row: BillingRow, today: string, last?: Followup) {
   if (!row.verified || !row.dueDate || row.outstanding <= 0) return null;
+  if (last?.contact_status === 'disputed') return null;
   if (row.lastVoid && (!last || Date.parse(row.lastVoid) > Date.parse(last.created_at))) return 'Payment voided';
   if (last?.promised_on && last.promised_on <= today) return 'Payment promise due';
   if (last?.next_date) return last.next_date > today ? null : 'Follow-up due';
@@ -30,6 +40,26 @@ export function paymentAttention(row: BillingRow, today: string, last?: Followup
   if (days >= 7) return 'Priority follow-up';
   if (days >= 3) return 'Payment follow-up';
   return null;
+}
+
+export type Audience = 'finance' | 'pm' | 'boss';
+export function collectionAlert(row: BillingRow, today: string, last: Followup | undefined, audience: Audience, actor: string) {
+  if (!row.verified || !row.dueDate || row.outstanding <= 0 || last?.contact_status === 'disputed') return null;
+  const days = dayGap(row.dueDate, today);
+  if (audience === 'boss') {
+    if (days >= 30) return 'Critical collection';
+    if (days >= 14) return 'Urgent follow-up';
+    return null;
+  }
+  const action = paymentAttention(row,today,last);
+  if (action === 'Payment promise due' && last?.pic_id && last.pic_id !== actor) return null;
+  if (audience === 'pm' && action === 'Due soon') return null;
+  return action;
+}
+
+export function reminderLink(row: BillingRow) {
+  return '/reports?view=billing&billingView=reminders&billingMonth=' + row.billingDate.slice(0,7)
+    + '&billingCompany=' + encodeURIComponent(row.clientId) + '#follow-' + encodeURIComponent(row.cycleId);
 }
 
 export function paymentEvents(payments: ServiceCyclePayment[], notes: Followup[]) {
@@ -46,11 +76,13 @@ export function paymentEvents(payments: ServiceCyclePayment[], notes: Followup[]
 }
 
 export const queueLabels = {
+  open: 'All open bills', actions: 'Follow up today', forecast: 'Expected in 7 days', missing: 'No follow-up yet',
+  unissued: 'Unissued', unmatched: 'Receipts awaiting verification', longOverdue: '31+ days',
   all: 'All periods', pending: 'Unverified', disputed: 'Disputed', today: 'Due today',
   overdue: 'Overdue', promise: 'Payment promise due', promisedToday: 'Promised today', missed: 'Past promise date', activity: 'Receipts and voids',
 };
 
-export function billingQueues(rows: BillingRow[], today: string, notes: Followup[]) {
+export function billingQueues(rows: BillingRow[], today: string, notes: Followup[], actor = '') {
   const latest = new Map<string, Followup>();
   const key = (client: string, cycle: string) => JSON.stringify([client, cycle]);
   for (const note of notes) {
@@ -58,17 +90,29 @@ export function billingQueues(rows: BillingRow[], today: string, notes: Followup
     const previous = latest.get(id);
     if (!previous || Date.parse(note.created_at) > Date.parse(previous.created_at)) latest.set(id, note);
   }
-  const promised = (row: BillingRow) => latest.get(key(row.clientId, row.cycleId))?.promised_on;
+  const last = (row: BillingRow) => latest.get(key(row.clientId, row.cycleId));
+  const promised = (row: BillingRow) => last(row)?.promised_on;
   const due = rows.filter(r => r.verified && r.outstanding > 0 && r.dueDate);
-  const promise = due.filter(row => {
+  const open = due.filter(row => last(row)?.contact_status !== 'disputed');
+  const promise = open.filter(row => {
     const date = promised(row);
     return !!date && date <= today;
   })
     .sort((a,b) => promised(a)!.localeCompare(promised(b)!));
   return {
+    open: due,
+    actions: open.filter(row => collectionAlert(row,today,last(row),'finance',actor)),
+    forecast: open.filter(row => {
+      const days = dayGap(today, promised(row) || row.dueDate!);
+      return days >= 0 && days < 7;
+    }),
+    missing: open.filter(row => row.dueDate! <= today && (!last(row) || last(row)?.contact_status === 'uncontacted')),
+    unissued: rows.filter(row => !row.review && row.gross > 0),
+    unmatched: rows.filter(row => !row.verified && row.received > 0),
+    longOverdue: due.filter(row => dayGap(row.dueDate!, today) > 30),
     all: rows,
     pending: rows.filter(r => r.status === 'pending'),
-    disputed: rows.filter(r => r.status === 'disputed'),
+    disputed: rows.filter(r => r.status === 'disputed' || (r.outstanding > 0 && last(r)?.contact_status === 'disputed')),
     today: due.filter(r => r.dueDate === today),
     overdue: due.filter(r => r.dueDate! < today).sort((a,b)=>a.dueDate!.localeCompare(b.dueDate!)),
     promise,

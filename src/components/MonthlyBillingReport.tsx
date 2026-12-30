@@ -125,13 +125,24 @@ export default function MonthlyBillingReport() {
     }
   }, [view, hash, feed.ready]);
   const followupProps = showHistory ? { feed, editable: canRecordPayments(currentUser, rolePermissions) || canVerifyPayments(currentUser,rolePermissions) } : {};
-  const queues = billingQueues(companyRows,billingToday,feed.rows);
+  const users = useStore(state=>state.users);
+  const owner = searchParams.get('billingPic') || '';
+  const visibleCycles = new Map(rows.map(row=>[row.cycleId,row.clientId]));
+  const owners = new Map<string,string>();
+  for (const item of feed.rows) {
+    if (!owners.has(item.cycle_id) && visibleCycles.get(item.cycle_id)===item.client_id) {
+      owners.set(item.cycle_id,item.pic_id || '');
+    }
+  }
+  const ownerIds = new Set(owners.values());
+  const assignedRows = companyRows.filter(r=>!owner || (owners.get(r.cycleId)||'-')===owner);
+  const queues = billingQueues(assignedRows,billingToday,feed.rows,currentUser?.id);
   const requested = searchParams.get('billingQueue') || 'pending';
   const queue = Object.keys(queueLabels).includes(requested) ? requested as keyof typeof queueLabels : 'pending';
   const age = Number(searchParams.get('billingAge'));
   const band = queue === 'overdue' && Number.isInteger(age) && age > 0 && age < ageBands.length ? age : 0;
   const queueRows = band ? queues.overdue.filter(row => bandFor(dayGap(row.dueDate!, billingToday)) === band) : queues[queue];
-  const waitingForNotes = ['promise','promisedToday','missed'].includes(queue) && !feed.ready;
+  const waitingForNotes = (!!owner || ['promise','promisedToday','missed','actions','forecast','missing'].includes(queue)) && !feed.ready;
   const filtered = view === 'invoices' ? invoiceRows : queueRows;
   const download = () => {
     const href = URL.createObjectURL(createCsvBlob(billingExport(filtered, billingToday, t)));
@@ -159,6 +170,14 @@ export default function MonthlyBillingReport() {
           </select>
         </label> : <label className={fieldLabel}>{t('Billing month')}
           <input type="month" className={`${inputBase} mt-1 block`} value={month} onChange={event => changeFilters({ billingMonth: event.target.value || null, billingPackage: null })} />
+        </label>}
+        {view === 'reconciliation' && showHistory && <label className={fieldLabel}>{t('Filter by collection PIC')}
+          <select className={inputBase} value={owner} onChange={e=>changeFilters({billingPic:e.target.value || null})}>
+            <option value="">{t('All collectors')}</option>
+            <option value="-">{t('Unassigned')}</option>
+            {users.filter(u=>ownerIds.has(u.id)).map(u=><option value={u.id} key={u.id} data-i18n-skip>{u.name}</option>)}
+            {owner && owner!=='-' && !users.some(u=>u.id===owner && ownerIds.has(u.id)) && <option value={owner} disabled>{t('Unavailable member')}</option>}
+          </select>
         </label>}
         {view === 'reconciliation' && queue === 'overdue' && <label className={fieldLabel}>{t('Days overdue')}
           <select className={inputBase} value={band} onChange={e => changeFilters({billingAge:e.target.value})}>

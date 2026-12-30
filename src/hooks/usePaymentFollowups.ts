@@ -45,20 +45,27 @@ export function usePaymentFollowups(enabled: boolean) {
     };
   }, [key, secure]);
 
-  async function save(id: string, clientId: string, cycleId: string, note: string, nextDate: string, promise: string) {
-    if (!actor || !key) return false;
-    const entry = { id, client_id: clientId, cycle_id: cycleId, note: note.trim(), promised_on: promise || null, next_date: nextDate || null, actor_id: actor };
+  async function save(id: string, clientId: string, cycleId: string, note: string, nextDate: string, promise: string, changes: Pick<Followup, 'pic_id' | 'contact_status' | 'clear_pic' | 'clear_promise' | 'clear_reminder'>) {
+    if (!actor || !key || actor !== useStore.getState().currentUser?.id) return false;
+    const entry = { ...changes, id, client_id: clientId, cycle_id: cycleId, note: note.trim(), promised_on: promise || null, next_date: nextDate || null, actor_id: actor };
     try {
       if (secure) {
         const { error } = await supabase.from(table).insert({ ...entry, workspace_id: SECURE_WORKSPACE_ID }).select('id').single();
         if (error) {
           if (error.code !== '23505') throw error;
           const { data } = await supabase.from(table).select('*').eq('workspace_id', SECURE_WORKSPACE_ID).eq('id', id).maybeSingle();
-          if (!data || Object.entries(entry).some(([field, value]) => data[field] !== value)) throw error;
+          if (!data || Object.entries(entry).some(([field, value]) => value != null && data[field] !== value)) throw error;
         }
       } else {
         const rows: Followup[] = JSON.parse(localStorage.getItem(key) || '[]');
-        if (!rows.some(row => row.id === id)) localStorage.setItem(key, JSON.stringify([{ ...entry, created_at: new Date().toISOString() }, ...rows]));
+        const contact_made = !!promise || entry.contact_status==='contacted' || entry.contact_status==='promised';
+        const previous = rows.find(r => r.client_id === clientId && r.cycle_id === cycleId);
+        if (!changes.clear_pic) entry.pic_id ||= previous?.pic_id || null;
+        if (!changes.clear_reminder) entry.next_date ||= previous?.next_date || null;
+        if (!changes.clear_promise && !['uncontacted','disputed'].includes(entry.contact_status || '')) entry.promised_on ||= previous?.promised_on || null;
+        entry.contact_status ||= previous?.contact_status || (previous ? 'contacted' : 'uncontacted');
+        if (!entry.promised_on && entry.contact_status === 'promised') entry.contact_status = 'contacted';
+        if (!rows.some(row => row.id === id)) localStorage.setItem(key, JSON.stringify([{ ...entry, contact_made, created_at: new Date().toISOString() }, ...rows]));
       }
       window.dispatchEvent(new Event(changed));
       return true;
