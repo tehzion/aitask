@@ -50,9 +50,11 @@ test('service plans, frozen workflow tasks and role workbenches remain isolated'
   await expect(page.getByRole('heading', { name: 'Customized Co', level: 1 })).toBeVisible();
   // Plan, cycles and progress share one tab (team feedback B).
   const deliveryTab = page.getByRole('tab', { name: 'Plan & delivery', exact: true });
-  await expect(page.getByRole('tablist', { name: 'Client workspace' }).getByRole('tab')).toHaveCount(2);
+  await expect(page.getByRole('tablist', { name: 'Client workspace' }).getByRole('tab')).toHaveText(['Plan & delivery', /Activity/, 'Payment records']);
   await deliveryTab.focus();
   await page.keyboard.press('End');
+  await expect(page.getByRole('tabpanel', { name: 'Payment records' })).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('tab', { name: 'Activity / Files' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tabpanel', { name: 'Activity / Files' })).toBeVisible();
   await page.keyboard.press('Home');

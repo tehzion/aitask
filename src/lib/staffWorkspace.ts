@@ -1,3 +1,4 @@
+import { isTaskAssignee } from './taskAssignees';
 import type { CustomRole, Deliverable, Priority, ServiceCycle, Task, TaskStatus, User } from '../types';
 import type { VisibilityScope } from './access';
 import { getTaskStatusOptions } from './taskWorkflowAccess';
@@ -10,7 +11,7 @@ export type HodWorkScope = 'mine' | 'delegated' | 'department';
 
 export const getHodScopeTasks = (tasks: Task[], actorId: string | undefined, scope: HodWorkScope) => {
   if (!actorId) return [];
-  if (scope === 'mine') return tasks.filter(task => task.assignedTo === actorId);
+  if (scope === 'mine') return tasks.filter(task => isTaskAssignee(task, actorId));
   if (scope === 'delegated') return tasks.filter(task => Boolean(task.assignedTo) && task.assignedTo !== actorId && (task.assignedBy === actorId || task.createdBy === actorId));
   return tasks;
 };

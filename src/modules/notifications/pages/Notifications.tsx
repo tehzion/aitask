@@ -1,3 +1,4 @@
+import PmBriefing from '../../../components/PmBriefing';
 import '../../../lib/pageCopy';
 import { notificationCategoryLabel, presentNotification } from '../services/notificationPresentation';
 import SystemMessage from '../../../components/SystemMessage';
@@ -265,6 +266,7 @@ const Notifications: React.FC = () => {
         ) : undefined}
       />
 
+      {currentUser.role === 'Project Manager' && !currentUser.isSuperAdmin && <PmBriefing inbox />}
       <section className={cn(cardBase, 'overflow-hidden')} aria-label={t('Notification center')}>
         <div className="border-b border-slate-200 p-4 sm:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">

@@ -32,6 +32,18 @@ for (const mobile of [false, true]) {
       await page.getByRole('button', { name: 'More actions', exact: true }).click();
       await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
     }
+    if (!mobile) {
+      await page.getByRole('button', { name: 'Edit project', exact: true }).click();
+      const editor = page.getByRole('dialog', { name: 'Edit project', exact: true });
+      await editor.getByRole('checkbox', { name: 'Influencer project' }).check();
+      await editor.getByRole('button', { name: 'Save changes', exact: true }).click();
+      await expect(editor).toBeHidden();
+      const isMarked = await page.evaluate(async () => {
+        const { useStore } = await import('/src/store/index.ts');
+        return useStore.getState().projects.find(project => project.id === 'release-project')?.isInfluencerProject;
+      });
+      expect(isMarked).toBe(true);
+    }
     await page.getByRole('button', { name: 'Open project', exact: true }).click();
     const panel = page.getByRole('dialog', { name: 'Release launch', exact: true });
     await expect(panel).toBeVisible();

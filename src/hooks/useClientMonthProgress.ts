@@ -13,7 +13,8 @@ export const useClientMonthProgress = (today: Date) => {
     currentUser: state.currentUser, clients: state.clients, clientPlans: state.clientPlans, serviceCycles: state.serviceCycles, deliverables: state.deliverables,
   })));
   const clientKey = currentUser?.companyName?.trim().toLowerCase();
-  const client = clients.find(item => item.clientName.trim().toLowerCase() === clientKey);
+  const matches = clientKey ? clients.filter(item => item.clientName.trim().toLowerCase() === clientKey) : [];
+  const client = matches.length === 1 ? matches[0] : undefined;
   const activePlan = getClientServicePlan(clientPlans, client?.id);
   const currentCycle = activePlan ? getCurrentPlanCycle(activePlan, serviceCycles, today) : undefined;
   const cycleDeliverables = currentCycle ? deliverables.filter(item => item.cycleId === currentCycle.id) : [];

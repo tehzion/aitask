@@ -1,3 +1,5 @@
+import { managerPortfolios } from '../lib/managerPortfolio';
+import PmBriefing from '../components/PmBriefing';
 import '../lib/pageCopy';
 import '../lib/staffWorkflowCopy';
 import '../lib/taskStageCopy';
@@ -6,7 +8,7 @@ import { Navigate, useLocation, useNavigationType, useSearchParams } from 'react
 import { Plus, Search } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
-import { canCreateTasksFromAnywhere, canEditTask, canManageServiceCycles, getClientKey, getOwnedPortfolioClientKeys, getVisibleTasks, isBossKoo, isDepartmentScopedUser } from '../lib/access';
+import { canCreateTasksFromAnywhere, canEditTask, canManageServiceCycles, getVisibleTasks, isBossKoo, isDepartmentScopedUser } from '../lib/access';
 import { buildManageWork, defaultManageTab, filterManageTasks, MANAGE_TAB_ORDER, summarizeManageClients, summarizeManageTeam, type ManageTabId } from '../lib/manageWork';
 import { isTaskAtRisk } from '../lib/taskRisk';
 import { isOpenWithoutDueDate, isTaskOverdue } from '../lib/taskReporting';
@@ -84,12 +86,11 @@ const ManageWork: React.FC = () => {
   // Boss Koo can open one Project Manager's portfolio from the dashboard (?owner=).
   const ownerId = isBossKoo(currentUser) ? searchParams.get('owner') : null;
   const owner = ownerId ? users.find(member => member.id === ownerId) : undefined;
+  const portfolio = React.useMemo(() => owner && managerPortfolios(clients, projects)(owner), [clients, projects, owner]);
   const visible = React.useMemo(() => {
     const all = getVisibleTasks(currentUser, tasks, rolePermissions, scope);
-    if (!owner) return all;
-    const keys = getOwnedPortfolioClientKeys(owner, scope);
-    return all.filter(task => task.createdBy === owner.id || keys.has(getClientKey(task.clientName)));
-  }, [currentUser, owner, rolePermissions, scope, tasks]);
+    return portfolio ? all.filter(portfolio.includesTask) : all;
+  }, [currentUser, portfolio, rolePermissions, scope, tasks]);
   const work = React.useMemo(
     () => buildManageWork(visible, { user: currentUser, users, roles: rolePermissions, scope, now: new Date(Math.max(Date.now(), today.getTime())) }),
     [currentUser, rolePermissions, scope, today, users, visible],
@@ -124,12 +125,11 @@ const ManageWork: React.FC = () => {
   // Delivering to the client is the PM's step, so HODs do not get this list.
   const readyToDeliver = React.useMemo(() => {
     if (!currentUser || !(isBossKoo(currentUser) || currentUser.role === 'Project Manager')) return [];
-    const ownerKeys = owner ? getOwnedPortfolioClientKeys(owner, scope) : null;
     const state = useStore.getState();
     return getReadyDeliveries(deliverables, item => (
-      ownerKeys ? ownerKeys.has(getClientKey(item.clientName)) : isServiceClientInScope(state, item.clientId)
+      portfolio ? portfolio.clientIds.has(item.clientId) : isServiceClientInScope(state, item.clientId)
     ), now);
-  }, [currentUser, deliverables, now, owner, scope]);
+  }, [currentUser, deliverables, now, portfolio]);
   // A link that names a list lands on that list: the summaries above it can fill two phone screens.
   // (Changing the tab or closing a task replaces the address, so neither moves the page.)
   const jumpTo = location.hash === '#ready-to-deliver' ? 'ready-to-deliver'
@@ -186,6 +186,7 @@ const ManageWork: React.FC = () => {
         )}
       />
 
+      {currentUser.role === 'Project Manager' && !currentUser.isSuperAdmin && <PmBriefing />}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <section aria-labelledby="manage-work-list" className="min-w-0 space-y-4">
           <h2 id="manage-work-list" className="sr-only">{t('Work list')}</h2>

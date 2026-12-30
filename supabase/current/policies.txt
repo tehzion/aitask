@@ -94,6 +94,23 @@ public.aitask_members: workspace members can read directory
   using: ((auth_user_id = ( SELECT auth.uid() AS uid)) OR ((private.aitask_member_id(workspace_id) IS NOT NULL) AND (private.aitask_member_role(workspace_id) <> 'Client'::text)))
   with check: -
 
+public.aitask_payment_followups: followup_add
+  permissive INSERT to authenticated
+  using: -
+  with check: ((actor_id = private.aitask_member_id(workspace_id)) AND private.aitask_has_permission(workspace_id, 'manageServiceCycles'::text))
+
+public.aitask_payment_followups: followup_read
+  permissive SELECT to authenticated
+  using: true
+  with check: -
+
+public.aitask_payment_followups: followup_scope
+  restrictive ALL to authenticated
+  using: ((private.aitask_member_id(workspace_id) IS NOT NULL) AND (private.aitask_member_role(workspace_id) <> 'Client'::text) AND private.aitask_has_permission(workspace_id, 'viewServicePrices'::text) AND private.aitask_can_access_service_client(workspace_id, client_id) AND (EXISTS ( SELECT 1
+   FROM aitask_entities e
+  WHERE ((e.workspace_id = aitask_payment_followups.workspace_id) AND (e.entity_type = 'service_cycle'::text) AND (e.entity_id = aitask_payment_followups.cycle_id) AND ((e.data ->> 'clientId'::text) = aitask_payment_followups.client_id) AND ((e.data ->> 'status'::text) = ANY (ARRAY['Published'::text, 'Completed'::text]))))))
+  with check: -
+
 public.aitask_tutorial_feedback: members can read own tutorial feedback
   permissive SELECT to authenticated
   using: ((auth_user_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1

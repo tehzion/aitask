@@ -1,3 +1,4 @@
+import { getTaskAssigneeIds } from '../lib/taskAssignees';
 import { usePageMemory } from '../hooks/usePageMemory';
 import '../lib/pageCopy';
 import React, { useMemo, useState } from 'react';
@@ -175,7 +176,7 @@ const TeamWorkload: React.FC<TeamWorkloadProps> = ({ tasks, users, onCreateTaskF
     const ids = new Set(members.map(member => member.id));
     return Array.from(new Set([
       ...members.flatMap(getMemberDepartments),
-      ...tasks.filter(task => ids.has(task.assignedTo)).map(task => normalizeDepartment(task.department)).filter((value): value is Department => Boolean(value)),
+      ...tasks.filter(task => getTaskAssigneeIds(task).some(id => ids.has(id))).map(task => normalizeDepartment(task.department)).filter((value): value is Department => Boolean(value)),
     ])).sort((left, right) => left.localeCompare(right));
   }, [tasks, users]);
 

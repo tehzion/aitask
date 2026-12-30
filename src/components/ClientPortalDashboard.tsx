@@ -130,6 +130,12 @@ const ClientPortalDashboard = () => {
               <ProgressBar className="mt-3" value={month.done} max={month.total} label={t('clientPortal.deliveryProgress')} hideLabel />
             </>
             : <DeliveryProgress published={Boolean(month.currentCycle)} total={month.total} delivered={month.done} draft={month.awaitingPublication} />}
+          {month.currentCycle?.paymentStatus && <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+            {month.currentCycle.periodStart} – {month.currentCycle.periodEnd}
+            <StatusChip tone={month.currentCycle.paymentStatus === 'paid' ? 'emerald' : month.currentCycle.paymentStatus === 'partial' ? 'amber' : 'slate'}>
+              {t(month.currentCycle.paymentStatus === 'paid' ? 'Paid' : month.currentCycle.paymentStatus === 'partial' ? 'Partly paid' : 'Awaiting payment')}
+            </StatusChip>
+          </div>}
           {month.byService.length > 1 && <div className="mt-5 border-t border-line pt-4">
             <h3 className="text-xs font-semibold text-muted">{t('This month by service')}</h3>
             <ul className="mt-2 space-y-1.5 text-sm">

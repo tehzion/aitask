@@ -6,12 +6,18 @@ import { isBefore } from 'date-fns/isBefore';
 import { isSameDay } from 'date-fns/isSameDay';
 import { isValid } from 'date-fns/isValid';
 import { parseISO } from 'date-fns/parseISO';
+import { startOfDay } from 'date-fns/startOfDay';
 import { parseDateOnlyLocal } from './utils';
 
 export interface CalendarRangeSource {
   id: string;
   startDate: string;
   dueDate?: string;
+}
+
+export interface CalendarPeriod {
+  start: Date;
+  end: Date;
 }
 
 export interface CalendarTaskRange {
@@ -58,10 +64,12 @@ const parseDate = (value?: string) => {
 };
 
 export const normalizeCalendarTaskRange = (task: CalendarRangeSource): CalendarTaskRange | null => {
-  const start = parseDate(task.startDate);
-  if (!start) return null;
+  const parsedStart = parseDate(task.startDate);
+  if (!parsedStart) return null;
+  const start = startOfDay(parsedStart);
 
-  const parsedDue = parseDate(task.dueDate);
+  const due = parseDate(task.dueDate);
+  const parsedDue = due ? startOfDay(due) : null;
   const hasDueDate = Boolean(parsedDue && !isBefore(parsedDue, start));
   const end = hasDueDate && parsedDue ? parsedDue : start;
 
@@ -75,6 +83,17 @@ export const normalizeCalendarTaskRange = (task: CalendarRangeSource): CalendarT
     durationDays: differenceInCalendarDays(end, start) + 1,
   };
 };
+
+const overlapsPeriod = (range: CalendarTaskRange, period: CalendarPeriod) => (
+  !isAfter(range.start, period.end) && !isBefore(range.end, period.start)
+);
+
+export const getCalendarTasksInPeriod = <T extends CalendarRangeSource>(tasks: T[], period: CalendarPeriod): T[] => (
+  tasks.filter(task => {
+    const range = normalizeCalendarTaskRange(task);
+    return range !== null && overlapsPeriod(range, period);
+  })
+);
 
 export const taskOccursOnCalendarDate = (task: CalendarRangeSource, day: Date) => {
   const range = normalizeCalendarTaskRange(task);
@@ -134,13 +153,16 @@ export const buildCalendarWeekLayout = (
   tasks: CalendarRangeSource[],
   weekStartDate: Date,
   maxVisibleLanes: number,
+  visiblePeriod?: CalendarPeriod,
 ): CalendarWeekLayout => {
   const weekStart = parseISO(dateKey(weekStartDate));
   const weekEnd = addDays(weekStart, 6);
+  const start = visiblePeriod && isAfter(visiblePeriod.start, weekStart) ? visiblePeriod.start : weekStart;
+  const end = visiblePeriod && isBefore(visiblePeriod.end, weekEnd) ? startOfDay(visiblePeriod.end) : weekEnd;
   const ranges = tasks
     .map(normalizeCalendarTaskRange)
     .filter((range): range is CalendarTaskRange => Boolean(
-      range && !isAfter(range.start, weekEnd) && !isBefore(range.end, weekStart),
+      range && overlapsPeriod(range, { start, end }),
     ))
     .sort((a, b) => {
       const startOrder = a.start.getTime() - b.start.getTime();
@@ -152,8 +174,8 @@ export const buildCalendarWeekLayout = (
   const laneEnds: Date[] = [];
   const overflowByDate: Record<string, number> = {};
   const segments = ranges.map(range => {
-    const segmentStart = isBefore(range.start, weekStart) ? weekStart : range.start;
-    const segmentEnd = isAfter(range.end, weekEnd) ? weekEnd : range.end;
+    const segmentStart = isBefore(range.start, start) ? start : range.start;
+    const segmentEnd = isAfter(range.end, end) ? end : range.end;
     let lane = laneEnds.findIndex(end => isBefore(end, segmentStart));
     if (lane === -1) lane = laneEnds.length;
     laneEnds[lane] = segmentEnd;
@@ -180,8 +202,8 @@ export const buildCalendarWeekLayout = (
       hidden,
       isActualStart: isSameDay(range.start, segmentStart),
       isActualEnd: isSameDay(range.end, segmentEnd),
-      continuesBefore: isBefore(range.start, weekStart),
-      continuesAfter: isAfter(range.end, weekEnd),
+      continuesBefore: isBefore(range.start, start),
+      continuesAfter: isAfter(range.end, end),
     };
   });
 

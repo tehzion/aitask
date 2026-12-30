@@ -24,7 +24,7 @@ test('reports open on one tab, and each tab has its own address', async ({ page 
   await signIn(page, 'Project Manager Demo');
   await page.goto('/reports');
   const tabs = page.getByRole('tablist', { name: 'Report views' });
-  await expect(tabs.getByRole('tab')).toHaveText(['Last 4 weeks', 'Monthly', 'Quality']);
+  await expect(tabs.getByRole('tab')).toHaveText(['Last 4 weeks', 'Monthly', 'Quality', 'Billing & payments']);
   await expect(page.getByText('Finished on time', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Delivery quality' })).toBeHidden();
 
@@ -37,6 +37,9 @@ test('reports open on one tab, and each tab has its own address', async ({ page 
   await expect(page.getByRole('tab', { name: 'Monthly' })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('tab', { name: 'Monthly' }).press('ArrowRight');
   await expect(page.getByRole('region', { name: 'Delivery quality' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Quality' }).press('ArrowRight');
+  await expect(page).toHaveURL(/\/reports\?view=billing$/);
+  await expect(page.getByRole('heading', { name: 'Monthly invoice summary' })).toBeVisible();
 });
 
 test('a report with nothing due says so instead of showing zeros', async ({ page }) => {

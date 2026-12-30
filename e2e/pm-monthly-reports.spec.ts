@@ -1,0 +1,264 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function seedPortfolio(page: Page, boss = false) {
+  await page.clock.setFixedTime(new Date('2026-12-15T12:00:00+08:00'));
+  await page.goto('/login');
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(async management => {
+    const { useStore } = await import('/src/store/index.ts');
+    const { enablePasswordResetBypass } = await import('/src/lib/auth.ts');
+    const state = useStore.getState();
+    const pm = state.users.find(user => user.role === 'Project Manager' && !user.isSuperAdmin)!;
+    const staff = state.users.find(user => user.name === 'Staff Demo')!;
+    const actor = management ? state.users.find(user => user.isSuperAdmin)! : pm;
+    enablePasswordResetBypass(actor.id);
+    localStorage.setItem(`aitask:release-notice:2026-11-start-wording:${actor.id}`, 'acknowledged');
+    const client = { id: 'billing-co', clientName: 'PM Billing Co', createdBy: pm.id };
+    const other = { id: 'billing-other', clientName: 'Foreign Billing Co', createdBy: 'other-pm' };
+    const project = { id: 'influencer-project', clientId: client.id, clientName: client.clientName, projectName: 'Creator campaign', services: ['Design'], startDate: '2026-11-01', deadline: '', isInfluencerProject: true, createdBy: pm.id, projectManagerIds: [pm.id] };
+    const regular = { ...project, id: 'regular-project', projectName: 'Regular campaign', isInfluencerProject: false };
+    const foreign = { ...project, id: 'foreign-project', clientId: other.id, clientName: other.clientName, projectName: 'Foreign creator campaign', createdBy: 'other-pm', projectManagerIds: ['other-pm'] };
+    const plan = { id: 'billing-plan', clientId: client.id, clientName: client.clientName, name: 'Creator package', status: 'Active', revision: 1, origin: 'custom', startDate: '2026-11-01', billingDay: 1, currency: 'MYR', discountType: 'none', discountValue: 0, taxRateBps: 0, serviceItems: [] };
+    const cycle = { id: 'billing-dec', clientId: client.id, clientName: client.clientName, planId: plan.id, planRevision: 1, periodStart: '2026-12-01', periodEnd: '2026-12-31', status: 'Published', currency: 'MYR', discountType: 'none', discountValue: 0, taxRateBps: 0, serviceItems: [] };
+    const old = { ...cycle, id: 'billing-nov', periodStart: '2026-11-01', periodEnd: '2026-11-30', status: 'Completed' };
+    const receipt = { id: 'paid', cycleId: cycle.id, clientId: client.id, createdBy: pm.id, createdAt: '2026-12-13T10:00:00Z', paymentDate: '2026-12-13', amountMinor: 50000 };
+    const projectTask = {
+      id: 'influencer-job', title: 'Approve creator draft', clientId: client.id, clientName: client.clientName,
+      projectId: project.id, projectName: project.projectName, assignedTo: pm.id, secondaryAssigneeId: staff.id,
+      createdBy: pm.id, department: 'Designer', serviceType: 'Design', description: '', priority: 'Medium',
+      status: 'In Progress', isCompleted: false, clientApprovalStatus: 'Pending', completionPercentage: 20,
+      revisionCount: 0, isRecurring: false, visibility: 'internal', startDate: '2026-12-04', dueDate: '2026-12-09',
+    };
+    useStore.setState({
+      currentUser: { ...actor, mustResetPassword: false }, clients: [client, other],
+      projects: [project, regular, foreign], clientPlans: [plan],
+      serviceCycles: [cycle, old, { ...cycle, id: 'foreign-dec', clientId: other.id, clientName: other.clientName }],
+      servicePricingSnapshots: [
+        { id: 'second-price', parentType: 'service_cycle', parentId: 'foreign-dec', clientId: other.id, totalMinor: 300000, itemPrices: [] },
+        { id: 'dec-price', parentType: 'service_cycle', parentId: cycle.id, clientId: client.id, totalMinor: 200000, itemPrices: [] },
+        { id: 'nov-price', parentType: 'service_cycle', parentId: old.id, clientId: client.id, totalMinor: 120000, itemPrices: [] },
+      ],
+      serviceCyclePayments: [receipt, { ...receipt, id: 'voided', amountMinor: 25000, voidedAt: '2026-12-14T10:00:00Z', voidedBy: pm.id }],
+      tasks: [projectTask, { ...projectTask, id: 'regular-task', projectId: regular.id, title: 'Regular project task' }, { ...projectTask, id: 'foreign-task', projectId: foreign.id, clientId: other.id, clientName: other.clientName, createdBy: foreign.createdBy, assignedTo: foreign.createdBy, title: 'Foreign project task' }],
+      deliverables: [], cycleComments: [],
+      backend: { ...state.backend, mode: 'local', status: 'local', hasLocalChanges: false, pendingMutations: 0 },
+    });
+  }, boss);
+}
+
+test('PM reports reconcile billed months and receipts within the portfolio on desktop and mobile', async ({ page }) => {
+  test.setTimeout(75_000);
+  await seedPortfolio(page);
+  await page.goto('/manage');
+  const summary = page.getByRole('region', { name: 'Portfolio briefing' });
+  await expect(page.getByRole('region', { name: 'Financial overview' })).toHaveCount(0);
+  await expect(summary.getByRole('link', { name: /^Outstanding/ })).toContainText('1,500.00');
+  await expect(summary.getByRole('link', { name: /^Earlier balances/ })).toContainText('1,200.00');
+  await expect(summary.getByRole('link', { name: /^Influencer tasks/ })).toContainText('Influencer tasks · 1');
+  await summary.getByText('Needs follow-up', { exact: false }).click();
+  await expect(summary).not.toContainText('Foreign');
+  await summary.getByRole('link', { name: /Payment voided.*1,500/ }).click();
+  const follow = page.getByRole('region', { name: 'Outstanding in selected month' });
+  await follow.getByLabel('Internal follow-up note').fill('Client requested Friday');
+  await follow.getByLabel('Next reminder').fill('2026-12-18');
+  await follow.getByRole('button', { name: 'Mark followed up' }).click();
+  await expect(follow).toContainText('Follow-up saved');
+  await page.goto('/notifications');
+  await summary.getByLabel('Update category').selectOption('Payments');
+  await summary.getByText('Needs follow-up', { exact: false }).click();
+  await expect(summary.getByRole('link', { name: /Urgent follow-up/ })).toHaveCount(1);
+  await summary.getByText('Recent updates', { exact: false }).click();
+  await summary.getByRole('link', { name: /Client requested Friday/ }).click();
+  await page.getByText(/Payment activity \(/).click();
+  await expect(page.getByText(/Client requested Friday/)).toBeVisible();
+
+  await page.goto('/reports?view=billing');
+  const report = page.getByRole('region', { name: 'Billing & payments', exact: true });
+  await expect(report.getByRole('heading', { name: 'Monthly invoice summary' })).toBeVisible({ timeout: 20_000 });
+  const invoiceList = report.getByRole('region', { name: 'Monthly invoice list', exact: true });
+  await expect(invoiceList).toContainText('Creator package');
+  await expect(invoiceList).toContainText('2,000.00');
+  await expect(invoiceList).toContainText('500.00');
+  await expect(invoiceList).toContainText('1,500.00');
+  await expect(invoiceList).toContainText('Partly paid');
+  await expect(report.getByRole('option', { name: 'Foreign Billing Co' })).toHaveCount(0);
+  await expect(invoiceList).not.toContainText('1,200.00');
+  await report.getByLabel('Billing month', { exact: true }).fill('2026-11');
+  await expect(invoiceList).toContainText('1,200.00');
+  await expect(invoiceList).not.toContainText('2,000.00');
+  await report.getByLabel('Billing month', { exact: true }).fill('2026-12');
+  await report.getByText('By company and package', { exact: true }).click();
+  await report.getByRole('button', { name: 'PM Billing Co · Creator package' }).click();
+  await expect(invoiceList.getByRole('combobox', { name: 'Package' })).toHaveValue('package:Creator package');
+  await report.getByRole('button', { name: /^Received/ }).click();
+  await expect(invoiceList.getByRole('combobox', { name: 'Payment status' })).toHaveValue('received');
+  await report.getByRole('tab', { name: 'Payment reminders' }).click();
+  await expect(report.getByRole('region', { name: 'Outstanding from earlier months' })).toContainText('1,200.00');
+  await expect(report.getByRole('region', { name: 'Outstanding in selected month' })).toContainText('1,500.00');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+  await report.getByRole('region', { name: 'Outstanding in selected month' }).getByRole('link', { name: 'Payment records' }).click();
+  const history = page.getByRole('region', { name: 'Payment records', exact: true });
+  await expect(history).toContainText('500.00');
+  await expect(history).toContainText('250.00');
+  await expect(history).toContainText('Voided');
+  await expect(history.getByRole('combobox', { name: 'Billing month' })).toHaveValue('billing-dec');
+
+  await history.getByRole('link', { name: 'Manage month payments' }).click();
+  const paymentRow = page.locator('#payment-billing-dec');
+  await paymentRow.getByRole('button', { name: 'Full payment', exact: true }).click();
+  const paymentDialog = page.getByRole('dialog', { name: 'Payment records' });
+  await expect(paymentDialog.getByLabel('Amount (MYR)')).toHaveValue('1500.00');
+  await paymentDialog.getByRole('button', { name: 'Record payment', exact: true }).click();
+  await expect(paymentDialog.getByRole('listitem').filter({ hasText: '1,500.00' })).toBeVisible();
+  await paymentDialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('link', { name: 'Back to billing report' }).click();
+  await expect(report.getByLabel('Billing month', { exact: true })).toHaveValue('2026-12');
+  await expect(report.getByRole('combobox', { name: 'Company', exact: true })).toHaveValue('billing-co');
+  await expect(report.getByRole('region', { name: 'Outstanding in selected month' })).toContainText('No outstanding balance in this month.');
+
+  await report.getByRole('tab', { name: 'Monthly invoices' }).click();
+  await expect(invoiceList).toContainText('Paid in full');
+  await invoiceList.getByRole('link', { name: 'Payment records' }).click();
+  await history.getByRole('link', { name: 'Manage month payments' }).click();
+  await paymentRow.getByRole('button', { name: 'Payment records', exact: true }).click();
+  await paymentDialog.getByRole('listitem').filter({ hasText: '1,500.00' }).getByRole('button', { name: 'Void receipt' }).click();
+  await page.clock.setFixedTime(new Date('2026-12-15T12:05:00+08:00'));
+  await paymentDialog.getByLabel('Reason for voiding').fill('Receipt correction');
+  await paymentDialog.locator('form').getByRole('button', { name: 'Void receipt' }).click();
+  await expect(paymentDialog.getByRole('listitem').filter({ hasText: '1,500.00' })).toContainText('Voided');
+  await paymentDialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('link', { name: 'Back to billing report' }).click();
+  await expect(invoiceList).toContainText('Partly paid');
+  await expect(invoiceList).toContainText('1,500.00');
+
+  await report.getByRole('tab', { name: 'Payment reminders' }).click();
+  await page.reload();
+  await expect(report.getByRole('region', { name: 'Outstanding in selected month' })).toContainText('1,500.00');
+  await expect(report.getByRole('region', { name: 'Outstanding from earlier months' })).toContainText('1,200.00');
+
+  await page.goto('/manage');
+  await summary.getByText('Needs follow-up', { exact: false }).click();
+  await expect(summary.getByRole('link', { name: /Payment voided.*1,500/ })).toBeVisible();
+
+  await page.goto('/reports?view=monthly');
+  const influencer = page.getByRole('region', { name: 'Influencer project task record' });
+  await expect(influencer.getByRole('link', { name: 'Approve creator draft' })).toBeVisible();
+  await influencer.getByRole('combobox', { name: 'Assignee' }).selectOption({ label: 'Staff Demo' });
+  await expect(influencer.getByRole('link', { name: 'Approve creator draft' })).toHaveAttribute('href', '/tasks?taskId=influencer-job');
+  await expect(influencer).not.toContainText('Regular project task');
+  await expect(influencer).not.toContainText('Foreign project task');
+  const operations = page.getByRole('region', { name: 'Monthly operational report' });
+  await operations.getByRole('combobox', { name: 'Project', exact: true }).selectOption({ label: 'Regular campaign' });
+  await expect(influencer).toContainText('Choose an Influencer project to see its task records.');
+  await operations.getByRole('combobox', { name: 'Project', exact: true }).selectOption({ label: 'Creator campaign' });
+  await page.reload();
+  await expect(operations.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('influencer-project');
+  await expect(influencer.getByRole('combobox', { name: 'Assignee' }).locator('option:checked')).toHaveText('Staff Demo');
+  await expect(influencer.getByRole('link', { name: 'Approve creator draft' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+});
+
+test('Boss reviews two portfolios, billing and influencer work', async ({ page }) => {
+  test.setTimeout(75_000);
+  await seedPortfolio(page, true);
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const state = useStore.getState();
+    const pm = state.users.find(user => user.role === 'Project Manager' && !user.isSuperAdmin)!;
+    localStorage.setItem(JSON.stringify(['aitask_payment_followups',false,state.currentUser!.id]), JSON.stringify([{
+      id: 'boss-note', client_id: 'billing-co', cycle_id: 'billing-dec', actor_id: pm.id, created_at: '2026-12-15T02:00:00Z', next_date: '2026-12-18', note: 'Spoke with client',
+    }]));
+    useStore.setState({clientPlans: state.clientPlans.map(plan => ({ ...plan, contractEndDate: '2026-12-26' }))});
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Company at a glance' })).toBeVisible();
+  const overview = page.getByRole('region', { name: 'Financial overview' });
+  await expect(overview.getByRole('link', { name: /^Billed/ })).toContainText('5,000.00');
+  await expect(overview.getByRole('link', { name: /^Collection rate/ })).toContainText('10.0%');
+  await expect(overview.getByRole('heading', { name: /Outstanding aging/ })).toContainText('5,700.00');
+  await overview.getByLabel('Billing month').fill('2026-11');
+  await expect(overview.getByRole('link', { name: /^Outstanding/ })).toContainText('1,200.00');
+  await overview.getByLabel('Billing month').fill('2026-12');
+  await overview.getByText(/Revenue trend/).click();
+  await overview.getByLabel('Trend period').selectOption('12');
+  await expect(overview.getByRole('link', { name: '2026-01' })).toBeVisible();
+  await overview.getByRole('button', { name: /Receipt details 2026-12/ }).click();
+  await expect(overview.getByRole('link', { name: /PM Billing Co.*2026-12-13/ })).toContainText('500.00');
+  await overview.getByText(/PM performance/).click();
+  await expect(overview.getByRole('link', { name: 'Project Manager Demo', exact: true })).toHaveAttribute('href', /manage\?owner=/);
+  await overview.getByRole('button', { name: /31\+ days/ }).click();
+  await expect(overview.getByRole('link', { name: /PM Billing Co.*2026-11-01/ })).toBeVisible();
+  await overview.getByLabel('Follow-up status').selectOption('missing');
+  await expect(overview.getByText(/Collection follow-up/)).toContainText('(1)');
+  await overview.getByRole('button',{ name: /8–14 days/ }).click();
+  await expect(overview.getByText(/Next reminder.*2026-12-18/)).toBeVisible();
+  await expect(overview.getByText(/^Project Manager Demo · /)).toBeVisible();
+  await overview.getByLabel('Follow-up status').selectOption('missing');
+  await expect(overview.getByText(/Collection follow-up/)).toContainText('(1)');
+  await overview.getByRole('button', { name: 'All ages' }).click();
+  await overview.getByLabel('Collection owner').selectOption('unassigned');
+  await expect(overview.getByText(/Matching balance/)).toContainText('3,000.00');
+  await expect(overview.getByRole('link', { name: /Foreign Billing Co.*2026-12-01/ })).toBeVisible();
+  await expect(overview.getByRole('link', { name: /PM Billing Co.*2026-11-01/ })).toHaveCount(0);
+  await overview.getByText(/Management alerts/).click();
+  await expect(overview.getByRole('link', { name: /Renewal risk.*2026-12-26/ })).toBeVisible();
+  await expect(overview.getByRole('link', { name: /31\+ days.*1,200/ })).toBeVisible();
+  await overview.getByText('Management activity').click();
+  await overview.getByLabel('Filter activity by company').selectOption('billing-co');
+  await expect(overview.getByRole('link', { name: /Payment voided.*250/ })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+  await overview.getByRole('link', { name: /^Billed/ }).click();
+  const report = page.getByRole('region', { name: 'Billing & payments', exact: true });
+  await expect(report.getByRole('button', { name: /^Billed/ })).toContainText('5,000.00');
+  await expect(report.getByRole('button', { name: /^Outstanding/ })).toContainText('4,500.00');
+  await report.getByRole('tab', { name: 'Payment reminders' }).click();
+  await expect(report.getByRole('region', { name: 'Outstanding from earlier months' })).toContainText('1,200.00');
+  await expect(report.getByRole('region', { name: 'Outstanding in selected month' })).toContainText('Foreign Billing Co');
+  await page.goto('/reports?view=monthly&reportMonth=2026-12');
+  const influencer = page.getByRole('region', { name: 'Influencer project task record' });
+  await expect(influencer).toContainText('Foreign project task');
+  await expect(influencer).toContainText('Approve creator draft');
+});
+
+test('Finance sees scoped balances only with price access and keeps read-only follow-ups', async ({page}) => {
+  await seedPortfolio(page);
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const { enablePasswordResetBypass } = await import('/src/lib/auth.ts');
+    const state = useStore.getState();
+    const staff = state.users.find(user => user.name === 'Staff Demo')!;
+    enablePasswordResetBypass(staff.id);
+    localStorage.setItem('aitask:release-notice:2026-11-start-wording:' + staff.id, 'acknowledged');
+    useStore.setState({currentUser:{...staff, mustResetPassword:false}});
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading',{name:'My work',exact:true})).toBeVisible();
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const state = useStore.getState();
+    const staff = state.currentUser!;
+    const actor = { ...staff, department:'Account & Finance', departments:['Account & Finance'], mustResetPassword:false,
+      permissions:{viewAllTasks:true, viewReports:true, viewAssignedServiceClients:true, viewServicePrices:false} };
+    useStore.setState({ currentUser:actor, users:state.users.map(u => u.id === actor.id ? actor : u),
+      tasks:state.tasks.filter(task => task.id === 'influencer-job') });
+  });
+  await expect(page.getByRole('link',{name:'Team schedule'})).toBeVisible();
+  await expect(page.getByText('Billed this month')).toHaveCount(0);
+  await page.getByText(/Deadline reminders/).click();
+  await expect(page.getByRole('button',{name:/2026-12-09.*Approve creator draft/})).toBeVisible();
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const state = useStore.getState();
+    const actor = { ...state.currentUser!,permissions:{...state.currentUser!.permissions,viewServicePrices:true} };
+    useStore.setState({currentUser:actor,users:state.users.map(u => u.id === actor.id ? actor : u)});
+  });
+  await expect(page.getByRole('link',{name:/Billed this month/})).toContainText('2,000.00');
+  await expect(page.getByRole('link',{name:/Outstanding this month/})).toContainText('1,500.00');
+  await page.getByRole('link',{name:/Earlier outstanding.*1,200/}).click();
+  await expect(page.getByText('Payment voided',{exact:true}).first()).toBeVisible();
+  await expect(page.getByRole('option',{name:'Foreign Billing Co'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Mark followed up',includeHidden:true})).toHaveCount(0);
+});

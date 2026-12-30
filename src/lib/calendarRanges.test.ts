@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseISO } from 'date-fns';
 import {
   buildCalendarWeekLayout,
+  getCalendarTasksInPeriod,
   normalizeCalendarTaskRange,
   resizeCalendarTaskRange,
   shiftCalendarTaskRange,
@@ -112,6 +113,23 @@ describe('calendar task ranges', () => {
     expect(layout.segments).toHaveLength(2);
     expect(layout.segments[0]).toMatchObject({ taskId: 'full', startColumn: 1, spanDays: 7, continuesAfter: false, isActualEnd: true });
     expect(layout.segments[1]).toMatchObject({ taskId: 'sunday', startColumn: 7, spanDays: 1 });
+  });
+
+  it('keeps only overlapping tasks and clips their segments at the month boundary', () => {
+    const period = { start: parseISO('2026-12-01'), end: parseISO('2026-12-31') };
+    const tasks = [
+      { id: 'november', startDate: '2026-11-30', dueDate: '2026-11-30' },
+      { id: 'carry-in', startDate: '2026-11-30', dueDate: '2026-12-01' },
+      { id: 'carry-out', startDate: '2026-12-31', dueDate: '2027-01-05' },
+      { id: 'january', startDate: '2027-01-01', dueDate: '' },
+    ];
+    expect(getCalendarTasksInPeriod(tasks, period).map(task => task.id)).toEqual(['carry-in', 'carry-out']);
+    expect(buildCalendarWeekLayout(tasks, parseISO('2026-11-30'), 3, period).segments).toMatchObject([
+      { taskId: 'carry-in', startColumn: 2, spanDays: 1, continuesBefore: true, isActualEnd: true },
+    ]);
+    expect(buildCalendarWeekLayout(tasks, parseISO('2026-12-28'), 3, period).segments).toMatchObject([
+      { taskId: 'carry-out', startColumn: 4, spanDays: 1, isActualStart: true, continuesAfter: true },
+    ]);
   });
 
   it('assigns stable non-overlapping lanes and reports hidden ranges by day', () => {

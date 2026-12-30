@@ -1,3 +1,4 @@
+import { getTaskAssigneeIds } from './taskAssignees';
 import type { Task } from '../types';
 import { getTaskDeliveredAt, isTaskCompleted } from './taskCompletion';
 
@@ -48,7 +49,7 @@ export const isCompletedInPeriod = (task: Task, now: Date, days: number) => {
  * rate, speed of accepting work and client rating. Meant for coaching, so it
  * only describes finished work in the chosen period.
  */
-export const computeDeliveryMetrics = (tasks: readonly Task[], now = new Date(), days = 90): DeliveryMetrics => {
+export const computeDeliveryMetrics = (tasks: readonly Task[], now = new Date(), days = 90, personId?: string): DeliveryMetrics => {
   const finished = tasks.filter(task => isCompletedInPeriod(task, now, days));
   let withDueDate = 0;
   let onTime = 0;
@@ -63,7 +64,8 @@ export const computeDeliveryMetrics = (tasks: readonly Task[], now = new Date(),
     }
     const assigned = Date.parse(task.assignedAt || '');
     const accepted = Date.parse(task.workState?.acceptedAt || '');
-    if (Number.isFinite(assigned) && Number.isFinite(accepted) && accepted >= assigned) acceptance.push((accepted - assigned) / (60 * 60 * 1000));
+    // Only the primary assignee owns acceptance. Both receive completion credit.
+    if ((!personId || task.assignedTo === personId) && Number.isFinite(assigned) && Number.isFinite(accepted) && accepted >= assigned) acceptance.push((accepted - assigned) / (60 * 60 * 1000));
     if (task.clientRating) { ratedCount += 1; ratingSum += task.clientRating.stars; }
   }
   const revised = finished.filter(task => task.revisionCount > 0).length;
@@ -89,11 +91,13 @@ export const onTimeRate = (metrics: Pick<DeliveryMetrics, 'withDueDate' | 'onTim
 export const computePersonDeliveryMetrics = (tasks: readonly Task[], now = new Date(), days = 90): PersonDeliveryMetrics[] => {
   const byPerson = new Map<string, Task[]>();
   for (const task of tasks) {
-    if (!task.assignedTo || !isCompletedInPeriod(task, now, days)) continue;
-    byPerson.set(task.assignedTo, [...(byPerson.get(task.assignedTo) || []), task]);
+    if (!isCompletedInPeriod(task, now, days)) continue;
+    for (const id of new Set(getTaskAssigneeIds(task))) {
+      byPerson.set(id, [...(byPerson.get(id) || []), task]);
+    }
   }
   return [...byPerson.entries()]
-    .map(([userId, list]) => ({ userId, ...computeDeliveryMetrics(list, now, days) }))
+    .map(([userId, list]) => ({ userId, ...computeDeliveryMetrics(list, now, days, userId) }))
     .sort((a, b) => b.completed - a.completed || a.userId.localeCompare(b.userId));
 };
 

@@ -13,11 +13,11 @@ const DAYS = 90;
  * rate, rating, revisions and how fast they accept work. It is private to the
  * person and never ranks them against anyone.
  */
-const MyDeliveryRecord: React.FC<{ tasks: readonly Task[] }> = ({ tasks }) => {
+const MyDeliveryRecord: React.FC<{ tasks: readonly Task[]; personId: string }> = ({ tasks, personId }) => {
   const { t } = useI18n();
   const today = useLocalToday();
   const now = React.useMemo(() => new Date(Math.max(Date.now(), today.getTime())), [today]);
-  const metrics = React.useMemo(() => computeDeliveryMetrics(tasks, now, DAYS), [now, tasks]);
+  const metrics = React.useMemo(() => computeDeliveryMetrics(tasks, now, DAYS, personId), [now, personId, tasks]);
   const streak = React.useMemo(() => onTimeStreak(tasks, now), [now, tasks]);
   const rate = onTimeRate(metrics);
 

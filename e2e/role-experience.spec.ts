@@ -344,3 +344,13 @@ test('nobody with late work is shown as available', async ({ page }) => {
   await expect(row('RX Person 4').getByText('Attention', { exact: true })).toBeVisible();
   for (let index = 0; index < 5; index += 1) await expect(row(`RX Person ${index}`).getByText('Available')).toHaveCount(0);
 });
+
+for (const name of ['Boss Koo', 'HOD Demo', 'Staff Demo', 'Account Demo', 'UrbanEats Client Demo']) {
+  test(name + ' keeps the standard Inbox without PM portfolio data', async ({ page }) => {
+    await openAs(page, name);
+    await page.goto('/notifications');
+    await expect(page.getByRole('region', { name: 'Notification center' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Portfolio briefing' })).toHaveCount(0);
+    await expect(page.getByLabel('Internal follow-up note')).toHaveCount(0);
+  });
+}

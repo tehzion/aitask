@@ -1,3 +1,4 @@
+import { isTaskAssignee } from './taskAssignees';
 import { addDays } from 'date-fns/addDays';
 import { endOfMonth } from 'date-fns/endOfMonth';
 import { endOfDay } from 'date-fns/endOfDay';
@@ -246,7 +247,7 @@ export const getManagementAttentionItems = ({
   };
 
   const visibleTasks = userId && persona === 'production'
-    ? tasks.filter(task => task.assignedTo === userId)
+    ? tasks.filter(task => isTaskAssignee(task, userId))
     : userId && persona === 'client'
       ? tasks.filter(task => getClientTaskStage(task) === 'awaiting_review')
       : tasks;
@@ -438,7 +439,7 @@ export const getSharedEmployeeWorkload = (
   .filter(user => user.role !== 'Client' && !user.directoryOnly)
   .map(member => {
     const week = getOperationsPeriod(now);
-    const assigned = tasks.filter(task => task.assignedTo === member.id);
+    const assigned = tasks.filter(task => isTaskAssignee(task, member.id));
     const open = assigned.filter(isTaskOpen);
     const overdue = open.filter(task => isTaskOverdue(task, now));
     // Due this work week, the same window as the Team workload table (gap audit).

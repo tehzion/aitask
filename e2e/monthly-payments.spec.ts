@@ -59,6 +59,7 @@ for (const locale of ['en', 'zh']) test(`monthly payment records and revision de
     useStore.setState({ currentUser: { ...user, isSuperAdmin: false, role: 'Project Manager', permissions: { ...defaultRolePermissions['Project Manager'], viewServicePrices: false, manageClientPlans: false } } });
   });
   await expect(overview.getByRole('button', { name: zh ? '编辑详情' : 'Edit details', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: zh ? '付款记录' : 'Payment records', exact: true })).toHaveCount(0);
   await expect(table.getByText(zh ? '已收总额' : 'Total received', { exact: false })).toHaveCount(0);
   await expect(table.getByRole('button', { name: zh ? '部分付款' : 'Half payment', exact: true })).toHaveCount(0);
 });

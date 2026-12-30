@@ -56,6 +56,13 @@ describe('delivery metrics', () => {
     const metrics = computeDeliveryMetrics([done('a', rated(5)), done('b', rated(4)), done('c', {})], now);
     expect(metrics).toMatchObject({ ratedCount: 2, averageRating: 4.5 });
   });
+  it('counts shared work once overall and credits both people, with primary-only acceptance', () => {
+    const tasks = [done('shared', { assignedTo: 'a', secondaryAssigneeId: 'b', assignedAt: '2026-11-08T12:00:00Z',
+      workState: { acceptedBy: 'a', acceptedAt: '2026-11-08T14:00:00Z' } })];
+    expect(computeDeliveryMetrics(tasks, now).completed).toBe(1);
+    expect(computePersonDeliveryMetrics(tasks, now).map(row => [row.userId, row.completed, row.medianAcceptanceHours]))
+      .toEqual([['a', 1, 2], ['b', 1, undefined]]);
+  });
   it('groups by assignee, busiest first', () => {
     const rows = computePersonDeliveryMetrics([done('1', { assignedTo: 'x' }), done('2', { assignedTo: 'y' }), done('3', { assignedTo: 'y' }), done('4', { assignedTo: '' })], now);
     expect(rows.map(row => [row.userId, row.completed])).toEqual([['y', 2], ['x', 1]]);

@@ -640,3 +640,45 @@ test('each month keeps its own services and price', async ({ page, browser }, te
   expect(total('SC-qa-oct')).toBe('280000');
   await context.close();
 });
+
+test('PM follow-up, full payment and void survive reload on Supabase', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page, 'pm');
+  await page.goto('/clients/CL-qa?tab=services&cycleId=SC-qa-nov');
+  await page.getByRole('button', { name: 'Edit services and price' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit services and price' });
+  await edit.getByLabel('Unit price (MYR)').fill('1500');
+  await edit.getByRole('button', { name: 'Save this month' }).click();
+  await expect(edit).toHaveCount(0);
+  await expectSettled(page);
+
+  const reminders = '/reports?view=billing&billingView=reminders&billingCompany=CL-qa#follow-SC-qa-nov';
+  await page.goto(reminders);
+  const follow = page.getByRole('region', { name: 'Outstanding in selected month' });
+  await follow.getByLabel('Internal follow-up note').fill('QA receipt confirmation');
+  await follow.getByRole('button', { name: 'Mark followed up' }).click();
+  await expect(follow).toContainText('Follow-up saved');
+  await page.reload();
+  await expect(follow).toContainText('QA receipt confirmation');
+  await follow.getByRole('link', { name: 'Payment records' }).click();
+  await page.getByRole('link', { name: 'Manage month payments' }).click();
+  const row = page.locator('#payment-SC-qa-nov');
+  await row.getByRole('button', { name: 'Full payment', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Payment records' });
+  await expect(dialog.getByLabel('Amount (MYR)')).toHaveValue('3000.00');
+  await dialog.getByRole('button', { name: 'Record payment', exact: true }).click();
+  await expect(dialog.getByRole('listitem')).toContainText('3,000.00');
+  await expectSettled(page);
+  await page.reload();
+  await row.getByRole('button', { name: 'Payment records', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Void receipt' }).click();
+  await dialog.getByLabel('Reason for voiding').fill('QA correction');
+  await dialog.locator('form').getByRole('button', { name: 'Void receipt' }).click();
+  await expect(dialog.getByRole('listitem')).toContainText('Voided');
+  await expectSettled(page);
+  await page.goto(reminders);
+  await expect(follow).toContainText('3,000.00');
+  await expect(follow).toContainText('Payment voided');
+  await expect(follow).toContainText('QA receipt confirmation');
+  expect(sql("select count(*) from aitask_entities where entity_type='service_cycle_payment' and data->>'cycleId'='SC-qa-nov' and data->>'voidReason'='QA correction'")).toBe('1');
+});

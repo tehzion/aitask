@@ -63,6 +63,41 @@ test.describe('Calendar overview and navigation', () => {
     await expect(page.getByRole('group', { name: /Sunday calendar task/ })).toBeVisible();
   });
 
+  test('month counters exclude earlier and later work and clip cross-month tasks', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-10T12:00:00'));
+    await signInAs(page, 'Project Manager Demo');
+    await page.goto('/calendar');
+    await page.evaluate(async () => {
+      const { useStore } = await import('/src/store/index.ts');
+      const { tasks, currentUser } = useStore.getState();
+      const base = { ...tasks[0], projectId: undefined, clientId: 'co', clientName: 'Calendar Co', createdBy: currentUser!.id, assignedTo: currentUser!.id, status: 'Pending', isCompleted: false };
+      useStore.setState({ tasks: [
+        { ...base, id: 'old', title: 'November only', startDate: '2026-11-30', dueDate: '2026-11-30' },
+        { ...base, id: 'cross', title: 'Across month boundary', startDate: '2026-11-30', dueDate: '2026-12-02' },
+        { ...base, id: 'now', title: 'December only', startDate: '2026-12-10', dueDate: '' },
+        { ...base, id: 'future', title: 'January only', startDate: '2027-01-01', dueDate: '2027-01-01' },
+      ] });
+    });
+    const total = page.locator('[data-calendar-filter="all"]');
+    const prior = page.locator('[data-calendar-date="2026-11-30"]');
+    const span = page.getByRole('group', { name: /Across month boundary/ });
+    await expect(total).toHaveAttribute('aria-label', 'Overall: 2');
+    await expect(page.getByRole('group', { name: /November only|January only/ })).toHaveCount(0);
+    await expect(span).toHaveCSS('grid-column-start', '2');
+    await expect(page.locator('[data-calendar-filter="overdue"]')).toHaveAttribute('aria-label', 'Overdue: 1');
+    await expect(page.locator('[data-calendar-filter="no-due-date"]')).toHaveAttribute('aria-label', 'No due date: 1');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(prior.locator('[aria-label^="1 task"]')).toHaveCount(0);
+    await prior.getByRole('button', { name: /Select date/ }).click();
+    await expect(total).toHaveAttribute('aria-label', 'Overall: 2');
+    await expect(page.getByRole('link', { name: 'November only', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Next month' }).click();
+    await page.getByRole('button', { name: 'Next month' }).click();
+    await expect(total).toHaveAttribute('aria-label', 'Overall: 1');
+    await expectNoHorizontalOverflow(page, 'Calendar month totals');
+  });
+
   test('PM stays on the chosen person across months, tasks, pages and a refresh', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-11-04T12:00:00'));
     await signInAs(page, 'Project Manager Demo');
@@ -158,6 +193,7 @@ test.describe('Calendar overview and navigation', () => {
 
   test('keeps role-scoped calendar scanning usable across desktop and mobile', async ({ page }) => {
     test.setTimeout(180_000);
+    await page.clock.setFixedTime(new Date('2026-11-04T12:00:00'));
 
     for (const role of [
       { username: 'Boss Koo', heading: 'Team Calendar' },

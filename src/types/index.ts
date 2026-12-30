@@ -441,6 +441,7 @@ export interface Project {
   memberResponsibilities?: Record<string, string>;
   clientName: string;
   projectName: string;
+  isInfluencerProject?: boolean;
   services: ServiceType[];
   startDate: string; // New field for Finance to track
   deadline: string;

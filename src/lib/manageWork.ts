@@ -155,7 +155,7 @@ export const summarizeManageTeam = (
   for (const [userId, list] of byPerson) {
     const person = users.find(user => user.id === userId);
     if (!person || person.role === 'Client') continue;
-    const metrics = computeDeliveryMetrics(list, now, 90);
+    const metrics = computeDeliveryMetrics(list, now, 90, userId);
     const open = list.filter(isTaskOpen);
     if (open.length === 0 && metrics.completed === 0) continue;
     cards.push({

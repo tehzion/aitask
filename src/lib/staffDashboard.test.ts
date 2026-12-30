@@ -16,6 +16,14 @@ const plan = (changes: Partial<ClientServicePlan> = {}): ClientServicePlan => ({
 });
 
 describe('Staff dashboard scoped metrics', () => {
+  it('lists each open deadline once and excludes cancelled or finished work', () => {
+    const list = [task({dueDate:'2026-10-07T16:30:00'}), task({id:'late',dueDate:'2026-10-06'}),
+      task({id:'closed',status:'Completed'}),task({id:'cancelled',status:'Cancelled'})];
+    const metrics = getStaffDashboardMetrics(list, list, [], today);
+    expect(metrics.todayTasks.map(item => item.id)).toEqual(['assigned']);
+    expect(metrics.overdueTasks.map(item => item.id)).toEqual(['late']);
+  });
+
   it('counts accessible predecessors assigned to others without adding their tasks to the queue', () => {
     const assigned = task({ predecessorTaskIds: ['visible-predecessor', 'hidden'] });
     const predecessor = task({ id: 'visible-predecessor', assignedTo: 'other', createdBy: 'staff' });

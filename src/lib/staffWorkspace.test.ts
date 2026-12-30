@@ -128,12 +128,13 @@ describe('HOD oversight', () => {
   it('separates personal assignments from created or reassigned delegation', () => {
     const visible = [
       task({ id: 'mine', assignedTo: 'hod', createdBy: 'pm' }),
+      task({ id: 'shared', assignedTo: 'staff', secondaryAssigneeId: 'hod', createdBy: 'pm' }),
       task({ id: 'created', assignedTo: 'staff', createdBy: 'hod' }),
       task({ id: 'reassigned', assignedTo: 'staff', assignedBy: 'hod', createdBy: 'pm' }),
       task({ id: 'unassigned', assignedTo: '', createdBy: 'hod' }),
       task({ id: 'oversight', assignedTo: 'staff', createdBy: 'pm' }),
     ];
-    expect(getHodScopeTasks(visible, 'hod', 'mine').map(item => item.id)).toEqual(['mine']);
+    expect(getHodScopeTasks(visible, 'hod', 'mine').map(item => item.id)).toEqual(['mine', 'shared']);
     expect(getHodScopeTasks(visible, 'hod', 'delegated').map(item => item.id)).toEqual(['created', 'reassigned']);
     expect(getHodScopeTasks(visible, 'hod', 'department')).toEqual(visible);
     expect(getHodScopeTasks(visible, undefined, 'delegated')).toEqual([]);
