@@ -27,6 +27,7 @@ export function PaymentFollowup({ row, today, feed, editable }: {
   if (!feed.ready) return null;
   return <details ref={panel} open={focus} className="min-w-0 text-sm lg:col-span-3">
     <summary className="cursor-pointer py-2 font-medium text-accent">
+      {history[0]?.promised_on && <span>{t('Promised payment date')} {history[0].promised_on} · </span>}
       {t(label || 'Follow-up history')} {label !== 'Payment voided' && history[0]?.next_date && <> · {t('Next reminder')} {history[0].next_date}</>}
     </summary>
     {editable && <form className="flex flex-wrap items-end gap-3 py-2" onChange={() => { request.current = ''; setStatus(''); }} onSubmit={async event => {

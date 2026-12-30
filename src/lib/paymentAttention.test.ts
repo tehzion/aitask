@@ -12,6 +12,11 @@ describe('internal billing reminders', () => {
     expect(paymentAttention(bill,'2026-12-08',last)).toBe('Payment promise due');
     const queues = billingQueues([bill,{...bill,verified:false,status:'pending'}],'2026-12-08',[last]);
     expect(queues.promise).toEqual([bill]);
+    expect(queues.promisedToday).toEqual([bill]);
+    expect(queues.missed).toEqual([]);
+    expect(billingQueues([bill],'2026-12-09',[last]).missed).toEqual([bill]);
+    const later = {...last,created_at:'2026-12-07',promised_on:'2026-12-12'};
+    expect(billingQueues([bill],'2026-12-09',[{...last,created_at:'2026-12-05'},later]).missed).toEqual([]);
     expect(queues.overdue).toEqual([bill]);
     expect(queues.pending).toHaveLength(1);
     expect(queues.today).toEqual([]);
