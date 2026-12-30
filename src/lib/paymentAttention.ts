@@ -7,6 +7,7 @@ export const contactLabels = {
   uncontacted: 'Not contacted', contacted: 'Contacted', promised: 'Payment promised', disputed: 'Disputed',
 };
 export interface Followup {
+  previous_pic_id?: string;
   pic_id?: string | null;
   contact_made?: boolean;
   contact_status?: keyof typeof contactLabels | null;
@@ -23,6 +24,18 @@ export interface Followup {
   note: string;
 }
 
+// Resolve the current assignment without rewriting the immutable history.
+export function activeAssignments(rows: Followup[], eligible:(member:string, client:string)=>boolean) {
+  const seen = new Set<string>();
+  return [...rows].sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(row=>{
+    const key=JSON.stringify([row.client_id,row.cycle_id]);
+    if (seen.has(key)) return row;
+    seen.add(key);
+    return row.pic_id && !eligible(row.pic_id,row.client_id)
+      ? {...row,previous_pic_id:row.pic_id,pic_id:null} : row;
+  });
+}
+
 export const dayGap = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86400000;
 
 export function paymentAttention(row: BillingRow, today: string, last?: Followup) {
@@ -32,14 +45,14 @@ export function paymentAttention(row: BillingRow, today: string, last?: Followup
   if (last?.promised_on && last.promised_on <= today) return 'Payment promise due';
   if (last?.next_date) return last.next_date > today ? null : 'Follow-up due';
   if (last?.promised_on) return null;
-  if (last && new Date(last.created_at).getTime() >= Date.parse(today + 'T00:00:00+08:00')) return null;
+  if (last && last.contact_made !== false && new Date(last.created_at).getTime() >= Date.parse(today + 'T00:00:00+08:00')) return null;
   const days = dayGap(row.dueDate, today);
   if (days < -3) return null;
   if (days < 0) return 'Due soon';
   if (days === 0) return 'Due today';
   if (days >= 14) return 'Urgent follow-up';
   if (days >= 7) return 'Priority follow-up';
-  if (days >= 3) return 'Payment follow-up';
+  if (days >= 1) return 'Payment follow-up';
   return null;
 }
 
@@ -86,6 +99,7 @@ export function paymentEvents(payments: ServiceCyclePayment[], notes: Followup[]
 }
 
 export const queueLabels = {
+  advance: 'Receipts before invoicing',
   mine: 'My open collections', unassigned: 'Unassigned collections',
   open: 'All open bills', actions: 'Follow up today', forecast: 'Expected in 7 days', missing: 'No follow-up yet',
   unissued: 'Unissued', unmatched: 'Receipts awaiting verification', longOverdue: '31+ days',
@@ -115,6 +129,7 @@ export function billingQueues(rows: BillingRow[], today: string, notes: Followup
   })
     .sort((a,b) => promised(a)!.localeCompare(promised(b)!));
   return {
+    advance: rows.filter(r=>!r.review && r.received>0),
     open: due,
     mine: open.filter(row => !!actor && last(row)?.pic_id === actor),
     unassigned: open.filter(row => !last(row)?.pic_id),

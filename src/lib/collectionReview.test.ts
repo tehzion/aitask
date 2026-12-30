@@ -41,3 +41,24 @@ describe('collection review',()=>{
     expect(review([{...bill,dueDate:'2026-12-01'}]).risks[0].level).toBe('Critical risk');
   });
 });
+
+it('uses PM routing and keeps disputed debt aged without sending reminders',()=>{
+  const due={...bill,dueDate:'2027-01-04'};
+  expect(collectionReview([due],[],[],[],'2027-01-01','pm','pm').daily).toEqual([]);
+  expect(review([due]).daily[0].label).toBe('Due soon');
+  const disputed=review([bill],[{cycle_id:'a',client_id:'c',contact_status:'disputed'} as Followup]);
+  expect(disputed.daily).toEqual([]);
+  expect(disputed.risks[0]).toMatchObject({balance:10000,overdue:10,disputed:1});
+});
+it('separates expired unverified exposure from collectable balances and ignores fully paid months',()=>{
+  const pending={...bill,verified:false,review:undefined,outstanding:0};
+  const run=(row:BillingRow)=>collectionReview([row],[],[{id:'a',planId:'p',clientId:'c'} as ServiceCycle],
+    [{id:'p',clientId:'c',contractEndDate:'2026-12-31'} as ClientServicePlan],'2027-01-01','pm');
+  expect(run(pending)).toMatchObject({expired:[pending],daily:[],forecast:0});
+  expect(run({...pending,received:10000}).expired).toEqual([]);
+});
+it('flags equal receipts without references only within the same client and day',()=>{
+  const r={...settled,receipts:[{...payment,reference:''}]};
+  expect(review([r,{...r,cycleId:'second'}]).exceptions[0].flags).toContain('Check same-day equal receipts');
+  expect(review([r,{...r,clientId:'other'}]).exceptions[0].flags).not.toContain('Check same-day equal receipts');
+});

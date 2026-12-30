@@ -3,9 +3,20 @@ import { registerUiTranslations } from './i18n';
 // Chinese for the pages. chineseCopy.ts imports it, so only people using Chinese
 // download it. Add new page copy here.
 registerUiTranslations({
+  'Service start': '服务开始日期',
+  'Service month': '服务月份',
+  'All service months': '所有服务月份',
+  'Proposed credits do not change the approved balance until verified.': '待核实的减免不影响已批准的余额。',
+  'Refresh renewals': '刷新续约记录',
+  'Check same-day equal receipts': '核对同日同额收款',
+  'Verification coverage': '核账覆盖率',
+  'Verified outstanding': '已核实欠款',
+  'Unissued charges overlap with unverified balances. Only verified balances enter collections.': '未开票和待核实金额有重叠，不能相加。仅已核实的欠款进入催收。',
+  'Expired contracts awaiting review': '合同到期待核对',
+  'Check invoices and receipts before following up.': '请先核对发票和收款，再决定是否催款。',
   'Monthly collection comparison': '月度收款对比',
   'Average days to settle': '平均结清天数',
-  'Days to settle use verified, fully paid invoices issued in each month.': '结清天数按各月开出、已核实且已全额收款的发票计算。',
+  'Settlement days use the last receipt for verified invoices settled after approved credits.': '结清天数按已核账发票扣除批准减免后结清的最后一笔收款日期计算。',
   'Collection review': '收款概览',
   'Expected in 30 days': '未来 30 天预计收款',
   'Expected today': '今日预计收款',

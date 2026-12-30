@@ -22,7 +22,7 @@ describe('internal billing reminders', () => {
     expect(queues.today).toEqual([]);
   });
   it.each([
-    ['01', null], ['02','Due soon'], ['05','Due today'], ['06',null],
+    ['01', null], ['02','Due soon'], ['05','Due today'], ['06','Payment follow-up'],
     ['08','Payment follow-up'], ['12','Priority follow-up'], ['19','Urgent follow-up'],
   ])('uses due date thresholds on December %s', (day, expected) => {
     expect(paymentAttention(row,'2026-12-' + day)).toBe(expected);

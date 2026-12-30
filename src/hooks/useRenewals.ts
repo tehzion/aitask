@@ -32,17 +32,26 @@ export function useRenewals(enabled:boolean) {
           }
         } else rows.push(...JSON.parse(localStorage.getItem(key)||'[]'));
         if (!cancelled) setResult({key,rows});
-      } catch { if (!cancelled) setResult({key,rows:[],failed:true}); }
+      } catch { if (!cancelled) setResult(old=>({key,rows:old?.key===key?old.rows:[],failed:true})); }
     }
     void load();
-    const refresh=()=>reload(n=>n+1);
+    const refresh=()=>{if (!document.hidden) reload(n=>n+1);};
+    const timer=window.setInterval(refresh,45000);
+    document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('online',refresh);
     window.addEventListener('focus',refresh);
-    return ()=>{cancelled=true;window.removeEventListener('focus',refresh);};
+    return ()=>{
+      cancelled=true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange',refresh);
+      window.removeEventListener('online',refresh);
+      window.removeEventListener('focus',refresh);
+    };
   },[key,secure,version]);
   const current=key && result?.key===key ? result : undefined;
   const rows=current?.rows || [];
   async function save(plan:ClientServicePlan,revision:number,stage:Entry['stage'],amount:number|null,reason:string){
-    if (!actor || !current || current.failed) return false;
+    if (!actor || !current || current.failed || actor!==useStore.getState().currentUser?.id) return false;
     const entry={id:crypto.randomUUID(),workspace_id:SECURE_WORKSPACE_ID,actor_id:actor,client_id:plan.clientId,
       plan_id:plan.id,term_end:plan.contractEndDate,revision,stage,expected_minor:amount,reason};
     try {
@@ -58,7 +67,7 @@ export function useRenewals(enabled:boolean) {
     } catch {return false;}
     finally {reload(n=>n+1);}
   }
-  return {rows,ready:!!current && !current.failed,failed:current?.failed,save};
+  return {rows,refresh:()=>reload(n=>n+1),ready:!!current && !current.failed,failed:current?.failed,save};
 }
 export function decided(entries:Entry[],plan:ClientServicePlan) {
   const latest=entries.find(r=>r.plan_id===plan.id && r.client_id===plan.clientId && r.term_end===plan.contractEndDate);

@@ -16,11 +16,14 @@ import { inputBase } from './uiTokens';
 type Feed = ReturnType<typeof useInvoiceReviews>;
 const decisions = { pending: 'Unverified', verified: 'Verified', disputed: 'Disputed', waived: 'Waived' };
 
+const initialDecision = (row: BillingRow) => row.verified || row.status === 'disputed'
+  ? row.review?.decision || 'pending' : 'pending';
+
 function Editor({row,feed,today}: {row: BillingRow;feed: Feed;today: string}) {
   const { t } = useI18n();
   const review = row.review;
   const [baseline, setBaseline] = React.useState(row);
-  const [decision,setDecision] = React.useState<ReviewInput['decision']>('pending');
+  const [decision,setDecision] = React.useState<ReviewInput['decision']>(initialDecision(row));
   const [message,setMessage] = React.useState('');
   const [busy,setBusy] = React.useState(false);
   const [issued,setIssued] = React.useState(review?.issued_on || '');
@@ -37,7 +40,7 @@ function Editor({row,feed,today}: {row: BillingRow;feed: Feed;today: string}) {
     const read = (key: string) => String(fields.get(key) || '').trim();
     const credit = decision === 'waived' ? max : Math.round(Number(read('credit'))*100);
     if (!read('number') || !Number.isSafeInteger(credit) || credit<0 || credit>max ||
-        (decision === 'waived' && !credit) || ((credit || row.credit || decision === 'disputed') && !read('reason'))) {
+        (decision === 'waived' && !credit) || ((credit || review?.credit_minor || decision === 'disputed') && !read('reason'))) {
       setMessage('Check invoice number, credit and reason.');
       return;
     }
@@ -77,13 +80,14 @@ function Editor({row,feed,today}: {row: BillingRow;feed: Feed;today: string}) {
       <label>{t('Verification status')}<select className={inputBase} value={decision} onChange={e=>setDecision(e.target.value as ReviewInput['decision'])}>
         {Object.entries(decisions).map(([value,label])=><option key={value} value={value}>{t(label)}</option>)}
       </select></label>
-      <label>{t('Credit amount (MYR)')}<input className={inputBase} type="number" min="0" max={max/100} step="0.01" name="credit" key={decision==='waived'?'waive':'credit'} readOnly={decision==='waived'} defaultValue={((decision==='waived' ? max : row.credit)/100).toFixed(2)} /></label>
-      <label>{t('Review note or adjustment reason')}<textarea className={inputBase} name="reason" maxLength={1000} /></label>
+      {(decision==='pending' || decision==='disputed') && <p className="text-xs text-muted">{t('Proposed credits do not change the approved balance until verified.')}</p>}
+      <label>{t('Credit amount (MYR)')}<input className={inputBase} type="number" min="0" max={max/100} step="0.01" name="credit" key={decision==='waived'?'waive':'credit'} readOnly={decision==='waived'} defaultValue={((decision==='waived' ? max : review?.gross_minor===row.gross ? Math.min(max,review.credit_minor) : row.credit)/100).toFixed(2)} /></label>
+      <label>{t('Review note or adjustment reason')}<textarea className={inputBase} name="reason" defaultValue={review?.reason} maxLength={1000} /></label>
       {feed.secure && <label className="min-w-0">{t('Invoice file (PDF, PNG, JPG up to 5 MB)')}<input className="block w-full py-2" type="file" accept="application/pdf,image/png,image/jpeg" name="document" onChange={()=>{upload.current='';}} /></label>}
       <Button type="submit" className="self-end">{busy ? t('Saving...') : t('Save review')}</Button>
     </fieldset>
     {message && <p role="status" className="mt-2 font-medium">{t(message)}</p>}
-    {changed && <Button type="button" variant="secondary" onClick={()=>{setBaseline(row);setIssued(review?.issued_on || '');setDecision('pending');request.current='';upload.current='';setMessage('');}}>{t('Reload current invoice')}</Button>}
+    {changed && <Button type="button" variant="secondary" onClick={()=>{setBaseline(row);setIssued(review?.issued_on || '');setDecision(initialDecision(row));request.current='';upload.current='';setMessage('');}}>{t('Reload current invoice')}</Button>}
   </form>;
 }
 

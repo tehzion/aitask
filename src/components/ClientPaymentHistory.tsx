@@ -41,9 +41,9 @@ export default function ClientPaymentHistory({ clientId, cycles, selectedCycleId
         <h2 id="client-payment-history-title" className="font-semibold text-ink">{t('Payment records')}</h2>
         <p className="mt-1 text-sm text-muted">{t('Received')} <strong className="text-ink tabular-nums">{formatMoney(total, 'MYR', locale)}</strong></p>
       </div>
-      <label className={`${fieldLabel} min-w-0 max-w-full`}>{t('Billing month')}
+      <label className={`${fieldLabel} min-w-0 max-w-full`}>{t('Service month')}
         <select className={`${inputBase} mt-1 block max-w-full`} value={selectedCycleId || ''} onChange={event => onSelectCycle(event.target.value || null)}>
-          <option value="">{t('All billing months')}</option>
+          <option value="">{t('All service months')}</option>
           {cycles.map(cycle => {
             const date = parseOptionalDate(cycle.periodStart);
             return <option key={cycle.id} value={cycle.id}>{date ? `${formatLocalizedMonth(date, locale)} · ${dateLabel(cycle.periodStart)}` : t('Not scheduled')}</option>;
@@ -64,7 +64,7 @@ export default function ClientPaymentHistory({ clientId, cycles, selectedCycleId
           <p className="text-sm text-muted">{t('Payment date')} {dateLabel(payment.paymentDate)}</p>
         </div>
         <div className="min-w-0">
-          <Link to={`${companyUrl}?cycleId=${encodeURIComponent(cycle.id)}`} state={location.state} className="inline-block min-h-8 text-sm font-medium text-accent hover:underline">{t('Billing date')} {dateLabel(cycle.periodStart)}</Link>
+          <Link to={`${companyUrl}?cycleId=${encodeURIComponent(cycle.id)}`} state={location.state} className="inline-block min-h-8 text-sm font-medium text-accent hover:underline">{t('Service start')} {dateLabel(cycle.periodStart)}</Link>
           <p className="break-words text-sm text-muted">{t('Recorded by')} <span data-i18n-skip>{memberName(payment.createdBy)}</span></p>
           <p className="break-words text-sm">{payment.method && t(payment.method)} <span data-i18n-skip>{payment.reference}</span></p>
           {payment.proofPath && <BillingEvidence path={payment.proofPath}/>}

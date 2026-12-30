@@ -74,7 +74,7 @@ begin
       and data->>'cycleId'=v_cycle_id and data->>'voidedAt' is null;
     charge:=charge-coalesce((select case when gross_minor=charge then credit_minor else 0 end from public.aitask_invoice_reviews
       where workspace_id=p_workspace_id and cycle_id=v_cycle_id and client_id=v_client_id
-      order by revision desc limit 1),0);
+      and decision in ('verified','waived') order by revision desc limit 1),0);
     if cycle->>'status' not in ('Published','Completed') then raise check_violation using message='Month is not published.'; end if;
     if amount>charge-received then raise check_violation using message='The amount exceeds the remaining balance.'; end if;
     receipt:=jsonb_build_object('id',payment_id,'cycleId',v_cycle_id,'clientId',v_client_id,

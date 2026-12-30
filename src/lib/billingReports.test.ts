@@ -37,7 +37,7 @@ describe('monthly billing reports', () => {
     const review = {...reviews[0],credit_minor:2000,issued_on:'2027-01-02'};
     const read=(changes: Partial<InvoiceReview>)=>getBillingRows([company],[current],[plan],prices,payments,[{...review,...changes}])[0];
     expect(read({})).toMatchObject({billingDate:'2027-01-02',total:10000,received:4000,outstanding:6000});
-    expect(read({decision:'disputed'})).toMatchObject({disputed:6000,outstanding:0});
+    expect(read({decision:'disputed'})).toMatchObject({disputed:8000,outstanding:0});
     expect(read({receipts:{partial:false,voided:false}})).toMatchObject({status:'pending',unverified:6000,outstanding:0});
     expect(read({gross_minor:15000})).toMatchObject({credit:0,unverified:8000,outstanding:0});
     expect(read({decision:'waived',credit_minor:8000})).toMatchObject({status:'waived',received:4000,outstanding:0});
@@ -69,4 +69,13 @@ describe('monthly billing reports', () => {
     const history = getClientPaymentRecords(company.id, [current, paid, foreign], payments);
     expect(history.map(row => row.payment.id)).toEqual(['partial', 'voided', 'paid']);
   });
+});
+
+it('preserves only approved credits through later proposals and drops them for a new price',()=>{
+  const approved={...reviews[0],revision:1,credit_minor:1000};
+  const draft={...approved,revision:2,decision:'pending' as const,credit_minor:8000};
+  const read=(history:InvoiceReview[])=>getBillingRows([company],[current],[plan],prices,payments,history)[0];
+  expect(read([draft])).toMatchObject({credit:0,unverified:8000});
+  expect(read([draft,approved])).toMatchObject({credit:1000,unverified:7000});
+  expect(read([draft,{...approved,gross_minor:20000}]).credit).toBe(0);
 });

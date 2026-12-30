@@ -1,5 +1,8 @@
-import type { Followup } from '../lib/paymentAttention';
-import { useEffect, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { canOpenServiceClient, canViewServicePrices, canAccessPath } from '../lib/access';
+import { isMemberInDepartment } from '../lib/departments';
+import { activeAssignments, type Followup } from '../lib/paymentAttention';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { SECURE_WORKSPACE_ID } from '../lib/secureWorkspaceIds';
 import { supabase } from '../lib/supabaseClient';
@@ -45,6 +48,21 @@ export function usePaymentFollowups(enabled: boolean) {
     };
   }, [key, secure]);
 
+  const scope=useStore(useShallow(s=>({users:s.users,roles:s.rolePermissions,clients:s.clients,projects:s.projects,tasks:s.tasks})));
+  const collectors=useMemo(()=> {
+    const clients=new Map(scope.clients.map(c=>[c.id,c.clientName]));
+    const candidates=scope.users.filter(u=>!u.directoryOnly && u.hasLogin!==false && !u.isSuperAdmin &&
+      (u.role==='Project Manager' || (u.role==='Staff' && u.customRoleId!=='builtin-hod' && isMemberInDepartment(u,'Account & Finance'))) &&
+      canViewServicePrices(u,scope.roles) && canAccessPath(u,'/reports',scope.roles));
+    const cache=new Map<string,typeof candidates>();
+    return (id:string)=>{
+      if (!cache.has(id)) cache.set(id,candidates.filter(u=>canOpenServiceClient(u,clients.get(id)||'',scope.tasks,scope.roles,scope.clients,scope.projects,id)));
+      return cache.get(id)!;
+    };
+  },[scope]);
+  const rows=useMemo(()=>activeAssignments(result?.key===key ? result.rows : [],
+    (member,id)=>collectors(id).some(u=>u.id===member)),[result,key,collectors]);
+
   async function save(id: string, clientId: string, cycleId: string, note: string, nextDate: string, promise: string, changes: Pick<Followup, 'pic_id' | 'contact_status' | 'clear_pic' | 'clear_promise' | 'clear_reminder'>) {
     if (!actor || !key || actor !== useStore.getState().currentUser?.id) return false;
     const entry = { ...changes, id, client_id: clientId, cycle_id: cycleId, note: note.trim(), promised_on: promise || null, next_date: nextDate || null, actor_id: actor };
@@ -71,5 +89,5 @@ export function usePaymentFollowups(enabled: boolean) {
       return true;
     } catch { return false; }
   }
-  return { rows: result?.key === key ? result.rows : [], failed: result?.key === key && result.failed, ready: result?.key === key && !result.failed, save };
+  return { rows, collectors, failed: result?.key === key && result.failed, ready: result?.key === key && !result.failed, save };
 }

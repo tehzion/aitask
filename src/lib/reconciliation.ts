@@ -25,10 +25,12 @@ export function receiptSet(receipts: ServiceCyclePayment[]): Record<string, bool
 }
 
 export function reconciliation(client: string, cycle: string, gross: number, receipts: ServiceCyclePayment[], history: InvoiceReview[]) {
-  const review = history.filter(r => r.client_id === client && r.cycle_id === cycle)
-    .sort((a,b) => b.revision - a.revision)[0];
+  const revisions = history.filter(r => r.client_id === client && r.cycle_id === cycle)
+    .sort((a,b) => b.revision - a.revision);
+  const review = revisions[0];
+  const approved = revisions.find(r => r.decision === 'verified' || r.decision === 'waived');
   const samePrice = review?.gross_minor === gross;
-  const credit = samePrice ? review.credit_minor : 0;
+  const credit = approved?.gross_minor === gross ? approved.credit_minor : 0;
   const current = samePrice && Object.keys(review.receipts).length === receipts.length &&
     receipts.every(r => review.receipts[r.id] === Boolean(r.voidedAt));
   const decision = current ? review.decision : 'pending';

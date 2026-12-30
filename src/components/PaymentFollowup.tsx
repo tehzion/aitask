@@ -1,11 +1,8 @@
-import { useShallow } from 'zustand/react/shallow';
 import React from 'react';
 import { useLocation } from 'react-router-dom';
 import type { usePaymentFollowups } from '../hooks/usePaymentFollowups';
 import { useStore } from '../store';
 import type { BillingRow } from '../lib/billingReports';
-import { canOpenServiceClient } from '../lib/access';
-import { isMemberInDepartment } from '../lib/departments';
 import { contactLabels, paymentAttention, type Followup } from '../lib/paymentAttention';
 import { useI18n } from './I18nProvider';
 import { Button } from './ui';
@@ -21,17 +18,14 @@ export function PaymentFollowup({ row, today, feed, editable }: {
     if (focus && feed.ready) panel.current?.scrollIntoView({block: 'center'});
   }, [focus, feed.ready]);
   const { t } = useI18n();
-  const {users,tasks,clients,projects,rolePermissions} = useStore(useShallow(s=>({
-    users:s.users, tasks:s.tasks, clients:s.clients, projects:s.projects, rolePermissions:s.rolePermissions,
-  })));
+  const users=useStore(s=>s.users);
   const [saving, setSaving] = React.useState(false);
   const [status, setStatus] = React.useState('');
   const request = React.useRef('');
   const history = feed.rows.filter(item => item.cycle_id === row.cycleId && item.client_id === row.clientId);
   const last = history[0];
   const contact = history.find(item => item.contact_made);
-  const eligible = users.filter(u => !u.directoryOnly && u.hasLogin !== false && !u.isSuperAdmin &&
-    ((u.role === 'Project Manager' && canOpenServiceClient(u,row.clientName,tasks,rolePermissions,clients,projects,row.clientId)) || (u.role === 'Staff' && u.customRoleId !== 'builtin-hod' && isMemberInDepartment(u,'Account & Finance'))));
+  const eligible = feed.collectors(row.clientId);
   const member = (id: string) => users.find(u=>u.id===id)?.name || t('Unavailable member');
   const label = paymentAttention(row, today, history[0]);
   if (!feed.ready) return null;
@@ -89,7 +83,7 @@ export function PaymentFollowup({ row, today, feed, editable }: {
     <ol>{history.map(item => <li key={item.id} className="break-words border-t border-line py-2">
       <span data-i18n-skip>{users.find(u => u.id === item.actor_id)?.name || item.actor_id} · {new Date(item.created_at).toLocaleString()} · {item.note}</span>
       {item.contact_made && <> · {t('Client contact')}</>}
-      {item.pic_id && <> · {t('Collection PIC')} {member(item.pic_id)}</>}
+      {(item.previous_pic_id || item.pic_id) && <> · {t('Collection PIC')} {member((item.previous_pic_id || item.pic_id)!)}</>}
       {item.contact_status && <> · {t(contactLabels[item.contact_status])}</>}
       {item.clear_pic && <> · {t('Unassigned')}</>}
       {item.clear_promise && <> · {t('Promise cancelled')}</>}
