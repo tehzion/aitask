@@ -1,5 +1,6 @@
 import type { ServiceCyclePayment } from '../types';
 
+import { getBillingToday } from './monthlyRecords';
 import type { BillingRow } from './billingReports';
 
 export const contactLabels = {
@@ -57,6 +58,15 @@ export function collectionAlert(row: BillingRow, today: string, last: Followup |
   return action;
 }
 
+export function alertDate(row: BillingRow, label: ReturnType<typeof collectionAlert>, last?: Followup) {
+  if (label === 'Payment promise due' && last?.promised_on) return last.promised_on;
+  if (label === 'Follow-up due' && last?.next_date) return last.next_date;
+  if (label === 'Payment voided' && row.lastVoid && Number.isFinite(Date.parse(row.lastVoid))) {
+    return getBillingToday(new Date(row.lastVoid));
+  }
+  return row.dueDate || row.billingDate;
+}
+
 export function reminderLink(row: BillingRow) {
   return '/reports?view=billing&billingView=reminders&billingMonth=' + row.billingDate.slice(0,7)
     + '&billingCompany=' + encodeURIComponent(row.clientId) + '#follow-' + encodeURIComponent(row.cycleId);
@@ -76,11 +86,16 @@ export function paymentEvents(payments: ServiceCyclePayment[], notes: Followup[]
 }
 
 export const queueLabels = {
+  mine: 'My open collections', unassigned: 'Unassigned collections',
   open: 'All open bills', actions: 'Follow up today', forecast: 'Expected in 7 days', missing: 'No follow-up yet',
   unissued: 'Unissued', unmatched: 'Receipts awaiting verification', longOverdue: '31+ days',
   all: 'All periods', pending: 'Unverified', disputed: 'Disputed', today: 'Due today',
   overdue: 'Overdue', promise: 'Payment promise due', promisedToday: 'Promised today', missed: 'Past promise date', activity: 'Receipts and voids',
 };
+
+export const queuesNeedingFollowups = new Set<keyof typeof queueLabels>([
+  'mine', 'unassigned', 'missing', 'actions', 'forecast', 'promise', 'promisedToday', 'missed', 'disputed',
+]);
 
 export function billingQueues(rows: BillingRow[], today: string, notes: Followup[], actor = '') {
   const latest = new Map<string, Followup>();
@@ -101,6 +116,8 @@ export function billingQueues(rows: BillingRow[], today: string, notes: Followup
     .sort((a,b) => promised(a)!.localeCompare(promised(b)!));
   return {
     open: due,
+    mine: open.filter(row => !!actor && last(row)?.pic_id === actor),
+    unassigned: open.filter(row => !last(row)?.pic_id),
     actions: open.filter(row => collectionAlert(row,today,last(row),'finance',actor)),
     forecast: open.filter(row => {
       const days = dayGap(today, promised(row) || row.dueDate!);

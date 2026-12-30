@@ -1,5 +1,5 @@
 import { useInvoiceReviews } from '../hooks/useInvoiceReviews';
-import { billingQueues, queueLabels, collectionAlert, reminderLink } from '../lib/paymentAttention';
+import { billingQueues, queuesNeedingFollowups, queueLabels, alertDate, collectionAlert, reminderLink } from '../lib/paymentAttention';
 import { usePaymentFollowups } from '../hooks/usePaymentFollowups';
 import { getTodayInputDate } from '../lib/utils';
 import { Link } from 'react-router-dom';
@@ -32,16 +32,16 @@ export function FinanceBriefing({inbox = false}: {inbox?:boolean}) {
   const reminders = rows.flatMap(row=>{
     const last = notes.rows.find(n=>n.cycle_id===row.cycleId && n.client_id===row.clientId);
     const label = collectionAlert(row,today,last,audience,s.user?.id || '');
-    return label ? [{row,label}] : [];
-  }).sort((a,b)=>a.row.dueDate!.localeCompare(b.row.dueDate!));
+    return label ? [{row,label,date:alertDate(row,label,last)}] : [];
+  }).sort((a,b)=>a.date.localeCompare(b.date));
   if (inbox) {
     if (!notes.ready) return <p role="status">{t(notes.failed?'Follow-up history unavailable':'Loading...')}</p>;
     if (!reminders.length) return null;
     return <details className="mb-4 rounded-control border border-line p-4">
       <summary className="cursor-pointer font-semibold">{t('Payment reminders')} · {reminders.length}</summary>
-      {reminders.map(({row,label})=><Link className="flex flex-wrap justify-between gap-2 border-t border-line py-3 text-sm hover:underline" to={reminderLink(row)} key={row.cycleId}>
+      {reminders.map(({row,label,date})=><Link className="flex flex-wrap justify-between gap-2 border-t border-line py-3 text-sm hover:underline" to={reminderLink(row)} key={row.cycleId}>
         <span>{t(label)} · <span data-i18n-skip>{row.clientName} · {row.review?.invoice_no}</span></span>
-        <span>{row.dueDate} · {money(row.outstanding)}</span>
+        <span>{date} · {money(row.outstanding)}</span>
       </Link>)}
     </details>;
   }
@@ -60,10 +60,10 @@ export function FinanceBriefing({inbox = false}: {inbox?:boolean}) {
       </Link>)}
     </div>
     <div className="mt-3 grid gap-2 sm:grid-cols-3">
-      {(['actions','forecast','today','promisedToday','missed','longOverdue','unissued','unmatched','pending','disputed','overdue','activity'] as const).map(key=>
+      {(['mine','unassigned','missing','actions','forecast','today','promisedToday','missed','longOverdue','unissued','unmatched','pending','disputed','overdue','activity'] as const).map(key=>
         <Link className="rounded-control border border-line p-3 text-sm hover:underline" key={key} to={report+'&billingView=reconciliation&billingQueue='+key}>
-          {t(queueLabels[key])} · {['actions','forecast','promisedToday','missed','disputed'].includes(key) && !notes.ready ? '—' : queues[key].length}
-          {key==='forecast' && notes.ready && <strong className="block">{money(getBillingTotals(queues.forecast).outstanding)}</strong>}
+          {t(queueLabels[key])} · {queuesNeedingFollowups.has(key) && !notes.ready ? '—' : queues[key].length}
+          {['forecast','mine','unassigned'].includes(key) && notes.ready && <strong className="block">{money(getBillingTotals(queues[key]).outstanding)}</strong>}
         </Link>)}
     </div>
     <p className="mt-2 text-xs text-muted">{t('Forecast uses the latest promise or invoice due date, including today.')}</p>

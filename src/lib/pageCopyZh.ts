@@ -34,6 +34,8 @@ registerUiTranslations({
   'Critical collection': '催款已逾期至少 30 天',
   'Receipts awaiting verification': '已收款待核实',
   'Forecast uses the latest promise or invoice due date, including today.': '按最新承诺付款日或发票到期日预计收款，含今天。',
+  'My open collections': '我负责的待收款',
+  'Unassigned collections': '待分配收款',
   'Expected in 7 days': '未来七天预计收款',
   'Top outstanding clients': '欠款最高的客户',
   'Net invoiced': '已开票净额',
