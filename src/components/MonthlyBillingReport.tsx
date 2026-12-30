@@ -38,7 +38,7 @@ const BillingRows = ({ invoices, rows, empty, feed, today, editable, reminder = 
       const cycleId = encodeURIComponent(row.cycleId);
       const billingDate = parseOptionalDate(row.billingDate);
       const periodEnd = parseOptionalDate(row.periodEnd);
-      return <li key={row.cycleId} className="grid gap-3 py-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_auto] lg:items-start">
+      return <li id={'invoice-'+cycleId} key={row.cycleId} className="grid gap-3 py-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_auto] lg:items-start">
         <div className="min-w-0">
           <Link className="inline-block min-h-8 break-words font-semibold text-accent hover:underline focus-visible:outline-accent" to={`${companyUrl}?cycleId=${cycleId}`} state={returnState} data-i18n-skip>{row.clientName}</Link>
           <p className="break-words text-sm text-muted">{row.packageName ? <span data-i18n-skip>{row.packageName}</span> : t('Package unavailable')}</p>
@@ -120,10 +120,13 @@ export default function MonthlyBillingReport() {
   const feed = usePaymentFollowups(view !== 'invoices' && !!showHistory);
   const { hash } = useLocation();
   React.useEffect(() => {
+    if (view==='reconciliation' && invoices.ready && hash.startsWith('#invoice-')) {
+      document.getElementById(hash.slice(1))?.scrollIntoView({block:'center'});
+    }
     if (view === 'reminders' && hash === '#older-reminders-title') {
       document.getElementById('older-reminders-title')?.scrollIntoView({ block: 'center' });
     }
-  }, [view, hash, feed.ready]);
+  }, [view, hash, feed.ready, invoices.ready]);
   const followupProps = showHistory ? { feed, editable: canRecordPayments(currentUser, rolePermissions) || canVerifyPayments(currentUser,rolePermissions) } : {};
   const users = useStore(state=>state.users);
   const fixedOwner = ['mine','unassigned'].includes(searchParams.get('billingQueue') || '');
@@ -204,7 +207,7 @@ export default function MonthlyBillingReport() {
 
     {view !== 'reminders' && !(view === 'reconciliation' && waitingForNotes) &&
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span>{t('Matching records')} · {filtered.length} · {t('Matching balance')} {money(getBillingTotals(filtered).outstanding)}</span>
+        <span>{t('Matching records')} · {filtered.length} · {t('Matching balance')} {money(getBillingTotals(filtered).outstanding)}{view==='reconciliation' && queue==='advance' && <> · {t('Receipts before invoicing')} {money(getBillingTotals(filtered).unissuedReceived)}</>}</span>
         <Button variant="secondary" disabled={!filtered.length} onClick={download}>{t('Export filtered CSV')}</Button>
       </div>}
     {view === 'reconciliation' && <div role="tabpanel" id="billing-views-panel-reconciliation" aria-labelledby="billing-views-tab-reconciliation">

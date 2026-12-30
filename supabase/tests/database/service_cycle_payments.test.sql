@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(69);
+select plan(73);
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000b901','authenticated','authenticated','payment-test@aitask.local','',now(),'{}','{}',now(),now()),
 ('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000b902','authenticated','authenticated','payment-client@aitask.local','',now(),'{}','{}',now(),now()),
@@ -169,10 +169,16 @@ select is((select count(*)::int from public.aitask_plan_renewals),0,'Finance can
 set local role authenticated;
 select is(pg_temp.review('{"cycle_id":"finance-cycle"}',gen_random_uuid())->>'code','DUPLICATE','unique invoice number by workspace');
 select is(pg_temp.review('{"cycle_id":"finance-cycle","invoice_no":"INV-002","credit_minor":540,"reason":"credit note"}',gen_random_uuid())->>'actor_id','payment-staff','finance can reconcile without plan rights');
+select is(pg_temp.review('{"cycle_id":"finance-cycle","invoice_no":"INV-002","revision":2,"decision":"pending","credit_minor":9540,"reason":"proposal"}',gen_random_uuid())->>'decision','pending','draft credit retained for review');
+reset role;
+select is(private.aitask_cycle_payment_status('payment-test','finance-cycle'),'unpaid','pending credit cannot settle');
+set local role authenticated;
+select is(pg_temp.review('{"cycle_id":"finance-cycle","invoice_no":"INV-002","revision":3,"decision":"disputed","credit_minor":0,"reason":"review"}',gen_random_uuid())->>'decision','disputed','disputed revision saved');
 select is(pg_temp.pay(9001,cycle=>'finance-cycle')->>'code','VALIDATION','payment respects credits');
 select is(pg_temp.pay(9000,cycle=>'finance-cycle')->>'ok','true','finance can collect without plan management');
-select is(pg_temp.review('{"cycle_id":"finance-cycle","invoice_no":"INV-002","revision":2}',gen_random_uuid())->>'code','CONFLICT','stale receipt set is refused');
+select is(pg_temp.review('{"cycle_id":"finance-cycle","invoice_no":"INV-002","revision":4}',gen_random_uuid())->>'code','CONFLICT','stale receipt set is refused');
 reset role;
 select is(private.aitask_cycle_payment_status('payment-test','finance-cycle'),'settled','credits settle a balance without claiming full cash payment');
+select is((select count(*)::int from public.aitask_invoice_reviews where cycle_id='finance-cycle'),3,'all decisions retained');
 select * from finish();
 rollback;

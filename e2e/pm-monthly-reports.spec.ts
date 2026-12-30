@@ -111,7 +111,7 @@ test('PM reports reconcile billed months and receipts within the portfolio on de
   await expect(history).toContainText('500.00');
   await expect(history).toContainText('250.00');
   await expect(history).toContainText('Voided');
-  await expect(history.getByRole('combobox', { name: 'Billing month' })).toHaveValue('billing-dec');
+  await expect(history.getByRole('combobox', { name: 'Service month' })).toHaveValue('billing-dec');
 
   await history.getByRole('link', { name: 'Manage month payments' }).click();
   const paymentRow = page.locator('#payment-billing-dec');
@@ -411,4 +411,60 @@ test('PM tracks a renewal across reload and closes the reminder only for that te
     useStore.setState({clientPlans:useStore.getState().clientPlans.map(p=>({...p,contractEndDate:'2026-12-29'}))});
   });
   await expect(briefing).toContainText('Ends within 14 days');
+});
+
+test('Preserve verification on a terms-only save on a verified invoice', async({page})=>{
+  await seedPortfolio(page,true);
+  await page.goto('/reports?view=billing&billingMonth=2026-12&billingCompany=billing-co');
+  await page.locator('summary').filter({hasText:'Invoice and reconciliation · billing-dec'}).click();
+  await expect(page.getByLabel('Verification status')).toHaveValue('verified');
+  await page.getByLabel('Payment terms').fill('14 days');
+  await page.getByRole('button',{name:'Save review'}).click();
+  await expect(page.getByText('Invoice review saved')).toBeVisible();
+  await page.reload();
+  await page.locator('summary').filter({hasText:'Invoice and reconciliation · billing-dec'}).click();
+  await expect(page.getByLabel('Payment terms')).toHaveValue('14 days');
+  await expect(page.getByLabel('Verification status')).toHaveValue('verified');
+});
+
+test('Unissued months show coverage, separate expired exposure and link to advance receipts',async({page})=>{
+  await seedPortfolio(page);
+  await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    const state=useStore.getState();
+    localStorage.setItem(JSON.stringify(['aitask_invoice_reviews',false,state.currentUser!.id]),'[]');
+    useStore.setState({clientPlans:state.clientPlans.map(p=>({...p,contractEndDate:'2026-12-01'}))});
+  });
+  await page.goto('/manage');
+  const review=page.getByRole('region',{name:'Collection review'});
+  await expect(review.getByText(/Verification coverage/)).toContainText('0/2');
+  await expect(review.getByText(/Expired contracts awaiting review/)).toContainText('2,700.00');
+  await expect(review.getByText(/Verified outstanding/)).toContainText('0.00');
+  await review.getByRole('link',{name:/Receipts before invoicing/}).click();
+  await expect(page.getByText(/Matching records/)).toContainText('500.00');
+});
+
+test('Renewal refresh keeps the draft and blocks overwriting another decision', async({page})=>{
+  await seedPortfolio(page);
+  await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    useStore.setState({clientPlans:useStore.getState().clientPlans.map(p=>({...p,contractEndDate:'2026-12-22'}))});
+  });
+  await page.goto('/manage');
+  await page.getByText(/Renewal tracker/).click();
+  await page.locator('summary').filter({hasText:'Creator package'}).click();
+  await page.getByText('Update renewal').click();
+  await page.getByLabel('Expected renewal value (MYR)').fill('999.99');
+  await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    const actor=useStore.getState().currentUser!.id;
+    localStorage.setItem(JSON.stringify(['aitask_plan_renewals',false,actor]),JSON.stringify([{
+      id:'new',actor_id:'boss',plan_id:'billing-plan',client_id:'billing-co',term_end:'2026-12-22',
+      stage:'renewed',revision:1,expected_minor:100000,created_at:new Date().toISOString()
+    }]));
+  });
+  await page.getByRole('button',{name:'Refresh renewals'}).click();
+  await expect(page.getByText('Check the latest renewal history before retrying.')).toBeVisible();
+  await expect(page.getByLabel('Expected renewal value (MYR)')).toHaveValue('999.99');
+  await expect(page.getByText('Save renewal')).toBeDisabled();
 });

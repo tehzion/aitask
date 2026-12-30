@@ -28,7 +28,7 @@ AS $function$
   select case
     when price.total > 0 and received.amount >= price.total then 'paid'
     when price.total > 0 and received.amount + coalesce((select case when gross_minor=price.total then credit_minor else 0 end
-      from public.aitask_invoice_reviews where workspace_id=p_workspace_id and cycle_id=p_cycle_id order by revision desc limit 1),0)>=price.total then 'settled'
+      from public.aitask_invoice_reviews where workspace_id=p_workspace_id and cycle_id=p_cycle_id and decision in ('verified','waived') order by revision desc limit 1),0)>=price.total then 'settled'
     when received.amount <= 0 then 'unpaid'
     else 'partial'
   end

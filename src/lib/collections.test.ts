@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
 import type { BillingRow } from './billingReports';
 import { clientStatement, statementTable } from './clientStatement';
-import { alertDate,billingQueues,collectionAlert,type Followup } from './paymentAttention';
+import { activeAssignments,alertDate,billingQueues,collectionAlert,type Followup } from './paymentAttention';
 
 const bill = {clientId:'c',cycleId:'j',dueDate:'2027-01-01',billingDate:'2026-12-26',verified:true,review:{invoice_no:'INV',issued_on:'2026-12-26'},
   periodStart:'2026-12-01',periodEnd:'2026-12-31',gross:20000,credit:2000,received:5000,total:18000,outstanding:13000,unverified:0,disputed:0,status:'partial',receipts:[]} as unknown as BillingRow;
@@ -57,4 +57,15 @@ describe('collection priorities',()=>{
     expect(Object.fromEntries(statement.metrics)).toMatchObject({'Net invoiced':18000,'Credits and waivers':2000,'Total received':5000,Outstanding:13000,Overdue:13000});
     expect(statementTable(statement,s=>s)[1].slice(-7)).toEqual(['200.00','20.00','180.00','50.00','130.00','0.00','0.00']);
   });
+});
+
+it('keeps assignments and internal notes actionable and routes orphan promises back to Finance',()=>{
+  const today='2027-01-01';
+  const assigned={...note,created_at:today,contact_made:false,promised_on:null};
+  expect(collectionAlert(bill,today,assigned,'finance','fin')).toBe('Due today');
+  const rows=activeAssignments([assigned,{...note,created_at:'2027-01-02'}],()=>false);
+  expect(rows[0]).toMatchObject({pic_id:null,previous_pic_id:'fin'});
+  expect(rows[1].pic_id).toBe('fin');
+  expect(billingQueues([bill],'2027-01-04',rows,'other').unassigned).toEqual([bill]);
+  expect(collectionAlert(bill,'2027-01-04',rows[0],'finance','other')).toBe('Payment promise due');
 });
