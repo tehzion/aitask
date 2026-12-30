@@ -1,3 +1,5 @@
+import { billingExport } from './billingExport';
+import { serializeCsv } from './csv';
 import { describe, expect, it } from 'vitest';
 import type { ClientProfile, ClientServicePlan, ServiceCycle, ServiceCyclePayment, ServicePricingSnapshot } from '../types';
 import { getBillingGroups, getBillingReminders, getBillingRows, getBillingTotals, getClientPaymentRecords } from './billingReports';
@@ -39,6 +41,15 @@ describe('monthly billing reports', () => {
     expect(read({receipts:{partial:false,voided:false}})).toMatchObject({status:'pending',unverified:6000,outstanding:0});
     expect(read({gross_minor:15000})).toMatchObject({credit:0,unverified:8000,outstanding:0});
     expect(read({decision:'waived',credit_minor:8000})).toMatchObject({status:'waived',received:4000,outstanding:0});
+  });
+  it('exports only the selection, separates cash from credits and escapes spreadsheet formulas',()=>{
+    const [bill] = getBillingRows([{...company,clientName:'=SUM(1,2)'}],[current],[plan],prices,payments,[{...reviews[0],credit_minor:2000}]);
+    const table = billingExport([bill],'2026-12-15', s=>s);
+    expect(table).toHaveLength(2);
+    expect(table[1].slice(-8)).toEqual([14,'120.00','20.00','100.00','40.00','60.00','0.00','0.00']);
+    expect(serializeCsv(table)).toContain(`"'=SUM(1,2)"`);
+    const pending = getBillingRows([company],[current],[plan],prices,payments);
+    expect(billingExport(pending,'2026-12-15',s=>s)[1].slice(-8)).toEqual(['','120.00','0.00','120.00','40.00','0.00','80.00','0.00']);
   });
   it('retains each month’s saved price and counts only valid receipts from that company and cycle', () => {
     expect(rows()).toMatchObject([

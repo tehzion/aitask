@@ -279,3 +279,33 @@ test('Finance sees scoped balances only with price access and keeps read-only fo
   await expect(page.getByRole('option',{name:'Foreign Billing Co'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Mark followed up',includeHidden:true})).toHaveCount(0);
 });
+
+test('PM exports only visible invoices and filtered overdue balances', async ({page})=>{
+  await seedPortfolio(page);
+  await page.goto('/reports?view=billing&billingMonth=2026-12');
+  const exportButton = page.getByRole('button',{name:'Export filtered CSV'});
+  async function download() {
+    const event = page.waitForEvent('download');
+    await exportButton.click();
+    const file = await event;
+    const {readFile} = await import('node:fs/promises');
+    const csv = await readFile(await file.path(),'utf8');
+    expect(csv).not.toContain('Foreign Billing Co');
+    expect(csv.trim().split('\n')).toHaveLength(2);
+    return csv;
+  }
+  const current = await download();
+  expect(current).toContain('2026-12-01');
+  expect(current).toContain('"500.00","1500.00"');
+  await page.getByRole('tab',{name:'Reconciliation',exact:true}).click();
+  await page.getByRole('combobox',{name:/All periods/}).selectOption('overdue');
+  const age = page.getByRole('combobox',{name:'Days overdue'});
+  await age.selectOption({label:'31+ days'});
+  const older = await download();
+  expect(older).toContain('2026-11-01');
+  expect(older).toContain('"1200.00"');
+  await age.selectOption({label:'1–7 days'});
+  await expect(exportButton).toBeDisabled();
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});

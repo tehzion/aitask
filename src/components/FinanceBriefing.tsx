@@ -42,9 +42,9 @@ export function FinanceBriefing() {
       </Link>)}
     </div>
     <div className="mt-3 grid gap-2 sm:grid-cols-3">
-      {(['pending','disputed','today','overdue','promise','activity'] as const).map(key=>
+      {(['pending','disputed','today','overdue','promisedToday','missed','activity'] as const).map(key=>
         <Link className="rounded-control border border-line p-3 text-sm hover:underline" key={key} to={report+'&billingView=reconciliation&billingQueue='+key}>
-          {t(queueLabels[key])} · {key==='promise' && !notes.ready ? '—' : queues[key].length}
+          {t(queueLabels[key])} · {(key==='promisedToday' || key==='missed') && !notes.ready ? '—' : queues[key].length}
         </Link>)}
     </div>
     {notes.failed && <p role="alert">{t('Follow-up history unavailable')}</p>}

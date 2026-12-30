@@ -1,6 +1,10 @@
 import { useInvoiceReviews } from '../hooks/useInvoiceReviews';
 import { InvoiceReviewPanel } from './InvoiceReviewPanel';
 import { billingQueues, queueLabels } from '../lib/paymentAttention';
+import { ageBands, bandFor } from '../lib/bossFinance';
+import { dayGap } from '../lib/paymentAttention';
+import { billingExport } from '../lib/billingExport';
+import { createCsvBlob } from '../lib/csv';
 import React from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
@@ -124,6 +128,19 @@ export default function MonthlyBillingReport() {
   const queues = billingQueues(companyRows,billingToday,feed.rows);
   const requested = searchParams.get('billingQueue') || 'pending';
   const queue = Object.keys(queueLabels).includes(requested) ? requested as keyof typeof queueLabels : 'pending';
+  const age = Number(searchParams.get('billingAge'));
+  const band = queue === 'overdue' && Number.isInteger(age) && age > 0 && age < ageBands.length ? age : 0;
+  const queueRows = band ? queues.overdue.filter(row => bandFor(dayGap(row.dueDate!, billingToday)) === band) : queues[queue];
+  const waitingForNotes = ['promise','promisedToday','missed'].includes(queue) && !feed.ready;
+  const filtered = view === 'invoices' ? invoiceRows : queueRows;
+  const download = () => {
+    const href = URL.createObjectURL(createCsvBlob(billingExport(filtered, billingToday, t)));
+    const link = document.createElement('a');
+    link.href = href;
+    link.download = view === 'invoices' ? 'invoices-' + month + '.csv' : 'collections-' + queue + '-' + billingToday + '.csv';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(href), 30000);
+  };
   if (!invoices.ready) return <p role="status">{t(invoices.failed ? 'Invoice reviews unavailable' : 'Loading...')}</p>;
   const reminders = getBillingReminders(companyRows, month, billingToday);
   const money = (amount: number) => formatMoney(amount, 'MYR', locale);
@@ -137,11 +154,17 @@ export default function MonthlyBillingReport() {
       </div>
       <div className="flex min-w-0 flex-wrap items-end gap-3">
         {view === 'reconciliation' ? <label className={fieldLabel}>{t('All periods')}
-          <select className={inputBase} value={queue} onChange={e=>changeFilters({billingQueue:e.target.value})}>
+          <select className={inputBase} value={queue} onChange={e=>changeFilters({billingQueue:e.target.value,billingAge:null})}>
             {Object.entries(queueLabels).map(([key,label])=><option key={key} value={key}>{t(label)}</option>)}
           </select>
         </label> : <label className={fieldLabel}>{t('Billing month')}
           <input type="month" className={`${inputBase} mt-1 block`} value={month} onChange={event => changeFilters({ billingMonth: event.target.value || null, billingPackage: null })} />
+        </label>}
+        {view === 'reconciliation' && queue === 'overdue' && <label className={fieldLabel}>{t('Days overdue')}
+          <select className={inputBase} value={band} onChange={e => changeFilters({billingAge:e.target.value})}>
+            <option value="0">{t('All overdue')}</option>
+            {ageBands.slice(1).map((label,i)=><option key={label} value={i+1}>{t(label)}</option>)}
+          </select>
         </label>}
         <label className={`${fieldLabel} min-w-0 max-w-full`}>{t('Company')}
           <select className={`${inputBase} mt-1 block max-w-full`} value={companyId} onChange={event => changeFilters({ billingCompany: event.target.value || null, billingPackage: null })}>
@@ -159,10 +182,15 @@ export default function MonthlyBillingReport() {
       { id: 'reminders', label: t('Payment reminders') },
     ]} />
 
+    {view !== 'reminders' && !(view === 'reconciliation' && waitingForNotes) &&
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span>{t('Matching records')} · {filtered.length} · {t('Matching balance')} {money(getBillingTotals(filtered).outstanding)}</span>
+        <Button variant="secondary" disabled={!filtered.length} onClick={download}>{t('Export filtered CSV')}</Button>
+      </div>}
     {view === 'reconciliation' && <div role="tabpanel" id="billing-views-panel-reconciliation" aria-labelledby="billing-views-tab-reconciliation">
       {feed.failed && <p role="alert">{t('Follow-up history unavailable')}</p>}
-      {queue==='promise' && !feed.ready ? <p role="status">{t(feed.failed || !showHistory ? 'Follow-up history unavailable' : 'Loading...')}</p> :
-        <BillingRows invoices={invoices} today={billingToday} rows={queues[queue]} {...followupProps} empty={t('No matching records.')} />}
+      {waitingForNotes ? <p role="status">{t(feed.failed || !showHistory ? 'Follow-up history unavailable' : 'Loading...')}</p> :
+        <BillingRows invoices={invoices} today={billingToday} rows={queueRows} {...followupProps} empty={t('No matching records.')} />}
     </div>}
     {view === 'invoices' && <div id="billing-views-panel-invoices" role="tabpanel" aria-labelledby="billing-views-tab-invoices" className="space-y-5">
       <section aria-labelledby="invoice-summary-title" className="space-y-3">

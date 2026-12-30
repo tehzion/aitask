@@ -47,21 +47,33 @@ export function paymentEvents(payments: ServiceCyclePayment[], notes: Followup[]
 
 export const queueLabels = {
   all: 'All periods', pending: 'Unverified', disputed: 'Disputed', today: 'Due today',
-  overdue: 'Overdue', promise: 'Payment promise due', activity: 'Receipts and voids',
+  overdue: 'Overdue', promise: 'Payment promise due', promisedToday: 'Promised today', missed: 'Past promise date', activity: 'Receipts and voids',
 };
 
 export function billingQueues(rows: BillingRow[], today: string, notes: Followup[]) {
+  const latest = new Map<string, Followup>();
+  const key = (client: string, cycle: string) => JSON.stringify([client, cycle]);
+  for (const note of notes) {
+    const id = key(note.client_id, note.cycle_id);
+    const previous = latest.get(id);
+    if (!previous || Date.parse(note.created_at) > Date.parse(previous.created_at)) latest.set(id, note);
+  }
+  const promised = (row: BillingRow) => latest.get(key(row.clientId, row.cycleId))?.promised_on;
   const due = rows.filter(r => r.verified && r.outstanding > 0 && r.dueDate);
+  const promise = due.filter(row => {
+    const date = promised(row);
+    return !!date && date <= today;
+  })
+    .sort((a,b) => promised(a)!.localeCompare(promised(b)!));
   return {
     all: rows,
     pending: rows.filter(r => r.status === 'pending'),
     disputed: rows.filter(r => r.status === 'disputed'),
     today: due.filter(r => r.dueDate === today),
     overdue: due.filter(r => r.dueDate! < today).sort((a,b)=>a.dueDate!.localeCompare(b.dueDate!)),
-    promise: due.filter(r => {
-      const date = notes.find(n => n.cycle_id === r.cycleId && n.client_id === r.clientId)?.promised_on;
-      return date && date <= today;
-    }),
+    promise,
+    promisedToday: promise.filter(row => promised(row) === today),
+    missed: promise.filter(row => promised(row)! < today),
     activity: rows.filter(r => r.receipts.length).sort((a,b)=>latestReceipt(b)-latestReceipt(a)),
   };
 }
