@@ -30,7 +30,11 @@ export function MonthControl({cycles,tasks,today}:{cycles:ServiceCycle[];tasks:T
     const frame=requestAnimationFrame(()=>root.current?.scrollIntoView({block:'center'}));
     return ()=>cancelAnimationFrame(frame);
   },[selected]);
-  const selectMonth=(id:string,status=filter)=>setParams(p=>{
+  // A second selection can arrive before router navigation commits.
+  const pendingFilter=useRef(filter);
+  useEffect(()=>{pendingFilter.current=filter;},[filter,selected]);
+  const selectMonth=(id:string,status=pendingFilter.current)=>setParams(p=>{
+    pendingFilter.current=status;
     p.set('closingStatus',status);
     if(id) p.set('closingMonth',id); else p.delete('closingMonth');
     return p;
