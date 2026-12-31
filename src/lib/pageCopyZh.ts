@@ -3,6 +3,8 @@ import { registerUiTranslations } from './i18n';
 // Chinese for the pages. chineseCopy.ts imports it, so only people using Chinese
 // download it. Add new page copy here.
 registerUiTranslations({
+  'Existing invoice, skipped': '已有发票，跳过',
+  'Refresh decision history': '刷新决定记录',
   'New clients require a recorded client start date.': '新增客户仅统计已填写客户开始日期的记录。',
   'Export the filtered queue, complete the invoice fields and preview one row per service month. Use YYYY-MM-DD and MYR. Preview only until confirmed.': '导出筛选结果，补齐发票资料后预览，每个服务月一行。日期用年-月-日，金额用马币。确认后才会写入。',
   'Received MYR is read-only. Enter additional cash under New receipt MYR with date and reference. Include a reason for credits.': '原已收金额为只读。新增收款请填写新增收款栏、日期和参考号。抵扣须填写原因。',

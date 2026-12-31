@@ -82,7 +82,7 @@ export function FinanceCentre({rows,coverage,selection,today}:{rows:BillingRow[]
             <div className="min-w-0"><span data-i18n-skip>#{item.index} · {item.company} · {item.start} · {item.no} · {item.date} → {item.end}</span>
               <p>{t('Gross charge')} {item.gross} · {t('Received')} {item.paid}</p>
               <p>{t('New cash')} {item.cash||'—'} · {item.paymentDate} · {item.reference} · {t('Credit')} {item.credit||'—'} · {item.reason}</p>
-              <strong>{item.issues.length?item.issues.map(v=>t(v)).join(' · '):t('Ready for manual review')}</strong>
+              <strong>{item.issues.length?item.issues.map(v=>t(v)).join(' · '):t(item.input?'Ready for manual review':'Existing invoice, skipped')}</strong>
             </div>
             {item.row && <Link className="underline" to={'/reports?view=billing&billingView=reconciliation&billingQueue=all&billingCompany='+encodeURIComponent(item.row.clientId)+'#invoice-'+encodeURIComponent(item.row.cycleId)}>{t('Open billing record')}</Link>}
           </li>)}

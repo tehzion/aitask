@@ -664,7 +664,7 @@ test('Phase 8 PM follows up, checks data quality and records month decisions',as
   await page.goto('/reports?view=operations');
   const report=page.locator('#reports-panel-operations');
   await report.getByText(/Data quality ·/).click();
-  await expect(report.getByText('Missing client start date')).toBeVisible();
+  await expect(report.getByRole('cell',{name:'Missing client start date'})).toBeVisible();
   await expect(report).not.toContainText('Foreign Billing Co');
   await report.getByText(/Renewal tracker ·/).click();
   await report.locator('summary').filter({hasText:'Creator package'}).click();

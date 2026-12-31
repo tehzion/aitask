@@ -89,9 +89,12 @@ function Decisions({cycle,busy,setBusy}:{cycle:ServiceCycle;busy:boolean;setBusy
     void read();
     return ()=>{cancelled=true;};
   },[cycle.id,key,secure,refresh]);
-  const allowed=(a:Action)=>a==='close'?closeable:a==='reopen'?cycle.status==='Completed':true;
+  const latest=(id:string)=>history?.find(r=>r.details.item===id && r.details.action!=='reopen')?.details.action;
+  const eligible=(id:string)=>action!=='restore' || (!!latest(id) && latest(id)!=='restore');
+  const allowed=(a:Action)=>a==='close'?closeable:a==='reopen'?cycle.status==='Completed':
+    a==='restore'?items.some(d=>latest(d.id) && latest(d.id)!=='restore'):true;
   const valid=history && action!=='' && allowed(action) && !!reason.trim() &&
-    (action==='close' || (selected && (action!=='reopen'||selected.status==='Delivered')));
+    (action==='close' || (selected && eligible(selected.id) && (action!=='reopen'||selected.status==='Delivered')));
   async function save(){
     if(!valid || busy || lock.current) return;
     const session=captureWorkspaceSession();
@@ -126,12 +129,13 @@ function Decisions({cycle,busy,setBusy}:{cycle:ServiceCycle;busy:boolean;setBusy
     </select></label>
     {action!=='' && <>
       {action!=='close' && <label>{t('Select delivery')}<select className={inputBase} disabled={busy} value={item} onChange={e=>select(e.target.value)}>
-        <option value="">—</option>{items.filter(d=>action!=='reopen'||d.status==='Delivered').map(d=><option key={d.id} value={d.id}>{d.title} · {d.sequence} · {t(d.status)}</option>)}
+        <option value="">—</option>{items.filter(d=>eligible(d.id) && (action!=='reopen'||d.status==='Delivered')).map(d=><option key={d.id} value={d.id}>{d.title} · {d.sequence} · {t(d.status)}{latest(d.id) && latest(d.id)!=='restore'?' · '+t(labels[latest(d.id)!]):''}</option>)}
       </select></label>}
       <label>{t('Decision reason')}<textarea className={inputBase} maxLength={500} disabled={busy} value={reason} onChange={e=>change(e.target.value)}/></label>
       <Button disabled={!valid || busy} onClick={()=>void save()}>{t('Confirm decision')}</Button>
     </>}
     {error && <p role="alert">{t('Check access and reload the latest records before retrying.')} <button disabled={busy} className="underline" onClick={()=>{setHistory(undefined);setError(false);reload(n=>n+1);if(secure)void s.pullBackendNow({force:true,silent:true});}}>{t('Refresh')}</button></p>}
+    {history && <button className="justify-self-start underline" disabled={busy} onClick={()=>{choose('');change('');select('');setHistory(undefined);reload(n=>n+1);}}>{t('Refresh decision history')}</button>}
     {history?.map(r=><p className="break-words border-t border-line pt-2" key={r.id}>{t(labels[r.details.action])} · {items.find(d=>d.id===r.details.item)?.title || r.details.item} · {r.details.reason} · {s.users.find(u=>u.id===r.actor_id)?.name||t('Unavailable member')} · {new Date(r.created_at).toLocaleString()}</p>)}
   </div>;
 }
