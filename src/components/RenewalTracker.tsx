@@ -1,6 +1,6 @@
 import { stages, type Entry, type useRenewals } from '../hooks/useRenewals';
-import { Link } from 'react-router-dom';
-import { useState } from 'react';
+import { Link,useSearchParams } from 'react-router-dom';
+import { useState,useEffect,useRef } from 'react';
 import { useStore } from '../store';
 import { dayGap } from '../lib/paymentAttention';
 import { formatMoney } from '../lib/serviceManagement';
@@ -12,8 +12,29 @@ type Feed=ReturnType<typeof useRenewals>;
 
 export function RenewalTracker({feed,plans,today,horizon=30}:{feed:Feed;plans:ClientServicePlan[];today:string;horizon?:30|90}) {
   const {t}=useI18n();
-  const [filter,setFilter]=useState('');
-  const [owner,setOwner]=useState('');
+  const [params,setParams]=useSearchParams();
+  const target=horizon===90?params.get('renewalPlan'):null;
+  const queue=horizon===90?params.get('renewalQueue'):null;
+  const filter=queue||'';
+  const box=useRef<HTMLDetailsElement>(null);
+  const setFilter=(value:string)=>setParams(p=>{
+    p.delete('renewalPlan');p.set('renewalQueue',value);return p;
+  },{replace:true,preventScrollReset:true});
+  useEffect(()=>{
+    const root=box.current;
+    if(!root || (target===null && queue===null)) return;
+    root.open=true;
+    const row=root.querySelector<HTMLDetailsElement>('details[data-target]');
+    if(row) row.open=true;
+    const id=requestAnimationFrame(()=>(row||root).scrollIntoView({block:'center'}));
+    return ()=>cancelAnimationFrame(id);
+  },[feed.ready,target,queue]);
+  const owner=horizon===90?params.get('renewalOwner')||'':'';
+  const setOwner=(id:string)=>setParams(p=>{
+    p.delete('renewalPlan');p.set('renewalQueue',filter);
+    if(id) p.set('renewalOwner',id); else p.delete('renewalOwner');
+    return p;
+  },{replace:true,preventScrollReset:true});
   const users=useStore(s=>s.users);
   const listed=plans.filter(p=>p.status==='Active' && p.contractEndDate && dayGap(today,p.contractEndDate)<=horizon)
     .sort((a,b)=>a.contractEndDate!.localeCompare(b.contractEndDate!));
@@ -23,11 +44,12 @@ export function RenewalTracker({feed,plans,today,horizon=30}:{feed:Feed;plans:Cl
   const matches=visible.filter(p=>{
     const entry=feed.rows.find(r=>r.plan_id===p.id && r.client_id===p.clientId && r.term_end===p.contractEndDate);
     if(owner && owner!==entry?.pic_id) return false;
+    if(filter==='ending') return p.status==='Active' && p.contractEndDate && p.contractEndDate>=today && dayGap(today,p.contractEndDate)<=30 && (!entry || !['renewed','declined'].includes(entry.stage));
     if(filter==='due') return p.status==='Active' && entry?.next_date && entry.next_date<=today;
     if(filter==='expired') return p.status==='Active' && p.contractEndDate && p.contractEndDate<today;
     return !filter || filter===p.status || entry?.stage===filter;
   });
-  return <details className="min-w-0 break-words text-sm">
+  return <details ref={box} className="min-w-0 break-words text-sm">
     <summary className="cursor-pointer py-3 font-semibold">{t('Renewal tracker')} · {visible.length}</summary>
     {feed.failed && <p role="alert">{t('Renewal history unavailable')}</p>}
     <button type="button" className="min-h-11 text-accent" onClick={feed.refresh}>{t('Refresh renewals')}</button>
@@ -35,21 +57,22 @@ export function RenewalTracker({feed,plans,today,horizon=30}:{feed:Feed;plans:Cl
     {horizon===90 && <div className="flex flex-wrap items-end gap-3 py-2">
       <label>{t('Contract filter')}<select className={inputBase} value={filter} onChange={e=>setFilter(e.target.value)}>
         <option value="">{t('All')}</option>
-        {Object.entries({due:'Follow-up due',expired:'Expired',...stages,...Object.fromEntries(visible.map(p=>[p.status,p.status]))}).map(([id,name])=><option key={id} value={id}>{t(name)}</option>)}
+        {Object.entries({ending:'Ending within 30 days',due:'Follow-up due',expired:'Expired',...stages,...Object.fromEntries(visible.map(p=>[p.status,p.status]))}).map(([id,name])=><option key={id} value={id}>{t(name)}</option>)}
       </select></label>
       <label>{t('Filter by owner')}<select className={inputBase} value={owner} onChange={e=>setOwner(e.target.value)}><option value="">{t('All')}</option>
         {users.filter(u=>feed.rows.some(r=>r.pic_id===u.id)).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}
       </select></label>
       <span>{matches.length}/{visible.length}</span>
     </div>}
+    {(!matches.length || (target && !matches.some(p=>p.id===target))) && <p role="status">{t('No matching records.')}</p>}
     {matches.map(plan=>{
       const entries=feed.rows.filter(r=>r.plan_id===plan.id && r.client_id===plan.clientId);
-      return <RenewalRow today={today} key={JSON.stringify([plan.id,plan.contractEndDate])} plan={plan} entries={entries} save={feed.save} ready={feed.ready}/>;
+      return <RenewalRow targeted={plan.id===target} today={today} key={JSON.stringify([plan.id,plan.contractEndDate])} plan={plan} entries={entries} save={feed.save} ready={feed.ready}/>;
     })}
   </details>;
 }
 
-function RenewalRow({plan,entries,save,ready,today}:{today:string;ready:boolean;plan:ClientServicePlan;entries:Entry[];save:Feed['save']}) {
+function RenewalRow({plan,entries,save,ready,today,targeted}:{targeted:boolean;today:string;ready:boolean;plan:ClientServicePlan;entries:Entry[];save:Feed['save']}) {
   const {t,locale}=useI18n();
   const users=useStore(s=>s.users);
   const last=entries.find(r=>r.term_end===plan.contractEndDate);
@@ -58,12 +81,12 @@ function RenewalRow({plan,entries,save,ready,today}:{today:string;ready:boolean;
   const [busy,setBusy]=useState(false);
   const [failed,setFailed]=useState(false);
   const stale=draft && draft.revision!==next;
-  return <details className="border-t border-line py-2">
+  return <details data-target={targeted||undefined} className="border-t border-line py-2">
     <summary className="cursor-pointer py-2"><span data-i18n-skip>{plan.clientName} · {plan.name} · {plan.contractEndDate}</span> · {t(plan.status)} · {t(last?stages[last.stage]:'Not started')}
       {last?.pic_id && <span> · {users.find(u=>u.id===last.pic_id)?.name || t('Unavailable member')}</span>}
       {plan.status==='Active' && last?.next_date && <strong> · {t(last.next_date<=today?'Follow-up due':'Next follow-up')} {last.next_date}</strong>}
     </summary>
-    <Link className="block py-2 underline" to={'/clients/'+encodeURIComponent(plan.clientId)}>{t('Open plan settings')}</Link>
+    <Link className="block py-2 underline" to={'/clients/'+encodeURIComponent(plan.clientId)+'?settingsPlan='+encodeURIComponent(plan.id)}>{t(plan.status==='Active'||plan.status==='Paused'?'Open plan settings':'Open company')}</Link>
     {entries.map(entry=><p key={entry.id} className="py-1">
       {entry.pic_id && <span>{users.find(u=>u.id===entry.pic_id)?.name || t('Unavailable member')} · </span>}{entry.next_date && <span>{t('Next follow-up')} {entry.next_date} · </span>}
       {entry.term_end} · {t(stages[entry.stage])} · {entry.expected_minor===null?'':formatMoney(entry.expected_minor,'MYR',locale)}

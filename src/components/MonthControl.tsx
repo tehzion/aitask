@@ -1,5 +1,5 @@
 import { useEffect,useRef,useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link,useSearchParams } from 'react-router-dom';
 import type { ServiceCycle,Task } from '../types';
 import { useStore } from '../store';
 import { supabase } from '../lib/supabaseClient';
@@ -19,8 +19,14 @@ const table='aitask_month_actions';
 export function MonthControl({cycles,tasks,today}:{cycles:ServiceCycle[];tasks:Task[];today:string}){
   const {t}=useI18n();
   const s=useStore();
-  const [filter,setFilter]=useState('');
-  const [selected,setSelected]=useState('');
+  const [params,setParams]=useSearchParams();
+  const filter=params.get('closingStatus')||'';
+  const selected=params.get('closingMonth')||'';
+  const selectMonth=(id:string,status=filter)=>setParams(p=>{
+    p.set('closingStatus',status);
+    if(id) p.set('closingMonth',id); else p.delete('closingMonth');
+    return p;
+  },{replace:true,preventScrollReset:true});
   const [busy,setBusy]=useState(false);
   const progress=packageProgress(cycles,s.deliverables,tasks,'');
   const gaps=new Set(progress.filter(r=>r.gap).map(r=>r.cycle.id));
@@ -28,13 +34,13 @@ export function MonthControl({cycles,tasks,today}:{cycles:ServiceCycle[];tasks:T
     filter===c.status || getMonthHousekeeping(c,s.deliverables,today).kind===filter))).sort((a,b)=>b.periodStart.localeCompare(a.periodStart));
   const cycle=list.find(c=>c.id===selected);
   const carried=new Set(tasks.filter(task=>task.serviceCycleId===selected && task.carriedFromCycleId && task.status!=='Cancelled').map(task=>task.id));
-  return <details className={cardBase+' min-w-0 p-4 text-sm'}>
+  return <details open={params.has('closingStatus')} className={cardBase+' min-w-0 p-4 text-sm'}>
     <summary className="cursor-pointer font-semibold">{t('Month closing centre')} · {list.length}</summary>
     <div className="my-3 grid gap-3 md:grid-cols-2">
-      <label>{t('Month status')}<select className={inputBase} disabled={busy} value={filter} onChange={e=>{setSelected('');setFilter(e.target.value);}}>
+      <label>{t('Month status')}<select className={inputBase} disabled={busy} value={filter} onChange={e=>{selectMonth('',e.target.value);}}>
         {Object.entries({'':'All','never-published':'Past drafts',overdue:'Overdue','ready-to-close':'Ready to close',Completed:'Completed',gap:'Quantity gap'}).map(([id,name])=><option key={id} value={id}>{t(name)}</option>)}
       </select></label>
-      <label>{t('Choose service month')}<select className={inputBase} disabled={busy} value={selected} onChange={e=>setSelected(e.target.value)}>
+      <label>{t('Choose service month')}<select className={inputBase} disabled={busy} value={selected} onChange={e=>selectMonth(e.target.value)}>
         <option value="">—</option>{list.map(c=><option key={c.id} value={c.id}>{c.clientName} · {c.periodStart} · {t(c.status)} · {c.id.slice(-6)}</option>)}
       </select></label>
     </div>

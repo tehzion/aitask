@@ -78,7 +78,7 @@ export default function BossFinance({renewals}:{renewals:ReturnType<typeof useRe
   const alerts = [
     ...queue.filter(item => feed.ready && item.days >= 14 && item.last?.contact_status !== 'disputed').map(({row,days}) => ({ label: days>30?'31+ days':days===30?'Critical collection':'Urgent follow-up', name: row.clientName, date: row.dueDate!, value: money(row.outstanding), to: invoice(row) })),
     ...s.plans.filter(plan => clients.has(plan.clientId) && plan.status === 'Active' && plan.contractEndDate && dayGap(today,plan.contractEndDate) <= 30 && !decided(renewals.rows,plan))
-      .map(plan => ({ label: plan.contractEndDate! < today ? 'Contract expired' : 'Renewal risk', name: plan.clientName, date: plan.contractEndDate!, value: plan.name, to: company(plan.clientId) })),
+      .map(plan => ({ label: plan.contractEndDate! < today ? 'Contract expired' : 'Renewal risk', name: plan.clientName, date: plan.contractEndDate!, value: plan.name, to: '/reports?view=operations&renewalPlan='+encodeURIComponent(plan.id) })),
     ...s.tasks.filter(task => isTaskOverdue(task,now) && dayGap(task.dueDate.slice(0,10),today) >= 7)
       .map(task => ({ label: 'Task late by 7+ days', name: task.clientName, date: task.dueDate.slice(0,10), value: task.title, to: '/tasks?taskId=' + encodeURIComponent(task.id) })),
     ...getOverdueDeliverables(s.deliverables,s.cycles,now,s.tasks).map(item => ({
