@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link,useSearchParams } from 'react-router-dom';
 import type { Task } from '../types';
 import { useStore } from '../store';
 import { useBillingToday } from '../hooks/useBillingToday';
@@ -63,7 +63,10 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
   const ready=finance && invoices.ready && notes.ready && renewals.ready;
   const now=useBillingToday();
   const today=getTodayInputDate(now);
-  const [month,setMonth]=useState(today.slice(0,7));
+  const [params,setParams]=useSearchParams();
+  const requested=params.get('operationsMonth')||'';
+  const month=/^\d{4}-(0[1-9]|1[012])$/.test(requested)?requested:today.slice(0,7);
+  const setMonth=(value:string)=>setParams(prev=>{prev.set('operationsMonth',value);return prev;},{replace:true,preventScrollReset:true});
   const [capacity,setCapacity]=useState(40);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(false);
@@ -110,7 +113,7 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
   if(portfolio) monthly.push({
     title:t('Package delivery'),labels:['Company','Service start','Service item','Purchased','Delivered','Waiting Approval','Planned','In progress or ready','Remaining','Quantity gap'].map(v=>t(v)),
     data:packages.map(p=>[p.cycle.clientName,p.cycle.periodStart,p.service.name,p.total,p.delivered,p.reviewing,p.planned,p.total-p.gap-p.delivered-p.reviewing-p.planned,p.remaining,p.gap].map(String)),
-    links:packages.map(p=>link(p.cycle.clientId)),
+    links:packages.map(p=>link(p.cycle.clientId)+'?cycleId='+encodeURIComponent(p.cycle.id)),
     hint:t('Current progress for service months starting in this period. Gap is purchased quantity minus created items.')
   });
   if(finance && renewals.ready) monthly.push({
@@ -153,7 +156,7 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
   },{
     title:t('Renewal pipeline'),labels:['Company','Plan','Contract end','Days','Status','Expected amount'].map(v=>t(v)),
     data:upcoming.map(p=>[p.plan.clientName,p.plan.name,p.plan.contractEndDate!,String(p.days),t(p.entry?stages[p.entry.stage]:'Pending'),p.pending && p.entry?.expected_minor!=null?money(p.entry.expected_minor):'—']),
-    links:upcoming.map(p=>link(p.plan.clientId))
+    links:upcoming.map(p=>'/reports?view=operations&operationsMonth='+month+'&renewalPlan='+encodeURIComponent(p.plan.id))
   });
   if(portfolio){
     const issues:{record:string;issue:string;id:string;to:string}[]=[];
@@ -252,6 +255,6 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
     </div>
     {live.map(g=><Breakdown key={g.title} {...g}/>)}
     {portfolio && canManageServiceCycles(user,s.rolePermissions) && <MonthControl cycles={cycles} tasks={tasks} today={today}/>}
-    {finance && <RenewalTracker feed={renewals} plans={plans} today={today} horizon={90}/>}
+    {finance && <RenewalTracker key={JSON.stringify([params.get('renewalPlan'),params.get('renewalQueue')])} feed={renewals} plans={plans} today={today} horizon={90}/>}
   </div>;
 }

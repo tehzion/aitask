@@ -688,3 +688,61 @@ test('Phase 8 PM follows up, checks data quality and records month decisions',as
   await expect(report.getByText(/Reopen delivery and month · Post A/)).toBeVisible();
   await expect(report.getByLabel('Choose service month').locator('option:checked')).toContainText('Published');
 });
+
+for(const width of [390,1366]) test('Click audit PM renewal and historical delivery '+width,async({page})=>{
+  await page.setViewportSize({width,height:844});
+  await seedPortfolio(page);
+  await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    const s=useStore.getState();
+    useStore.setState({clientPlans:s.clientPlans.map(p=>({...p,contractEndDate:'2026-12-22'})),
+      serviceCycles:s.serviceCycles.map(c=>({...c,serviceItems:[{id:'post',name:'Post',quantity:1,unitPriceMinor:100}]}))});
+    localStorage.setItem(JSON.stringify(['aitask_plan_renewals',false,s.currentUser.id]),JSON.stringify([{id:'follow',actor_id:s.currentUser.id,revision:1,client_id:'billing-co',plan_id:'billing-plan',term_end:'2026-12-22',stage:'review',next_date:'2026-12-14',expected_minor:null,created_at:'2026-12-10'}]));
+  });
+  await page.goto('/notifications');
+  await page.getByText(/Needs follow-up/).first().click();
+  await page.getByRole('link',{name:/Follow-up due.*Creator package|Creator package.*Follow-up due/}).first().click();
+  await expect(page.getByText('Update renewal')).toBeInViewport();
+  await page.getByText('Open plan settings').click();
+  await expect(page.getByText('Plan settings',{exact:true})).toBeInViewport();
+  await expect(page.getByRole('button',{name:'Edit plan',exact:true})).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText('Update renewal')).toBeVisible();
+  await page.getByLabel('Report month').fill('2026-11');
+  await page.getByText(/Package delivery ·/).click();
+  await page.getByRole('row').filter({hasText:'2026-11-01'}).getByRole('link').click();
+  await expect(page).toHaveURL(/clients\/billing-co\?cycleId=billing-nov/);
+  await expect(page.getByRole('region',{name:'Monthly company record'}).getByRole('combobox')).toHaveValue('billing-nov');
+  await page.goBack();
+  await expect(page.getByLabel('Report month')).toHaveValue('2026-11');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('Click audit Boss queues, month closing return and invoice destination',async({page})=>{
+  await seedPortfolio(page,true);
+  await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    const s=useStore.getState();
+    useStore.setState({clientPlans:s.clientPlans.map(p=>({...p,contractEndDate:'2026-12-20'}))});
+    localStorage.removeItem(JSON.stringify(['aitask_invoice_reviews',false,s.currentUser.id]));
+  });
+  await page.goto('/notifications');
+  await page.getByRole('link',{name:/Ending within 30 days · 1/}).click();
+  await expect(page.getByLabel('Contract filter')).toHaveValue('ending');
+  await expect(page.locator('summary').filter({hasText:'Creator package'})).toBeVisible();
+  await page.goBack();
+  await page.getByRole('link',{name:/Follow-up due · 0/}).click();
+  await expect(page.getByLabel('Contract filter')).toHaveValue('due');
+  await expect(page.locator('summary').filter({hasText:'Creator package'})).toHaveCount(0);
+  await page.getByText(/Month closing centre/).click();
+  await page.getByLabel('Month status').selectOption('Completed');
+  await page.getByLabel('Choose service month').selectOption('billing-nov');
+  await page.getByText('Open deliveries, carry forward and add-ons').click();
+  await expect(page.getByRole('region',{name:'Monthly company record'}).getByRole('combobox')).toHaveValue('billing-nov');
+  await page.goBack();
+  await expect(page.getByLabel('Choose service month')).toHaveValue('billing-nov');
+  await expect(page.getByLabel('Month status')).toHaveValue('Completed');
+  await page.getByText(/Data quality ·/).click();
+  await page.getByRole('row').filter({hasText:'Unverified billing record'}).getByRole('link',{name:/PM Billing Co · 2026-11-01/}).click();
+  await expect(page.locator('#invoice-billing-nov')).toBeInViewport();
+});

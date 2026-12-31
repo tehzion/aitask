@@ -100,9 +100,9 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
       if (!plan.contractEndDate) continue;
       if (decided(renewalRows,plan)) continue;
       const next=renewalRows.find(r=>r.plan_id===plan.id && r.client_id===plan.clientId && r.term_end===plan.contractEndDate)?.next_date;
-      if(next && next<=today) actions.push({...base,label:'Follow-up due',date:next,link:'/reports?view=operations'});
+      if(next && next<=today) actions.push({...base,label:'Follow-up due',date:next,link:'/reports?view=operations&renewalPlan='+encodeURIComponent(plan.id)});
       const days = dayGap(today, plan.contractEndDate);
-      if (days <= 30) actions.push({ ...base, label: days < 0 ? 'Contract expired' : days <= 7 ? 'Ends within 7 days' : days <= 14 ? 'Ends within 14 days' : 'Ends within 30 days', date: plan.contractEndDate });
+      if (days <= 30) actions.push({ ...base, label: days < 0 ? 'Contract expired' : days <= 7 ? 'Ends within 7 days' : days <= 14 ? 'Ends within 14 days' : 'Ends within 30 days', date: plan.contractEndDate,link:finance?'/reports?view=operations&renewalPlan='+encodeURIComponent(plan.id):base.link });
     }
     for (const cycle of s.cycles) {
       if (!names.has(cycle.clientId)) continue;

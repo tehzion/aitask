@@ -3,6 +3,7 @@ import { registerUiTranslations } from './i18n';
 // Chinese for the pages. chineseCopy.ts imports it, so only people using Chinese
 // download it. Add new page copy here.
 registerUiTranslations({
+  'Open company': '打开公司',
   'Existing invoice, skipped': '已有发票，跳过',
   'Refresh decision history': '刷新决定记录',
   'New clients require a recorded client start date.': '新增客户仅统计已填写客户开始日期的记录。',

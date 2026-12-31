@@ -1125,7 +1125,7 @@ const OperationsClientWorkspace = () => {
                         {item.oneOff && canEditPlans && monthOpenForAddons && <button type="button" disabled={serviceSaving} onClick={() => void removeAddon(item)} className="text-xs font-medium text-accent underline disabled:opacity-50">{t("Remove")}</button>}
                       </p>
                       <p className="mt-1 text-sm text-muted">
-                        <span data-i18n-skip>{item.platforms.join(", ") || t("No platform")}</span> ·{" "}
+                        <span data-i18n-skip>{item.platforms?.join(", ") || t("No platform")}</span> ·{" "}
                         {item.quantity} <span data-i18n-skip>{item.unit}</span>
                       </p>
                       {item.workflow && (
@@ -1165,7 +1165,7 @@ const OperationsClientWorkspace = () => {
                 </div>
               </div>
             )}
-            {((canEditPlanDates && activeOrPausedPlan && !historicalDatePlan) || (canEditPlans && activePlan) || (canManagePlans && activeOrPausedPlan?.status === "Active")) && <Fold title={t('Plan settings')} className="border-t border-line" summaryClassName="px-5 py-3">
+            {((canEditPlanDates && activeOrPausedPlan && !historicalDatePlan) || (canEditPlans && activePlan) || (canManagePlans && activeOrPausedPlan?.status === "Active")) && <Fold open={searchParams.get('settingsPlan')===activePlan?.id} scrollOnOpen title={t('Plan settings')} className="border-t border-line" summaryClassName="px-5 py-3">
             {canEditPlanDates && activeOrPausedPlan && !historicalDatePlan && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4"><p className="text-sm text-muted">{t('Plan settings apply to future months.')}</p><Button variant="secondary" onClick={() => setPlanDatesId(activeOrPausedPlan.id)}>{t('Edit plan dates')}</Button></div>}
             {canEditPlans && activePlan && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t p-4">

@@ -58,7 +58,7 @@ export function FinanceBriefing({inbox = false}: {inbox?:boolean}) {
     return <>
       <ActionQueues queues={queues}/>
       <CollectionReview exceptionsOnly rows={rows} notes={notes.rows} today={today}/>
-      {s.user?.isSuperAdmin && (renewals.ready?<Link className="block underline" to="/reports?view=operations">{t('Ending within 30 days')} · {due.length} · {t('Follow-up due')} · {followups.length}</Link>:<p>{t(renewals.failed?'Report data unavailable. Reload to retry.':'Loading...')}</p>)}
+      {s.user?.isSuperAdmin && (renewals.ready?<><Link className="block py-2 underline" to="/reports?view=operations&renewalQueue=ending">{t('Ending within 30 days')} · {due.length}</Link><Link className="block py-2 underline" to="/reports?view=operations&renewalQueue=due">{t('Follow-up due')} · {followups.length}</Link></>:<p>{t(renewals.failed?'Report data unavailable. Reload to retry.':'Loading...')}</p>)}
       {!!reminders.length && <details className="mb-4 rounded-control border border-line p-4">
       <summary className="cursor-pointer font-semibold">{t('Payment reminders')} · {reminders.length}</summary>
       {reminders.map(({row,label,date})=><Link className="flex flex-wrap justify-between gap-2 border-t border-line py-3 text-sm hover:underline" to={reminderLink(row)} key={row.cycleId}>
