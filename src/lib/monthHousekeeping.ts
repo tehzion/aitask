@@ -15,22 +15,23 @@ export type MonthHousekeeping =
  * Months still running, closed or cancelled need nothing.
  */
 export const getMonthHousekeeping = (
-  cycle: Pick<ServiceCycle, 'id' | 'status' | 'periodEnd'>,
-  deliverables: readonly Pick<Deliverable, 'cycleId' | 'status'>[],
+  cycle: Pick<ServiceCycle, 'id' | 'status' | 'periodEnd'> & Partial<Pick<ServiceCycle,'serviceItems'>>,
+  deliverables: readonly (Pick<Deliverable, 'cycleId' | 'status'> & Partial<Pick<Deliverable,'serviceItemId'>>)[],
   todayKey: string,
 ): MonthHousekeeping => {
   if (!cycle.periodEnd || cycle.periodEnd >= todayKey) return { kind: 'none' };
   if (cycle.status === 'Draft') return { kind: 'never-published' };
   if (cycle.status !== 'Published') return { kind: 'none' };
   const items = deliverables.filter(item => item.cycleId === cycle.id);
-  const notDone = items.filter(item => item.status !== 'Delivered').length;
+  const missing=(cycle.serviceItems||[]).reduce((sum,s)=>sum+Math.max(0,s.quantity-items.filter(i=>i.serviceItemId===s.id).length),0);
+  const notDone = missing + items.filter(item => item.status !== 'Delivered').length;
   if (items.length > 0 && notDone === 0) return { kind: 'ready-to-close', total: items.length };
-  return { kind: 'overdue', notDone, total: items.length };
+  return { kind: 'overdue', notDone, total: items.length+missing };
 };
 
 /** Ended months that still need a PM decision, for dashboard counts. */
 export const getMonthsToTidy = (
   cycles: readonly ServiceCycle[],
-  deliverables: readonly Pick<Deliverable, 'cycleId' | 'status'>[],
+  deliverables: readonly (Pick<Deliverable, 'cycleId' | 'status'> & Partial<Pick<Deliverable,'serviceItemId'>>)[],
   todayKey: string,
 ) => cycles.filter(cycle => getMonthHousekeeping(cycle, deliverables, todayKey).kind !== 'none');

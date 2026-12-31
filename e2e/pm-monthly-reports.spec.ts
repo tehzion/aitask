@@ -746,3 +746,45 @@ test('Click audit Boss queues, month closing return and invoice destination',asy
   await page.getByRole('row').filter({hasText:'Unverified billing record'}).getByRole('link',{name:/PM Billing Co · 2026-11-01/}).click();
   await expect(page.locator('#invoice-billing-nov')).toBeInViewport();
 });
+
+test('Boss signs a verified service month and retains the closing note',async({page})=>{
+  await seedPortfolio(page,true);
+  for(const first of [true,false]){
+    await page.goto('/reports?view=billing&billingView=reconciliation&billingQueue=all');
+    await page.getByText(/Finance reconciliation centre/).click();
+    await page.locator('summary').filter({hasText:'Finance month close'}).click();
+    await page.getByLabel('Service month to review').fill('2026-11');
+    if(first){
+      await page.getByLabel('Closing note').fill('November checked');
+      await page.getByRole('button',{name:'Confirm month review'}).click();
+    }
+    await expect(page.getByText('Signed off',{exact:true})).toBeVisible();
+    await expect(page.getByText(/November checked/)).toBeVisible();
+  }
+});
+
+test('PM portfolio actions link to the selected renewal',async({page})=>{
+  await seedPortfolio(page);
+  await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    useStore.setState({clientPlans:useStore.getState().clientPlans.map(p=>({...p,contractEndDate:'2026-12-22'}))});
+  });
+  await page.goto('/reports?view=operations&actionKind=Ends%20within%207%20days&actionCompany=billing-co');
+  await page.getByRole('link',{name:/Ends within 7 days.*PM Billing Co/}).first().click();
+  await expect(page).toHaveURL(/renewalPlan=billing-plan/);
+});
+
+test('Bank matching excludes voids and opens the exact invoice',async({page})=>{
+  await seedPortfolio(page,true);
+  await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    useStore.setState({serviceCyclePayments:useStore.getState().serviceCyclePayments.map(p=>({...p,reference:'BANK9'}))});
+  });
+  await page.goto('/reports?view=billing&billingView=reconciliation&billingQueue=all');
+  await page.getByText(/Finance reconciliation centre/).click();
+  await page.locator('summary').filter({hasText:'Bank matching'}).click();
+  await page.getByLabel(/Paste three columns/).fill('2026-12-13\t500.00\tbank9\n2026-12-13\t250\tBANK9');
+  await expect(page.getByText(/#2 · No receipt found/)).toBeVisible();
+  await page.getByText(/#1 · Exact match/).getByRole('link').click();
+  await expect(page.locator('#invoice-billing-dec')).toBeInViewport();
+});

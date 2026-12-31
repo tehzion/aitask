@@ -19,7 +19,7 @@ const opensAndReturns = async (page: Page, opener: Locator, leave: () => Promise
   const before = await scrollTop(page);
   await opener.click();
   await expect(page).toHaveURL(/taskId=/);
-  await expect(page.getByRole('dialog').first()).toBeVisible();
+  await expect(page.getByRole('dialog').filter({hasText:/Task details, status, dates, links and comments|Attachments and links/})).toBeVisible();
   await leave();
   await expect(page).toHaveURL(url);
   await expect(opener).toBeFocused();

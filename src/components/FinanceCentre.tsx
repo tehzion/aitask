@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { ImportConfirmation } from './ImportConfirmation';
 import { useStore } from '../store';
 import { managerPortfolios } from '../lib/managerPortfolio';
-import { Link } from 'react-router-dom';
+import {FinanceWorkbench} from './FinanceWorkbench';
+import type {InvoiceReview} from '../lib/reconciliation';
+import { Link,useSearchParams } from 'react-router-dom';
 import { preview,template } from '../lib/financePreview';
 import type { BillingRow } from '../lib/billingReports';
 import { captureWorkspaceSession,isWorkspaceSessionCurrent } from '../lib/workspaceSession';
@@ -10,18 +12,27 @@ import { useI18n } from './I18nProvider';
 import { Button } from './ui';
 import { inputBase } from './uiTokens';
 
-export function FinanceCentre({rows,coverage,selection,today}:{rows:BillingRow[];coverage:BillingRow[];selection:BillingRow[];today:string}){
+export function FinanceCentre({rows,coverage,selection,today,reviews}:{reviews:InvoiceReview[];rows:BillingRow[];coverage:BillingRow[];selection:BillingRow[];today:string}){
   const {t}=useI18n();
   const [data,setData]=useState<string[][]>();
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(false);
   const [issuesOnly,setIssuesOnly]=useState(false);
-  const [query,setQuery]=useState('');
-  const [from,setFrom]=useState('');
-  const [through,setThrough]=useState('');
+  const [params,update]=useSearchParams();
+  function field(key:string):[string,(value:string)=>void]{
+    return [params.get(key)||'',value=>update(old=>{
+      const next=new URLSearchParams(old);
+      next.set('financePanel','1');
+      if(value)next.set(key,value);else next.delete(key);
+      return next;
+    },{replace:true,preventScrollReset:true})];
+  }
+  const [query,setQuery]=field('financeSearch');
+  const [from,setFrom]=field('financeFrom');
+  const [through,setThrough]=field('financeThrough');
   const [saved,setSaved]=useState('');
-  const [owner,setOwner]=useState('');
-  const [pkg,setPkg]=useState('');
+  const [owner,setOwner]=field('financeOwner');
+  const [pkg,setPkg]=field('financePkg');
   const s=useStore();
   const managers=s.users.filter(u=>u.role==='Project Manager' && !u.isSuperAdmin);
   const pm=managers.find(u=>u.id===owner);
@@ -47,7 +58,7 @@ export function FinanceCentre({rows,coverage,selection,today}:{rows:BillingRow[]
     }catch{setData(undefined);setError(true);}
     finally{setBusy(false);}
   }
-  return <details className="min-w-0 rounded-control border border-line p-4 text-sm">
+  return <details open={params.has('financePanel')} className="min-w-0 rounded-control border border-line p-4 text-sm">
     <summary className="cursor-pointer font-semibold">{t('Finance reconciliation centre')} · {complete}/{scope.length} {t('Verified')}</summary>
     <div className="mt-3 grid gap-3">
       <p>{t('Coverage includes all queues for the selected companies, collector and service months.')}</p>
@@ -68,6 +79,7 @@ export function FinanceCentre({rows,coverage,selection,today}:{rows:BillingRow[]
       </div>
       <p className="text-xs text-muted">{t('One sheet, up to 2 MB and 5,000 rows. Formulas are not accepted. Preview checks the whole file against visible records.')}</p>
       <p>{t('Received MYR is read-only. Enter additional cash under New receipt MYR with date and reference. Include a reason for credits.')}</p>
+      <FinanceWorkbench rows={rows} scope={scope} reviews={reviews} today={today}/>
       {saved && <p role="status" className="break-all">{t('Imported batch')} · {saved}</p>}
       {busy && <p role="status">{t('Loading...')}</p>}
       {error && <p role="alert">{t('Check the Excel template, format and size.')}</p>}

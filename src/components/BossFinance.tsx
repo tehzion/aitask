@@ -53,7 +53,10 @@ export default function BossFinance({renewals}:{renewals:ReturnType<typeof useRe
   const members = new Map(s.users.map(u => [u.id,u.name]));
   const clients = new Map(s.clients.map(c => [c.id,c.clientName]));
   const rows = React.useMemo(() => getBillingRows(s.clients,s.cycles,s.plans,s.prices,s.payments,invoices.rows), [invoices.rows,s.clients,s.cycles,s.plans,s.prices,s.payments]);
-  const summary = getBillingTotals(rows.filter(r => r.billingDate.startsWith(month + '-')));
+  const period=rows.filter(r=>r.billingDate.startsWith(month+'-'));
+  const summary=getBillingTotals(period);
+  const issued=period.some(r=>r.review);
+  const service=rows.filter(r=>r.periodStart.startsWith(month+'-'));
   const trend = React.useMemo(() => cashTrend(rows,s.payments,month,range), [rows,s.payments,month,range]);
   const selectedReceipts = trend.find(p => p.key === receiptMonth)?.receipts;
   const peak = Math.max(1,...trend.flatMap(point => [point.billed,point.cash]));
@@ -117,11 +120,21 @@ export default function BossFinance({renewals}:{renewals:ReturnType<typeof useRe
           setParams(next,{replace:true});
         }} />
       </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <details className="min-w-0 rounded-control bg-inset p-3">
+          <summary className="cursor-pointer">{t('Actual cash received')} · {money(trend.at(-1)?.cash||0)}</summary>
+          <p className={hint}>{t('Cash uses the payment date. Voided receipts are excluded.')}</p>
+          {trend.at(-1)?.receipts.map(p=><Link key={p.id} className="block break-words py-2 underline" to={company(p.clientId)+'?tab=payments&cycleId='+encodeURIComponent(p.cycleId)}>{clients.get(p.clientId)} · {p.paymentDate} · {money(p.amountMinor)}</Link>)}
+        </details>
+        <Link className="rounded-control bg-inset p-3 underline" to={billing(month)+'&billingView=reconciliation&billingQueue=all&financePanel=1&financeFrom='+month+'&financeThrough='+month}>{t('Verified service months')} · {service.filter(r=>r.verified).length}/{service.length}</Link>
+      </div>
+      <Link className="block py-2 underline" to="/reports?view=operations&actionKind=">{t('Portfolio actions')}</Link>
+      {period.some(r=>!r.verified) && <p role="status">{t('Outstanding excludes unverified and disputed invoices. A dash means there is no qualifying data.')}</p>}
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {[
-          ['Billed',money(summary.total),''],
-          ['Received',money(summary.received),'&billingStatus=received'],
-          ['Outstanding',money(summary.outstanding),'&billingStatus=outstanding'],
+          ['Billed',issued?money(summary.total):'—',''],
+          ['Received',issued?money(summary.received):'—','&billingStatus=received'],
+          ['Outstanding',period.some(r=>r.verified)?money(summary.outstanding):'—','&billingStatus=outstanding'],
           ['Unverified',money(summary.unverified),'&billingStatus=pending'],
           ['Disputed',money(summary.disputed),'&billingStatus=disputed'],
           ['Collection rate',summary.total ? (100 * summary.received / summary.total).toFixed(1) + '%' : '—',''],

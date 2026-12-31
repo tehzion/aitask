@@ -12,7 +12,11 @@ declare v_cycle text:=coalesce(new.cycle_id,old.cycle_id); v_workspace text:=coa
 begin
   if coalesce(new.entity_type,old.entity_type)<>'deliverable' or coalesce(v_cycle,'')='' then return coalesce(new,old); end if;
   select case
-    when count(*)>0 and bool_and(data->>'status'='Delivered') then 'Completed'
+    when count(*)>0 and bool_and(data->>'status'='Delivered') and not exists (
+      select 1 from public.aitask_entities c where c.workspace_id=v_workspace and c.entity_type='service_cycle'
+      and c.entity_id=v_cycle and c.data->>'status'='Published'
+      and private.aitask_missing_units(v_workspace,v_cycle,c.data)
+    ) then 'Completed'
     when exists(select 1 from public.aitask_entities cycle where cycle.workspace_id=v_workspace and cycle.entity_type='service_cycle' and cycle.entity_id=v_cycle and cycle.data->>'status'='Completed') then 'Published'
     else null end into v_status
   from public.aitask_entities where workspace_id=v_workspace and entity_type='deliverable' and cycle_id=v_cycle;

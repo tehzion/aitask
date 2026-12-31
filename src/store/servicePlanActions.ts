@@ -1,3 +1,4 @@
+import { isTaskAssignee } from '../lib/taskAssignees';
 import {
   PLAN_DATES_ROLE_MESSAGE,
   PLAN_EDIT_ROLE_MESSAGE,
@@ -747,6 +748,9 @@ export const createServicePlanActions = ({ set, get, isWorkspaceMutationLocked, 
     }
     if (status === 'Completed') {
       const cycleDeliverables = state.deliverables.filter(item => item.cycleId === cycle.id && item.clientId === cycle.clientId);
+      if (cycle.serviceItems?.some(service=>cycleDeliverables.filter(d=>d.serviceItemId===service.id).length<service.quantity)) {
+        return {ok:false,error:'Missing purchased deliveries. Review the service month before closing.'};
+      }
       const allDelivered = cycleDeliverables.length > 0 && cycleDeliverables.every(
         deliverable => resolveDeliverableStatus(deliverable, state.tasks, state.serviceCycles) === 'Delivered',
       );
@@ -791,7 +795,7 @@ export const createServicePlanActions = ({ set, get, isWorkspaceMutationLocked, 
     const actor = state.currentUser;
     if (!deliverable || !actor) return { ok: false, error: 'Deliverable not found.' };
     if (!isServiceClientInScope(state, deliverable.clientId)) return { ok: false, error: serviceClientScopeError };
-    const authorized = canManageServiceCycles(actor, state.rolePermissions) || (['Staff', 'HOD'].includes(actor.role) && state.tasks.some(task => (task.deliverableId === deliverable.id || deliverable.taskIds.includes(task.id)) && task.assignedTo === actor.id));
+    const authorized = canManageServiceCycles(actor, state.rolePermissions) || (['Staff', 'HOD'].includes(actor.role) && state.tasks.some(task => (task.deliverableId === deliverable.id || deliverable.taskIds.includes(task.id)) && isTaskAssignee(task,actor.id) && (task.assignedTo===actor.id || (status!=='Delivered' && deliverable.status!=='Delivered'))));
     if (!authorized || (!canManageServiceCycles(actor, state.rolePermissions) && !canOpenServiceClient(actor, deliverable.clientName, state.tasks, state.rolePermissions, state.clients, state.projects, deliverable.clientId))) return { ok: false, error: 'You do not have access to this deliverable.' };
     if (!canSetDeliverableStatus(deliverable, status, state.tasks, state.serviceCycles, state.backend.mode === 'supabase')) return { ok: false, error: 'Deliverable status must match the progress of its required tasks.' };
     set(current => {

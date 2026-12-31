@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(27);
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000b901','authenticated','authenticated','payment-test@aitask.local','',now(),'{}','{}',now(),now()),
 ('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000b902','authenticated','authenticated','payment-client@aitask.local','',now(),'{}','{}',now(),now()),
@@ -17,6 +17,8 @@ insert into public.aitask_entities(workspace_id,entity_type,entity_id,data) valu
 ('payment-test','service_pricing_snapshot','payment-price','{"id":"payment-price","clientId":"payment-co","parentType":"service_cycle","parentId":"payment-cycle","currency":"MYR","itemPrices":[],"totalMinor":9540}');
 insert into public.aitask_entities(workspace_id,entity_type,entity_id,parent_id,data) values
 ('payment-test','deliverable','d8','payment-cycle','{"id":"d8","clientId":"payment-co","cycleId":"payment-cycle","planId":"payment-plan","title":"Design","status":"Delivered","taskIds":[],"attachments":[]}');
+select ok(private.aitask_missing_units('payment-test','payment-cycle','{"serviceItems":[{"id":"missing","quantity":2}]}'),'missing units block completion');
+select ok(not private.aitask_missing_units('payment-test','payment-cycle','{"serviceItems":[]}'),'legacy months with no quantities retain their rules');
 create function pg_temp.batch8() returns jsonb language sql as $$
   select '[{"cycle_id":"payment-cycle","client_id":"payment-co","period_start":"2026-01-01","receipts":{},"invoice_no":"H1","issued_on":"2026-01-01","due_on":"2026-01-31","credit_minor":40,"reason":"discount","gross_minor":9540,"cash_minor":1000,"payment_date":"2026-01-02","reference":"cash8"}]'::jsonb
 $$;
@@ -32,6 +34,16 @@ select is(public.aitask_import_invoices('payment-test','12345678-1234-4321-8123-
 select is(public.aitask_import_invoices('payment-test','12345678-1234-4321-8123-123456789000',pg_temp.batch8())->>'replayed','true','lost response replay');
 select is((select credit_minor from public.aitask_invoice_reviews),40::bigint,'approved credit');
 select is((select count(*)::int from public.aitask_entities where entity_type='service_cycle_payment'),1,'only one receipt');
+create function pg_temp.finance9() returns jsonb language sql as $$
+ select public.aitask_finance_month('payment-test','2026-01',null,null,null)
+$$;
+select is(pg_temp.finance9()->>'ready','true','Finance may sign a verified period');
+select is(public.aitask_finance_month('payment-test','2026-01',gen_random_uuid(),'{}','checked')->>'code','CONFLICT','stale preview rejected');
+create temp table closing9 as select pg_temp.finance9()->'expected' as expected,gen_random_uuid() id;
+select is(public.aitask_finance_month('payment-test','2026-01',id,expected,'checked')->>'ok','true','Finance signs reviewed months') from closing9;
+select is(public.aitask_finance_month('payment-test','2026-01',id,expected,'checked')->>'ok','true','exact retry safe') from closing9;
+select is(jsonb_array_length(pg_temp.finance9()->'history'),1,'retry does not duplicate');
+select is(pg_temp.finance9()->>'current','true','current signature');
 select is((select actor_id from public.aitask_invoice_reviews),'payment-staff','Finance actor is recorded');
 select is(public.aitask_decide_month('payment-test',gen_random_uuid(),'{"action":"close","client_id":"payment-co"}')->>'code','FORBIDDEN','Finance cannot close months');
 reset role;
@@ -53,5 +65,6 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000b902'
 set local role authenticated;
 select is(public.aitask_import_invoices('payment-test',gen_random_uuid(),pg_temp.batch8())->>'code','FORBIDDEN','client cannot import');
 select is((select count(*)::int from public.aitask_month_actions),0,'no internal history exposed to clients');
+select is(pg_temp.finance9()->>'code','FORBIDDEN','clients cannot read close history');
 select * from finish();
 rollback;

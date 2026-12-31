@@ -212,7 +212,7 @@ export default function MonthlyBillingReport() {
         <Button variant="secondary" disabled={!filtered.length} onClick={download}>{t('Export filtered CSV')}</Button>
       </div>}
     {view === 'reconciliation' && <div role="tabpanel" id="billing-views-panel-reconciliation" aria-labelledby="billing-views-tab-reconciliation">
-      {canVerifyPayments(currentUser,rolePermissions) && invoices.ready && !waitingForNotes && <FinanceCentre key={currentUser?.id} rows={rows} coverage={assignedRows} selection={queueRows} today={billingToday} />}
+      {canVerifyPayments(currentUser,rolePermissions) && invoices.ready && !waitingForNotes && <FinanceCentre reviews={invoices.rows} key={currentUser?.id} rows={rows} coverage={assignedRows} selection={queueRows} today={billingToday} />}
       {feed.failed && <p role="alert">{t('Follow-up history unavailable')}</p>}
       {waitingForNotes ? <p role="status">{t(feed.failed || !showHistory ? 'Follow-up history unavailable' : 'Loading...')}</p> :
         <BillingRows invoices={invoices} today={billingToday} rows={queueRows} {...followupProps} empty={t('No matching records.')} />}

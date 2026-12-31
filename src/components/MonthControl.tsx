@@ -22,7 +22,19 @@ export function MonthControl({cycles,tasks,today}:{cycles:ServiceCycle[];tasks:T
   const [params,setParams]=useSearchParams();
   const filter=params.get('closingStatus')||'';
   const selected=params.get('closingMonth')||'';
-  const selectMonth=(id:string,status=filter)=>setParams(p=>{
+  const root=useRef<HTMLDetailsElement>(null);
+
+  useEffect(()=>{
+    if(!selected)return;
+    if(root.current)root.current.open=true;
+    const frame=requestAnimationFrame(()=>root.current?.scrollIntoView({block:'center'}));
+    return ()=>cancelAnimationFrame(frame);
+  },[selected]);
+  // A second selection can arrive before router navigation commits.
+  const pendingFilter=useRef(filter);
+  useEffect(()=>{pendingFilter.current=filter;},[filter,selected]);
+  const selectMonth=(id:string,status=pendingFilter.current)=>setParams(p=>{
+    pendingFilter.current=status;
     p.set('closingStatus',status);
     if(id) p.set('closingMonth',id); else p.delete('closingMonth');
     return p;
@@ -34,7 +46,7 @@ export function MonthControl({cycles,tasks,today}:{cycles:ServiceCycle[];tasks:T
     filter===c.status || getMonthHousekeeping(c,s.deliverables,today).kind===filter))).sort((a,b)=>b.periodStart.localeCompare(a.periodStart));
   const cycle=list.find(c=>c.id===selected);
   const carried=new Set(tasks.filter(task=>task.serviceCycleId===selected && task.carriedFromCycleId && task.status!=='Cancelled').map(task=>task.id));
-  return <details open={params.has('closingStatus')} className={cardBase+' min-w-0 p-4 text-sm'}>
+  return <details ref={root} open={params.has('closingStatus')} className={cardBase+' min-w-0 p-4 text-sm'}>
     <summary className="cursor-pointer font-semibold">{t('Month closing centre')} · {list.length}</summary>
     <div className="my-3 grid gap-3 md:grid-cols-2">
       <label>{t('Month status')}<select className={inputBase} disabled={busy} value={filter} onChange={e=>{selectMonth('',e.target.value);}}>
@@ -75,7 +87,9 @@ function Decisions({cycle,busy,setBusy}:{cycle:ServiceCycle;busy:boolean;setBusy
   const items=s.deliverables.filter(d=>d.cycleId===cycle.id && d.clientId===cycle.clientId);
   const selected=items.find(d=>d.id===item);
   const previous=history?.find(r=>r.details.item===item)?.id;
-  const closeable=cycle.status==='Published' && items.length>0 && items.every(d=>d.status==='Delivered');
+  const gaps=packageProgress([cycle],items,s.tasks,'');
+  const missing=gaps.some(p=>p.gap>0);
+  const closeable=!missing && cycle.status==='Published' && items.length>0 && items.every(d=>d.status==='Delivered');
   useEffect(()=>{
     let cancelled=false;
     async function read(){
@@ -124,11 +138,17 @@ function Decisions({cycle,busy,setBusy}:{cycle:ServiceCycle;busy:boolean;setBusy
         if(action==='reopen' && !s.updateDeliverableStatus(item,'Ready').ok) throw Error();
         localStorage.setItem(key,JSON.stringify([{id,actor_id:actor,details:input,created_at:new Date().toISOString()},...saved]));
       }
-      if(isWorkspaceSessionCurrent(session)){change('');choose('');select('');setHistory(undefined);reload(n=>n+1);}
+      if(isWorkspaceSessionCurrent(session)){window.dispatchEvent(new Event('aitask-month-changed'));change('');choose('');select('');setHistory(undefined);reload(n=>n+1);}
     }catch{if(isWorkspaceSessionCurrent(session)) setError(true);}
     finally{lock.current=false;if(isWorkspaceSessionCurrent(session)) setBusy(false);}
   }
   return <div className="mt-3 grid min-w-0 gap-3">
+    {missing && <p role="alert">{t('Missing purchased deliveries. Review the service month before closing.')}</p>}
+    {gaps.some(p=>p.gap<0) && <p role="status">{t('Extra items need a decision. Clearing a classification requires a resolution note.')}</p>}
+    {history && items.filter(d=>['charge','duplicate'].includes(latest(d.id)||'')).map(d=><div key={d.id} className="rounded-control bg-inset p-3">
+      <span>{d.title} · {t(labels[latest(d.id)!])}</span>
+      <button className="ml-3 min-h-11 underline" disabled={busy} onClick={()=>{choose('restore');select(d.id);change('');}}>{t('Record resolution')}</button>
+    </div>)}
     <p>{t('Classifications only record a decision. They do not delete work or change invoices. Reopening returns one delivery to Ready.')}</p>
     <label>{t('Month action')}<select className={inputBase} disabled={!history || busy} value={action} onChange={e=>{choose(e.target.value as Action);select('');change('');}}>
       <option value="">—</option>{(Object.keys(labels) as Action[]).filter(allowed).map(a=><option key={a} value={a}>{t(labels[a])}</option>)}

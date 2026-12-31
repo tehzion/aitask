@@ -183,6 +183,7 @@ export default function PmBriefing({ inbox = false }: {inbox?: boolean}) {
       </div>}
     </>}
     {finance && invoices.ready && feed.ready && <CollectionReview exceptionsOnly={inbox} rows={data.rows} notes={notes} today={today}/>}
+    {reports && <Link className="block py-2 underline" to="/reports?view=operations&actionKind=">{t('Portfolio actions')}</Link>}
     {!inbox && finance && <RenewalTracker feed={renewals} plans={data.plans} today={today}/>}
     {finance && invoices.failed && <p role="alert">{t('Invoice reviews unavailable. Collections paused.')}</p>}
     {finance && feed.failed && <p role="alert">{t('Follow-up history unavailable')}</p>}

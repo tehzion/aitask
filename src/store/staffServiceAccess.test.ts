@@ -16,6 +16,12 @@ describe.each(['Staff', 'HOD'] as const)('%s assigned-service access', role => {
     clients: [], serviceCycles: [structuredClone(cycle)], deliverables: [structuredClone(deliverable)], cycleComments: [],
     backend: { ...initialState.backend, mode: 'local', status: 'local', pendingMutations: 0 },
   }, true));
+  it('allows supporting staff to log progress without handing off the delivery',()=>{
+    useStore.setState({tasks:[{...useStore.getState().tasks[0],assignedTo:'lead',secondaryAssigneeId:actor.id,status:'Completed',isCompleted:true}]});
+    expect(useStore.getState().addCycleComment(cycle.id,'Evidence attached','internal').ok).toBe(true);
+    expect(useStore.getState().updateDeliverableStatus(deliverable.id,'Ready').ok).toBe(true);
+    expect(useStore.getState().updateDeliverableStatus(deliverable.id,'Delivered').ok).toBe(false);
+  });
   afterEach(() => useStore.setState(initialState, true));
 
   it('allows assigned execution and comments with service access', () => {
