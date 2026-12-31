@@ -31,3 +31,15 @@ it('keeps spreadsheet row numbers after blank rows and hides a mismatched compan
   expect(check[1]).toMatchObject({index:5,company:'Wrong company',row:undefined});
   expect(check[1].issues).toContain('Check company and service month');
 });
+
+it('imports only new months and checks duplicate payments and credits in minor units',()=>{
+  const fresh={...row,review:undefined,clientId:'client',receipts:[]};
+  const line=['a','Test','2026-12-01','INV1',today,today,'125.50','25','80',today,'bank-ref','20.50','approved'];
+  const check=(values:string[])=>preview([header,values],[fresh],today)[0];
+  expect(check(line).input).toMatchObject({cash_minor:8000,credit_minor:2050,invoice_no:'INV1'});
+  expect(check([...line.slice(0,11),'20.51','approved']).input).toBeUndefined();
+  expect(check(line.slice(0,12)).input).toBeUndefined();
+  expect(preview([header,line,[...line]],[fresh],today)[0].issues).toContain('Possible duplicate receipt');
+  expect(preview(template([row]),[row],today)[0].input).toBeUndefined();
+  expect(check(line.slice(0,8)).input).toMatchObject({cash_minor:0,credit_minor:0});
+});

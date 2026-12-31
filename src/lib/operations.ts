@@ -48,7 +48,7 @@ export function packageProgress(cycles:ServiceCycle[],deliverables:Deliverable[]
   const byOutput=new Set(awaiting.flatMap(t=>t.deliverableId?[t.deliverableId]:[]));
   const inReview=(d:Deliverable)=>byOutput.has(d.id) || (d.primaryTaskId && waiting.has(d.primaryTaskId)) ||
     d.taskIds?.some(id=>waiting.has(id));
-  return cycles.filter(c=>['Published','Completed'].includes(c.status) && c.periodStart.startsWith(month+'-')).flatMap(c=>{
+  return cycles.filter(c=>['Published','Completed'].includes(c.status) && (!month || c.periodStart.startsWith(month+'-'))).flatMap(c=>{
     const actual=deliverables.filter(d=>d.cycleId===c.id && d.clientId===c.clientId);
     return (c.serviceItems || []).map(service=>{
       const items=actual.filter(d=>d.serviceItemId===service.id);
@@ -56,7 +56,8 @@ export function packageProgress(cycles:ServiceCycle[],deliverables:Deliverable[]
       const delivered=items.filter(d=>d.status==='Delivered').length;
       const reviewing=items.filter(d=>d.status!=='Delivered' && inReview(d)).length;
       const planned=items.filter(d=>d.status==='Planned' && !inReview(d)).length;
-      return {cycle:c,service,total,delivered,reviewing,planned,remaining:Math.max(0,total-delivered),gap:total-items.length};
+      const ready=items.filter(d=>d.status==='Ready' && !inReview(d)).length;
+      return {cycle:c,service,total,delivered,reviewing,planned,ready,remaining:Math.max(0,total-delivered),gap:total-items.length};
     });
   });
 }

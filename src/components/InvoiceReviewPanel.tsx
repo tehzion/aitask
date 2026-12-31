@@ -76,7 +76,7 @@ function Editor({row,feed,today}: {row: BillingRow;feed: Feed;today: string}) {
       <label>{t('Invoice number')}<input className={inputBase} name="number" maxLength={100} required defaultValue={review?.invoice_no} /></label>
       <label>{t('Invoice date')}<input className={inputBase} type="date" required max={today} value={issued} onChange={e=>setIssued(e.target.value)} /></label>
       <label>{t('Payment due date')}<input className={inputBase} name="due" type="date" required min={issued} defaultValue={review?.due_on} /></label>
-      <label>{t('Payment terms')}<input className={inputBase} name="terms" maxLength={200} defaultValue={review?.terms} /></label>
+      <label>{t('Payment terms')}<input className={inputBase} name="terms" maxLength={200} defaultValue={review?.revision===1 && /^Import [a-f0-9-]{36}$/.test(review.terms)?'':review?.terms} /></label>
       <label>{t('Verification status')}<select className={inputBase} value={decision} onChange={e=>setDecision(e.target.value as ReviewInput['decision'])}>
         {Object.entries(decisions).map(([value,label])=><option key={value} value={value}>{t(label)}</option>)}
       </select></label>
@@ -109,7 +109,7 @@ export function InvoiceReviewPanel({row,feed,today}: {row: BillingRow;feed: Feed
       {canVerify && <Editor row={row} feed={feed} today={today} />}
       {feed.rows.filter(r=>r.cycle_id===row.cycleId && r.client_id===row.clientId).map(r=><div key={r.id} className="border-t border-line py-3">
         <p>{t(decisions[r.decision])} · {users.find(u=>u.id===r.actor_id)?.name || t('Unavailable member')} · {new Date(r.created_at).toLocaleString()}</p>
-        <p data-i18n-skip>{r.invoice_no} · {r.issued_on} → {r.due_on} · {r.terms} · {money(r.gross_minor)} − {money(r.credit_minor)} · {r.reason}</p>
+        <p data-i18n-skip>{r.invoice_no} · {r.issued_on} → {r.due_on} · {r.revision===1 && /^Import [a-f0-9-]{36}$/.test(r.terms)?t('Imported batch')+' '+r.terms.slice(7):r.terms} · {money(r.gross_minor)} − {money(r.credit_minor)} · {r.reason}</p>
         {r.document_path && <BillingEvidence path={r.document_path}/>}
       </div>)}
     </>}
