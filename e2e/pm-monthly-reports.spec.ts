@@ -617,3 +617,74 @@ test('Excel preview keeps source row numbers, rejects formulas and links back to
   await expect(page).toHaveURL(/billingCompany=billing-co#invoice-billing-dec/);
   await expect(page.locator('#invoice-billing-dec')).toBeInViewport();
 });
+
+test('Phase 8 imports a partial receipt and credit only once after confirmation',async({page})=>{
+  await seedPortfolio(page,true);
+  const bytes=await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    localStorage.removeItem(JSON.stringify(['aitask_invoice_reviews',false,useStore.getState().currentUser.id]));
+    const {workbook}=await import('/src/lib/portalWorkbook.ts');
+    const {header}=await import('/src/lib/financePreview.ts');
+    const file=workbook([header,['billing-nov','PM Billing Co','2026-11-01','MY-11','2026-11-02','2026-11-30','1200','0','100','2026-11-15','MY-REF','50','Discount']]);
+    return Array.from(new Uint8Array(await file.arrayBuffer()));
+  });
+  await page.goto('/reports?view=billing&billingView=reconciliation&billingQueue=all');
+  const upload=async()=>{
+    await page.getByText(/Finance reconciliation centre/).click();
+    await page.getByLabel('Preview Excel file').setInputFiles({name:'test.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(bytes)});
+  };
+  await upload();
+  const button=page.getByRole('button',{name:'Confirm and import'});
+  await expect(button).toBeDisabled();
+  await page.getByLabel(/I checked the entire file/).check();
+  await button.click();
+  await expect(page.getByText(/Imported batch/)).toBeVisible();
+  await page.reload();
+  await upload();
+  await expect(button).toBeDisabled();
+  await expect(page.getByText(/Possible duplicate receipt/).first()).toBeVisible();
+  expect(await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    const s=useStore.getState();
+    return [s.serviceCyclePayments.filter(p=>p.reference==='MY-REF').map(p=>p.amountMinor),
+      JSON.parse(localStorage.getItem(JSON.stringify(['aitask_invoice_reviews',false,s.currentUser.id]))).map(r=>r.credit_minor)];
+  })).toEqual([[10000],[5000]]);
+});
+
+test('Phase 8 PM follows up, checks data quality and records month decisions',async({page})=>{
+  await seedPortfolio(page);
+  await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    const s=useStore.getState();
+    const c=s.serviceCycles[1];
+    useStore.setState({clientPlans:s.clientPlans.map(p=>({...p,contractEndDate:'2027-01-01'})),
+      serviceCycles:s.serviceCycles.map(m=>m.id===c.id?{...m,serviceItems:[{id:'post',name:'Post',quantity:1}]}:m),
+      deliverables:[{id:'out',cycleId:c.id,clientId:c.clientId,planId:c.planId,serviceItemId:'post',title:'Post A',status:'Delivered',taskIds:[],sequence:1,attachments:[]}]});
+  });
+  await page.goto('/reports?view=operations');
+  const report=page.locator('#reports-panel-operations');
+  await report.getByText(/Data quality ·/).click();
+  await expect(report.getByText('Missing client start date')).toBeVisible();
+  await expect(report).not.toContainText('Foreign Billing Co');
+  await report.getByText(/Renewal tracker ·/).click();
+  await report.locator('summary').filter({hasText:'Creator package'}).click();
+  await report.getByText('Update renewal').click();
+  await report.getByLabel('Renewal owner').selectOption({index:1});
+  await report.getByLabel('Next follow-up').fill('2026-12-14');
+  await report.getByText('Save renewal').click();
+  await expect(report.locator('summary').filter({hasText:'Creator package'})).toContainText('Follow-up due');
+  await report.getByText(/Month closing centre/).click();
+  await report.getByLabel('Choose service month').selectOption('billing-nov');
+  await report.getByLabel('Month action').selectOption('duplicate');
+  await report.getByLabel('Select delivery').selectOption('out');
+  await expect(report.getByText('Confirm decision')).toBeDisabled();
+  await report.getByLabel('Decision reason').fill('Check November scope');
+  await report.getByText('Confirm decision').click();
+  await expect(report.getByText(/Possible duplicate · Post A/)).toBeVisible();
+  await report.getByLabel('Month action').selectOption('reopen');
+  await report.getByLabel('Select delivery').selectOption('out');
+  await report.getByLabel('Decision reason').fill('Client requests changes');
+  await report.getByText('Confirm decision').click();
+  await expect(report.getByText(/Reopen delivery and month · Post A/)).toBeVisible();
+  await expect(report.getByLabel('Choose service month').locator('option:checked')).toContainText('Published');
+});

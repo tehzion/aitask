@@ -8,7 +8,9 @@ import { usePaymentFollowups } from '../hooks/usePaymentFollowups';
 import { stages,useRenewals } from '../hooks/useRenewals';
 import { canOpenServiceClient,canViewServicePrices,isBossKoo } from '../lib/access';
 import { getBillingRows } from '../lib/billingReports';
-import { getBillingToday } from '../lib/monthlyRecords';
+import { MonthControl } from './MonthControl';
+import { getClientKey,canManageServiceCycles } from '../lib/access';
+import { isTaskOpen } from '../lib/taskCompletion';
 import { getTodayInputDate } from '../lib/utils';
 import { formatMoney } from '../lib/serviceManagement';
 import { getLocalizedDepartment } from '../lib/localeLabels';
@@ -26,15 +28,22 @@ import { cardBase,inputBase } from './uiTokens';
 
 type Section={title:string;labels:string[];data:string[][];links?:string[];hint?:string};
 function Breakdown({title,labels,data,links,hint}:Section){
+  const [issue,filter]=useState('');
   const {t}=useI18n();
+  const quality=title===t('Data quality');
+  const matches=data.map((row,i)=>({row,i})).filter(({row})=>!quality || !issue || row[1]===issue);
   return <details className={cardBase+' min-w-0 p-4'}>
     <summary className="cursor-pointer font-semibold">{title} · {data.length}</summary>
     {hint && <p className="mt-2 text-sm text-muted">{hint}</p>}
-    {!data.length?<p className="pt-3">{t('No matching records.')}</p>:
+    {quality && <label className="mt-3 block text-sm">{t('Issue')}<select className={inputBase} value={issue} onChange={e=>filter(e.target.value)}>
+      <option value="">{t('All')}</option>
+      {[...new Set(data.map(row=>row[1]))].map(name=><option key={name} value={name}>{name} · {data.filter(row=>row[1]===name).length}</option>)}
+    </select></label>}
+    {!matches.length?<p className="pt-3">{t('No matching records.')}</p>:
       <div className="mt-3 max-h-96 overflow-auto">
         <table className="w-full whitespace-nowrap text-left text-sm">
           <thead><tr>{labels.map(label=><th className="px-3 py-2 text-muted" key={label}>{label}</th>)}</tr></thead>
-          <tbody data-i18n-skip>{data.map((row,i)=><tr key={i} className="border-t border-line">
+          <tbody data-i18n-skip>{matches.map(({row,i})=><tr key={i} className="border-t border-line">
             {row.map((cell,j)=><td key={j} className="px-3 py-3">{!j && links?.[i]?<Link className="underline" to={links[i]}>{cell}</Link>:cell}</td>)}
           </tr>)}</tbody>
         </table>
@@ -72,7 +81,7 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
   const plans=s.clientPlans.filter(p=>ids.has(p.clientId));
   const cycles=s.serviceCycles.filter(c=>ids.has(c.clientId));
   const packages=packageProgress(cycles,s.deliverables,tasks,month);
-  const rows=ready?getBillingRows(clients,cycles,plans,s.servicePricingSnapshots,s.serviceCyclePayments,invoices.rows):[];
+  const rows=finance && invoices.ready?getBillingRows(clients,cycles,plans,s.servicePricingSnapshots,s.serviceCyclePayments,invoices.rows):[];
   const perf=monthPerformance(rows,month);
   const {risks}=collectionReview(rows,notes.rows,cycles,plans,today,user?.id||'');
   const {upcoming,decisions}=pipeline(plans,renewals.rows,today);
@@ -104,7 +113,7 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
     links:packages.map(p=>link(p.cycle.clientId)),
     hint:t('Current progress for service months starting in this period. Gap is purchased quantity minus created items.')
   });
-  if(ready) monthly.push({
+  if(finance && renewals.ready) monthly.push({
     title:t('Renewal decisions'),labels:['Company','Plan','Contract end','Status','Reason'].map(v=>t(v)),
     data:closed.map(d=>{const p=plans.find(p=>p.id===d.plan_id)!;return [p.clientName,p.name,d.term_end,t(stages[d.stage]),d.reason||'—'];}),
     links:closed.map(d=>link(d.client_id))
@@ -134,7 +143,8 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
     data:scores.map(r=>[r.c.clientName,r.score??'—',t(r.level||'Insufficient data'),r.late,r.behind,r.revisions,t(r.ending?'Yes':'No')].map(String)),
     links:scores.map(r=>link(r.c.id)),
     hint:t('From 100 subtract payment risk (35/25/10), late items (5 each, max 25), late tasks (5 each, max 20), revisions (2 each, max 10) and pending renewal within 30 days (10). Missing evidence leaves the score blank.')
-  },{
+  });
+  if(finance && renewals.ready) live.push({
     title:t('Renewal forecast'),labels:['Days','Pending','Known estimate','Missing estimate'].map(v=>t(v)),
     data:['0–30','31–60','61–90'].map(band=>{
       const group=pending.filter(p=>p.band===band);
@@ -145,9 +155,34 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
     data:upcoming.map(p=>[p.plan.clientName,p.plan.name,p.plan.contractEndDate!,String(p.days),t(p.entry?stages[p.entry.stage]:'Pending'),p.pending && p.entry?.expected_minor!=null?money(p.entry.expected_minor):'—']),
     links:upcoming.map(p=>link(p.plan.clientId))
   });
+  if(portfolio){
+    const issues:{record:string;issue:string;id:string;to:string}[]=[];
+    const add=(record:string,issue:string,id:string,to=link(id))=>issues.push({record,issue:t(issue),id,to});
+    const assigned=new Set(s.users.filter(u=>u.role==='Project Manager' && !isBossKoo(u) && u.hasLogin!==false).flatMap(u=>[...managers(u).clientIds]));
+    for(const c of clients){
+      if(clients.some(b=>b.id!==c.id && getClientKey(c.clientName)===getClientKey(b.clientName))) add(c.clientName,'Same name, check company ID',c.id);
+      if(!c.clientSince) add(c.clientName,'Missing client start date',c.id);
+      if(!assigned.has(c.id)) add(c.clientName,'Missing project manager',c.id);
+    }
+    for(const p of plans) if(p.status==='Active' && p.contractEndDate && p.contractEndDate<today) add(p.clientName+' · '+p.name,'Contract expired',p.id,link(p.clientId));
+    const prices=new Set(s.servicePricingSnapshots.filter(r=>r.parentType==='service_cycle').map(r=>r.parentId));
+    for(const c of cycles) if(finance && ['Published','Completed'].includes(c.status) && !prices.has(c.id))
+      add(c.clientName+' · '+c.periodStart,'Missing pricing snapshot',c.id,link(c.clientId)+'?cycleId='+encodeURIComponent(c.id));
+    for(const p of packageProgress(cycles,s.deliverables,tasks,'')) if(p.gap)
+      add(p.cycle.clientName+' · '+p.cycle.periodStart+' · '+p.service.name+' ('+p.gap+')','Quantity gap',p.cycle.id,link(p.cycle.clientId)+'?cycleId='+encodeURIComponent(p.cycle.id));
+    for(const task of tasks.filter(isTaskOpen)){
+      const to='/tasks?taskId='+encodeURIComponent(task.id);
+      if(!task.dueDate) add(task.title,'Missing due date',task.id,to);
+      if(!getTaskAssigneeIds(task).length) add(task.title,'Unassigned',task.id,to);
+      if(!task.effort) add(task.title,'Unestimated',task.id,to);
+    }
+    for(const r of rows) if(!r.verified) add(r.clientName+' · '+r.periodStart,'Unverified billing record',r.cycleId,
+      '/reports?view=billing&billingView=reconciliation&billingQueue=all&billingCompany='+encodeURIComponent(r.clientId)+'#invoice-'+encodeURIComponent(r.cycleId));
+    live.push({title:t('Data quality'),labels:['Record','Issue','ID'].map(v=>t(v)),data:issues.map(i=>[i.record,i.issue,i.id]),links:issues.map(i=>i.to)});
+  }
   const started=clients.filter(c=>{
     if(c.discovered) return false;
-    const day=c.clientSince || (Number.isFinite(Date.parse(c.createdAt))?getBillingToday(new Date(c.createdAt)):'');
+    const day=c.clientSince || '';
     return day.startsWith(month+'-');
   });
   const lost=clients.filter(c=>{
@@ -156,7 +191,7 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
       && !decisions.some(d=>d.client_id===c.id && d.term_end===latest && d.stage==='renewed')
       && !plans.some(p=>p.clientId===c.id && (p.status==='Paused' || (p.status==='Active' && (!p.contractEndDate || p.contractEndDate>=today))));
   });
-  if(ready) monthly.push({
+  if(finance && renewals.ready) monthly.push({
     title:t('Client changes'),labels:[t('Company'),t('Status')],
     data:[...started.map(c=>[c.clientName,t('New clients')]),...lost.map(c=>[c.clientName,t('Possible exits')])],
     links:[...started,...lost].map(c=>link(c.id))
@@ -170,8 +205,15 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
     [t('Renewed'),String(closed.filter(d=>d.stage==='renewed').length)],
     [t('Not renewing'),String(closed.filter(d=>d.stage==='declined').length)]
   ];
+  if(finance){
+    const period=rows.filter(r=>r.periodStart.startsWith(month+'-'));
+    metrics.push([t('Verified service months'),invoices.ready?period.filter(r=>r.verified).length+'/'+period.length:'—']);
+    if(!invoices.ready || !rows.some(r=>r.review && r.billingDate.startsWith(month+'-'))) metrics[0][1]='—';
+    if(!invoices.ready) metrics[1][1]='—';
+    if(!renewals.ready) for(const i of [3,6,7]) metrics[i][1]='—';
+  }
   const title=t('Monthly management report');
-  const basis=t('Net invoices use issue dates. Cash uses receipt dates and excludes voids. Possible exits are declined, expired terms without an ongoing plan or later renewal.');
+  const basis=t('New clients require a recorded client start date.')+' '+t('Net invoices use issue dates. Cash uses receipt dates and excludes voids. Possible exits are declined, expired terms without an ongoing plan or later renewal.');
   async function save(format:'pdf'|'xlsx'){
     if(!boss || !ready || busy) return;
     const session=captureWorkspaceSession();
@@ -197,8 +239,8 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
       {boss && finance && <div className="flex flex-wrap gap-2">{(['pdf','xlsx'] as const).map(f=><Button key={f} variant="secondary" disabled={!ready || busy} onClick={()=>void save(f)}>{t(f==='pdf'?'Download management PDF':'Download management Excel')}</Button>)}</div>}
     </div>
     {error && <p role="alert">{t('Export failed')}</p>}
-    {finance && !ready && <p role="status">{t(invoices.failed || notes.failed || renewals.failed?'Report data unavailable. Reload to retry.':'Loading...')}</p>}
-    {ready && <section className={cardBase+' p-4'}>
+    {finance && !ready && <p role="status">{[invoices.failed && t('Invoice reviews unavailable'),notes.failed && t('Follow-up history unavailable'),renewals.failed && t('Renewal history unavailable')].filter(Boolean).join(' · ') || t('Loading...')}</p>}
+    {finance && <section className={cardBase+' p-4'}>
       <h2 className="font-semibold">{title} · {month}</h2>
       <dl className="my-4 grid grid-cols-2 gap-4 lg:grid-cols-4">{metrics.map(([label,value])=><div key={label}><dt className="text-sm text-muted">{label}</dt><dd className="break-words text-lg font-semibold tabular-nums">{value}</dd></div>)}</dl>
       <p className="text-sm text-muted">{basis}</p>
@@ -209,6 +251,7 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
       <label>{t('Weekly hours per person')}<select className={inputBase} value={capacity} onChange={e=>setCapacity(Number(e.target.value))}>{[20,24,32,35,40,44,48].map(h=><option key={h}>{h}</option>)}</select></label>
     </div>
     {live.map(g=><Breakdown key={g.title} {...g}/>)}
-    {ready && <RenewalTracker feed={renewals} plans={plans} today={today} horizon={90}/>}
+    {portfolio && canManageServiceCycles(user,s.rolePermissions) && <MonthControl cycles={cycles} tasks={tasks} today={today}/>}
+    {finance && <RenewalTracker feed={renewals} plans={plans} today={today} horizon={90}/>}
   </div>;
 }

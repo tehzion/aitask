@@ -15,7 +15,7 @@ export function workbook(rows:string[][]) {
     '_rels/.rels':strToU8(relationships('officeDocument','xl/workbook.xml')),
     'xl/workbook.xml':strToU8(`<workbook xmlns="${sheetNS}" xmlns:r="${relNS}"><sheets><sheet name="AiTask" sheetId="1" r:id="rId1"/></sheets></workbook>`),
     'xl/_rels/workbook.xml.rels':strToU8(relationships('worksheet','worksheets/sheet1.xml')),
-    'xl/worksheets/sheet1.xml':strToU8(`<worksheet xmlns="${sheetNS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="12" width="26" customWidth="1"/></cols><sheetData>${xml}</sheetData></worksheet>`),
+    'xl/worksheets/sheet1.xml':strToU8(`<worksheet xmlns="${sheetNS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="13" width="26" customWidth="1"/></cols><sheetData>${xml}</sheetData></worksheet>`),
   });
   return new Blob([new Uint8Array(bytes)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }

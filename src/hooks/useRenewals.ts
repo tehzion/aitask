@@ -50,14 +50,15 @@ export function useRenewals(enabled:boolean) {
   },[key,secure,version]);
   const current=key && result?.key===key ? result : undefined;
   const rows=current?.rows || [];
-  async function save(plan:ClientServicePlan,revision:number,stage:Entry['stage'],amount:number|null,reason:string){
+  async function save(plan:ClientServicePlan,revision:number,stage:Entry['stage'],amount:number|null,reason:string,pic='',date=''){
     if (!actor || !current || current.failed || actor!==useStore.getState().currentUser?.id) return false;
     const latest=useStore.getState().clientPlans.find(p=>p.id===plan.id && p.clientId===plan.clientId);
     if (!latest || latest.status!=='Active' || !latest.contractEndDate || latest.contractEndDate!==plan.contractEndDate ||
         (amount!==null && (!Number.isSafeInteger(amount) || amount<0 || amount>99999999999)) ||
         reason.length>500 || (stage==='declined' ? !reason.trim() || amount!==null : !!reason)) return false;
     const entry={id:crypto.randomUUID(),workspace_id:SECURE_WORKSPACE_ID,actor_id:actor,client_id:plan.clientId,
-      plan_id:plan.id,term_end:plan.contractEndDate,revision,stage,expected_minor:amount,reason};
+      plan_id:plan.id,term_end:plan.contractEndDate,revision,stage,expected_minor:amount,reason,
+      pic_id:pic||null,next_date:stage==='declined'||stage==='renewed'?null:date||null};
     try {
       if (secure) {
         const {error}=await supabase.from(table).insert(entry).select('id').single();

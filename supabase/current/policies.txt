@@ -101,6 +101,11 @@ public.aitask_members: workspace members can read directory
   using: ((auth_user_id = ( SELECT auth.uid() AS uid)) OR ((private.aitask_member_id(workspace_id) IS NOT NULL) AND (private.aitask_member_role(workspace_id) <> 'Client'::text)))
   with check: -
 
+public.aitask_month_actions: month_actions_read
+  permissive SELECT to authenticated
+  using: ((private.aitask_is_super_admin(workspace_id) OR (private.aitask_member_role(workspace_id) = 'Project Manager'::text)) AND private.aitask_has_permission(workspace_id, 'manageServiceCycles'::text) AND private.aitask_can_access_service_client(workspace_id, client_id))
+  with check: -
+
 public.aitask_payment_followups: followup_add
   permissive INSERT to authenticated
   using: -
@@ -124,6 +129,13 @@ public.aitask_plan_renewals: renewal_add
   with check: ((actor_id = private.aitask_member_id(workspace_id)) AND (EXISTS ( SELECT 1
    FROM aitask_entities e
   WHERE ((e.workspace_id = aitask_plan_renewals.workspace_id) AND (e.entity_type = 'client_plan'::text) AND (e.entity_id = aitask_plan_renewals.plan_id) AND ((e.data ->> 'status'::text) = 'Active'::text) AND ((e.data ->> 'contractEndDate'::text) = (aitask_plan_renewals.term_end)::text)))))
+
+public.aitask_plan_renewals: renewal_owner
+  restrictive INSERT to authenticated
+  using: -
+  with check: ((pic_id IS NULL) OR (EXISTS ( SELECT 1
+   FROM aitask_members m
+  WHERE ((m.workspace_id = aitask_plan_renewals.workspace_id) AND (m.id = aitask_plan_renewals.pic_id) AND ((m.role = 'Project Manager'::text) OR m.is_super_admin) AND (m.auth_user_id IS NOT NULL)))))
 
 public.aitask_plan_renewals: renewal_read
   permissive SELECT to authenticated

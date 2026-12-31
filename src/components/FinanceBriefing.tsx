@@ -49,11 +49,16 @@ export function FinanceBriefing({inbox = false}: {inbox?:boolean}) {
   if (inbox) {
     if (!notes.ready) return <p role="status">{t(notes.failed?'Follow-up history unavailable':'Loading...')}</p>;
     const allowed=new Set(clients.map(c=>c.id));
+    const followups=s.plans.filter(p=>{
+      if(!allowed.has(p.clientId) || p.status!=='Active') return false;
+      const next=renewals.rows.find(r=>r.plan_id===p.id && r.client_id===p.clientId && r.term_end===p.contractEndDate)?.next_date;
+      return next && next<=today;
+    });
     const due=pipeline(s.plans.filter(p=>allowed.has(p.clientId)),renewals.rows,today).upcoming.filter(p=>p.pending && p.days<=30);
     return <>
       <ActionQueues queues={queues}/>
       <CollectionReview exceptionsOnly rows={rows} notes={notes.rows} today={today}/>
-      {s.user?.isSuperAdmin && (renewals.ready?<Link className="block underline" to="/reports?view=operations">{t('Ending within 30 days')} · {due.length}</Link>:<p>{t(renewals.failed?'Report data unavailable. Reload to retry.':'Loading...')}</p>)}
+      {s.user?.isSuperAdmin && (renewals.ready?<Link className="block underline" to="/reports?view=operations">{t('Ending within 30 days')} · {due.length} · {t('Follow-up due')} · {followups.length}</Link>:<p>{t(renewals.failed?'Report data unavailable. Reload to retry.':'Loading...')}</p>)}
       {!!reminders.length && <details className="mb-4 rounded-control border border-line p-4">
       <summary className="cursor-pointer font-semibold">{t('Payment reminders')} · {reminders.length}</summary>
       {reminders.map(({row,label,date})=><Link className="flex flex-wrap justify-between gap-2 border-t border-line py-3 text-sm hover:underline" to={reminderLink(row)} key={row.cycleId}>
