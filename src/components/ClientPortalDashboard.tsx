@@ -5,6 +5,7 @@ import { canReviewTaskAsClient } from '../lib/access';
 import { useClientMonthProgress } from '../hooks/useClientMonthProgress';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { ArrowRight, CalendarDays, CheckCircle2, FileCheck2, TimerReset } from 'lucide-react';
+import { usePageMemory } from '../hooks/usePageMemory';
 import { Link } from 'react-router-dom';
 import type { Task } from '../types';
 import { findClientDelivery, getClientDeliveryPath, type ClientDelivery } from '../lib/clientDeliveries';
@@ -25,8 +26,8 @@ import { useStore } from '../store';
 import { ProgressBar, StatusChip, Surface } from './ui';
 import { useI18n } from './I18nProvider';
 
-const stageTone = (task: Task): 'amber' | 'emerald' | 'blue' | 'slate' => {
-  const stage = getClientDeliveryStage(task);
+const stageTone = (task: Task, today: Date): 'amber' | 'emerald' | 'blue' | 'slate' => {
+  const stage = getClientDeliveryStage(task, today);
   if (stage === 'needs_review' || stage === 'running_late' || stage === 'timing_changed') return 'amber';
   if (stage === 'delivered') return 'emerald';
   if (stage === 'in_delivery') return 'blue';
@@ -49,14 +50,15 @@ const ClientPortalDashboard = () => {
   const { client, activePlan } = month;
   const groups = groupClientDeliveries(tasks, today);
   const focusTask = getClientFocusTask(tasks, today);
-  const focusStage = focusTask ? getClientDeliveryStage(focusTask) : null;
+  const focusStage = focusTask ? getClientDeliveryStage(focusTask, today) : null;
+  const canReviewFocus = focusStage === 'needs_review' && focusTask && canReviewTaskAsClient(currentUser, focusTask, rolePermissions);
   // Each piece of work appears once: the task at the top is not listed again.
   const reviewQueue = groups.needs_review.filter(task => task.id !== focusTask?.id && canReviewTaskAsClient(currentUser, task, rolePermissions));
   const selectedReview = findClientDelivery(tasks, reviewTaskId) || null;
   const lateQueue = groups.running_late.filter(task => task.id !== focusTask?.id);
   const activeQueue = [...groups.timing_changed, ...groups.in_delivery, ...groups.scheduled]
-    .filter(task => task.id !== focusTask?.id)
-    .slice(0, 6);
+    .filter(task => task.id !== focusTask?.id);
+  const [showAll, setShowAll] = usePageMemory('client-upcoming', false);
   const delivered = getClientLatestUpdates(groups.delivered).slice(0, 3);
   const contactName = () => t('Agency team');
   const latestTeamComment = getClientVisibleComments(focusTask?.comments, currentUser?.id)
@@ -70,7 +72,7 @@ const ClientPortalDashboard = () => {
           <Link data-i18n-skip to={getClientDeliveryPath(task)} className="block min-h-6 truncate text-sm font-semibold leading-6 text-ink transition-colors duration-160 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35">
             {getClientTaskTitle(task)}
           </Link>
-          <StatusChip tone={stageTone(task)}>{getLocalizedDeliveryStage(getClientDeliveryStageLabel(task), locale)}</StatusChip>
+          <StatusChip tone={stageTone(task, today)}>{getLocalizedDeliveryStage(getClientDeliveryStageLabel(task, today), locale)}</StatusChip>
         </div>
         <p className="mt-1 text-xs leading-5 text-muted">
           {task.serviceType && <><span data-i18n-skip>{t(task.serviceType)}</span> · </>}{contactName()}
@@ -91,11 +93,11 @@ const ClientPortalDashboard = () => {
             <div className="relative max-w-3xl">
               <div className="flex items-center gap-2 text-accent">
                 {focusStage === 'needs_review' ? <FileCheck2 className="h-4 w-4" /> : focusStage === 'timing_changed' || focusStage === 'running_late' ? <TimerReset className="h-4 w-4" /> : <CalendarDays className="h-4 w-4" />}
-                <p className="calm-eyebrow text-current">{focusStage === 'needs_review' ? t('clientPortal.needsReview') : focusStage === 'running_late' ? t('clientPortal.runningLate') : focusStage === 'timing_changed' ? t('clientPortal.timingChanged') : t('clientPortal.nextDelivery')}</p>
+                <p className="calm-eyebrow text-current">{canReviewFocus ? t('clientPortal.needsReview') : focusStage === 'needs_review' ? t('Waiting review') : focusStage === 'running_late' ? t('clientPortal.runningLate') : focusStage === 'timing_changed' ? t('clientPortal.timingChanged') : t('clientPortal.nextDelivery')}</p>
               </div>
               <h2 id="client-focus-title" data-i18n-skip className="mt-4 max-w-[22ch] text-pretty text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{getClientTaskTitle(focusTask)}</h2>
               <p className="mt-3 max-w-[62ch] text-pretty text-sm leading-6 text-muted">
-                {focusTask.description ? <span data-i18n-skip>{focusTask.description}</span> : t(focusStage === 'needs_review' ? 'clientPortal.deliveryReadyDescription' : 'clientPortal.agencyPreparing')}
+                {focusTask.description ? <span data-i18n-skip>{focusTask.description}</span> : t(canReviewFocus ? 'clientPortal.deliveryReadyDescription' : focusStage === 'needs_review' ? 'Waiting review' : 'clientPortal.agencyPreparing')}
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
                 <span data-i18n-skip className="font-medium text-ink">{t(focusTask.serviceType)}</span>
@@ -110,7 +112,7 @@ const ClientPortalDashboard = () => {
                 </div>
               )}
               <Link to={getClientDeliveryPath(focusTask)} className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-brand px-5 text-sm font-semibold text-white transition duration-160 hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 active:translate-y-px dark:text-[rgb(var(--calm-accent-ink))]">
-                {focusStage === 'needs_review' ? t('delivery.review') : t('delivery.view')}<ArrowRight className="h-4 w-4" />
+                {canReviewFocus ? t('delivery.review') : t('delivery.view')}<ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           ) : (
@@ -169,13 +171,14 @@ const ClientPortalDashboard = () => {
       <div className={`grid items-start gap-6 ${lateQueue.length > 0 ? 'xl:grid-cols-2' : ''}`}>
         <section className="overflow-hidden rounded-panel bg-surface ring-1 ring-line/80" aria-labelledby="in-delivery-title">
           <header className="border-b border-line/70 px-4 py-4 sm:px-5"><h2 id="in-delivery-title" className="font-semibold text-ink">{t('Coming up')}</h2></header>
-          <div className="divide-y divide-line/70">{activeQueue.map(task => deliveryRow(task))}{activeQueue.length === 0 && <p className="px-5 py-8 text-sm text-muted">{t('clientPortal.noActiveDeliveries')}</p>}</div>
+          <div className="divide-y divide-line/70">{(showAll ? activeQueue : activeQueue.slice(0, 6)).map(task => deliveryRow(task))}{activeQueue.length === 0 && <p className="px-5 py-8 text-sm text-muted">{t('clientPortal.noActiveDeliveries')}</p>}</div>
+          {!showAll && activeQueue.length > 6 && <button type="button" onClick={() => setShowAll(true)} className="min-h-11 px-5 text-sm font-semibold text-accent">{t('ui.showAllCount', { count: activeQueue.length })}</button>}
         </section>
 
         {lateQueue.length > 0 && <section className="overflow-hidden rounded-panel bg-surface ring-1 ring-line/80" aria-labelledby="running-late-title">
           <header className="border-b border-line/70 px-4 py-4 sm:px-5"><h2 id="running-late-title" className="font-semibold text-ink">{t('clientPortal.runningLate')}</h2><p className="mt-1 text-sm text-muted">{t('clientPortal.runningLateText')}</p></header>
           <div className="divide-y divide-line/70">{lateQueue.slice(0, 6).map(task => deliveryRow(task))}</div>
-          {lateQueue.length > 6 && <Link to="/tasks?stage=running_late" className="flex min-h-11 items-center px-4 text-sm font-semibold text-accent sm:px-5">{t('ui.showAllCount', { count: lateQueue.length })}</Link>}
+          {lateQueue.length > 6 && <Link to="/tasks?stage=running_late" className="flex min-h-11 items-center px-4 text-sm font-semibold text-accent sm:px-5">{t('ui.showAllCount', { count: groups.running_late.length })}</Link>}
         </section>}
       </div>
 

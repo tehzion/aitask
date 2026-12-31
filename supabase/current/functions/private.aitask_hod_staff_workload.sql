@@ -45,7 +45,7 @@ begin
           and coalesce(task.data->>'status', '') not in ('Completed', 'Cancelled') as open_task,
         case when task.data->>'dueDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then task.data->>'dueDate' end as due
       from public.aitask_entities task
-      where task.workspace_id = p_workspace_id and task.entity_type = 'task' and task.assigned_to = member.id
+      where task.workspace_id = p_workspace_id and task.entity_type = 'task' and (task.assigned_to = member.id or task.data->>'secondaryAssigneeId' = member.id)
     ) task_rows
   ) counts on true
   where member.workspace_id = p_workspace_id and member.role = 'Staff'

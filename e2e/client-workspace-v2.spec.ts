@@ -255,13 +255,24 @@ test('Client Home counts the entire review queue', async ({ page }) => {
       deliverableId: undefined, serviceCycleId: undefined,
     }));
     useStore.setState({ currentUser: { ...client, mustResetPassword: false }, deliverables: [],
-      tasks: [...tasks, { ...tasks[0], id: 'Timing approved', title: 'Timing approved', clientApprovalStatus: 'Approved',
+      tasks: [...tasks, ...Array.from({ length: 8 }, (_, i) => ({
+        ...tasks[0], id: 'upcoming-' + i, title: 'Upcoming ' + i, status: 'Pending', isCompleted: false,
+        dueDate: '2099-12-20', completedAt: undefined,
+      })), { ...tasks[0], id: 'Timing approved', title: 'Timing approved', clientApprovalStatus: 'Approved',
         approvalHistory: [{ id: 'approval', userId: client.id, status: 'Approved', createdAt: approval.toISOString() }] }],
       backend: { ...state.backend, mode: 'local', status: 'local', hasLocalChanges: false, pendingMutations: 0 },
     });
   });
   await page.goto('/');
   await expect(page.getByText('Deliveries to review: 5', { exact: true })).toBeVisible();
+  const upcoming = page.getByRole('region', {name:'Coming up'});
+  await expect(upcoming.locator('article')).toHaveCount(6);
+  await upcoming.getByRole('button',{name:'Show all 8'}).click();
+  await expect(upcoming.locator('article')).toHaveCount(8);
+  await upcoming.getByRole('link',{name:'Upcoming 7'}).click();
+  await expect(page).toHaveURL(/taskId=upcoming-7/);
+  await page.goBack();
+  await expect(upcoming.locator('article')).toHaveCount(8);
   const waiting = page.getByRole('region', { name: 'Also waiting on you' });
   // The first review is the page's main card, so the list holds the other five.
   await expect(waiting.locator('article')).toHaveCount(5);

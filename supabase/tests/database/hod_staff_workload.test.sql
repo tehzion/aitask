@@ -12,6 +12,7 @@ insert into public.aitask_members(id, workspace_id, auth_user_id, name, role, de
 ('workload-other', 'workload-other', '00000000-0000-0000-0000-000000002903', 'Other Staff', 'Staff', 'Designer', array['Designer'], '{}'),
 ('workload-client', 'workload-test', '00000000-0000-0000-0000-000000002904', 'Client', 'Client', 'Client', array['Client'], '{}');
 insert into public.aitask_entities(workspace_id, entity_type, entity_id, data) values
+('workload-test','task','workload-shared',jsonb_build_object('id','workload-shared','title','Shared video','status','Pending','assignedTo','workload-hod','secondaryAssigneeId','workload-staff')),
 ('workload-test','task','workload-open',jsonb_build_object('id','workload-open','title','Private video task','status','Pending','isCompleted',false,'department','Video Editor','assignedTo','workload-staff','dueDate',to_char((now() at time zone 'UTC')::date - 1, 'YYYY-MM-DD'))),
 ('workload-test','task','workload-done',jsonb_build_object('id','workload-done','title','Done video task','status','Completed','isCompleted',true,'department','Video Editor','assignedTo','workload-staff')),
 ('workload-other','task','workload-elsewhere',jsonb_build_object('id','workload-elsewhere','title','Other workspace task','status','Pending','isCompleted',false,'department','Designer','assignedTo','workload-other'));
@@ -20,7 +21,7 @@ select set_config('request.jwt.claim.role','authenticated',true);
 set local role authenticated;
 select is(public.aitask_hod_staff_workload('workload-test',(now() at time zone 'UTC')::date)->>'ok','true','HOD can request aggregate workload');
 select is(jsonb_array_length(public.aitask_hod_staff_workload('workload-test',(now() at time zone 'UTC')::date)->'members'),1,'only staff in the selected workspace are returned');
-select is(public.aitask_hod_staff_workload('workload-test',(now() at time zone 'UTC')::date)#>>'{members,0,open}','1','completed work is excluded');
+select is(public.aitask_hod_staff_workload('workload-test',(now() at time zone 'UTC')::date)#>>'{members,0,open}','2','shared work included and completed work excluded');
 select is(public.aitask_hod_staff_workload('workload-test',(now() at time zone 'UTC')::date)#>>'{members,0,overdue}','1','overdue count includes another department');
 select is(public.aitask_hod_staff_workload('workload-test',(now() at time zone 'UTC')::date)#>>'{members,0,dueThisWeek}', case when ((now() at time zone 'UTC')::date - 1) between date_trunc('week', now() at time zone 'UTC')::date and date_trunc('week', now() at time zone 'UTC')::date + 5 then '1' else '0' end, 'due-this-week follows Monday through Saturday');
 select ok(not has_function_privilege('anon', 'public.aitask_hod_staff_workload(text,date)', 'execute'), 'anonymous callers cannot execute the endpoint');

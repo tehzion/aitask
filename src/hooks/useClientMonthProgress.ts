@@ -17,15 +17,18 @@ export const useClientMonthProgress = (today: Date) => {
   const client = matches.length === 1 ? matches[0] : undefined;
   const activePlan = getClientServicePlan(clientPlans, client?.id);
   const currentCycle = activePlan ? getCurrentPlanCycle(activePlan, serviceCycles, today) : undefined;
-  const cycleDeliverables = currentCycle ? deliverables.filter(item => item.cycleId === currentCycle.id) : [];
+  const cycleDeliverables = currentCycle ? deliverables.filter(item => item.cycleId === currentCycle.id && (!item.clientId || item.clientId === currentCycle.clientId)) : [];
+  const byService = currentCycle?.serviceItems?.length ? getCycleServiceProgress(currentCycle, cycleDeliverables).filter(item => item.included > 0) : [];
+  const serviceIds = new Set(byService.map(item => item.serviceItemId));
+  const extras = cycleDeliverables.filter(item => !serviceIds.has(item.serviceItemId));
   return {
     client,
     activePlan,
     currentCycle,
-    total: cycleDeliverables.length,
+    total: byService.reduce((sum, item) => sum + item.included, extras.length),
     done: cycleDeliverables.filter(isDeliverableWorkDone).length,
     awaitingPublication: isAwaitingPublication(client, activePlan, serviceCycles, today),
     // Completed vs planned per service (Ready counts as completed).
-    byService: currentCycle?.serviceItems?.length ? getCycleServiceProgress(currentCycle, deliverables).filter(item => item.included > 0) : [],
+    byService,
   };
 };

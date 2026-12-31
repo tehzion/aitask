@@ -143,3 +143,26 @@ for (const locale of ['en', 'zh'] as const) {
     await expect(popup).toBeHidden();
   });
 }
+
+for (const role of ['Staff','HOD'] as const) {
+  test(role + ' opens shared review work from home', async ({page}) => {
+    await seed(page,role);
+    await page.evaluate(async () => {
+      const {useStore} = await import('/src/store/index.ts');
+      const s = useStore.getState();
+      const staff = s.users.find(user => user.name === 'Staff Demo')!;
+      useStore.setState({tasks: [{...s.tasks[0], assignedTo:'ui-hod', secondaryAssigneeId:staff.id, status:'Waiting Approval'}]});
+    });
+    await page.goto('/');
+    if (role === 'Staff') {
+      await page.locator('summary').filter({hasText:'Submitted for review'}).click();
+      await page.locator('details').filter({hasText:'Submitted for review'}).getByRole('button',{name:/Pending Designer artwork/}).click();
+      await expect(page.getByRole('dialog',{name:'Pending Designer artwork'})).toBeVisible();
+    } else {
+      await page.getByText('Staff workload across departments',{exact:true}).click();
+      await page.getByRole('link',{name:/Staff Demo.*Visible active tasks 1/}).click();
+      await expect(page).toHaveURL(/scope=department&assignee=/);
+      await expect(page.getByText('Pending Designer artwork',{exact:true}).first()).toBeVisible();
+    }
+  });
+}

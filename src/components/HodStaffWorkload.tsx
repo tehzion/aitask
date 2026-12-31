@@ -1,3 +1,5 @@
+import { getTaskAssigneeIds } from '../lib/taskAssignees';
+import { isTaskOpen } from '../lib/taskReporting';
 import React from 'react';
 import { getLocalizedDepartment } from '../lib/localeLabels';
 import type { CustomRole, Task, User } from '../types';
@@ -16,7 +18,7 @@ import WorkloadLine from './WorkloadLine';
 type Remote = { key: string; rows: WorkloadRow[] | null };
 
 /** The server returns totals only; task access remains governed by normal visibility rules. */
-const HodStaffWorkload = ({ userId, mode, tasks, users, roles, today }: { userId: string; mode: 'local' | 'supabase'; tasks: Task[]; users: User[]; roles: CustomRole[]; today: Date }) => {
+const HodStaffWorkload = ({ userId, mode, tasks, visibleTasks, users, roles, today }: { userId: string; mode: 'local' | 'supabase'; tasks: Task[]; visibleTasks: Task[]; users: User[]; roles: CustomRole[]; today: Date }) => {
   const { locale, t } = useI18n();
   const todayKey = getTodayInputDate(today);
   const requestKey = `${userId}:${todayKey}`;
@@ -48,6 +50,10 @@ const HodStaffWorkload = ({ userId, mode, tasks, users, roles, today }: { userId
     return () => { active = false; controller?.abort(); window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, [mode, requestKey, todayKey]);
 
+  const visibleCounts = new Map<string, number>();
+  for (const task of visibleTasks.filter(isTaskOpen)) {
+    for (const id of new Set(getTaskAssigneeIds(task))) visibleCounts.set(id, (visibleCounts.get(id) || 0) + 1);
+  }
   const rows = mode === 'local' ? localRows : remote?.key === requestKey ? remote.rows : undefined;
   return <div>
     <p className="text-sm text-muted">{t('Workload totals across all departments. Task details remain limited to your access.')} {mode === 'supabase' && t('Updates about once a minute.')}</p>
@@ -55,7 +61,9 @@ const HodStaffWorkload = ({ userId, mode, tasks, users, roles, today }: { userId
       {rows === undefined ? <p role="status" className="px-5 py-6 text-sm text-muted">{t('Loading staff workload…')}</p>
         : rows === null ? <p role="status" className="px-5 py-6 text-sm text-muted">{t('Staff workload is unavailable. Try again shortly.')}</p>
           : rows.length === 0 ? <p className="px-5 py-6 text-sm text-muted">{t('No staff members available.')}</p>
-            : [...rows].sort((a, b) => b.overdue - a.overdue || b.open - a.open || a.name.localeCompare(b.name)).map(row => <WorkloadLine key={row.id} name={row.name} detail={row.departments.map(item => getLocalizedDepartment(item, locale)).join(' · ')} open={row.open} overdue={row.overdue} dueThisWeek={row.dueThisWeek} />)}
+            : [...rows].sort((a, b) => b.overdue - a.overdue || b.open - a.open || a.name.localeCompare(b.name)).map(row => <WorkloadLine key={row.id} name={row.name}
+              to={visibleCounts.has(row.id) ? `/tasks?scope=department&assignee=${encodeURIComponent(row.id)}` : undefined}
+              detail={[row.departments.map(item => getLocalizedDepartment(item, locale)).join(' · '), t('Visible active tasks') + ' ' + (visibleCounts.get(row.id) || 0)].filter(Boolean).join(' · ')} open={row.open} overdue={row.overdue} dueThisWeek={row.dueThisWeek} />)}
     </Surface>
   </div>;
 };
