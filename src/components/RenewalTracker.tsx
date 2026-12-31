@@ -86,6 +86,7 @@ function RenewalRow({plan,entries,save,ready,today,targeted}:{targeted:boolean;t
       {last?.pic_id && <span> · {users.find(u=>u.id===last.pic_id)?.name || t('Unavailable member')}</span>}
       {plan.status==='Active' && last?.next_date && <strong> · {t(last.next_date<=today?'Follow-up due':'Next follow-up')} {last.next_date}</strong>}
     </summary>
+    {plan.status==='Active' && (last?.stage==='renewed' || last?.stage==='declined') && <p role="status" className="rounded-control bg-inset p-2">{t(last.stage==='renewed'?'Renewed, check contract dates':'Not renewing, check plan status')} · {plan.contractEndDate}</p>}
     <Link className="block py-2 underline" to={'/clients/'+encodeURIComponent(plan.clientId)+'?settingsPlan='+encodeURIComponent(plan.id)}>{t(plan.status==='Active'||plan.status==='Paused'?'Open plan settings':'Open company')}</Link>
     {entries.map(entry=><p key={entry.id} className="py-1">
       {entry.pic_id && <span>{users.find(u=>u.id===entry.pic_id)?.name || t('Unavailable member')} · </span>}{entry.next_date && <span>{t('Next follow-up')} {entry.next_date} · </span>}

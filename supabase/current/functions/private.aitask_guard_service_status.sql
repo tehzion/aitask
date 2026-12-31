@@ -35,7 +35,7 @@ begin
       raise check_violation using message = 'This cycle status transition is not allowed.';
     end if;
     if v_new = 'Completed' then
-      if not exists (
+      if private.aitask_missing_units(new.workspace_id,new.entity_id,new.data) or not exists (
         select 1 from public.aitask_entities deliverable
         where deliverable.workspace_id = new.workspace_id
           and deliverable.entity_type = 'deliverable'

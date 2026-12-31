@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(9);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -30,6 +30,25 @@ values
   ('pgtap-staff-invariants', 'service_cycle', 'staff-cycle', '{"id":"staff-cycle","clientId":"staff-client","clientName":"Staff Co","status":"Published","publishedAt":"2026-09-22T00:00:00.000Z"}'::jsonb),
   ('pgtap-staff-invariants', 'deliverable', 'staff-deliverable', '{"id":"staff-deliverable","cycleId":"staff-cycle","clientId":"staff-client","clientName":"Staff Co","title":"Deliverable","sequence":1,"status":"Ready","taskIds":[]}'::jsonb);
 
+insert into public.aitask_entities(workspace_id,entity_type,entity_id,data) values
+ ('pgtap-staff-invariants','task','shared-9','{"id":"shared-9","clientId":"staff-client","clientName":"Staff Co","assignedTo":"pgtap-staff-one","secondaryAssigneeId":"pgtap-staff-two","serviceCycleId":"staff-cycle","status":"Pending","department":"Designer","title":"Shared"}');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000954',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+set local role authenticated;
+select is(
+  (public.aitask_execute_service_command(
+    'pgtap-staff-invariants', gen_random_uuid(), 'cycle_comment.manage',
+    jsonb_build_array(jsonb_build_object(
+      'kind', 'entity', 'action', 'insert', 'entityType', 'cycle_comment', 'entityId', 'secondary-comment',
+      'expectedVersion', 0, 'parentId', 'staff-cycle',
+      'data', jsonb_build_object('id', 'secondary-comment', 'clientId', 'staff-client', 'clientName', 'Staff Co', 'cycleId', 'staff-cycle', 'userId', 'pgtap-staff-two', 'text', 'Progress', 'visibility', 'internal', 'attachments', '[]'::jsonb)
+    )), null
+  ) ->> 'ok')::boolean,
+  true,
+  'Supporting staff can add activity to their service month'
+);
+
+reset role;
 -- Staff One updates their own profile through the generic member.update path.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000953', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);

@@ -54,11 +54,11 @@ const ModalShell: React.FC<ModalShellProps> = ({
     return node;
   });
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const token = tokenRef.current;
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 

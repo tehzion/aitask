@@ -8,6 +8,7 @@ import { usePaymentFollowups } from '../hooks/usePaymentFollowups';
 import { stages,useRenewals } from '../hooks/useRenewals';
 import { canOpenServiceClient,canViewServicePrices,isBossKoo } from '../lib/access';
 import { getBillingRows } from '../lib/billingReports';
+import { PortfolioActions } from './PortfolioActions';
 import { MonthControl } from './MonthControl';
 import { getClientKey,canManageServiceCycles } from '../lib/access';
 import { isTaskOpen } from '../lib/taskCompletion';
@@ -248,6 +249,7 @@ export function OperationsReport({tasks}:{tasks:Task[]}){
       <dl className="my-4 grid grid-cols-2 gap-4 lg:grid-cols-4">{metrics.map(([label,value])=><div key={label}><dt className="text-sm text-muted">{label}</dt><dd className="break-words text-lg font-semibold tabular-nums">{value}</dd></div>)}</dl>
       <p className="text-sm text-muted">{basis}</p>
     </section>}
+    {portfolio && <PortfolioActions clients={clients} plans={plans} cycles={cycles} tasks={tasks} today={today} rows={rows} renewals={renewals.rows} finance={finance} renewalsReady={renewals.ready}/>}
     {monthly.map(g=><Breakdown key={g.title} {...g}/>)}
     <div className="flex flex-wrap items-end justify-between gap-3">
       <h2 className="font-semibold">{t('As of')} · {today}</h2>

@@ -15,7 +15,7 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import { useToastStore } from './useToastStore';
 import { deliverableLinkError, hasInvalidDeliveryLink } from '../lib/deliveryLinks';
 import { applyTaskWorkIntent, recordTaskWorkTransition, taskWorkContactId, type TaskWorkIntent } from '../lib/staffWorkflow';
-import { getTaskAssigneeIds } from '../lib/taskAssignees';
+import { getTaskAssigneeIds, isTaskAssignee } from '../lib/taskAssignees';
 import {
   User,
   TaskEffort,
@@ -1136,7 +1136,8 @@ const deriveServiceProgress = (tasks: Task[], deliverables: Deliverable[], cycle
     if (!['Published', 'Completed'].includes(cycle.status)) return cycle;
     const cycleDeliverables = nextDeliverables.filter(item => item.cycleId === cycle.id);
     if (cycleDeliverables.some(item => partialDeliverables.has(item.id))) return cycle;
-    const completed = cycleDeliverables.length > 0 && cycleDeliverables.every(item => item.status === 'Delivered');
+    const missing = cycle.status==='Published' && cycle.serviceItems?.some(service=>cycleDeliverables.filter(d=>d.serviceItemId===service.id).length<service.quantity);
+    const completed = !missing && cycleDeliverables.length > 0 && cycleDeliverables.every(item => item.status === 'Delivered');
     const status: ServiceCycleStatus = completed ? 'Completed' : cycle.status === 'Completed' ? 'Published' : cycle.status;
     return status === cycle.status ? cycle : { ...cycle, status, updatedAt: now };
   });
@@ -5218,7 +5219,7 @@ export const useStore = create<StoreState>()(
         if (!cycle || !actor || actor.role === 'Client') return { ok: false, error: 'You cannot comment on this cycle.' };
         if (!isServiceClientInScope(state, cycle.clientId)) return { ok: false, error: serviceClientScopeError };
         const authorized = canManageServiceCycles(actor, state.rolePermissions)
-          || (canOpenServiceClient(actor, cycle.clientName, state.tasks, state.rolePermissions, state.clients, state.projects, cycle.clientId) && state.tasks.some(task => task.serviceCycleId === cycle.id && task.assignedTo === actor.id));
+          || (canOpenServiceClient(actor, cycle.clientName, state.tasks, state.rolePermissions, state.clients, state.projects, cycle.clientId) && state.tasks.some(task => task.serviceCycleId === cycle.id && isTaskAssignee(task,actor.id)));
         const clean = text.trim().slice(0, 10_000);
         if (!authorized || !clean) return { ok: false, error: authorized ? 'Comment cannot be empty.' : 'You do not have access to this cycle.' };
         const now = new Date().toISOString();
@@ -5250,7 +5251,7 @@ export const useStore = create<StoreState>()(
         if (!isServiceClientInScope(state, comment.clientId)) return { ok: false, error: serviceClientScopeError };
         const authorized = canManageServiceCycles(state.currentUser, state.rolePermissions)
           || (canOpenServiceClient(state.currentUser, comment.clientName, state.tasks, state.rolePermissions, state.clients, state.projects, comment.clientId)
-            && state.tasks.some(task => task.serviceCycleId === comment.cycleId && task.assignedTo === state.currentUser?.id));
+            && state.tasks.some(task => task.serviceCycleId === comment.cycleId && isTaskAssignee(task,state.currentUser?.id)));
         if (!authorized) return { ok: false, error: 'You do not have access to this cycle.' };
         set(current => ({ cycleComments: current.cycleComments.map(item => item.id === commentId ? { ...item, attachments: [...item.attachments, attachment], updatedAt: new Date().toISOString() } : item) }));
         return { ok: true };

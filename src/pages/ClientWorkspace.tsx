@@ -1,3 +1,4 @@
+import { isTaskAssignee } from '../lib/taskAssignees';
 import CompanyChangeLog from '../components/CompanyChangeLog';
 import PaymentActivity from '../components/PaymentActivity';
 import { usePageMemory } from '../hooks/usePageMemory';
@@ -317,7 +318,7 @@ const OperationsClientWorkspace = () => {
   const canAddActivityForCycle = Boolean(canManageCycles
     || (activityCycle && store.currentUser
       && canOpenServiceClient(store.currentUser, activityCycle.clientName, store.tasks, store.rolePermissions, store.clients, store.projects, activityCycle.clientId)
-      && store.tasks.some(task => task.serviceCycleId === activityCycle.id && task.assignedTo === store.currentUser!.id)));
+      && store.tasks.some(task => task.serviceCycleId === activityCycle.id && isTaskAssignee(task,store.currentUser?.id))));
   const capturedPlan = selectedCycle ? plans.find(plan => plan.id === selectedCycle.planId) : undefined;
   const historicalDatePlan = capturedPlan && capturedPlan.status !== 'Draft' && capturedPlan.id !== activePlan?.id
     ? capturedPlan
@@ -957,7 +958,7 @@ const OperationsClientWorkspace = () => {
                                 !canManageCycles &&
                                 !linkedTasks.some(
                                   (task) =>
-                                    task.assignedTo === store.currentUser?.id,
+                                    isTaskAssignee(task,store.currentUser?.id) && (deliverable.status!=='Delivered' || task.assignedTo===store.currentUser?.id),
                                 )
                               }
                               className={cn(inputBase, "px-3 py-2")}
@@ -973,7 +974,7 @@ const OperationsClientWorkspace = () => {
                               }
                             >
                               {deliverableStatuses.map((value) => (
-                                <option key={value} value={value} disabled={!canSetDeliverableStatus(deliverable, value, store.tasks, store.serviceCycles, store.backend.mode === 'supabase')}>{t(value)}</option>
+                                <option key={value} value={value} disabled={(!canManageCycles && value==='Delivered' && !linkedTasks.some(task=>task.assignedTo===store.currentUser?.id)) || !canSetDeliverableStatus(deliverable, value, store.tasks, store.serviceCycles, store.backend.mode === 'supabase')}>{t(value)}</option>
                               ))}
                             </select>
                             <p id={`delivery-status-help-${deliverable.id}`} className={cn("mt-2 text-xs text-muted", foldedOnPhone)}>{t(linkedTasks.length || serviceItem?.workflow?.steps.some(step => step.required !== false)

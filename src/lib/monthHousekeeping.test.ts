@@ -7,6 +7,11 @@ const item = (cycleId: string, status: Deliverable['status']) => ({ cycleId, sta
 const today = '2026-11-09';
 
 describe('team feedback F3: month housekeeping', () => {
+  it('does not offer closing if the purchased quantity exceeds delivered records',()=>{
+    const c={...cycle('oct','Published','2026-10-31'),serviceItems:[{id:'a',quantity:2}]} as ServiceCycle;
+    expect(getMonthHousekeeping(c,[{...item('oct','Delivered'),serviceItemId:'a'}],today)).toEqual({kind:'overdue',notDone:1,total:2});
+  });
+
   it('flags an ended draft month as never published', () => {
     expect(getMonthHousekeeping(cycle('oct', 'Draft', '2026-10-31'), [], today)).toEqual({ kind: 'never-published' });
   });
