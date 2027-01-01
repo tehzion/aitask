@@ -118,6 +118,7 @@ describe('Client portal reporting', () => {
     expect(getClientDeliveryStage(makeTask({ status: 'In Progress' }), now)).toBe('running_late');
     // The client was promised that date, so work still with our reviewer is late for them.
     expect(getClientDeliveryStage(makeTask({ status: 'Waiting Approval', dueDate: '2026-08-09' }), now)).toBe('running_late');
+    expect(getClientDeliveryStage(makeTask({ status: 'Waiting Approval', isCompleted: true, dueDate: '2026-08-12' }), now)).toBe('in_delivery');
     expect(getClientDeliveryStage(makeTask({ status: 'Waiting Approval', dueDate: '2026-08-12' }), now)).toBe('in_delivery');
     const moved = { proposedDueDate: '2026-08-12', fromDueDate: '2026-08-08', reason: 'x', requestedAt: '', status: 'accepted' as const };
     expect(getClientDeliveryStage(makeTask({ status: 'In Progress', dueDate: '2026-08-12', extensionRequest: moved }), now)).toBe('timing_changed');

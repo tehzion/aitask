@@ -101,8 +101,10 @@ const hasNewClientDate = (task: Task) => {
 export const getClientDeliveryStage = (task: Task, now = new Date()): ClientDeliveryStage => {
   if (task.status === 'Cancelled') return 'cancelled';
   if (task.status === 'Approved') return task.clientApprovalStatus === 'Approved' ? 'in_delivery' : 'needs_review';
-  if (task.clientApprovalStatus === 'Approved' && (task.status === 'Completed' || task.isCompleted)) return 'delivered';
-  if (task.status === 'Completed' || task.isCompleted) return 'needs_review';
+  // Legacy records can still have the completion flag while awaiting internal approval.
+  if (!isAwaitingInternalReview(task) && (task.status === 'Completed' || task.isCompleted)) {
+    return task.clientApprovalStatus === 'Approved' ? 'delivered' : 'needs_review';
+  }
   const dueDate = parseOptionalDate(task.dueDate);
   if (dueDate && localDateKey(dueDate) < localDateKey(now)) return 'running_late';
   if (hasNewClientDate(task)) return 'timing_changed';

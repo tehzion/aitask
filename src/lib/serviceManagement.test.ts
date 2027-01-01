@@ -92,17 +92,17 @@ describe('service management calculations', () => {
     };
     expect(getCycleServiceProgress(cycle, [{ ...deliverable, status: 'Delivered' }, { ...deliverable, id: 'deliverable-2', sequence: 2, status: 'Ready' }])).toEqual([
       // Ready (all required tasks complete) counts as done, same as Delivered.
-      { serviceItemId: 'item-1', name: 'Video', included: 2, completed: 2, remaining: 0 },
+      { serviceItemId: 'item-1', name: 'Video', included: 3, completed: 2, remaining: 1 },
     ]);
     expect(getCycleServiceProgress(cycle, [
       { ...deliverable, status: 'Delivered' },
       { ...deliverable, id: 'foreign', clientId: 'other-company', clientName: 'Other', status: 'Delivered' },
-    ])).toEqual([{ serviceItemId: 'item-1', name: 'Video', included: 1, completed: 1, remaining: 0 }]);
+    ])).toEqual([{ serviceItemId: 'item-1', name: 'Video', included: 3, completed: 1, remaining: 2 }]);
     // Legacy deliverables that omit clientId still count for their cycle.
     expect(getCycleServiceProgress(cycle, [
       { ...deliverable, status: 'Delivered' },
       { ...deliverable, id: 'legacy', clientId: undefined, status: 'Delivered' },
-    ])).toEqual([{ serviceItemId: 'item-1', name: 'Video', included: 2, completed: 2, remaining: 0 }]);
+    ])).toEqual([{ serviceItemId: 'item-1', name: 'Video', included: 3, completed: 2, remaining: 1 }]);
   });
 });
 

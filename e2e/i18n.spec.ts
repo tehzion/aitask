@@ -142,7 +142,7 @@ test('client portal and workspace keep user-authored names untouched in Chinese 
         description: 'Client-visible probe.', department: 'Management',
         assignedTo: 'missing-client-contact', createdBy: state.currentUser.id,
         startDate: '2026-08-01', dueDate: '2026-08-18', priority: 'Medium',
-        status: 'Waiting Approval', completionPercentage: 100, isCompleted: true,
+        status: 'Approved', completionPercentage: 100, isCompleted: false,
         revisionCount: 0, clientApprovalStatus: 'Pending', isRecurring: false,
         comments: [], approvalHistory: [], updatedAt: new Date().toISOString(),
       }],
@@ -153,7 +153,7 @@ test('client portal and workspace keep user-authored names untouched in Chinese 
   await page.evaluate(async () => {
     const { useStore } = await import('/src/store/index.ts');
     localStorage.setItem('aitask:release-notice:2026-11-start-wording:client-i18n', 'acknowledged');
-    useStore.setState({ currentUser: { id: 'client-i18n', name: 'Client I18N', role: 'Client', departments: ['Client'], department: 'Client', companyName: 'Settings', permissions: { viewDashboard: true, viewTasks: true } } });
+    useStore.setState({ currentUser: { id: 'client-i18n', name: 'Client I18N', role: 'Client', departments: ['Client'], department: 'Client', companyName: 'Settings', permissions: { viewDashboard: true, viewTasks: true, clientReview: true } } });
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
@@ -171,6 +171,13 @@ test('client portal and workspace keep user-authored names untouched in Chinese 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 
+  await page.evaluate(async () => {
+    const { useStore } = await import('/src/store/index.ts');
+    const user = useStore.getState().currentUser!;
+    useStore.setState({ currentUser: { ...user, permissions: { ...user.permissions, clientReview: false } } });
+  });
+  await expect(page.locator('main').getByText('等待审核', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('main').getByText('需要您审阅')).toHaveCount(0);
   await page.goto('/tasks?taskId=T-i18n-client');
   const deliveryDialog = page.getByRole('dialog', { name: '交付详情' });
   await expect(deliveryDialog).toBeVisible();

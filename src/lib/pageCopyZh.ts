@@ -3,6 +3,8 @@ import { registerUiTranslations } from './i18n';
 // Chinese for the pages. chineseCopy.ts imports it, so only people using Chinese
 // download it. Add new page copy here.
 registerUiTranslations({
+  'Visible active tasks': '可查看的进行中任务',
+  'Submitted for review': '已提交待审核',
   'Actual cash received': '实际收款',
   'Outstanding excludes unverified and disputed invoices. A dash means there is no qualifying data.': '未收款不包含未核实及有争议的发票。横线表示没有符合条件的数据。',
   'Portfolio actions': '客户待办',

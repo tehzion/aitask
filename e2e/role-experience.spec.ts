@@ -196,8 +196,10 @@ test('the client menu shows Deliveries as current on both addresses of that page
 test('task titles under the chosen calendar day are tall enough to tap on a phone', async ({ page }) => {
   await openAs(page, 'Project Manager Demo');
   await page.setViewportSize({ width: 390, height: 844 });
+  const today = await page.evaluate(async () => (await import('/src/lib/utils.ts')).getTodayInputDate(new Date()));
+  await addTasks(page, 1, { startDate: today, dueDate: today, status: 'In Progress' });
   await page.goto('/calendar');
-  const title = page.locator('main a[href^="/tasks?taskId="]').first();
+  const title = page.locator('main a[href="/tasks?taskId=rx-0"]').first();
   await expect(title).toBeVisible();
   expect((await title.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });

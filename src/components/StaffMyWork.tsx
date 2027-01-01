@@ -162,6 +162,8 @@ const StaffMyWork: React.FC = () => {
   const finance = currentUser?.role === 'Staff' && isMemberInDepartment(currentUser, 'Account & Finance');
   const persona = getDashboardPersona(currentUser);
   // Department leads get these counts from the queues and the people list.
+  const [showReviews, setShowReviews] = usePageMemory('staff-pending-reviews', false);
+  const pendingReviews = tasks.filter(task => isTaskOpen(task) && task.status === 'Waiting Approval');
   const roleInsight = isDepartmentLead
     ? undefined
     : persona === 'operation'
@@ -294,10 +296,19 @@ const StaffMyWork: React.FC = () => {
       {(overdueTasks.length + todayTasks.length > 0) && <details onToggle={event => setDeadlinesOpen(event.currentTarget.open)} className="rounded-control border border-line p-4 text-sm">
         <summary className="cursor-pointer font-semibold">{t('Deadline reminders')} · {t('Overdue')} ({overdueTasks.length}) · {t('Due today')} ({todayTasks.length})</summary>
         {deadlinesOpen && [...overdueTasks, ...todayTasks].sort((a,b) => a.dueDate.localeCompare(b.dueDate)).map(task =>
-          <button key={task.id} type="button" onClick={() => openTask(task.id)} className="mt-1 flex w-full flex-wrap gap-2 border-t border-line py-3 text-left hover:underline">
+          <button key={task.id} type="button" data-opens-task={task.id} onClick={() => openTask(task.id)} className="mt-1 flex w-full flex-wrap gap-2 border-t border-line py-3 text-left hover:underline">
             <span className="tabular-nums">{task.dueDate.slice(0,10)}</span>
             <span data-i18n-skip className="min-w-0 break-words">{task.clientName} · {task.title}</span>
           </button>)}
+      </details>}
+      {!isDepartmentLead && pendingReviews.length > 0 && <details open={showReviews}
+        onToggle={event => setShowReviews(event.currentTarget.open)} className="rounded-panel border border-line bg-surface px-5">
+        <summary className="cursor-pointer py-4 font-semibold">{t('Submitted for review')} · {pendingReviews.length}</summary>
+        {pendingReviews.map(task => <button key={task.id} type="button" data-opens-task={task.id} onClick={() => openTask(task.id)}
+          className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 border-t border-line py-3 text-left hover:underline">
+          <span data-i18n-skip className="min-w-0 break-words">{task.clientName} · {task.title}</span>
+          <span className="text-sm text-muted">{task.dueDate?.slice(0,10) || t('Missing due date')}</span>
+        </button>)}
       </details>}
       {roleInsight && <Surface variant="inset" className="overflow-hidden" aria-labelledby="staff-role-context">
         <div className="px-5 py-4"><h2 id="staff-role-context" className="font-semibold text-ink">{roleInsight.title}</h2></div>
@@ -330,7 +341,7 @@ const StaffMyWork: React.FC = () => {
         </Surface>
         {currentUser && <details open={showOtherStaff} className="group mt-2" onToggle={event => setShowOtherStaff(event.currentTarget.open)}>
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control text-sm font-semibold text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 [&::-webkit-details-marker]:hidden">{t('Staff workload across departments')}<ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" /></summary>
-          {showOtherStaff && <HodStaffWorkload userId={currentUser.id} mode={backend.mode} tasks={allTasks} users={users} roles={rolePermissions} today={todayDate} />}
+          {showOtherStaff && <HodStaffWorkload userId={currentUser.id} mode={backend.mode} tasks={allTasks} visibleTasks={visibleTasks} users={users} roles={rolePermissions} today={todayDate} />}
         </details>}
       </section>}
 

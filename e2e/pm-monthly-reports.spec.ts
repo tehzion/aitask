@@ -788,3 +788,20 @@ test('Bank matching excludes voids and opens the exact invoice',async({page})=>{
   await page.getByText(/#1 · Exact match/).getByRole('link').click();
   await expect(page.locator('#invoice-billing-dec')).toBeInViewport();
 });
+
+test('PM can return from a missing deadline to the scoped portfolio queue',async({page})=>{
+  await seedPortfolio(page);
+  await page.evaluate(async()=>{
+    const {useStore}=await import('/src/store/index.ts');
+    useStore.setState({tasks:useStore.getState().tasks.map(task=>({...task,dueDate:''}))});
+  });
+  const queue='/reports?view=operations&actionKind=Missing%20due%20date&actionCompany=billing-co';
+  await page.goto(queue);
+  const link=page.getByRole('link',{name:/Missing due date.*Approve creator draft/});
+  await expect(page.getByRole('link',{name:/Missing due date.*Foreign project task/})).toHaveCount(0);
+  await link.click();
+  await expect(page.getByRole('dialog',{name:'Approve creator draft'})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(link).toBeVisible();
+  await expect(page.getByLabel('Action type')).toHaveValue('Missing due date');
+});

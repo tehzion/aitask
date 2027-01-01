@@ -267,7 +267,9 @@ export const getCycleServiceProgress = (cycle: ServiceCycle, deliverables: Deliv
     && (!deliverable.clientId || !cycle.clientId || deliverable.clientId === cycle.clientId)
     && deliverable.serviceItemId === item.id);
   const completed = slots.filter(isDeliverableWorkDone).length;
-  return { serviceItemId: item.id, name: item.name, included: slots.length, completed, remaining: Math.max(0, slots.length - completed) };
+  // Missing purchased units remain outstanding even if all created work is done.
+  const included = Math.max(item.quantity || 0, slots.length);
+  return { serviceItemId: item.id, name: item.name, included, completed, remaining: included - completed };
 });
 
 export const addDaysClamped = (periodStart: string, offset: number | undefined, periodEnd: string) => {
